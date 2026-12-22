@@ -1,5 +1,5 @@
-blank_issues_enabled: false
+blank_issues_enabled: true
 contact_links:
-  - name: Report a vulnerability
+  - name: Report a security vulnerability
     url: https://github.com/stimothy/claude-lens/security/advisories/new
     about: Report vulnerabilities privately here, never in a public issue.

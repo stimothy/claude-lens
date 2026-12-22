@@ -1,15 +1,32 @@
-# Editor and tool state
-.idea/
-.serena/
-
-# Claude Code: local worktrees and personal settings
-.claude/worktrees/
-.claude/settings.local.json
-
-# macOS
+# Operating system files
 .DS_Store
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
 
-# Local environment settings, which can hold secrets. The template without values is committed.
+# Editors
+.idea/
+.vscode/
+*.iml
+*.swp
+*.swo
+*~
+
+# Local environment and secrets
 .env
 .env.*
 !.env.example
+
+# Logs and temporary files
+*.log
+*.tmp
+tmp/
+
+# Claude Code local files
+.claude/settings.local.json
+.claude/worktrees/
+CLAUDE.local.md
+
+# Serena local files
+.serena/

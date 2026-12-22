@@ -1,42 +1,26 @@
 name: Bug report
-description: Report something that does not work as it should.
+description: Report something that is wrong or does not work.
 labels: ["bug"]
 body:
   - type: markdown
     attributes:
-      value: |
-        Do not report a vulnerability here, because issues are public. [Report it privately](https://github.com/stimothy/claude-lens/security/advisories/new) instead.
+      value: Please do not report security vulnerabilities here. Use the [private report form](https://github.com/stimothy/claude-lens/security/advisories/new) instead.
   - type: textarea
-    id: what-happened
+    id: problem
     attributes:
-      label: What happened?
-      description: Describe the problem, and include any error message. Remove secrets and personal data first.
+      label: What is wrong?
+      description: Say what happened and what you expected instead.
     validations:
       required: true
   - type: textarea
-    id: expected
+    id: reproduce
     attributes:
-      label: What did you expect to happen?
+      label: How can it be reproduced?
+      description: List the steps, or link to the file or line with the problem.
     validations:
       required: true
   - type: textarea
-    id: steps
-    attributes:
-      label: Steps to reproduce
-      description: List the steps that lead to the problem, or say that you cannot reproduce it.
-      placeholder: |
-        1.
-        2.
-        3.
-    validations:
-      required: true
-  - type: input
-    id: version
-    attributes:
-      label: Version or commit
-      description: The version or the commit in which you saw the problem, if you know it.
-  - type: textarea
-    id: additional-context
+    id: context
     attributes:
       label: Anything else?
-      description: Add what else could help, such as your operating system, screenshots or related issues.
+      description: Add anything that helps, such as the commit you used, error messages or screenshots.

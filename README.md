@@ -8,16 +8,11 @@ There is nothing to install or run yet, and nothing has been released. How to se
 
 ## Finding your way around
 
-All other documentation starts at the [docs index](docs/README.md).
-
-## Contributing
-
-[CONTRIBUTING.md](CONTRIBUTING.md) explains how to report a bug, suggest an idea or propose a change.
-
-## Security
-
-Please never report a vulnerability in public. [SECURITY.md](SECURITY.md) explains how to report one privately.
+- The [documentation index](docs/README.md) lists the project's documentation.
+- [Contributing](CONTRIBUTING.md) explains how to open an issue or propose a change.
+- The [security policy](SECURITY.md) explains how to report a vulnerability privately.
+- The [code of conduct](CODE_OF_CONDUCT.md) applies to everyone who takes part.
 
 ## License
 
-This project is available under the [MIT License](LICENSE).
+This project is available under the [MIT license](LICENSE).

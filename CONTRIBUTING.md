@@ -1,23 +1,34 @@
-# Contributing to claude-lens
+# Contributing
 
-Thank you for your interest in the project. It is at its very start, and what it will do is still to be defined, so this guide covers only what is already settled.
+Thank you for your interest in this project. It is at its very start, and what it will do is still to be defined, so this guide covers only what is already settled. Everyone who takes part is expected to follow the [code of conduct](CODE_OF_CONDUCT.md).
 
-## Reporting bugs and suggesting ideas
+## Opening an issue
 
-Bugs and ideas are collected as GitHub issues. [Open an issue](https://github.com/stimothy/claude-lens/issues/new/choose) and pick the form that fits.
+Search the [existing issues](https://github.com/stimothy/claude-lens/issues) first. If yours is not there, [open a new one](https://github.com/stimothy/claude-lens/issues/new/choose) with the bug report or feature request form, or a blank issue if neither fits.
 
-Never report a vulnerability in an issue, a pull request or any other public place. Follow [SECURITY.md](SECURITY.md) instead.
+Never report a security vulnerability in an issue. Follow the [security policy](SECURITY.md) instead.
 
 ## Proposing a change
 
-Propose a change as a pull request against the `master` branch. The pull request template asks what the change does, why it is needed and how you checked it. Pull requests are squash-merged, so each one lands on `master` as a single commit.
+For anything larger than a small fix, open an issue first, so that the idea can be discussed before you spend time on it.
 
-## How the project is built
+1. Fork the repository and create a branch in your fork.
+2. Make your change, and keep it to one topic. Update any documentation the change affects. Code follows the project's [code conventions](.claude/code-conventions/README.md), and documentation follows its [documentation rules](.claude/rules/documentation.md).
+3. Open a pull request against `master` and fill in the template. Write its title in the [Conventional Commits](https://www.conventionalcommits.org/) form, such as `docs: explain the setup`. Pull requests are squash merged, so the title becomes the commit message.
+4. Answer the review comments. Every review conversation must be resolved before the pull request can be merged.
 
-The project is built with the Claude War Table, a team of Claude agents led by a human. [Its guide](.claude/war-table/README.md) explains how it works.
-
-The code follows the project's [code conventions](.claude/code-conventions/README.md), and the documentation follows the [documentation rules](.claude/rules/documentation.md).
+The `master` branch changes only by pull request. The maintainer, [@stimothy](https://github.com/stimothy), decides whether a pull request is valid, and reviews, approves and merges it.
 
 ## Development setup and checks
 
-The development setup, and the checks a change has to pass, are still to be defined. There are no build, test or run commands yet.
+The development setup, and the checks a change has to pass, are still to be defined. There are no build, test or run commands yet, and no automated checks run on a pull request.
+
+## Finding your way around
+
+The [documentation index](docs/README.md) lists the project's documentation.
+
+The maintainer develops this project with the [Claude War Table](.claude/war-table/README.md), a team of AI agents. You do not need to use it to contribute.
+
+## License
+
+By contributing, you agree that your contributions are licensed under the project's [MIT license](LICENSE).

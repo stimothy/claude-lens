@@ -2,21 +2,20 @@
 
 ## Reporting a vulnerability
 
-Report a vulnerability privately through GitHub: [open a private vulnerability report](https://github.com/stimothy/claude-lens/security/advisories/new). You can also reach the form from the repository's Security tab, under "Report a vulnerability".
+Please report vulnerabilities privately, through [GitHub's private report form](https://github.com/stimothy/claude-lens/security/advisories/new). Do not open a public issue, pull request or discussion about one.
 
-Never report a vulnerability in a public issue, pull request or discussion, because that reveals it before it can be fixed.
+Include as much of the following as you can:
 
-## What to include
+- what the vulnerability is and what someone could do with it;
+- the file and the commit it affects;
+- the steps to reproduce it;
+- a suggested fix, if you have one.
 
-A good report holds as much of the following as you know:
+## What to expect
 
-- What the vulnerability is, and what an attacker could do with it.
-- The files, and the version or commit, that it affects.
-- The steps to reproduce it, or a proof of concept.
-- Any conditions or settings it depends on.
-- A way to fix or limit it, if you know one.
+The maintainer reads the report and replies in the private advisory it creates. If the vulnerability is confirmed, the fix is worked out there, and the advisory is published once the fix is available.
 
-Leave out real secrets and other people's personal data.
+One person maintains this project, so there is no promised response time. There is no bug bounty.
 
 ## Supported versions
 
