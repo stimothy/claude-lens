@@ -14,14 +14,22 @@ For anything larger than a small fix, open an issue first, so that the idea can 
 
 1. Fork the repository and create a branch in your fork.
 2. Make your change, and keep it to one topic. Update any documentation the change affects. Code follows the project's [code conventions](.claude/code-conventions/README.md), and documentation follows its [documentation rules](.claude/rules/documentation.md).
-3. Open a pull request against `master` and fill in the template. Write its title in the [Conventional Commits](https://www.conventionalcommits.org/) form, such as `docs: explain the setup`. Pull requests are squash merged, so the title becomes the commit message.
-4. Answer the review comments. Every review conversation must be resolved before the pull request can be merged.
+3. If you changed a Markdown file, lint it. This needs [Node.js](https://nodejs.org/) 22 or later. Install the linter once, then run it:
+
+   ```sh
+   npm ci --ignore-scripts
+   npm run lint:md
+   ```
+
+   `npm run lint:md:fix` fixes what can be fixed automatically. The same check runs on every pull request, and it must pass on a branch that contains the latest `master` before the pull request can merge.
+4. Open a pull request against `master` and fill in the template. Write its title in the [Conventional Commits](https://www.conventionalcommits.org/) form, such as `docs: explain the setup`. Pull requests are squash merged, so the title becomes the commit message.
+5. Answer the review comments. Every review conversation must be resolved before the pull request can be merged.
 
 The `master` branch changes only by pull request. The maintainer, [@stimothy](https://github.com/stimothy), decides whether a pull request is valid, and reviews, approves and merges it.
 
-## Development setup and checks
+## Development setup
 
-The development setup, and the checks a change has to pass, are still to be defined. There are no build, test or run commands yet, and no automated checks run on a pull request.
+The Markdown linter is the only tool the project uses so far. How to build, test and run the project is still to be defined, together with what it will do.
 
 ## Finding your way around
 

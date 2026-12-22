@@ -10,3 +10,4 @@ Naming, front matter, splitting and writing conventions are defined in [.claude/
 | ID | Title | Description | Created At | Updated At |
 | --- | --- | --- | --- | --- |
 | [0001](0001-architecture.md) | Architecture | What the project is, the parts it is made of and how they fit together. Start here. | 2026-12-22T21:14:21Z | 2026-12-22T21:14:21Z |
+| [0002](0002-markdown-linting.md) | Markdown linting | How the repository's Markdown is linted, what is left out and why, how local and CI runs give the same result, and how the linter is kept up to date. | 2026-12-22T23:27:42Z | 2026-12-22T23:27:42Z |
