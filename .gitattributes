@@ -1,0 +1,4 @@
+# Let git detect text files and store them with LF line endings.
+* text=auto
+# Never convert line endings here, or the War Table's installer sees its own files as edited.
+.claude/** -text

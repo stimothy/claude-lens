@@ -1,0 +1,15 @@
+# Editor and tool state
+.idea/
+.serena/
+
+# Claude Code: local worktrees and personal settings
+.claude/worktrees/
+.claude/settings.local.json
+
+# macOS
+.DS_Store
+
+# Local environment settings, which can hold secrets. The template without values is committed.
+.env
+.env.*
+!.env.example
