@@ -1,0 +1,12 @@
+# Design docs
+
+Design docs describe what the system in this project is and how it works.
+Both humans and AI agents read them. For the other docs, see the [docs index](../README.md).
+
+Naming, front matter, splitting and writing conventions are defined in [.claude/rules/documentation.md](../../.claude/rules/documentation.md).
+
+## Index
+
+| ID | Title | Description | Created At | Updated At |
+| --- | --- | --- | --- | --- |
+| [0001](0001-architecture.md) | Architecture | What the project is, the parts it is made of and how they fit together. Start here. | 2026-12-22T21:14:21Z | 2026-12-22T21:14:21Z |

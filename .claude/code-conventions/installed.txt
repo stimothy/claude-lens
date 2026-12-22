@@ -1,0 +1,27 @@
+# The code conventions' install record, written by code-conventions from
+# github.com/stimothy/code-conventions. Do not edit it.
+# version and commit name the version of the conventions installed. Each
+# without line is a subject the project leaves out. Each owned line is a file
+# code-conventions owns, with the git hash of the content it installed.
+version v0.36.4
+commit 3bf62694e58dffa6f1ac97dfbf0d8206a55f8172
+owned bfa4f101a3051b68d02bcabf43d9b4dd46bfb368 .claude/code-conventions/README.md
+owned e7e3873fadae05bc1ae22064ad35f77b78e6950d .claude/rules/code-conventions/databases/queries.md
+owned eba587abf8ceff1b5ca189b4d8e6f0d7a26a20a6 .claude/rules/code-conventions/general/architecture.md
+owned a572224a7654d6839afe99f9a7de5a9366b250f8 .claude/rules/code-conventions/general/configuration.md
+owned d6e1ef506036b42f3e1258586c705f4193cec978 .claude/rules/code-conventions/general/data-objects.md
+owned 6831f3c181047cd1394e93551a8a30e43c65ffab .claude/rules/code-conventions/general/design-principles.md
+owned 25e623b226c32c186a6addb94664bcb55968a022 .claude/rules/code-conventions/general/directories.md
+owned 544169d2bb41cd0baf2cfb3eba4010ab2fe40df0 .claude/rules/code-conventions/general/docblocks.md
+owned b20828fb95c587646de036824268113cd0138b19 .claude/rules/code-conventions/general/error-handling.md
+owned 363815cef1c2fce796bcd52074ad9a41e691c56b .claude/rules/code-conventions/general/file-layout.md
+owned b7ec1a56986572f00f40586296bd16b591f8462f .claude/rules/code-conventions/general/formatting-and-linting.md
+owned a6be275900c86a16f838cd6f44a96a56d1383780 .claude/rules/code-conventions/general/frameworks.md
+owned 3922e4bfda974c7765f5fc6b1799c29ebd60f134 .claude/rules/code-conventions/general/naming.md
+owned e285a4b37c7896a2c60a871f83d81a0dc4338ead .claude/rules/code-conventions/general/test-structure.md
+owned 7d5833219c0ffd91fd0072cc480ef7f966df9f6b .claude/rules/code-conventions/general/testing.md
+owned 042f47a4040add443da3904dac415ca18748e9b6 .claude/rules/code-conventions/general/types.md
+owned e4c3e9923cedaedcab8196f911332b5ba2c159cb .claude/rules/code-conventions/overview.md
+owned de51b5d23af66f0c4fa81d4d9fe1a348b305f9a4 .claude/rules/code-conventions/web-apps/components.md
+owned 54c7c0d9f2f5aa038012243021878946345afb52 .claude/rules/code-conventions/web-apps/testing.md
+owned a7dcf333b456b93fafcd02b062382cdd7bd742e3 .claude/rules/code-conventions/web-apps/theming.md

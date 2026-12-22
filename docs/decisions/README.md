@@ -1,0 +1,10 @@
+# Decision ledgers
+
+There is one ledger per UTC day on which decisions are made, named `YYYY-MM-DD.md`.
+Ledgers keep every decision ever made, including replaced and removed ones.
+The standing ones are listed in [../DECISIONS.md](../DECISIONS.md).
+
+## Ledgers
+
+| Date | Decisions |
+| --- | --- |
