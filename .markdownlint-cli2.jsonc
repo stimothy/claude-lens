@@ -3,7 +3,8 @@
   "globs": ["**/*.{md,markdown}"],
   // Skips node_modules/, .claude/worktrees/ and everything else in .gitignore.
   "gitignore": true,
-  // The installers of the War Table and the code conventions own these files, and their updates replace them.
+  // The installers of the War Table and the code conventions put their files here, and their updates replace them.
+  // Each folder is skipped as a whole, also a file that the project adds to it.
   "ignores": [
     ".claude/agents/**",
     ".claude/war-table/**",

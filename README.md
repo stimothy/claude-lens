@@ -4,7 +4,7 @@ This project is at its very start. What it will do is still to be defined, and t
 
 ## Status
 
-There is no software to install or run yet, and nothing has been released. How to build, test and run the project is still to be defined. For now the repository holds only documentation and project files, and its Markdown is linted with `npm ci --ignore-scripts` followed by `npm run lint:md`, as [Contributing](CONTRIBUTING.md#proposing-a-change) explains.
+There is no software to install or run yet, and nothing has been released. How to build, test and run the project is still to be defined. For now the repository holds only documentation and project files, and the only tool is a Markdown linter. Install it with `npm ci --ignore-scripts` and run it with `npm run lint:md`, as [Contributing](CONTRIBUTING.md#proposing-a-change) explains.
 
 ## Finding your way around
 
