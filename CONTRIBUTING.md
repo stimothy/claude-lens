@@ -22,12 +22,12 @@ For anything larger than a small fix, open an issue first, so that the idea can 
    ```
 
    `npm run lint:md:fix` fixes what can be fixed automatically. The same check runs on every pull request, and it must pass on a branch that contains the latest `master` before the pull request can merge.
-4. Commit your change, then bring your branch up to date with the latest `master` of this repository, not of your fork, which may be behind. Run these commands with your branch checked out, which also pushes it to your fork (merging instead of rebasing is fine too):
+4. Commit your change, then bring your branch up to date with the latest `master` of this repository, not of your fork, which may be behind. Run these commands, which need Git 2.30 or later, with your branch checked out. They also push it to your fork (merging instead of rebasing is fine too):
 
    ```sh
-   git fetch https://github.com/stimothy/claude-lens.git master
-   git rebase FETCH_HEAD
-   git push --force-with-lease origin HEAD
+   git fetch https://github.com/stimothy/claude-lens.git master &&
+     git rebase FETCH_HEAD &&
+     git push --force-with-lease --force-if-includes origin HEAD
    ```
 
 5. Open a pull request against `master` and fill in the template. Write its title in the [Conventional Commits](https://www.conventionalcommits.org/) form, such as `docs: explain the setup`. Pull requests are squash merged, so the title becomes the commit message.
