@@ -12,7 +12,7 @@ Never report a security vulnerability in an issue. Follow the [security policy](
 
 For anything larger than a small fix, open an issue first, so that the idea can be discussed before you spend time on it.
 
-1. Fork the repository and create a branch in your fork.
+1. Fork the repository, clone your fork and create a branch for your change.
 2. Make your change, and keep it to one topic. Update any documentation the change affects. Code follows the project's [code conventions](.claude/code-conventions/README.md), and documentation follows its [documentation rules](.claude/rules/documentation.md).
 3. If you changed a Markdown file, lint it. This needs [Node.js](https://nodejs.org/) 22 or later. Install the linter once, then run it:
 
@@ -21,7 +21,8 @@ For anything larger than a small fix, open an issue first, so that the idea can 
    npm run lint:md
    ```
 
-   `npm run lint:md:fix` fixes what can be fixed automatically. The same check runs on every pull request, and it must pass on a branch that contains the latest `master` before the pull request can merge. That means the latest `master` of this repository, not of your fork, which may be behind, so bring your branch up to date by running these commands with it checked out (merging instead of rebasing is fine too):
+   `npm run lint:md:fix` fixes what can be fixed automatically. The same check runs on every pull request, and it must pass on a branch that contains the latest `master` before the pull request can merge.
+4. Commit your change, then bring your branch up to date with the latest `master` of this repository, not of your fork, which may be behind. Run these commands with your branch checked out, which also pushes it to your fork (merging instead of rebasing is fine too):
 
    ```sh
    git fetch https://github.com/stimothy/claude-lens.git master
@@ -29,8 +30,8 @@ For anything larger than a small fix, open an issue first, so that the idea can 
    git push --force-with-lease origin HEAD
    ```
 
-4. Open a pull request against `master` and fill in the template. Write its title in the [Conventional Commits](https://www.conventionalcommits.org/) form, such as `docs: explain the setup`. Pull requests are squash merged, so the title becomes the commit message.
-5. Answer the review comments. Every review conversation must be resolved before the pull request can be merged.
+5. Open a pull request against `master` and fill in the template. Write its title in the [Conventional Commits](https://www.conventionalcommits.org/) form, such as `docs: explain the setup`. Pull requests are squash merged, so the title becomes the commit message.
+6. Answer the review comments. If one calls for a change, make it and go through steps 2 to 4 again, which adds it to the same pull request. Every review conversation must be resolved before the pull request can be merged.
 
 The `master` branch changes only by pull request. The maintainer, [@stimothy](https://github.com/stimothy), decides whether a pull request is valid, and reviews, approves and merges it.
 
