@@ -18,11 +18,13 @@ The first pull request showed that it is: CodeRabbit commented on it as soon as 
 
 ## Details
 
-The Commander decides whether the project's instructions take over the CodeRabbit process of code-conventions: when to wait for its review, how to validate and answer its comments, who resolves its threads, how many rounds a thread gets, and when to ask it to approve. That process runs every wait through `scripts/wait-for-pr.sh`, so taking it over as it stands also adds that script and its tests to this project, in a pull request of its own that goes through review.
+The Commander decides whether the project's instructions take over the CodeRabbit process of code-conventions: when to wait for its review, how to validate and answer its comments, who resolves its threads, how many rounds a thread gets, and when to ask it to approve. That process runs every wait through `scripts/wait-for-pr.sh`, so taking it over as it stands also adds that script and its tests to this project, in a pull request of its own that goes through review. The contributing guide of code-conventions also tells contributors that CodeRabbit reviews their pull requests, which the guide here does not say yet.
+
+The first pull request added a case that the process of code-conventions does not cover. CodeRabbit commented on files that the installers own, agreed that the points belong to the upstream projects, and still left its threads open and its request for changes standing. The Commander had the Quartermaster resolve those threads and ask CodeRabbit to approve, for that pull request only, as D0006 records. The answer to this question should say what an agent does when that happens again, and whether CodeRabbit is told to skip the installer-owned files, which its configuration file can do with a path filter.
 
 The Quartermaster suggests option A. It takes the question when the first pull request has merged and no decided work is left, and settles it then as the chain of command says for a question of this rank, unless the Commander has answered first.
 
-For the first pull request, the Quartermaster follows the process of code-conventions by hand: it waits for CodeRabbit's review after marking the pull request ready, validates each comment, has the valid ones fixed and answers every thread.
+Until the question is settled, the Quartermaster follows the process of code-conventions by hand: it waits for CodeRabbit's review after marking the pull request ready, validates each comment, has the valid ones fixed and answers every thread. It resolves no thread of CodeRabbit's and asks for no approval without the Commander's word.
 
 ## Options
 

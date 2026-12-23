@@ -21,3 +21,4 @@ An item's priority reflects how important it is and how much it affects the proj
 
 | ID | Area | Gap | Priority | Found By | Created At |
 | --- | --- | --- | --- | --- | --- |
+| [G0001](backlog/G0001-conduct-contact-hidden-from-signed-out-visitors.md) | Repository | The code of conduct sends reports to the email address on the maintainer's GitHub profile, but a visitor who is not signed in to GitHub does not see that address, and nothing says to sign in. | C4 | Recruit | 2026-12-23T00:52:17Z |
