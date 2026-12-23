@@ -1,7 +1,7 @@
 ---
 id: "Q0001"
 area: Checks
-question: "CodeRabbit reviews this repository's pull requests. Does the project take over the CodeRabbit process, and the script that waits for a pull request, from the Commander's other projects?"
+question: "Does the project take over the CodeRabbit process, and the script that waits for a pull request, from the Commander's other projects? What happens with CodeRabbit's comments on files that the installers own?"
 rank: R1
 priority: P3
 raisedBy: Quartermaster
