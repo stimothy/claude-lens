@@ -1,0 +1,31 @@
+{
+  // What is linted and why is explained in docs/design/0002-markdown-linting.md.
+  "globs": ["**/*.{md,markdown}"],
+  // Skips node_modules/, .claude/worktrees/ and everything else in .gitignore.
+  "gitignore": true,
+  // The installers of the War Table and the code conventions put their files here, and their updates replace them.
+  // Each folder is skipped as a whole, also a file that the project adds to it.
+  "ignores": [
+    ".claude/agents/**",
+    ".claude/war-table/**",
+    ".claude/rules/documentation.md",
+    ".claude/code-conventions/**",
+    ".claude/rules/code-conventions/**"
+  ],
+  "config": {
+    // The docs keep each sentence or paragraph on one line, whatever its length.
+    "MD013": false,
+    // Every entry in a decision ledger repeats the same subheadings.
+    "MD024": { "siblings_only": true },
+    // The docs have a front matter title and an H1 that repeats it.
+    "MD025": { "front_matter_title": "" }
+  },
+  "overrides": [
+    {
+      // GitHub shows this text under the pull request's own title, so it starts at an H2.
+      "filter": [".github/PULL_REQUEST_TEMPLATE.md"],
+      "combine": "merge",
+      "config": { "MD041": { "level": 2 } }
+    }
+  ]
+}

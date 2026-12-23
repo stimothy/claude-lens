@@ -1,0 +1,30 @@
+# The Claude War Table's install record, written by war-table. Do not edit it.
+# version and commit name the War Table version installed. Each owned line is a
+# file war-table owns, with the git hash of the content it installed. Each seed
+# line is a path war-table has handled, and never seeds again.
+version v1.0.2-1-gf82ec73-dirty
+commit f82ec734dc6f61d9fefcde59901976f3c0063a0a
+owned 182380cf3e7c335048fc706ee47694e019fecd6a .claude/agents/apprentice.md
+owned e271d9e9d464ef98132db08c9cfce18c4d209c97 .claude/agents/assayer.md
+owned 16c857d3932bd408a223e16103ee92bb332f2b27 .claude/agents/forgemaster.md
+owned 2323ae768454b9aa84110e2b957424a9cd974b28 .claude/agents/journeyman.md
+owned 7c4358dcba414e9f9058111eacb75fbe388fdd73 .claude/agents/proofmaster.md
+owned df5bfabd276e6ee0684473ac152488b109dfcda7 .claude/agents/quartermaster.md
+owned 238ca7c12b4dad8507a519bedc1767976f4dcde8 .claude/agents/raider.md
+owned eb47bfe3ceeddb216a94809f0e3697835318c26c .claude/agents/recruit.md
+owned c97c512bfc387f47efc2de7771fd1fd5dcdca5e4 .claude/agents/scout.md
+owned d8e3768968693274f01cb365d38d01d2045fdba4 .claude/rules/documentation.md
+owned 7b626b9105a5df2ed68b1f27888f192545e573a6 .claude/war-table/README.md
+seed AGENTS.md
+seed CLAUDE.md
+seed docs/BACKLOG.md
+seed docs/DECISIONS.md
+seed docs/PROGRESS.md
+seed docs/QUESTIONS.md
+seed docs/README.md
+seed docs/backlog/.gitkeep
+seed docs/decisions/README.md
+seed docs/design/0001-architecture.md
+seed docs/design/README.md
+seed docs/questions/.gitkeep
+seed docs/study/README.md

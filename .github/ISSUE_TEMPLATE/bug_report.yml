@@ -1,0 +1,26 @@
+name: Bug report
+description: Report something that is wrong or does not work.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: Please do not report security vulnerabilities here. Use the [private report form](https://github.com/stimothy/claude-lens/security/advisories/new) instead.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is wrong?
+      description: Say what happened and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: How can it be reproduced?
+      description: List the steps, or link to the file or line with the problem.
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Anything else?
+      description: Add anything that helps, such as the commit you used, error messages or screenshots.

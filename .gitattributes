@@ -1,0 +1,4 @@
+# Let git detect text files, and use LF line endings for them in the repository and in every checkout.
+* text=auto eol=lf
+# Never convert line endings here, or the War Table's installer sees its own files as edited.
+.claude/** -text
