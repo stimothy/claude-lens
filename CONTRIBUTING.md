@@ -21,7 +21,14 @@ For anything larger than a small fix, open an issue first, so that the idea can 
    npm run lint:md
    ```
 
-   `npm run lint:md:fix` fixes what can be fixed automatically. The same check runs on every pull request, and it must pass on a branch that contains the latest `master` before the pull request can merge.
+   `npm run lint:md:fix` fixes what can be fixed automatically. The same check runs on every pull request, and it must pass on a branch that contains the latest `master` before the pull request can merge. That means the latest `master` of this repository, not of your fork, which may be behind, so bring your branch up to date by running these commands with it checked out (merging instead of rebasing is fine too):
+
+   ```sh
+   git fetch https://github.com/stimothy/claude-lens.git master
+   git rebase FETCH_HEAD
+   git push --force-with-lease origin HEAD
+   ```
+
 4. Open a pull request against `master` and fill in the template. Write its title in the [Conventional Commits](https://www.conventionalcommits.org/) form, such as `docs: explain the setup`. Pull requests are squash merged, so the title becomes the commit message.
 5. Answer the review comments. Every review conversation must be resolved before the pull request can be merged.
 

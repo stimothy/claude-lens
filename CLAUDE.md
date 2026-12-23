@@ -25,7 +25,7 @@ The project adds its own commands and rules below this line.
 
 ## Git and pull requests
 
-Git remotes and pull requests belong to the Quartermaster: it pushes, and it opens and merges pull requests. No other agent pushes, or opens, changes or merges a pull request. A Forgemaster commits only to the branch of its change.
+The rules in this section are for the agents that work for the Commander in this repository, and an agent helping someone else contribute from a fork follows [CONTRIBUTING.md](CONTRIBUTING.md) instead. Among the Commander's agents, git remotes and pull requests belong to the Quartermaster: it pushes, and it opens and merges pull requests. No other agent pushes, or opens, changes or merges a pull request. A Forgemaster commits only to the branch of its change.
 
 - Work on a branch and open a pull request. Name the branch `<type>/<short-kebab-summary>`, with the Conventional Commits type of the pull request title, such as `docs/record-initial-decisions`. Never push to `master` (a ruleset blocks it) and never force-push it.
 - Open the pull request as a draft with the template in `.github/PULL_REQUEST_TEMPLATE.md`. Mark it ready for review when its turn comes.
