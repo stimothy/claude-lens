@@ -3,7 +3,7 @@ id: "Q0002"
 area: Repository
 question: "The code of conduct sends reports to the email address on the maintainer's GitHub profile, which a visitor who is not signed in cannot see. Does the code of conduct say so, change its contact, or stay as it is?"
 rank: R1
-priority: P4
+priority: P3
 raisedBy: Quartermaster
 createdAt: 2026-12-23T00:52:17Z
 ---
@@ -16,7 +16,7 @@ D0003 has the code of conduct follow that of the Commander's project code-conven
 
 ## Details
 
-How people reach the maintainer, and which of the maintainer's addresses is shown where, is the Commander's alone to decide. Any fix also changes a file that D0003 keeps the same as in code-conventions, and that project has the same text, so the Commander may want the same change there. No work is waiting on the answer.
+How people reach the maintainer, and which of the maintainer's addresses is shown where, is the Commander's alone to decide. Any fix also changes a file that D0003 keeps the same as in code-conventions, and that project has the same text, so the Commander may want the same change there. The fix for G0001 cannot start without the answer.
 
 ## Options
 
