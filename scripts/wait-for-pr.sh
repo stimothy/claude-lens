@@ -174,6 +174,14 @@ require_open() {
   esac
 }
 
+# Exit 1 when the pull request is a draft, because waiting does not make it ready for review.
+# Only for the values of GATE_JQ.
+require_no_draft() {
+  case $RAW in
+    "true "*) echo "draft"; exit 1 ;;
+  esac
+}
+
 # Exit 1 when a list that the mode depends on is truncated. Arguments: items to check.
 require_complete() {
   for item in "$@"; do
@@ -335,13 +343,9 @@ case $MODE in
     ;;
   ready)
     while :; do
-      if fetch_pr "$GATE_JQ" && fetch_checks; then
+      # A PR that cannot be ready ends the wait before the checks are read, whose lookup can fail.
+      if fetch_pr "$GATE_JQ" && require_open && require_no_draft && fetch_checks; then
         lookup_ok
-        require_open
-        if [ "${RAW%% *}" = "true" ]; then
-          echo "draft"
-          exit 1
-        fi
         require_complete threads
         RAW=${RAW#* }
         threads=${RAW%% *}

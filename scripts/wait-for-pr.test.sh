@@ -122,6 +122,7 @@ test_coderabbit_reports_a_review_when_a_comment_only_mentions_a_limit() {
     run_script 7 coderabbit
 
     assert_result 0 "reviewing"
+    assert_waits ""
   done
 }
 
@@ -606,6 +607,20 @@ test_ready_reports_a_closed_draft_as_closed() {
   run_script 7 ready
 
   assert_result 1 "closed"
+}
+
+test_ready_needs_no_lookup_of_the_checks_when_the_pull_request_cannot_be_ready() {
+  given_pull_request '.state = "MERGED"'
+  given_pull_request '.state = "CLOSED"'
+  given_pull_request '.isDraft = true'
+  given_a_failed_checks_lookup
+
+  for word in merged closed draft; do
+    run_script 7 ready
+
+    assert_result 1 "$word"
+    assert_waits ""
+  done
 }
 
 test_checks_wait_for_the_checks_of_a_draft() {

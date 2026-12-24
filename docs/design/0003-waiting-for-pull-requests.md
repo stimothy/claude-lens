@@ -3,7 +3,7 @@ id: "0003"
 title: Waiting for pull requests
 description: "How the script that waits for a pull request works, how the CodeRabbit process uses it, the commands for review threads, and how the script is tested."
 createdAt: 2026-12-24T05:39:52Z
-updatedAt: 2026-12-24T19:45:06Z
+updatedAt: 2026-12-24T20:02:18Z
 ---
 
 # Waiting for pull requests
@@ -37,7 +37,7 @@ The result goes to the standard output and the progress to the standard error ou
 | 2 | The timeout elapsed first, and the script prints `timeout`. |
 | 3 | In the `ready` mode, the branch is behind `master`, and the script prints `behind`. Waiting cannot solve this, so the script stops at once and the branch has to be rebased. |
 
-Nothing more is expected to happen on a pull request that is merged or closed, so every mode stops at once when it finds the awaited condition unmet and the pull request no longer open. A condition that is already met still counts: the `approved` mode prints `approved` for a merged pull request that CodeRabbit approved. The `ready` mode is the exception. It looks at the state before anything else, because a pull request that is not open can never merge, whatever its checks and its branch look like.
+Nothing more is expected to happen on a pull request that is merged or closed, so every mode stops at once when it finds the awaited condition unmet and the pull request no longer open. A condition that is already met still counts: the `approved` mode prints `approved` for a merged pull request that CodeRabbit approved. The `ready` mode is the exception. It looks at the state before anything else, even before it asks for the checks, because a pull request that is not open can never merge, whatever its checks and its branch look like.
 
 The `ready` mode also stops at once for a draft. GitHub can report the merge state of a draft as clean, but waiting does not turn a draft into a pull request that is ready for review. The other modes work on a draft as on any other pull request, so the `checks` mode waits for the checks of a draft.
 
@@ -126,6 +126,8 @@ gh api graphql -f thread='<thread-id>' -F body=@- -f query='
 <reply>
 REPLY
 ```
+
+The shell ends the reply at the first line that holds only the word `REPLY`, and runs what follows as commands. If the reply itself holds such a line, write it to a file outside the repository with an editor or a tool that writes files. Then give `-F body=@<file>` in place of `-F body=@-`, and leave out `<<'REPLY'` and the lines after it.
 
 This one resolves a thread, which the process allows only after the third round:
 
