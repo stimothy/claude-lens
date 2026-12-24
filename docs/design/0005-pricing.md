@@ -3,7 +3,7 @@ id: "0005"
 title: Pricing
 description: "How BITE and the cost of a call are worked out, what the catalog of models holds, how a call gets its price from it, and what is reported instead of guessed."
 createdAt: 2026-12-24T08:05:05Z
-updatedAt: 2026-12-24T08:05:47Z
+updatedAt: 2026-12-24T08:07:51Z
 ---
 
 # Pricing
@@ -119,6 +119,11 @@ The table shows what each text means for a model with the multiplier in question
 | Tier | `standard` | Standard price | Standard price |
 | Tier | `batch` | Multiplied | Unknown |
 | Any of them | `null` | Unknown | Standard price |
-| Any of them | Anything else | Unknown | Unknown |
+| Place | Anything else | Unknown | Standard price |
+| Speed or tier | Anything else | Unknown | Unknown |
 
-A call that says nothing could have been either where the model offers a choice, and can only have been standard where it does not. Fast mode is not offered in a batch, so a call that claims both is reported with an unknown tier. A priority tier is reported as well, because the pricing page names no price for it.
+A call that says nothing could have been either where the model offers a choice, and can only have been standard where it does not.
+
+The place has a rule of its own. Models before the 4.6 generation do not support the choice of a place, and Claude's pricing page says that they "always use standard pricing". An unknown text for the place of such a call therefore changes nothing about its price. Only `us` is reported, because it claims something that the model does not offer.
+
+Fast mode and a batch cannot come together, because Claude does not offer fast mode in a batch. If a call claims both all the same, `priceCall` answers that the tier is unknown and does not multiply the two. A priority tier is reported as well, because the pricing page names no price for it.

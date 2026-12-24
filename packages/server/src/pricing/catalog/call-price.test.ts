@@ -140,13 +140,20 @@ test.each([
   ["speed", { speed: "fast" }],
   ["speed", { speed: "faster" }],
   ["processingPlace", { processingPlace: "us" }],
-  ["processingPlace", { processingPlace: "moon" }],
   ["serviceTier", { serviceTier: "batch" }],
   ["serviceTier", { serviceTier: "priority" }],
 ])("a %s that the model does not offer is reported: %o", (unknown: string, way: Partial<PricedCall>): void => {
   const price: CallPrice = priceCall(catalogWithPrices(datedPrice()), standardCall(way));
 
   expect(price).toEqual({ isKnown: false, unknown });
+});
+
+test("a place that the catalog does not know leaves the price alone where the model offers no choice", (): void => {
+  const call: PricedCall = standardCall({ processingPlace: "moon" });
+
+  const price: ModelPrice = knownPrice(priceCall(catalogWithPrices(datedPrice()), call));
+
+  expect(price.baseInputPriceInDollarsPerMillionTokens).toBe(4);
 });
 
 function standardCall(changes: Partial<PricedCall> = {}): PricedCall {

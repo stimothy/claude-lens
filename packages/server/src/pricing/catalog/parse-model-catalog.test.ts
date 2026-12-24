@@ -38,6 +38,7 @@ test("the content of a catalog file becomes a catalog whose dates start at midni
 });
 
 test.each([
+  ["has a property that no catalog has", { ...catalogContent(MODEL), currency: "dollars" }],
   ["holds no models", catalogContent()],
   ["holds an ID twice", catalogContent(MODEL, MODEL)],
   ["holds an ID that ends in a date", catalogContent({ ...MODEL, id: "claude-example-1-20200131" })],
@@ -70,7 +71,7 @@ test("the error names the place of the mistake", (): void => {
   expect((): ModelCatalog => parseModelCatalog(content)).toThrow("models[0].prices[1].appliesFrom");
 });
 
-function catalogContent(...models: unknown[]): unknown {
+function catalogContent(...models: unknown[]): Record<string, unknown> {
   return { source: "https://example.com/prices", readOn: "2020-06-01", models };
 }
 

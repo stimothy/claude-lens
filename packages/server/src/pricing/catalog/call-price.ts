@@ -38,7 +38,7 @@ export function priceCall(catalog: ModelCatalog, call: PricedCall): CallPrice {
   if (speed === undefined) {
     return { isKnown: false, unknown: "speed" };
   }
-  const place: number | undefined = multiplierFor(call.processingPlace, "global", "us", multipliers.usProcessing);
+  const place: number | undefined = placeMultiplier(call.processingPlace, multipliers.usProcessing);
   if (place === undefined) {
     return { isKnown: false, unknown: "processingPlace" };
   }
@@ -66,6 +66,15 @@ function basePrice(price: DatedPrice, tokens: TokenCounts): number {
   }
 
   return price.baseInputPriceInDollarsPerMillionTokens;
+}
+
+function placeMultiplier(place: string | null, usProcessing: number | undefined): number | undefined {
+  // A model that offers no choice of the place always has its standard price, whatever else the transcript says.
+  if (usProcessing === undefined && place !== "us") {
+    return 1;
+  }
+
+  return multiplierFor(place, "global", "us", usProcessing);
 }
 
 // Undefined stands for a value that has no price. A call that says nothing is standard only where the model offers no
