@@ -22,7 +22,7 @@ The `master` branch changes only by pull request. The maintainer, [@stimothy](ht
 
 ## Development setup
 
-The project needs [Node.js](https://nodejs.org/) 24.15 or later. Install the dependencies with the first command, and build the packages with the second:
+The project needs [Node.js](https://nodejs.org/) 24.15 or later, but not version 25, which Vitest does not support. Install the dependencies with the first command, and build the packages with the second:
 
 ```sh
 npm ci --ignore-scripts

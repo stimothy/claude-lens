@@ -3,7 +3,7 @@ id: "0004"
 title: Workspace and checks
 description: "How the monorepo is laid out and built, how its imports resolve, and how the type check, the linter, the formatter, the tests and the coverage mark hold the code to its conventions."
 createdAt: 2026-12-24T06:52:18Z
-updatedAt: 2026-12-24T07:49:02Z
+updatedAt: 2026-12-24T07:49:23Z
 ---
 
 # Workspace and checks
@@ -16,7 +16,7 @@ Every folder in `packages/` is a package of its own, named `@claude-lens/<folder
 
 The commands `npm run build` and `npm run typecheck` at the root run the script of that name in every package. npm reports an error for a package that lacks the script, so a new package cannot be left out by mistake. How packages reach each other, and in which order they are built, is settled when a second package is added.
 
-The project needs Node.js 24.15 or later. The tool itself asks only for version 24, which has SQLite built in, but eslint-plugin-jsdoc needs at least 24.15 of it.
+The project needs Node.js 24.15 or later. The tool itself asks only for version 24, which has SQLite built in, but eslint-plugin-jsdoc needs at least 24.15 of it. Vitest supports versions 24 and 26 and later, but not 25.
 
 ## The build
 

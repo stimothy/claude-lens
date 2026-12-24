@@ -11,7 +11,7 @@ This project is worked on with the Claude War Table, a team of Claude agents led
 
 The project adds its own commands and rules below this line.
 
-- Install the dependencies with `npm ci --ignore-scripts`. They need Node.js 24.15 or later.
+- Install the dependencies with `npm ci --ignore-scripts`. They need Node.js 24.15 or later, but not 25, which Vitest does not support.
 - Build every package with `npm run build`.
 - Run `npm run typecheck`, `npm run lint`, `npm run format` and `npm run test:unit` after changing code or a configuration file, and fix what they report. `npm run lint:fix` and `npm run format:fix` apply the automatic fixes. `npm run test:unit` also fails when the tests run less than 80% of the lines of a package. Run a single test file with `npx vitest run <file>`, which leaves the mark out.
 - Name a unit test `<file>.test.ts` and a shared test helper `<name>.test-helper.ts`. The name `<file>.integration.test.ts` is reserved for tests that reach a real edge, and the linter refuses it until a command runs them. A test under any other name never runs, so the linter refuses to import Vitest elsewhere. Write TypeScript only in `.ts` and `.tsx` files.

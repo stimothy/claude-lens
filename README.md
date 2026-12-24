@@ -8,7 +8,7 @@ There is no tool to run yet, and nothing has been released. The repository is se
 
 ## Setting up
 
-The project needs [Node.js](https://nodejs.org/) 24.15 or later. Install its dependencies and build it:
+The project needs [Node.js](https://nodejs.org/) 24.15 or later, but not version 25, which Vitest does not support. Install its dependencies and build it:
 
 ```sh
 npm ci --ignore-scripts
