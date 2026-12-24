@@ -4,7 +4,12 @@ This project is at its very start. What it will do is still to be defined, and t
 
 ## Status
 
-There is no software to install or run yet, and nothing has been released. How to build, test and run the project is still to be defined. For now the repository holds only documentation and project files, and the only tool is a Markdown linter. Install it with `npm ci --ignore-scripts` and run it with `npm run lint:md`, as [Contributing](CONTRIBUTING.md#proposing-a-change) explains.
+There is no software to install or run yet, and nothing has been released. How to build, test and run the project is still to be defined. For now the repository holds only documentation, project files and one script.
+
+Two commands check a change:
+
+- A Markdown linter checks the documentation. Install it with `npm ci --ignore-scripts` and run it with `npm run lint:md`, as [Contributing](CONTRIBUTING.md#proposing-a-change) explains.
+- `npm run test:scripts` tests the script [wait-for-pr.sh](scripts/wait-for-pr.sh), which waits for the checks and reviews of a pull request. The tests need bash and [jq](https://jqlang.org/). [Waiting for pull requests](docs/design/0003-waiting-for-pull-requests.md) explains how the script works.
 
 ## Finding your way around
 

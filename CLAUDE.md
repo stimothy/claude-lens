@@ -14,6 +14,8 @@ The project adds its own commands and rules below this line.
 - Install the linter with `npm ci --ignore-scripts`. It needs Node.js 22 or later.
 - Run `npm run lint:md` after changing any Markdown file, and fix what it reports. `npm run lint:md:fix` applies the automatic fixes. Never change quoted words to satisfy the linter: before running the automatic fixes, put an HTML comment holding `markdownlint-disable` before a quote it reports and one holding `markdownlint-restore` after it. Do not end with `markdownlint-enable`, which also turns on the rules the project turned off.
 - Read [docs/design/0002-markdown-linting.md](docs/design/0002-markdown-linting.md) before changing `.markdownlint-cli2.jsonc` or the lint workflow.
+- Run `npm run test:scripts` after changing anything in `scripts/`. It needs bash and jq, and no install.
+- Read [docs/design/0003-waiting-for-pull-requests.md](docs/design/0003-waiting-for-pull-requests.md) before changing `scripts/wait-for-pr.sh`, its tests or the test workflow.
 
 ## Rules for working in this repository
 
@@ -28,7 +30,7 @@ The project adds its own commands and rules below this line.
 Git remotes and pull requests belong to the Quartermaster: it pushes, and it opens and merges pull requests. No other agent pushes, or opens, changes or merges a pull request. A Forgemaster commits only to the branch of its change.
 
 - Work on a branch and open a pull request. Name the branch `<type>/<short-kebab-summary>`, with the Conventional Commits type of the pull request title, such as `docs/record-initial-decisions`. Never push to `master` (a ruleset blocks it) and never force-push it.
-- Open the pull request as a draft with the template in `.github/PULL_REQUEST_TEMPLATE.md`. Mark it ready for review when its turn comes.
+- Open the pull request as a draft with the template in `.github/PULL_REQUEST_TEMPLATE.md`. Mark it ready for review when its turn comes. CodeRabbit does not review a draft, so start the first wait of the [CodeRabbit process](#coderabbit-process) when you mark the pull request ready.
 - Use Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:`, `ci:`) for pull request titles and commit messages. Squash merge only.
 - The required check is `Markdown lint`. The ruleset requires it by name, on a branch that is up to date with `master`: never rename the job. Only the Commander decides which checks are required.
 - Update a branch from `master` by rebasing: `git fetch origin && git rebase origin/master`, then `git push --force-with-lease`. Never merge `master` into a branch and never use plain `--force`.
@@ -38,14 +40,28 @@ Git remotes and pull requests belong to the Quartermaster: it pushes, and it ope
 **Merge gate.** Merge your own pull request only when all of these hold:
 
 - you are acting for the Commander;
-- every required check passes;
+- every check passes or is skipped, also one that is not required, such as `Script tests`;
 - every review thread is resolved;
+- the review decision is not a change request;
 - the branch is up to date with `master`.
 
-Then merge with `gh pr merge <n> --squash`. Never use `--admin`.
+`scripts/wait-for-pr.sh <n> ready` confirms the gate, except for the first condition: it prints `ready` when the others hold. Then merge with `gh pr merge <n> --squash`. Never use `--admin`.
 
 **After the merge.** Clean up as the last step:
 
 1. In the main checkout, fast-forward the local `master`: with `git pull --ff-only` when it is on `master`, or with `git fetch origin master:master` when it is on another branch, where a pull would leave `master` behind. Never discard uncommitted changes there. If the fast-forward cannot run cleanly, stop and tell the Commander.
 2. Remove the change's worktree with `git worktree remove <path>`.
 3. Delete its local branch. `git branch -d` refuses it, because the merge was squashed. First confirm that the pull request is merged and that the branch has no commit that was not in it: `gh pr view <n> --json state,headRefOid` shows `MERGED`, and `git merge-base --is-ancestor <branch> <headRefOid>` succeeds. Then run `git branch -D <branch>`. GitHub deletes the remote branch on merge.
+
+### CodeRabbit process
+
+CodeRabbit is on the free tier and rate-limited. For each PR:
+
+1. After opening the PR, run `scripts/wait-for-pr.sh <n> coderabbit` in the background. It waits up to about 30 minutes for CodeRabbit's first comment. `reviewing` means a review is coming. `rate-limited`, or a timeout, means treat the PR as rate-limited.
+2. When rate-limited, CodeRabbit's status check is skipped and does not block the PR. Merge once the merge gate above is met (`scripts/wait-for-pr.sh <n> ready`).
+3. A review with no findings is approved by CodeRabbit automatically. With findings, it usually requests changes.
+4. Read every thread. Validate each comment critically and never accept it blindly. Fix the valid ones, commit and push. Reply to every thread with the fix and its commit SHA, or with why it was declined.
+5. Never resolve CodeRabbit threads yourself. CodeRabbit reads your replies, answers with an emoji or a reply, and resolves a thread itself when it deems it resolved. After replying, wait for that with `scripts/wait-for-pr.sh <n> answered`.
+6. A pushback reply from CodeRabbit is a new review round on that thread: validate it again, fix it if valid, and reply. Go at most 3 rounds per thread. After the third, reply that the thread is being bypassed, resolve it so the merge gate can pass, and tell the Commander.
+7. CodeRabbit does not remove its change request on its own. If it is still requesting changes once all its threads are resolved, post a PR comment with exactly `@coderabbitai approve`; a review with no findings is already approved. After posting it, wait with `scripts/wait-for-pr.sh <n> approved`, confirm the merge gate with `scripts/wait-for-pr.sh <n> ready`, then merge.
+8. Never request another full review: no `@coderabbitai review` or `@coderabbitai full review`. It does not re-review on push.
