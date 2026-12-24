@@ -13,6 +13,7 @@ const DOES_NOT_FIT: [string, string][] = [
   [`<p style="overflow: auto; white-space: nowrap">${WORDS}</p>`, "and its content"],
   ['<button style="width: 3rem; white-space: nowrap">A long label</button>', "and its content"],
   ['<input type="submit" style="width: 3rem" value="A long label">', "and its content"],
+  ['<input type="file" style="width: 3rem">', "and its content"],
   ['<p style="margin-left: -1px">Text</p>', "past the left edge"],
   ['<p style="position: fixed; right: -1px">Text</p>', "past the right edge"],
   [`<p style="overflow: hidden; height: 1rem">${WORDS}</p>`, "hides the rest"],

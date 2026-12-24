@@ -2,8 +2,9 @@
   display: flex;
   flex-direction: column;
   min-height: 100vh;
-  /* Breaks a word or an address that is longer than its line, which would otherwise widen the whole page. */
-  overflow-wrap: anywhere;
+  /* Breaks a word or an address that is longer than its line, which would otherwise widen the whole page. "anywhere" would
+     also let the columns of a table shrink to one letter and so cut its numbers in two. */
+  overflow-wrap: break-word;
 }
 
 .skip {

@@ -3,7 +3,7 @@ id: "0010"
 title: Web app
 description: "How the web app is laid out and built, what its frame gives every page, how it fits a narrow screen, how its theme works, how it is kept from loading anything from outside, and how its stories are run as component tests."
 createdAt: 2026-12-24T11:24:00Z
-updatedAt: 2026-12-24T15:42:42Z
+updatedAt: 2026-12-24T16:10:21Z
 ---
 
 # Web app
@@ -23,7 +23,8 @@ Each folder in `src/` is a topic, as in the server, and other topics reach it on
 | `src/sessions/` | The first page |
 | `src/main.tsx`, `app.tsx`, `routes.tsx` | The start of the app and the list of its addresses |
 | `src/first-script.ts` | What runs before the app, as [The first script](#the-first-script) explains |
-| `.storybook/` | The configuration of Storybook |
+| `.storybook/` | The configuration of Storybook, and the check that everything [fits into the window](#both-widths) |
+| `src/window-fit.stories.tsx` | The stories that test this check |
 | `vite.config.mjs`, `page-head.mjs`, `content-security-policy.mjs` | The build |
 
 A topic may import only the topics above it in the list `WEB_TOPICS`: the pages stand in the frame, and the frame knows no page. The web app imports nothing from the server and no module of Node.js. [Import boundaries](0004-workspace-and-checks.md#import-boundaries) describes how this is checked.
@@ -42,7 +43,9 @@ To add a page, write a component in the folder of its topic and give it an addre
 
 Every page works in a window that is 320 CSS pixels wide, on a phone as well as beside other windows on a monitor. Nothing scrolls sideways and nothing is cut off, neither at that width nor at any above it. A box inside a page does not scroll sideways either.
 
-The styles are written for the narrow window first. What stands side by side moves onto more lines when it lacks the room, so the frame needs no break point. A word or an address that is longer than its line breaks, which the frame sets for everything inside it. `index.html` tells a phone to show the page as wide as its screen.
+The styles are written for the narrow window first. What stands side by side moves onto more lines when it lacks the room, so the frame needs no break point. `index.html` tells a phone to show the page as wide as its screen.
+
+The frame breaks a word or an address in a running text when it is longer than its line. A table cell, an item of a flex or grid row and a button are different: they never get narrower than their longest word, so that a number in a table is not cut in two. Where such an element holds a long address, the check fails until its own style lets the address break. An item of a row needs `min-width: 0`, and a cell or a button needs `overflow-wrap: anywhere`.
 
 Every story is held to this, as [Both widths](#both-widths) explains, so a new page needs no test of its own for it. It needs a story that shows it.
 
@@ -145,7 +148,7 @@ Every story runs twice on one page, and both runs have to pass. State that is ma
 
 ### Both widths
 
-In the first run of a story the window is 1200 pixels wide, and in the second one 320. The whole story runs at both widths, with its `play` function and the accessibility check, so **a `play` function has to work at both.** The message of a failure begins with the width of the window. A failure in the second run alone comes either from the narrow window or from something that the first run left behind.
+In the first run of a story the window is 1200 pixels wide, and in the second one 320. The whole story runs at both widths, with its `play` function and the accessibility check, so **a `play` function has to work at both.** The message of a failure names the width of the window. An error that both runs share is printed once, with the width of the first, and is marked `(initial run, 1st repeat)`. A failure in the second run alone comes either from the narrow window or from something that the first run left behind.
 
 At the end of each run, the check first makes sure that the window has the width of that run. Then it looks at every element of the page and refuses three things:
 
@@ -153,18 +156,22 @@ At the end of each run, the check first makes sure that the window has the width
 - an element that reaches past the left or the right edge of the window;
 - an element that hides the lower part of its content because it is too low.
 
-A field for text may hold more than it shows, because what the user writes scrolls inside it. This is the only exception. The list in [window-fit.ts](../../packages/web/.storybook/window-fit.ts) holds it. A change that needs another one, such as for a wide table, brings that to the Quartermaster first and then adds it there with its reason. To hide something until it has the focus, use `clip-path`, as the first button of the frame does. An element of one pixel or one outside the window fails.
+A field in which the user writes may hold more than it shows, because what the user writes scrolls inside it. This is the only exception. The list in [window-fit.ts](../../packages/web/.storybook/window-fit.ts) holds it. A change that needs another one, such as for a wide table, brings that to the Quartermaster first and then adds it there with its reason. To hide something until it has the focus, use `clip-path`, as the first button of the frame does. An element of one pixel or one outside the window fails.
 
 The check does not notice these, which are left to the review:
 
-- a `select` that is narrower than the choice it shows;
+- a `select` that is narrower than the choice it shows, or a date field or a placeholder that is cut off;
 - a shape that is cut off at the edge of its SVG;
 - a text that runs out of a box that is too low, onto what follows;
+- what is cut off at the left or at the top of its box, or lies above the window;
+- something fixed that is higher than the window, or a `body` that does not scroll although its content is higher;
+- a width of `100vw`, which is too wide where the scroll bar takes room, as it does not in the tests;
 - one thing that lies over another;
 - what fits at 320 and at 1200 pixels but not at a width between them, which takes a break point;
-- what a story shows only for a while, such as a menu that its `play` function closes again. A story that ends with the menu open shows it to the check.
+- what a story shows only for a while, such as a menu that its `play` function closes again. A story that ends with the menu open shows it to the check;
+- what appears only after the story has ended, so the `play` function of a story that loads something has to wait for it.
 
-[both-widths.ts](../../packages/web/.storybook/both-widths.ts) does this for the component tests, which load it before the stories. Storybook sets a width of its own when a test starts, so the preview has to set that of the run afterwards. It does so only when `both-widths.ts` has asked for it. In Storybook's interface nobody does, and there the user sets the width. The stories in [window-fit.stories.tsx](../../packages/web/src/window-fit.stories.tsx) test the check itself, with made-up elements, and are left out of the interface.
+[both-widths.ts](../../packages/web/.storybook/both-widths.ts) does this for the component tests, which load it before the stories. Storybook sets a width of its own when a test starts, so the preview has to set that of the run afterwards. It does so only when `both-widths.ts` has asked for it. In Storybook's interface nobody does, and there the user sets the width. The stories in [window-fit.stories.tsx](../../packages/web/src/window-fit.stories.tsx) test with made-up elements what the check finds, and are left out of the interface. [both-widths.test.mjs](../../both-widths.test.mjs) holds that every run of a story is held to it.
 
 ### The packages that the browser loads
 
@@ -188,6 +195,8 @@ The user interface of Storybook is another matter. It is a page that shows every
 - **It writes to the home folder.** Its settings, and a note of each interface that is running, go to the folder `.storybook` there.
 
 The script turns off what can be turned off. With `--no-version-updates`, Storybook does not ask for newer versions, and `disableTelemetry` holds for the interface as well. With `--host 127.0.0.1`, no other machine can reach it. Storybook would choose this address by itself too, but the script does not depend on that. A variable `SBCONFIG_HOSTNAME` in the environment would win over it. The same test holds the text of the script. No test starts the interface.
+
+The button in the interface that runs the tests does not work in this project. The addon looks for a configuration of Vitest under another name than `vitest.component.config.mjs`, so the tests run only from the command line.
 
 ## Accessibility
 

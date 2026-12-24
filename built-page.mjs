@@ -63,7 +63,8 @@ export function checkBuiltPage({ html, styles, files }) {
     throw new Error(`The built page has to hold ${VIEWPORT}, so that a phone shows it as wide as its screen.`);
   }
 
-  const addresses = tags.filter((tag) => tag !== VIEWPORT).flatMap(addressesInTag);
+  // Only one is taken out, so a second one is refused like any other <meta> with a name.
+  const addresses = tags.toSpliced(tags.indexOf(VIEWPORT), 1).flatMap(addressesInTag);
   checkAddresses("The page", [firstScript, ...addresses], files);
   for (const [file, content] of styles) {
     checkAddresses(file, addressesInStyles(file, content), files);

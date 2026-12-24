@@ -80,6 +80,7 @@ test.each([
   ["a refresh", '<meta http-equiv="refresh" content="0; url=https://example.com/">', "<meta http-equiv"],
   ["a second policy", POLICY, "<meta http-equiv"],
   ["a width that keeps the user from zooming", VIEWPORT.replace("=1", "=1, user-scalable=no"), "<meta name"],
+  ["a second element for the width", VIEWPORT, "<meta name"],
   ["a name that the page does not need", '<meta name="referrer" content="unsafe-url" />', "<meta name"],
   ["an image", '<img src="/assets/a.svg">', "<img"],
   ["a set of images", '<img srcset="https://example.com/a.png 2x">', "<img"],

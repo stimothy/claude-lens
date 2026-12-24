@@ -82,6 +82,9 @@ async function showLongWords({ canvas, mount }: StoryContext<AppProps>): Promise
   await mount(<App router={routerAt("/", routes)} />);
 
   await expect(canvas.getByRole("heading", { level: 1 })).toHaveTextContent(word);
+  // With "anywhere", this story would pass too, but a table that is too wide would cut its numbers in two instead of
+  // failing the check.
+  await expect(getComputedStyle(canvas.getByRole("main")).overflowWrap).toBe("break-word");
 }
 
 async function expectErrorInFrame({ canvas, mount }: StoryContext<AppProps>): Promise<void> {
