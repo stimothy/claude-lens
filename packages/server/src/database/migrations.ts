@@ -119,6 +119,8 @@ export const MIGRATIONS: readonly Migration[] = [
       ALTER TABLE agent ADD COLUMN agent_type TEXT;
       -- The byte at which the row that names the type begins, or -1 for the small file beside the transcript.
       ALTER TABLE agent ADD COLUMN agent_type_position INTEGER;
+      -- What the agent is for, in the few words of whoever started it.
+      ALTER TABLE agent ADD COLUMN description TEXT;
       -- Whoever owns this tool call is the parent.
       ALTER TABLE agent ADD COLUMN started_by_tool_use_id TEXT;
       ALTER TABLE agent ADD COLUMN depth INTEGER;

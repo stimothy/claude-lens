@@ -3,7 +3,7 @@ id: "0007"
 title: Transcripts
 description: "What the rows of Claude Code's transcripts look like, which typed facts the server reads from them, and what happens to a row or a field that it does not know or cannot read."
 createdAt: 2026-12-24T08:07:27Z
-updatedAt: 2026-12-24T14:04:32Z
+updatedAt: 2026-12-24T15:18:20Z
 ---
 
 # Transcripts
@@ -60,7 +60,7 @@ When Claude Code adds a field, the reading reports it until its name is added to
 
 ### What leaves a row
 
-A transcript can hold secrets, and the history outlives it. A fact therefore carries figures, names and paths, and only three kinds of text: that of a prompt of turn 1 of the main conversation, the titles of a session and its recaps. What Claude writes, what a tool is given and returns, the summary after a compaction and what any later message says stays behind in `readRow`. The description that Claude gives an agent is text as well and is not handed on. [Prompts and turns](#prompts-and-turns) says which text of a prompt the history keeps.
+A transcript can hold secrets, and the history outlives it. A fact therefore carries figures, names and paths, and only three kinds of text: that of a prompt of turn 1 of the main conversation, the titles of a session and its recaps. What Claude writes, what a tool is given and returns, the summary after a compaction and what any later message says stays behind in `readRow`. The small file of an agent adds a fourth kind, the description in which Claude says in a few words what the agent is for, as a title does for a session. It is taken [from this file alone](#agents-and-their-parents), and stays behind in the input of the tool call that started the agent. What else the file says as a text, such as the folder of a worktree, is not handed on. [Prompts and turns](#prompts-and-turns) says which text of a prompt the history keeps.
 
 This also holds for errors. `UnreadableRowError` names the type of the row and the paths of the fields that could not be read, each once, but no other value. For a line that is not JSON it hands on no cause, because the error of the JSON parser quotes the line.
 
@@ -166,7 +166,7 @@ A tool call of the name `Agent` starts an agent, and its result names the agent 
 
 No agent that was started by another agent was seen. That their link looks the same is an assumption.
 
-The result of an agent that runs in the foreground arrives only when the agent has finished, and perhaps never when it was interrupted. Claude Code also keeps a small file beside the transcript of each agent, named like it with the ending `.meta.json`. It was also seen beside agents that had not finished. The function `readAgentFile` is handed the text of this file, which [the follower finds and hands on](0008-following-transcripts.md#which-files-are-followed). The `AgentFileReading` that it returns holds the type of the agent, the ID of the tool call that started it and its depth, where 1 means that the main conversation started it. The agent that made this tool call is the parent. The file names neither its own agent nor its session, so the caller takes these from the path, as the follower gives them with the text. A field that is missing or not known is reported, and a text that is no JSON object or has a malformed field makes the function throw `UnreadableAgentFileError`. The file also holds the description of the agent, which the function leaves behind.
+The result of an agent that runs in the foreground arrives only when the agent has finished, and perhaps never when it was interrupted. Claude Code also keeps a small file beside the transcript of each agent, named like it with the ending `.meta.json`. It was also seen beside agents that had not finished. The function `readAgentFile` is handed the text of this file, which [the follower finds and hands on](0008-following-transcripts.md#which-files-are-followed). The `AgentFileReading` that it returns holds the type of the agent, its description, the ID of the tool call that started it and its depth, where 1 means that the main conversation started it. The agent that made this tool call is the parent. The file names neither its own agent nor its session, so the caller takes these from the path, as the follower gives them with the text. A field that is missing or not known is reported, and a text that is no JSON object or has a malformed field makes the function throw `UnreadableAgentFileError`. Only a malformed description is reported like a missing one, because the rest of the file still tells who started the agent. All 441 files that were read had a description, of 17 to 52 characters, and each was the same as in the input of the tool call that started the agent.
 
 ### Failed calls
 

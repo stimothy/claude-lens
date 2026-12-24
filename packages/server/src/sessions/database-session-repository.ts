@@ -33,6 +33,7 @@ import {
   FIND_AGENT,
   FIND_SESSION,
   SAVE_AGENT_TYPE,
+  SAVE_DESCRIPTION,
   SAVE_LAST_ACTIVITY,
   SAVE_PARENT_LINK,
   SAVE_START,
@@ -117,10 +118,13 @@ export class DatabaseSessionRepository implements SessionRepository {
   /** @inheritDoc */
   saveAgentFiles(files: AgentFile[]): void {
     inWriteTransaction(this.database, (): void => {
-      for (const { sessionId, agentId, agentType, toolUseId, depth } of files) {
+      for (const { sessionId, agentId, agentType, description, toolUseId, depth } of files) {
         const { agentKey }: OwnerKeys = this.keysOf(sessionId, agentId);
         if (agentType !== null) {
           this.write(SAVE_AGENT_TYPE, { agentKey, agentType, position: AGENT_FILE_POSITION });
+        }
+        if (description !== undefined) {
+          this.write(SAVE_DESCRIPTION, { agentKey, description });
         }
         this.write(SAVE_PARENT_LINK, { agentKey, toolUseId, depth });
       }

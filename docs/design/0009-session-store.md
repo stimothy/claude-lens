@@ -3,14 +3,14 @@ id: "0009"
 title: Session store
 description: "Which tables hold the history of the sessions and what each value means, how saving the same thing again changes nothing, and what the queries over the history have to watch for."
 createdAt: 2026-12-24T10:15:28Z
-updatedAt: 2026-12-24T15:16:53Z
+updatedAt: 2026-12-24T15:18:20Z
 ---
 
 # Session store
 
 Claude Code deletes its transcripts after 30 days. The topic `sessions` in `packages/server/src/sessions/` keeps what the tool needs of them in the SQLite database, which [Database and configuration](0006-database-and-configuration.md) describes. It can save what was read of a transcript and of the small files beside the transcripts of agents, and tell how far a file was read. It has no query that shows a session yet, and nothing outside the tests uses it.
 
-The history holds figures, names and paths, and three kinds of [text](#texts): the initial prompt of a session, its titles and its recaps. Nothing that is derived from these is stored yet, neither the BITE and the cost of a call nor the project of a session. The only money in it is what Claude Code itself says that a session has cost.
+The history holds figures, names and paths, and four kinds of [text](#texts): the initial prompt of a session, its titles, its recaps and the descriptions of its agents. Nothing that is derived from these is stored yet, neither the BITE and the cost of a call nor the project of a session. The only money in it is what Claude Code itself says that a session has cost.
 
 ## The tables
 
@@ -46,7 +46,7 @@ erDiagram
 ```
 
 - **`session`** holds the ID that Claude Code gave the session, and its initial prompt.
-- **`agent`** holds the agents of a session, with the surroundings that each started in, its type, what started it and the time it was last active. The main conversation is an agent too, so that every call belongs to exactly one agent. It is the one whose `claude_agent_id` is `NULL`. The one whose `claude_agent_id` is `<unknown>` stands for [rows whose agent is in doubt](#whose-a-row-is).
+- **`agent`** holds the agents of a session, with the surroundings that each started in, its type, the description of what it is for, what started it and the time it was last active. The main conversation is an agent too, so that every call belongs to exactly one agent. It is the one whose `claude_agent_id` is `NULL`. The one whose `claude_agent_id` is `<unknown>` stands for [rows whose agent is in doubt](#whose-a-row-is).
 - **`turn`** holds the prompt that started a turn: its time, its source and the ID of its row, but not its text.
 - **`message`** holds every prompt, every summary after a compaction and every queued message, without a text. A prompt that starts a turn is here too, so a prompt that starts none is one whose `row_uuid` no turn names.
 - **`api_call`** holds the answered calls. A call keeps everything that its price depends on, the skill that Claude was following and the paths of the parts of its usage that the reader did not know. Its BITE and its cost are not stored, because [they are worked out](0005-pricing.md) from the call and the catalog each time.
@@ -105,9 +105,9 @@ Nobody knows which index Claude Code gives a prompt after the user has rewound t
 
 ### Texts
 
-The history keeps three kinds of text of a session, and nothing else that the user, Claude or a tool wrote: the initial prompt, the titles and the recaps.
+The history keeps four kinds of text of a session, and nothing else that the user, Claude or a tool wrote: the initial prompt, the titles, the recaps and the descriptions of the agents.
 
-Each is replaced when its row is read again, also by nothing: when a reader holds a text back that an earlier one gave, the stored text is erased.
+Each is replaced when its row, or the small file of the agent, is read again, also by nothing: when a reader holds a text back that an earlier one gave, the stored text is erased. A small file that lacks a description is something else. It takes none away, and `undefined` stands for it where `null` stands for a text that is held back.
 
 **The bytes of a replaced or erased text are overwritten.** They are gone from the database file once SQLite has moved the log into it. The log itself can hold them for longer, and in rare cases a copy stays in the file. [What is removed](0006-database-and-configuration.md#what-is-removed) says when.
 
@@ -175,7 +175,7 @@ A transcript can be read twice, a newer version of the tool can read it better, 
 | Error, message, end of a turn, compaction, recap | The ID of the row | It is replaced, also by missing values, but its turn never by a missing one |
 | Start of an agent | The agent | An earlier start or the same one replaces it, and a later one does not |
 | Type of an agent | The agent | One with a greater position or the same one replaces it. A row without a type erases nothing |
-| Small file of an agent | The agent | Its values are replaced, but never by a missing one |
+| Small file of an agent | The agent | Its values are replaced, but never by a missing one. A description that the reader holds back is erased |
 | Worktree | Session and folder | It is replaced, but its branch never by a missing one |
 | Title | Session and source | One with a greater position or the same one replaces it |
 | Origin of a session | The session and the ID of its origin | One with a greater position or the same one replaces it |

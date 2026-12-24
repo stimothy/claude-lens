@@ -315,6 +315,7 @@ export function anAgentFile(changes: Partial<AgentFile> = {}): AgentFile {
     sessionId: "session-1",
     agentId: "agent-1",
     agentType: "baker",
+    description: "Count the sacks",
     toolUseId: "tool-1",
     depth: 1,
     ...changes,

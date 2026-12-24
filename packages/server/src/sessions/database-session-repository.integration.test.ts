@@ -53,6 +53,7 @@ test("everything that a section says is saved", (): void => {
         last_active_at: 5000,
         agent_type: "head-baker",
         agent_type_position: 4,
+        description: null,
         started_by_tool_use_id: null,
         depth: null,
       },

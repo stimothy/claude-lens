@@ -4,34 +4,60 @@ import { AgentFileReading, readAgentFile } from "./agent-file";
 import { agentFileContent } from "./agent-file.test-helper";
 import { UnreadableAgentFileError } from "./unreadable-agent-file-error";
 
-test("the file of an agent says its type, which tool call started it and how deep, and not what it was asked", (): void => {
+test("the file of an agent says its type, what it is for, which tool call started it and how deep", (): void => {
   const content: string = agentFileContent({
     agentType: "bakery:baker",
     toolUseId: "toolu_7",
     spawnDepth: 2,
-    description: "SECRET",
+    description: "Count the sacks in the cellar",
   });
 
   const reading: AgentFileReading = readAgentFile(content);
 
-  expect(reading).toEqual({ agentType: "bakery:baker", toolUseId: "toolu_7", depth: 2, unknownParts: [] });
+  expect(reading).toStrictEqual({
+    agentType: "bakery:baker",
+    description: "Count the sacks in the cellar",
+    toolUseId: "toolu_7",
+    depth: 2,
+    unknownParts: [],
+  });
 });
 
 test.each([undefined, null])(
-  "a file whose type, tool call and depth are %s is read, and each is reported as unknown",
+  "a file whose type, description, tool call and depth are %s is read, and each is reported as unknown",
   (nothing: undefined | null): void => {
-    const content: string = agentFileContent({ agentType: nothing, toolUseId: nothing, spawnDepth: nothing });
+    const content: string = agentFileContent({
+      agentType: nothing,
+      description: nothing,
+      toolUseId: nothing,
+      spawnDepth: nothing,
+    });
 
     const reading: AgentFileReading = readAgentFile(content);
 
-    expect(reading).toEqual({
+    expect(reading).toStrictEqual({
       agentType: null,
+      description: undefined,
       toolUseId: null,
       depth: null,
-      unknownParts: ["agentType", "toolUseId", "spawnDepth"],
+      unknownParts: ["agentType", "description", "toolUseId", "spawnDepth"],
     });
   },
 );
+
+test("a file whose description is malformed is read without it, because the rest tells who started the agent", (): void => {
+  const content: string = agentFileContent({ description: ["SECRET"] });
+
+  const reading: AgentFileReading = readAgentFile(content);
+
+  expect(reading).toStrictEqual({
+    agentType: "baker",
+    description: undefined,
+    toolUseId: "toolu_made_up_1",
+    depth: 1,
+    unknownParts: ["description"],
+  });
+});
 
 test("the fields that only some files have are known, and others are reported by their guarded names", (): void => {
   const content: string = agentFileContent({
@@ -42,7 +68,7 @@ test("the fields that only some files have are known, and others are reported by
     spawnMode: "made up",
     spawnedWithWorktree: true,
     worktreeBranch: "made up",
-    worktreePath: "made up",
+    worktreePath: "SECRET path",
     ovenLight: "on",
     "SECRET field": 1,
   });

@@ -43,6 +43,11 @@ export interface AgentFile {
   agentId: string;
   /** The type of the agent. A type that the transcript names comes before it. */
   agentType: string | null;
+  /**
+   * What the agent is for, in the few words of whoever started it. `undefined` when the file has none, which leaves one
+   * that was saved before, and `null` when the reader holds it back, which takes that one away.
+   */
+  description: string | null | undefined;
   /** The tool call that started the agent. Whoever owns that tool call is the parent. */
   toolUseId: string | null;
   /** How many agents deep it was started: 1 for an agent of the main conversation. */

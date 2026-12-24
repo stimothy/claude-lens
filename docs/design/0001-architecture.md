@@ -3,7 +3,7 @@ id: "0001"
 title: Architecture
 description: "What the project is, the parts it is made of and how they fit together. Start here."
 createdAt: 2026-12-22T21:14:21Z
-updatedAt: 2026-12-24T14:04:32Z
+updatedAt: 2026-12-24T15:18:20Z
 ---
 
 # Architecture
@@ -42,7 +42,7 @@ There are five topics so far:
 
 Claude Code writes the main conversation of a session as a file of JSON rows, its transcript, and every agent of the session has a transcript of its own. These files belong to Claude Code, so the tool only ever reads them. The topic `transcripts` finds them, notices what is added and hands on each complete line. On macOS it does so at once, through the events of the file system, and elsewhere with a regular sweep through the files. What reaches the file system and the clock sits behind ports.
 
-The same topic turns one such row into a **fact**: a small typed object that says, for example, which call was answered and which tools it asked for, what a tool gave back, which prompt came in, where the conversation was compacted or what the session has cost by Claude Code's own count. Among the facts is also the link between an agent and the one that started it, which the topic also reads from the text of the small file beside the transcript of an agent. The format of the rows belongs to Claude Code and changes between its versions. A row or a field that the topic does not know is therefore reported and never guessed. A fact carries figures and names, and of the texts of a session only its titles, its recaps and that of a prompt of the first turn. Of the prompts, the history keeps the text of the initial one alone.
+The same topic turns one such row into a **fact**: a small typed object that says, for example, which call was answered and which tools it asked for, what a tool gave back, which prompt came in, where the conversation was compacted or what the session has cost by Claude Code's own count. Among the facts is also the link between an agent and the one that started it, which the topic also reads from the text of the small file beside the transcript of an agent. The format of the rows belongs to Claude Code and changes between its versions. A row or a field that the topic does not know is therefore reported and never guessed. A fact carries figures and names, and of the texts of a session only its titles, its recaps and that of a prompt of the first turn. Of the prompts, the history keeps the text of the initial one alone. The small file of an agent adds one more text, the few words that say what the agent is for.
 
 [Following transcripts](0008-following-transcripts.md) describes how the files are read, and [Transcripts](0007-transcripts.md) the rows, the facts and what happens to a row that cannot be read.
 

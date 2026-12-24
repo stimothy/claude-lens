@@ -126,6 +126,7 @@ test("the small file of an agent that is not known yet adds it", (): void => {
       claude_agent_id: "agent-1",
       agent_type: "baker",
       agent_type_position: -1,
+      description: "Count the sacks",
       started_by_tool_use_id: "tool-1",
       depth: 1,
       last_active_at: null,
@@ -139,12 +140,40 @@ test("a small file that lacks something takes nothing away, and one that says so
   repository.saveAgentFiles([anAgentFile()]);
   const before: Row | undefined = agentOneOf(database);
 
-  repository.saveAgentFiles([anAgentFile({ agentType: null, toolUseId: null, depth: null })]);
+  repository.saveAgentFiles([anAgentFile({ agentType: null, description: undefined, toolUseId: null, depth: null })]);
   const afterALack: Row | undefined = agentOneOf(database);
   repository.saveAgentFiles([anAgentFile({ toolUseId: "tool-9", depth: 3 })]);
 
   expect(afterALack).toEqual(before);
   expect(agentOneOf(database)).toEqual({ ...before, started_by_tool_use_id: "tool-9", depth: 3 });
+});
+
+test.each<[string, AgentFile[], string | null]>([
+  ["what the file says", [anAgentFile()], "Count the sacks"],
+  [
+    "what the file says now, when it says something else",
+    [anAgentFile(), anAgentFile({ description: "Weigh the sacks" })],
+    "Weigh the sacks",
+  ],
+  [
+    "what it said before, when it lacks one now",
+    [anAgentFile(), anAgentFile({ description: undefined })],
+    "Count the sacks",
+  ],
+  ["nothing, when the reader holds it back now", [anAgentFile(), anAgentFile({ description: null })], null],
+  ["nothing, when the file never had one", [anAgentFile({ description: undefined })], null],
+])("the description of an agent is %s", (_case: string, files: AgentFile[], expected: string | null): void => {
+  const { database, repository }: Store = emptyStore();
+  repository.save(aSection({ agentId: "agent-1", agentTypes: [{ owner: AGENT, agentType: "cook", position: 0 }] }));
+
+  for (const file of files) {
+    repository.saveAgentFiles([file, anAgentFile({ agentId: "agent-2", description: "Sweep the floor" })]);
+  }
+
+  expect(rowsOf(database, "agent").map((agent: Row): unknown => agent.description)).toEqual([
+    expected,
+    "Sweep the floor",
+  ]);
 });
 
 test("small files are saved all together or not at all", (): void => {

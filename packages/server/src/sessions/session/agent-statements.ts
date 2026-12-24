@@ -31,6 +31,9 @@ export const SAVE_AGENT_TYPE = `
   WHERE id = $agentKey AND (agent_type_position IS NULL OR agent_type_position <= $position)
 `;
 
+/** Saves what an agent is for, or takes it away. */
+export const SAVE_DESCRIPTION = "UPDATE agent SET description = $description WHERE id = $agentKey";
+
 /** Saves the tool call that started an agent and its depth, without taking away what is known of them. */
 export const SAVE_PARENT_LINK = `
   UPDATE agent SET started_by_tool_use_id = coalesce($toolUseId, started_by_tool_use_id), depth = coalesce($depth, depth)
