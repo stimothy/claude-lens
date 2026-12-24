@@ -16,7 +16,7 @@
     "lint:fix": "eslint . --fix",
     "format": "prettier --check .",
     "format:fix": "prettier --write .",
-    "test": "npm run test:unit && npm run test:integration && npm run test:coverage",
+    "test": "rm -rf test-reports && npm run test:unit && npm run test:integration && npm run test:coverage",
     "test:unit": "vitest run --project unit --coverage --reporter default --reporter blob --outputFile.blob test-reports/unit.json",
     "test:integration": "vitest run --project integration --coverage --reporter default --reporter blob --outputFile.blob test-reports/integration.json",
     "test:coverage": "vitest run --config vitest.coverage.config.mjs --merge-reports test-reports",

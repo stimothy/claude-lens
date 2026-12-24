@@ -157,11 +157,11 @@ flowchart LR
     integrationReport --> coverage
 ```
 
-`npm test` runs the three commands in this order, so it is the one command that tells whether all the tests together reach the mark. `test:coverage` alone uses the reports that are there, so they can be older than the code. The two test commands also show the coverage of their own kind, but hold no mark, because one kind of test is not meant to cover everything.
+`npm test` removes `test-reports/` and then runs the three commands in this order. No report of an earlier run is left to be added up, so it is the one command that tells whether all the tests together reach the mark. `test:coverage` alone removes nothing, because CI downloads the reports before it runs. It uses the reports that are there, so they can be older than the code. The two test commands also show the coverage of their own kind, but hold no mark, because one kind of test is not meant to cover everything.
 
 The reports are the `blob` reports of Vitest, which it can merge itself. The mark stands in [vitest.coverage.config.mjs](../../vitest.coverage.config.mjs), which only `test:coverage` uses.
 
-Each package is held to the mark alone, so a well-tested one cannot hide another. The configuration finds the packages by itself, so a new one is held to the mark from its first line of code. Every source file counts, also one that no test loads. Only the tests and their helpers do not count, and neither does what stands at the root, because it belongs to no package: the configuration, the stand-in for `node:sqlite` and the program that checks the build.
+Each package is held to the mark alone, so a well-tested one cannot hide another. The configuration finds the packages by itself, so a new one is held to the mark from its first line of code. Every source file counts, also one that no test loads. Only the tests and their helpers do not count, and neither does what stands at the root, because it belongs to no package: the configuration, which includes the stand-in for `node:sqlite`, and the program that checks the build.
 
 ## The check of the build
 

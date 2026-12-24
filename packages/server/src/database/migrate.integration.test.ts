@@ -7,6 +7,7 @@ import { DatabaseNewerThanCodeError } from "./database-newer-than-code-error";
 import { migrate } from "./migrate";
 import { Migration } from "./migration";
 import { MigrationError } from "./migration-error";
+import { interceptStatement } from "./statement-interception.test-helper";
 
 const CREATE_PARCELS: Migration = {
   description: "create the parcels",
@@ -44,11 +45,37 @@ test("a migration that fails undoes every migration that ran with it", (): void 
   migrate(database, [CREATE_PARCELS]);
 
   expect((): void => migrate(database, [CREATE_PARCELS, CREATE_LABELS, FAILS_HALFWAY])).toThrow(
-    new MigrationError("Migration 3 (fail halfway) failed."),
+    migrationErrorCausedBy("no such table: missing", "Migration 3 (fail halfway) failed."),
   );
 
   expect(versionOf(database)).toBe(1);
   expect(tablesOf(database)).toEqual(["parcel"]);
+});
+
+test("a migration that ends the transaction as it fails is reported like any other", (): void => {
+  const database: DatabaseSync = emptyDatabase();
+  const endsTheTransaction: Migration = {
+    description: "insert a parcel twice",
+    sql: "INSERT OR ROLLBACK INTO parcel VALUES (1);",
+  };
+
+  expect((): void => migrate(database, [CREATE_PARCELS, endsTheTransaction])).toThrow(
+    migrationErrorCausedBy("UNIQUE constraint failed: parcel.id", "Migration 2 (insert a parcel twice) failed."),
+  );
+});
+
+test("a server that waits for another one finds its migrations done", (): void => {
+  const databaseFile: string = join(temporaryFolder(), "history.db");
+  const firstServer: DatabaseSync = connectUntilTheTestEnds(databaseFile);
+  const secondServer: DatabaseSync = connectUntilTheTestEnds(databaseFile);
+  interceptStatement(secondServer, "BEGIN IMMEDIATE", (runStatement: () => void): void => {
+    migrate(firstServer, [CREATE_PARCELS]);
+    runStatement();
+  });
+
+  migrate(secondServer, [CREATE_PARCELS]);
+
+  expect(idsIn(secondServer, "parcel")).toEqual([1]);
 });
 
 test("a table can be rebuilt without losing the rows that refer to it", (): void => {
@@ -80,6 +107,23 @@ test("a migration that leaves a row referring to nothing is undone", (): void =>
   expect(idsIn(database, "parcel")).toEqual([1]);
 });
 
+test("a reference that SQLite cannot check is reported as a failed migration", (): void => {
+  const database: DatabaseSync = emptyDatabase();
+  const refersToNoKey: Migration = {
+    description: "refer to a column that is not unique",
+    sql: "CREATE TABLE shelf (place INTEGER) STRICT; CREATE TABLE box (place INTEGER REFERENCES shelf (place)) STRICT;",
+  };
+
+  expect((): void => migrate(database, [refersToNoKey])).toThrow(
+    migrationErrorCausedBy(
+      'foreign key mismatch - "box" referencing "shelf"',
+      "The references between the tables cannot be checked after the migrations.",
+    ),
+  );
+
+  expect(tablesOf(database)).toEqual([]);
+});
+
 test("foreign keys are enforced after migrating, also after a failure", (): void => {
   const migrated: DatabaseSync = emptyDatabase();
   const failed: DatabaseSync = emptyDatabase();
@@ -99,10 +143,23 @@ test("a database that is newer than the code is refused", (): void => {
 });
 
 function emptyDatabase(): DatabaseSync {
-  const database = new DatabaseSync(join(temporaryFolder(), "history.db"));
+  return connectUntilTheTestEnds(join(temporaryFolder(), "history.db"));
+}
+
+function connectUntilTheTestEnds(databaseFile: string): DatabaseSync {
+  const database = new DatabaseSync(databaseFile);
   onTestFinished((): void => database.close());
 
   return database;
+}
+
+/** Checks the cause as well, which an error passed to `toThrow` does not. */
+function migrationErrorCausedBy(causeMessage: string, message: string): unknown {
+  return expect.objectContaining({
+    name: "MigrationError",
+    message,
+    cause: expect.objectContaining({ message: causeMessage }) as unknown,
+  });
 }
 
 function versionOf(database: DatabaseSync): SQLOutputValue | undefined {

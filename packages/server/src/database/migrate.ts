@@ -11,7 +11,8 @@ import { MigrationError } from "./migration-error";
  * every row that refers to it.
  *
  * @throws {@link DatabaseNewerThanCodeError} if the database has been through more migrations than there are.
- * @throws {@link MigrationError} if a migration fails, or leaves a row that refers to one that does not exist.
+ * @throws {@link MigrationError} if a migration fails, or leaves a row that refers to one that does not exist or a
+ * reference that SQLite cannot check.
  */
 export function migrate(database: DatabaseSync, migrations: readonly Migration[]): void {
   // SQLite ignores this setting inside a transaction.
@@ -23,14 +24,26 @@ export function migrate(database: DatabaseSync, migrations: readonly Migration[]
   }
 }
 
+/**
+ * Reads how many migrations a database has been through.
+ *
+ * @throws {@link DatabaseNewerThanCodeError} if they are more than the given ones.
+ */
+export function knownVersionOf(database: DatabaseSync, migrations: readonly Migration[]): number {
+  const version: number = versionOf(database);
+  if (version > migrations.length) {
+    throw new DatabaseNewerThanCodeError(version, migrations.length);
+  }
+
+  return version;
+}
+
 function migrateInOneTransaction(database: DatabaseSync, migrations: readonly Migration[]): void {
   // Another server that starts at the same time waits here, and then finds the database up to date.
   database.exec("BEGIN IMMEDIATE");
   try {
-    const version: number = versionOf(database);
-    if (version > migrations.length) {
-      throw new DatabaseNewerThanCodeError(version, migrations.length);
-    }
+    // Read under the lock, because another server may have migrated the database while this one waited.
+    const version: number = knownVersionOf(database, migrations);
     if (version < migrations.length) {
       runMigrationsAfter(version, database, migrations);
     }
@@ -60,7 +73,7 @@ function runMigrationsAfter(version: number, database: DatabaseSync, migrations:
       run(database, migration, index + 1);
     }
   }
-  if (database.prepare("PRAGMA foreign_key_check").get() !== undefined) {
+  if (hasBrokenReference(database)) {
     throw new MigrationError("The migrations left a row that refers to one that does not exist.");
   }
   database.exec(`PRAGMA user_version = ${migrations.length}`);
@@ -71,5 +84,15 @@ function run(database: DatabaseSync, migration: Migration, number: number): void
     database.exec(migration.sql);
   } catch (error: unknown) {
     throw new MigrationError(`Migration ${number} (${migration.description}) failed.`, { cause: error });
+  }
+}
+
+function hasBrokenReference(database: DatabaseSync): boolean {
+  try {
+    return database.prepare("PRAGMA foreign_key_check").get() !== undefined;
+  } catch (error: unknown) {
+    throw new MigrationError("The references between the tables cannot be checked after the migrations.", {
+      cause: error,
+    });
   }
 }
