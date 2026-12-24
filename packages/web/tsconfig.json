@@ -1,0 +1,14 @@
+{
+  // Checks the types of all code of the package, its tests and stories included. Vite builds it, so tsc writes nothing.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "lib": ["es2024", "dom", "dom.iterable"],
+    "types": ["vite/client"],
+    "jsx": "react-jsx",
+    // Vite resolves the imports, not Node.js.
+    "module": "esnext",
+    "moduleResolution": "bundler"
+  },
+  "include": ["src", ".storybook/*"]
+}

@@ -6,6 +6,8 @@ const INTEGRATION_TESTS = "packages/*/src/**/*.integration.test.{ts,tsx}";
 // What stands at the root has logic of its own, such as the import boundaries and the check of the build, and so tests
 // of its own.
 const ROOT_TESTS = "*.test.mjs";
+// The stories are the component tests, which vitest.component.config.mjs runs.
+const STORIES = "packages/*/src/**/*.stories.tsx";
 const TEST_HELPERS = "packages/*/src/**/*.test-helper.{ts,tsx}";
 
 export default defineConfig({
@@ -33,7 +35,7 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       include: ["packages/*/src/**/*.{ts,tsx}"],
-      exclude: [TESTS, TEST_HELPERS],
+      exclude: [TESTS, STORIES, TEST_HELPERS],
       reporter: ["text"],
     },
   },

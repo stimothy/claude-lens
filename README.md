@@ -1,10 +1,10 @@
 # claude-lens
 
-claude-lens is going to be a tool that runs on your own computer, beside Claude Code, and shows what your sessions do and cost: their context, their tokens and their cost over time, live and as a history. The project is at its very start: only the following of the files in which Claude Code keeps its sessions, the reading of their single rows, the prices of Claude's models, the calculation of what one API call costs and the saving of a session in a history of its own are built, and nothing uses them yet. The [design study](docs/study/S0001-product-architecture-and-roadmap.md) sets out what is planned.
+claude-lens is going to be a tool that runs on your own computer, beside Claude Code, and shows what your sessions do and cost: their context, their tokens and their cost over time, live and as a history. The project is at its very start: only the following of the files in which Claude Code keeps its sessions, the reading of their single rows, the prices of Claude's models, the calculation of what one API call costs, the saving of a session in a history of its own and an empty frame of the web app are built, and nothing uses them yet. The [design study](docs/study/S0001-product-architecture-and-roadmap.md) sets out what is planned.
 
 ## Status
 
-There is no tool to run yet, and nothing has been released. The repository is set up as a TypeScript monorepo with npm workspaces, and `packages/` holds its first package, the server.
+There is no tool to run yet, and nothing has been released. The repository is set up as a TypeScript monorepo with npm workspaces, and `packages/` holds its first two packages, the server and the web app.
 
 ## Setting up
 
@@ -15,7 +15,7 @@ npm ci --ignore-scripts
 npm run build
 ```
 
-[Contributing](CONTRIBUTING.md#checking-a-change) lists the commands that check a change, and [Workspace and checks](docs/design/0004-workspace-and-checks.md) explains how the build and the checks work. The repository also holds a script, [wait-for-pr.sh](scripts/wait-for-pr.sh), which waits for the checks and reviews of a pull request and is explained in [Waiting for pull requests](docs/design/0003-waiting-for-pull-requests.md).
+[Contributing](CONTRIBUTING.md#checking-a-change) lists the commands that check a change. The main one, `npm test`, also needs a browser of its own, which `npm run browser:install` downloads. [Workspace and checks](docs/design/0004-workspace-and-checks.md) explains how the build and the checks work, and [Web app](docs/design/0010-web-app.md) how the web app does. The repository also holds a script, [wait-for-pr.sh](scripts/wait-for-pr.sh), which waits for the checks and reviews of a pull request and is explained in [Waiting for pull requests](docs/design/0003-waiting-for-pull-requests.md).
 
 ## Finding your way around
 

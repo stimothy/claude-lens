@@ -3,7 +3,7 @@ id: "0001"
 title: Architecture
 description: "What the project is, the parts it is made of and how they fit together. Start here."
 createdAt: 2026-12-22T21:14:21Z
-updatedAt: 2026-12-24T12:33:21Z
+updatedAt: 2026-12-24T13:06:00Z
 ---
 
 # Architecture
@@ -14,7 +14,11 @@ This document describes only what is built. The rest is planned in the [design s
 
 ## The parts
 
-The code is a TypeScript monorepo, in which every folder in `packages/` is a package of its own. There is one so far: `packages/server`, the backend. It cannot be started yet. It follows the files in which Claude Code keeps its sessions, reads single rows of them, holds the prices of Claude's models, works out what an API call costs and can save what was read of a session in the database of its history. Nothing uses any of this outside the tests.
+The code is a TypeScript monorepo, in which every folder in `packages/` is a package of its own. There are two so far, and neither uses the other yet.
+
+`packages/server` is the backend. It cannot be started yet. It follows the files in which Claude Code keeps its sessions, reads single rows of them, holds the prices of Claude's models, works out what an API call costs and can save what was read of a session in the database of its history. Nothing uses any of this outside the tests.
+
+`packages/web` is the web app. It is only a frame so far: a header, a footer, a theme that the user can switch, and one page that says there is nothing to show yet. It can be built, but nothing serves it. It loads nothing from the internet, and the built page forbids it. [Web app](0010-web-app.md) explains it.
 
 [Workspace and checks](0004-workspace-and-checks.md) explains how the packages are built and tested.
 

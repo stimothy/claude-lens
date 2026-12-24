@@ -1,0 +1,15 @@
+.switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+}
+
+.select {
+  margin-inline-start: 0.5rem;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.25rem;
+  background: var(--color-page);
+  color: var(--color-text);
+  font: inherit;
+}

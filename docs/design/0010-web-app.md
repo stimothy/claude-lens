@@ -1,0 +1,162 @@
+---
+id: "0010"
+title: Web app
+description: "How the web app is laid out and built, what its frame gives every page, how its theme works, how it is kept from loading anything from outside, and how its stories are run as component tests."
+createdAt: 2026-12-24T11:24:00Z
+updatedAt: 2026-12-24T15:00:00Z
+---
+
+# Web app
+
+The package `packages/web` holds the page in which a user is going to see their sessions. So far it is only a frame: a header, a footer, a theme that can be switched, and one page that says there is nothing to show yet. It is written in React and built with Vite into files that a server on the same machine is going to serve. No server does so yet.
+
+Its look is deliberately plain. The design, the logo and the final colors are chosen later.
+
+## How the code is laid out
+
+Each folder in `src/` is a topic, as in the server, and other topics reach it only through its `index.ts`. The files directly in `src/` are the start-up code, which connects the topics.
+
+| Place | What it holds |
+| --- | --- |
+| `src/theme/` | The colors, the choice of the user and the switch for it |
+| `src/frame/` | What stands around every page, and the pages for an unknown address and for a failure |
+| `src/sessions/` | The first page |
+| `src/main.tsx`, `app.tsx`, `routes.tsx` | The start of the app and the list of its addresses |
+| `src/first-script.ts` | What runs before the app, as [The first script](#the-first-script) explains |
+| `.storybook/` | The configuration of Storybook |
+| `vite.config.mjs`, `page-head.mjs`, `content-security-policy.mjs` | The build |
+
+A topic may import only the topics above it in the list `WEB_TOPICS`: the pages stand in the frame, and the frame knows no page. The web app imports nothing from the server and no module of Node.js. [Import boundaries](0004-workspace-and-checks.md#import-boundaries) describes how this is checked.
+
+The compiler options differ from those of the server in three points. The code runs in a browser, so it knows the types of the browser and not those of Node.js. Vite resolves the imports, so the compiler follows the rules of a bundler. And JSX is allowed. The stories and the tests load packages that bring in the types of Node.js for every file that is checked with them. The type check therefore runs a second time without them, with `tsconfig.build.json`, and this run refuses `process` or `Buffer` in the app's own code. The type check, the linter and the formatter cover the configuration of Storybook too. The files of the build are JavaScript, which only the linter and the formatter check.
+
+## The frame
+
+React Router decides by the address which page is shown. The addresses are real paths and not fragments after a `#`.
+
+`framedRoutes` in the topic `frame` takes the pages and puts them into the frame. The frame stays when a page fails: an error page takes the place of the page, and the browser's console holds the error. An address that belongs to no page gets a page that says so.
+
+To add a page, write a component in the folder of its topic and give it an address in `routes.tsx`. The component renders exactly one `Page`, which takes the title and sets both the main heading and the title of the browser's tab. The file `index.html` holds no title, because the browser would show that one instead.
+
+## The theme
+
+All colors stand in [theme.css](../../packages/web/src/theme/theme.css) as CSS custom properties, such as `--color-text`. There are colors for the page and its text, for actions and the focus, for success, warning and error, and for four series of a chart. **All values are provisional** until the look is chosen.
+
+There are eight sets of colors. Each is a theme, light or dark, combined with the default colors or with those for one of three types of color blindness: protan, deutan or tritan. Two attributes on the root element of the page choose the set:
+
+| Attribute | Values | Without it |
+| --- | --- | --- |
+| `data-theme` | `light`, `dark` | The setting of the operating system |
+| `data-color-vision` | `protan`, `deutan`, `tritan` | The default colors |
+
+Every color is written as a pair, `light-dark(light, dark)`, so none can lack one of its two halves. A set for color blindness replaces only the colors that differ, and every other one comes from the default.
+
+No other style sheet may name a color. The test [theme-colors.test.mjs](../../theme-colors.test.mjs) refuses a color in the theme that is not a pair, and any color in the other style sheets, whether it is written as a number, with a function or by its name, such as `red`. The names of the system's colors, such as `CanvasText`, count too, and so does `transparent`: it is a color of its own and can hide a text, so a style sheet that needs it has to take it from the theme. The theme holds only pairs so far, so the test has to learn of it there first. `currentColor` is allowed on purpose. It names no color but takes the one that the theme gave the element, as icons and borders need.
+
+The test reads only style sheets. A color that is given to a component in a `.tsx` file, as a chart library takes it, is not covered yet. Neither is a name that is written with an escape, such as `C\61nvas`.
+
+The function `light-dark()` needs Chrome 123, Firefox 120 or Safari 17.5. These versions are therefore the oldest that the app supports, which is a choice of the product and the Commander's to change. The build is told so in `cssTarget`. Without it, Vite would rewrite the pairs for older browsers, and the page would ship other styles than the ones that the stories test.
+
+### How the choice is kept
+
+The switch in the header changes the two attributes at once and keeps the choice for the next visit. It keeps it through the port `ThemeChoices`, for which the start-up code picks the adapter `LocalStorageThemeChoices`. That one uses the browser's `localStorage`, under the names `claude-lens.theme` and `claude-lens.color-vision`. A stored value that the app does not know counts as no choice. The port saves the theme and the color set apart, and the adapter writes only the one that changed. A choice in one tab of the browser therefore never takes back one that was made in another, even when both save at the same moment. A tab that is open already shows the other choice after it is loaded anew.
+
+The browser keeps such a choice for one address. When the tool runs on another port, the choice starts anew. The settings of a later version may keep it on the server instead.
+
+A browser can refuse its storage and throw an error. The app still works: it starts in the theme of the system, and a choice in the switch shows at once but is gone on the next visit. The error appears in the browser's console.
+
+### The first script
+
+The app starts only after the browser has read the whole page, and by then the browser may have painted it. A user who chose the dark theme on a light system would see a white flash. A script of its own therefore sets the two attributes before anything is painted, as the following diagram shows.
+
+```mermaid
+sequenceDiagram
+    participant Browser
+    participant First as First script
+    participant App
+    Browser->>First: runs it and waits for it
+    First->>Browser: sets the two attributes from the stored choice
+    Browser->>Browser: paints the page in the right theme
+    Browser->>App: starts it
+    App->>Browser: shows the page and the switch
+```
+
+The script is written in TypeScript in `src/first-script.ts` and uses the same code as the app for the names, the values and the storage. A small Vite plugin of the project, [page-head.mjs](../../packages/web/page-head.mjs), builds it into a file of its own and puts it at the top of the page.
+
+## Nothing from outside
+
+The app loads nothing from another address: no font, script, style or image. Three things hold it to this.
+
+- **The page forbids it.** The build writes a content security policy into the head of `index.html`, above everything that the page loads. It allows only files from the address of the page itself.
+- **The build leaves nothing written into the code.** Vite would turn a small image into text inside a style or a script, which the policy refuses. `assetsInlineLimit` turns this off.
+- **The built page is checked.** `npm run test:build` runs [check-built-page.mjs](../../check-built-page.mjs) on the page and its styles, as the next section explains.
+
+### What the check of the built page refuses
+
+The check knows the few things that the page needs and refuses everything else, so nobody has to foresee what could go wrong. [built-page.mjs](../../built-page.mjs) holds the list. A page passes when all of these hold:
+
+- **It starts as the build writes it:** with the opening of the document, the whole policy as the project wrote it, and the first script in the form for which the browser waits. Nothing but white space stands above or between them, and only the characters that HTML counts as such. A browser would ignore a policy in a comment or in the body, and one further down would not hold for what stands above it.
+- **Below that, it holds only known elements with known attributes,** and every script has a `src`. A script or a style written into the page fails, and so do a `style` attribute, an attribute that runs code, such as `onclick`, and a `<meta>` that sends the browser to another address, which the policy would not stop. An element or an attribute that the page newly needs is added to the list knowingly.
+- **Every address names a file of the build.** In the page, these are the attributes `src` and `href`. In the styles, they are every `url()` and every quoted text that holds `/`, `\` or `:`, wherever it stands, such as in `@import` or `image-set()`. No address of another server can be written without one of these three characters. A file that is named without them in `image-set()`, and is missing, is not noticed. There, an address that starts with `#` may stand too, because it points into the page itself.
+- **The styles hold nothing that the check cannot read.** It refuses a backslash outside a quoted text, because CSS reads `u\72l(` as `url(` and an escape could so hide an address. It refuses a quote without its partner and a `url()` whose bare address holds a quote, a space or a parenthesis, because what follows would be read wrongly. A comment may hold all of these. The check does not learn the spellings but refuses them all, and the build writes none today.
+- **The pairs of the theme were not rewritten.**
+
+The check does not look for addresses in the scripts, because the texts of React's error messages hold some that nothing loads. There, the policy alone is the guard.
+
+### What the policy means for the code
+
+The policy refuses styles written into the page, which are a `<style>` element and a `style` attribute in HTML. The `style` property of a React component still works, because React sets it through a script. A chart library that adds a `<style>` element would be refused, so a change that brings one has to respect the policy or change it knowingly.
+
+The component tests and Vite's development server do not run under the policy, so neither shows a violation of it. Only a test that opens the built app in a browser can do that, and there is none yet. Until then, no test runs `main.tsx` either, which picks the kind of addresses and the place where the choice of theme is kept.
+
+### What the app needs from the server
+
+The server that is going to serve the app has to do the following:
+
+- **Send the same policy as a header**, with `frame-ancestors 'none'` added, which a policy in the page cannot hold. The text belongs to the web app and stands only in [content-security-policy.mjs](../../packages/web/content-security-policy.mjs). The server takes it from the page that was built, so that there is no second copy to keep up to date.
+- **Answer the address of a page with `index.html`.** This holds for a `GET` request by which the browser opens a page, when the path is not under `/api` or `/assets` and has no file extension. Any other unknown path is an error.
+- **Never let `index.html` be cached.** The files in `assets/` have a name that changes with their content, but the page that names them does not.
+
+## Stories and component tests
+
+A story shows one state of a component. It stands beside the component, in `<file>.stories.tsx`. Every story is also a component test: `npm run test:component` runs all of them in Chromium, a real browser, without a window. Storybook's addon for Vitest turns the stories into tests, and [vitest.component.config.mjs](../../vitest.component.config.mjs) sets this up apart from the other tests, which so never load Storybook.
+
+A story passes when all of these hold:
+
+- The component renders without an error.
+- The accessibility check finds no problem. The addon alone would only warn, so `.storybook/preview.ts` makes a problem a failure.
+- Its `play` function passes, if it has one. This function uses the component as a user would and checks what happens. A component that does something needs such a story, which is left to the review.
+
+The linter refuses what would weaken a story: the tag `!test`, any setting of the accessibility check, and the lists that hide a story from Storybook.
+
+The stories of one file share a page. The preview takes back what a story changed on the root element, and a story keeps a choice of theme in memory. A play function makes what it changes itself, such as a router or a store of choices, and hands it to `mount`, so that a story can run again on the same page. Only two stories use the real `localStorage`, and they empty it before and after.
+
+Every story runs twice on one page, and both runs have to pass. State that is made once, when the file loads, is as the first run left it when the second one starts, so a story that depends on it fails. This is no second chance: it can only add a failure, and one in the first run stays a failure.
+
+The configuration lists the installed packages that the browser loads, in `LOADED_PACKAGES`. Vite would otherwise find them during the first run and load the page anew, which breaks the tests that are running. The option `noDiscovery` keeps it from doing so. A package that is missing in the list therefore never breaks only some runs: either the stories fail in every run, or they pass without it.
+
+`storybook.lock` in `.storybook/` is written by Storybook when it first runs, and asks to be committed. It holds the version and the time of that run.
+
+### The browser
+
+`npm run browser:install` downloads the browser that belongs to the installed version of Playwright. It fetches Chromium's headless shell, and FFmpeg, which the command cannot leave out, and puts them where Playwright keeps its browsers, by default in the home folder. The variable `PLAYWRIGHT_BROWSERS_PATH` names another place, for the download and for the tests.
+
+The packages `playwright` and `@playwright/test`, which tests of whole flows are going to need, have to stay on the same version, because each version asks for a browser of its own.
+
+### What Storybook sends and loads
+
+Storybook reports each run of the component tests to its makers unless `disableTelemetry` is set in `.storybook/main.ts`. It is set, and [storybook.test.mjs](../../storybook.test.mjs) fails when it is not. A run of the component tests then contacts no address but its own.
+
+The user interface of Storybook is another matter. The command `storybook dev` fetches news from `storybook.js.org` whenever that interface is opened, and no setting stops it: `disableWhatsNewNotifications` only hides the notice. It also asks for newer versions unless it is started with `--no-version-updates`, and it writes files to the folder `.storybook` in the home folder. The project therefore has no script that starts it.
+
+## Accessibility
+
+The frame gives every page a language, a header, a main part and a footer that a screen reader can jump to, and one main heading. The first button on every page takes the keyboard past the header, and it shows only while it has the focus. What the keyboard has put the focus on is outlined.
+
+When the user goes to another page of the app, the focus moves to the main part. The link that led there is often gone with the old page, and the keyboard would otherwise have to start from nothing. The first page that is loaded leaves the focus where the browser puts it. The Tab key never stops at the main part itself, and after a click with the mouse the browser shows no outline around it. A simulated click cannot show this last point, so no story checks it.
+
+The switch is made of two native `select` elements with labels, so the browser makes them work with the keyboard. A story checks that the Tab key reaches the button, the link and both fields in this order. How a native field answers the other keys is the browser's to test, and the simulated keys of a story do not reach it.
+
+A story shows every color of the theme in all eight sets and measures the contrast from what the browser shows. It fails when `theme.css` holds a color that it does not know, and when a choice does not show the light or the dark half that it should. Text needs 4.5 to 1, and the border, the outline of the focus and the series of a chart need 3 to 1, each on both backgrounds. The story also fails when two sets are the same. It does not look at colors inside a block such as `@media`, so a change that adds one to `theme.css` has to extend the story.
+
+No test checks that the colors of a set can be told apart by the people it is made for. The provisional values were chosen with a simulation of each type of color blindness.

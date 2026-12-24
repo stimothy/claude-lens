@@ -2,10 +2,12 @@ import javascript from "@eslint/js";
 import boundaries from "eslint-plugin-boundaries";
 import jsdoc from "eslint-plugin-jsdoc";
 import perfectionist from "eslint-plugin-perfectionist";
+import reactHooks from "eslint-plugin-react-hooks";
 import { defineConfig, globalIgnores } from "eslint/config";
 import typescript from "typescript-eslint";
 
 import { boundaryRules, boundarySettings } from "./eslint.boundaries.mjs";
+import { everyStoryIsATest } from "./eslint.stories.mjs";
 import { transactionRules } from "./eslint.transactions.mjs";
 
 // What each group of rules is for is explained in docs/design/0004-workspace-and-checks.md.
@@ -267,6 +269,21 @@ export default defineConfig([
       ],
       "no-restricted-syntax": ["error", ...typescriptSyntax, ...noDynamicTestRunner(NAME_THE_TEST_FILE)],
     },
+  },
+  {
+    files: ["packages/*/src/**/*.stories.tsx"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...typescriptSyntax,
+        ...noDynamicTestRunner(NAME_THE_TEST_FILE),
+        ...everyStoryIsATest,
+      ],
+    },
+  },
+  {
+    files: ["packages/web/**/*.{ts,tsx}"],
+    extends: [reactHooks.configs.flat.recommended],
   },
   {
     files: ["packages/*/src/**/*.test-helper.{ts,tsx}"],

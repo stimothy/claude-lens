@@ -16,11 +16,16 @@ const SERVER_TOPICS = [
   "ingestion",
 ];
 
+// The same for the topics of the web app: the pages stand in the frame, and the frame knows no page.
+const WEB_TOPICS = ["theme", "frame", "sessions"];
+
 const LAYERS = ["controller", "service", "repository"];
 const TESTS = ["unit-test", "integration-test", "test-helper"];
 
 const TOPIC = { element: { type: "topic" } };
 const START_UP = { element: { type: "package", captured: { package: "server" } } };
+const WEB_TOPIC = { element: { type: "web-topic" } };
+const WEB_START_UP = { element: { type: "package", captured: { package: "web" } } };
 const DATA_LAYER = { element: { type: "topic", captured: { topic: "database" } } };
 
 /** Tells eslint-plugin-boundaries which part of the project each file belongs to. */
@@ -31,12 +36,19 @@ export const boundarySettings = {
   "boundaries/elements": [
     // The files directly in src/ belong to no topic: they are the start-up code.
     { type: "topic", pattern: "packages/server/src/*", capture: ["topic"], partialMatch: false },
+    { type: "web-topic", pattern: "packages/web/src/*", capture: ["topic"], partialMatch: false },
+    // A pattern reaches into a folder whose name starts with a dot only when it names it. The brackets keep the plugin
+    // from taking the name for that of a file.
+    { type: "package", pattern: "packages/*/[.]storybook", capture: ["package"], partialMatch: false },
     { type: "package", pattern: "packages/*", capture: ["package"], partialMatch: false },
   ],
   "boundaries/files": [
     // The plugin compares only files that have a category, so every file gets this one beside its own.
     { category: "source", pattern: "packages/*/src/**" },
     { category: "entry", pattern: "packages/server/src/*/index.ts" },
+    { category: "entry", pattern: "packages/web/src/*/index.ts" },
+    { category: "story", pattern: "packages/web/src/**/*.stories.tsx" },
+    { category: "storybook", pattern: "packages/web/.storybook/*" },
     ...LAYERS.map((layer) => ({ category: layer, pattern: `packages/server/src/*/**/*-${layer}.ts` })),
     { category: "unit-test", pattern: "packages/*/src/**/!(*.integration).test.{ts,tsx}" },
     { category: "integration-test", pattern: "packages/*/src/**/*.integration.test.{ts,tsx}" },
@@ -53,7 +65,7 @@ export const boundaryRules = {
       checkAllOrigins: true,
       checkInternals: true,
       checkUnknownLocals: true,
-      policies: [...packagePolicies(), ...topicPolicies(), ...layerPolicies(), ...testPolicies()],
+      policies: [...packagePolicies(), ...topicPolicies(), ...layerPolicies(), ...testPolicies(), ...webPolicies()],
     },
   ],
 };
@@ -139,6 +151,44 @@ function testPolicies() {
     ),
     refuse(unitTest, { to: DATA_LAYER }, "Only an integration test reaches the database."),
     refuse(unitTest, { dependency: { source: "node:sqlite" } }, "Only an integration test reaches the database."),
+  ];
+}
+
+function webPolicies() {
+  const web = [WEB_START_UP, WEB_TOPIC];
+  const withoutStorybook = { file: { categories: { noneOf: ["story", "test-helper", "storybook"] } } };
+
+  return [
+    { from: WEB_START_UP, allow: { to: WEB_TOPIC } },
+    { from: WEB_TOPIC, allow: { dependency: { source: CONTRACT } } },
+    {
+      from: WEB_TOPIC,
+      allow: { to: { element: { type: "web-topic", captured: { topic: "{{ from.element.captured.topic }}" } } } },
+    },
+    ...WEB_TOPICS.slice(1).map((topic, topicsAbove) => ({
+      from: { element: { type: "web-topic", captured: { topic } } },
+      allow: {
+        to: {
+          element: { type: "web-topic", captured: { topic: WEB_TOPICS.slice(0, topicsAbove + 1) } },
+          file: { categories: "entry" },
+        },
+      },
+    })),
+    {
+      from: { ...WEB_TOPIC, file: { categories: ["story", ...TESTS] } },
+      allow: { to: { ...WEB_TOPIC, file: { categories: "test-helper" } } },
+    },
+    refuse(web, { to: { module: { origin: "core" } } }, "The web app runs in the browser, which has no Node.js."),
+    refuse(
+      web.map((part) => ({ ...part, ...withoutStorybook })),
+      { dependency: { source: ["storybook/**", "@storybook/**"] } },
+      "Only a story or a test helper imports Storybook.",
+    ),
+    refuse(
+      web.map((part) => ({ ...part, file: { categories: { noneOf: ["story", ...TESTS] } } })),
+      { to: { file: { categories: ["story", ...TESTS] } } },
+      "Only a story or a test imports a story, a test or a test helper.",
+    ),
   ];
 }
 

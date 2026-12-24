@@ -29,6 +29,14 @@ npm ci --ignore-scripts
 npm run build
 ```
 
+`npm test` also shows the parts of the web app in a real browser. Download that browser once, and again when the version of Playwright changes:
+
+```sh
+npm run browser:install
+```
+
+It fetches Chromium without its window, about 230 MB on disk, and puts it where Playwright keeps its browsers, by default in your home folder. The variable `PLAYWRIGHT_BROWSERS_PATH` names another folder, for this command and for the tests.
+
 There is no tool to run yet.
 
 ### Checking a change
@@ -38,17 +46,18 @@ There is no tool to run yet.
 | `npm run typecheck` | The types of the code and its tests | |
 | `npm run lint` | The code against the project's conventions | `npm run lint:fix` |
 | `npm run format` | The layout of every file except Markdown | `npm run format:fix` |
-| `npm test` | All the tests of the code, with the three commands below | |
+| `npm test` | All the tests of the code, with the four commands below; needs the browser | |
 | `npm run test:unit` | The unit tests, and the import boundaries of the linter | |
 | `npm run test:integration` | The integration tests | |
-| `npm run test:coverage` | That the last run of both kinds of tests ran at least 80% of the lines of each package | |
-| `npm run test:build` | That what `npm run build` made can be loaded; run the build first | |
+| `npm run test:component` | The components of the web app, in the browser | |
+| `npm run test:coverage` | That the last run of all three kinds of tests ran at least 80% of the lines of each package | |
+| `npm run test:build` | That what `npm run build` made can be loaded, and that the built web app loads nothing from outside; run the build first | |
 | `npm run lint:md` | The Markdown files | `npm run lint:md:fix` |
 | `npm run test:scripts` | The script in `scripts/`; needs bash and [jq](https://jqlang.org/) | |
 
-While you work on one test, `npx vitest run <file>` runs only that file and leaves the mark of 80% out.
+While you work on one test, `npx vitest run <file>` runs only that file and leaves the mark of 80% out. For a component test, it is `npx vitest run --config vitest.component.config.mjs <file>`.
 
-A unit test sits beside the code it tests, in `<file>.test.ts`. An integration test uses something real outside the code, such as a database or a folder, and is named `<file>.integration.test.ts`. Only an integration test may open a database. A test under another name is never run, so the linter refuses it. [Workspace and checks](docs/design/0004-workspace-and-checks.md) explains this and the rules of the linter, among them which file may import which.
+A unit test sits beside the code it tests, in `<file>.test.ts`. An integration test uses something real outside the code, such as a database or a folder, and is named `<file>.integration.test.ts`. Only an integration test may open a database. A component of the web app is tested by its stories, which stand beside it in `<file>.stories.tsx`, as [Web app](docs/design/0010-web-app.md#stories-and-component-tests) explains. A test under another name is never run, so the linter refuses it. [Workspace and checks](docs/design/0004-workspace-and-checks.md) explains this and the rules of the linter, among them which file may import which.
 
 ## Finding your way around
 

@@ -1,0 +1,84 @@
+/*
+ * The only place that names colors. Every color is a pair, light first and dark second, so no theme can lack one. The sets
+ * for color blindness replace only the colors that differ. All values are provisional until the look is chosen.
+ */
+:root {
+  color-scheme: light dark;
+
+  --color-page: light-dark(#ffffff, #16181d);
+  --color-surface: light-dark(#f4f5f7, #22252c);
+  --color-text: light-dark(#1b1d22, #eceef2);
+  --color-text-muted: light-dark(#565b66, #a9afbb);
+  --color-border: light-dark(#7d828c, #7c828e);
+
+  --color-action: light-dark(#0b5cad, #6cb2ff);
+  --color-action-text: light-dark(#ffffff, #0d1117);
+  --color-focus: light-dark(#0b5cad, #6cb2ff);
+
+  --color-success: light-dark(#044b11, #33a340);
+  --color-warning: light-dark(#906606, #f7dba1);
+  --color-error: light-dark(#760618, #ff5a60);
+
+  --color-series-1: light-dark(#1387fe, #236fea);
+  --color-series-2: light-dark(#d95f19, #b45c03);
+  --color-series-3: light-dark(#034a2e, #23d891);
+  --color-series-4: light-dark(#871090, #fd95f5);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+:root[data-color-vision="protan"] {
+  --color-success: light-dark(#0145a7, #508ff9);
+  --color-warning: light-dark(#71672c, #f4eaac);
+  --color-error: light-dark(#4d1e04, #cc7d1b);
+
+  --color-series-1: light-dark(#1387fe, #50a0ee);
+  --color-series-2: light-dark(#a8832e, #b37c36);
+  --color-series-3: light-dark(#1e5c7b, #9ae0fc);
+  --color-series-4: light-dark(#50004e, #c841a5);
+}
+
+:root[data-color-vision="deutan"] {
+  --color-success: light-dark(#0b68b2, #6fa4fc);
+  --color-warning: light-dark(#78642b, #f4eaac);
+  --color-error: light-dark(#4c1f00, #cc7d1b);
+
+  --color-series-1: light-dark(#153bb7, #3b6beb);
+  --color-series-2: light-dark(#6a5118, #a67628);
+  --color-series-3: light-dark(#458aa4, #50b1dc);
+  --color-series-4: light-dark(#411d44, #faccfc);
+}
+
+:root[data-color-vision="tritan"] {
+  --color-success: light-dark(#197478, #4fa1a5);
+  --color-warning: light-dark(#522900, #fad9a2);
+  --color-error: light-dark(#c81e48, #fe5972);
+
+  --color-series-1: light-dark(#267d7d, #46fbfb);
+  --color-series-2: light-dark(#e94937, #bb4f5c);
+  --color-series-3: light-dark(#033816, #17843f);
+  --color-series-4: light-dark(#831169, #feaddb);
+}
+
+body {
+  margin: 0;
+  background: var(--color-page);
+  color: var(--color-text);
+  font-family: system-ui, sans-serif;
+  line-height: 1.5;
+}
+
+a {
+  color: var(--color-action);
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
