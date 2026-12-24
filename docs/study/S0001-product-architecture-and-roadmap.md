@@ -3,7 +3,7 @@ id: "S0001"
 title: Product architecture and roadmap
 description: "The architecture of claude-lens as a local tool that visualizes Claude Code sessions, the milestones it is built in, and the split of the first series into small changes."
 createdAt: 2026-12-24T05:43:10Z
-updatedAt: 2026-12-24T13:20:25Z
+updatedAt: 2026-12-24T15:06:08Z
 ---
 
 # Product architecture and roadmap
@@ -323,7 +323,7 @@ The study raised 27 questions, numbered here as they were when it was written. A
 | 25 | What the tool looks like, and its logo | [D0030](../decisions/2026-12-24.md#d0030-the-commander-picks-the-look-from-drafts) |
 | 27 | When the tool opens the browser, and when the server stops | [D0028](../decisions/2026-12-24.md#d0028-the-browser-opens-when-no-page-is-open) |
 
-The first change needed further decisions, which the [ledger of 2026-12-24](../decisions/2026-12-24.md) records as D0033 to D0044. The model catalog needed D0045 and D0046. The database needed D0047 to D0049. The transcript rows needed D0050 and D0051. The session store needed D0052 to D0054, and D0055 replaced D0051. The other kinds of rows needed D0056, and D0057 replaced D0021. The following of files needed D0058 and D0059. The frame of the web app needed D0060 to D0062.
+The first change needed further decisions, which the [ledger of 2026-12-24](../decisions/2026-12-24.md) records as D0033 to D0044. The model catalog needed D0045 and D0046. The database needed D0047 to D0049. The transcript rows needed D0050 and D0051. The session store needed D0052 to D0054, and D0055 replaced D0051. The other kinds of rows needed D0056, and D0057 replaced D0021. The following of files needed D0058 and D0059. The frame of the web app needed D0060 to D0062. D0063 records the Commander's answer on the data folder.
 
 Two questions are open. Neither blocks the first series.
 
