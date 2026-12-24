@@ -23,6 +23,9 @@ export function openDatabase(databaseFile: string): DatabaseSync {
 
   const database = new DatabaseSync(databaseFile, { timeout: LOCK_WAIT_IN_MILLISECONDS });
   try {
+    // Overwrites what is removed, such as a text that was replaced, instead of leaving it in the file. It stands before
+    // the migrations, which can remove something too. It holds for this connection and changes nothing in the file.
+    database.exec("PRAGMA secure_delete = ON");
     migrate(database, MIGRATIONS);
     // Lets another program read the history while the server writes. The setting changes the file and stays in it, so it
     // waits until the version is known to fit.

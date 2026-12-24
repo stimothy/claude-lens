@@ -3,7 +3,7 @@ id: "0006"
 title: Database and configuration
 description: "Where the tool keeps its files and who may read them, how the server opens its SQLite database, and how migrations bring the tables up to date."
 createdAt: 2026-12-24T08:04:10Z
-updatedAt: 2026-12-24T10:15:28Z
+updatedAt: 2026-12-24T15:16:53Z
 ---
 
 # Database and configuration
@@ -30,7 +30,7 @@ It sets the mode every time it runs, and not only when it creates the folder. A 
 flowchart TD
     look["openDatabase reads the version through a connection that cannot write"] --> first{"openDatabase compares the versions"}
     first -->|"database is newer"| refuseFirst["openDatabase refuses, and changes neither the database file nor its log"]
-    first -->|"database is not newer, or could not be read"| open["openDatabase opens or creates the file for writing"]
+    first -->|"database is not newer, or could not be read"| open["openDatabase opens or creates the file for writing, and turns overwriting on"]
     open --> lock["migrate turns foreign keys off, starts a transaction and reads the version again"]
     lock --> compare{"migrate compares the versions"}
     compare -->|"database is newer after all"| refuse["migrate refuses, and openDatabase closes the file"]
@@ -43,6 +43,18 @@ flowchart TD
 - **Waiting for a lock.** When another program holds a lock on the database, SQLite waits up to 5 seconds before it reports an error. Each step waits for itself, so a start that meets several locks can take longer.
 - **Write-ahead logging.** SQLite writes changes to a second file first, the log, so another program can read the history while the server writes. While the database is in use, the files `history.db-wal`, which is the log, and `history.db-shm` can therefore stand beside it. The setting is stored in the database file, so it is made only after the version is known to fit.
 - **Turning write-ahead logging on.** This is the one step for which SQLite does not wait while another connection writes. It matters when two servers create the same database at once. `openDatabase` therefore waits for the lock with a transaction that changes nothing, and then tries again. It gives up after about 5 seconds in all.
+
+- **Overwriting what is removed.** `openDatabase` sets `secure_delete`, as [the next section](#what-is-removed) explains. The setting holds for the connection and changes nothing in the file, so it can stand before the migrations, which may remove something too.
+
+### What is removed
+
+When a value is replaced or deleted, SQLite by default only marks its place as free. The old bytes stay in the database file until something else is written there. The history holds texts that the user may want gone, so every connection that `openDatabase` returns has the setting `secure_delete` at `ON`, and SQLite fills the place with zeros. The setting `FAST` would not do, because it leaves the bytes of whole pages that become free. The connection that only looks at the version does not have the setting, because it cannot write.
+
+The setting does not reach everything:
+
+- **The log.** The change is written to the log first, and the database file still holds the old bytes until SQLite moves the log into it. It does this by itself once the log has grown to about 4 MB, and when the last connection closes. The log can hold the old text too, from the time that it was saved. Moving the log does not clear it: its bytes stay until SQLite writes over them or removes the log, as it does when the last connection closes.
+- **Copies from moved rows.** When SQLite moves rows from one page to another to make room, it leaves their old bytes in the unused part of the page. When such a text is removed later, only its current place is overwritten. In a trial with the real store and 30,606 removed texts, 17 of them were still found in the file, against 1,136 without the setting. `VACUUM`, which writes the whole file anew, removed these as well. Nothing runs it.
+- **The disk.** What the file system or the disk itself keeps of a file that was overwritten or removed is out of reach.
 
 ### Writing to the database
 

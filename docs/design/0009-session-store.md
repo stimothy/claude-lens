@@ -3,7 +3,7 @@ id: "0009"
 title: Session store
 description: "Which tables hold the history of the sessions and what each value means, how saving the same thing again changes nothing, and what the queries over the history have to watch for."
 createdAt: 2026-12-24T10:15:28Z
-updatedAt: 2026-12-24T14:45:38Z
+updatedAt: 2026-12-24T15:16:53Z
 ---
 
 # Session store
@@ -74,7 +74,7 @@ A message, a request, an error, the end of a turn, a compaction and a recap can 
 
 The folder, the branch, the version of Claude Code and how it was started stand with the agent and not with the session. The transcript of an agent can be read before that of its main conversation, and the folder of the agent, which may be a worktree of its own, would otherwise pass for that of the session.
 
-`last_active_at` is the latest time at which something was saved for the agent that it did: a turn, a call, a request, an error, the result of a tool, the end of a turn or a compaction. The last three have counted only since the second migration. The result of a tool counts for the conversation that it was handed to, also when the tool call belongs to another one of the same session, and a result that is not kept counts for nobody. A recap and a message do not count, because they come while nobody works or are followed by a call anyway. It is kept in the same transaction as these, whatever became of them later, and it is `NULL` while there are none.
+`last_active_at` is the latest time at which something was saved for the agent that it did: a turn, a call, a request, an error, the result of a tool, the end of a turn or a compaction. The last three have counted only since the second migration. The result of a tool counts for the conversation that it was handed to, also when the tool call belongs to another one of the same session, and a result that changes nothing counts for nobody. A recap and a message do not count, because they come while nobody works or are followed by a call anyway. It is kept in the same transaction as these, whatever became of them later, and it is `NULL` while there are none.
 
 ### The type of an agent and its parent
 
@@ -107,9 +107,9 @@ Nobody knows which index Claude Code gives a prompt after the user has rewound t
 
 The history keeps three kinds of text of a session, and nothing else that the user, Claude or a tool wrote: the initial prompt, the titles and the recaps.
 
-Each is replaced when its row is read again, also by nothing: when a reader holds a text back that an earlier one gave, the stored text is erased. This rule is provisional. The Commander has not decided yet whether a stored text may be replaced and whether the database overwrites what it deletes.
+Each is replaced when its row is read again, also by nothing: when a reader holds a text back that an earlier one gave, the stored text is erased.
 
-**A replaced or erased text can stay on the disk.** No query finds it any more, but SQLite can leave its bytes in the database file and in the log until it uses their place again. This also happens when one section holds two prompts of the first turn, the later one first.
+**The bytes of a replaced or erased text are overwritten.** They are gone from the database file once SQLite has moved the log into it. The log itself can hold them for longer, and in rare cases a copy stays in the file. [What is removed](0006-database-and-configuration.md#what-is-removed) says when.
 
 ### The initial prompt
 
@@ -192,7 +192,7 @@ This matters for the turns of an agent, which the reader numbers itself. When a 
 
 When a newer reader counts fewer turns, the old turns stay with their old prompts, and calls can stand in the wrong one. A reader that changes the counting in this way must first take away the turns of the agent. No code does this yet.
 
-When a transcript was rewritten, such as to take a secret out of its first prompt, the new text of that prompt replaces the old one, also when it is empty or missing. The row has to keep its ID for this, and the bytes of the old text can [stay on the disk](#texts).
+When a transcript was rewritten, such as to take a secret out of its first prompt, the new text of that prompt replaces the old one, also when it is empty or missing. The row has to keep its ID for this, and the bytes of the old text [are overwritten](#texts).
 
 **Titles after a replaced file.** When a transcript is [replaced](0008-following-transcripts.md#replaced-files), such as by a shorter one, its last title can begin before the position of the stored one. The old title then stays until a title is written past that position, also when the user had removed it. The same holds for the type of an agent and the origins of a session.
 
@@ -253,8 +253,10 @@ Saving a section takes two waits, and both grow with the history. While the sect
 
 The two figures of a range come from two runs. How busy the machine is counts for as much as the size: the slowest section of 2,500 calls took 5.7 s to save, against 0.8 s in the other run. Another connection that wants to write [waits 5 seconds](0006-database-and-configuration.md#opening-the-database) and then gets an error. The limit of a section keeps the usual wait short, and guarantees nothing.
 
+These figures are from before the database [overwrote what is removed](0006-database-and-configuration.md#what-is-removed). That costs nothing that could be measured. In a later trial with 500,000 calls, on a machine with little other work, a new section of 2,500 calls took 0.67 to 0.70 s to save with overwriting and 0.71 to 0.72 s without. Saving the same section again took 0.37 to 0.38 s, and the checkpoint 0.37 to 0.39 s, both with and without it.
+
 A section in which a call goes over from the unknown agent waits longer. No index leads from a call to its tool calls, so one statement reads the whole table for all calls of a session that go over. In a trial with 2 million tool calls it took 0.17 s for one call and 0.3 to 1.1 s for 2,500. No call was seen that would need it. An index on `api_call_id` belongs to the change that first shows tool calls, and took about 2 s to add to such a table.
 
 ## How it is tested
 
-The tests of the adapter open a real database in a temporary folder and compare whole rows. Each kind of row is saved in more than one order, and the takeover from the unknown agent is tried for every table. A table of cases covers who owns a row. Other tests read SQLite's plan for a query and fail when the calls of an agent need a scan or a sort, or when finding the tool call that started an agent needs a scan. No test measures time. The rule about where to go on reading is tested with a made-up repository behind the port.
+The tests of the adapter open a real database in a temporary folder and compare whole rows. Each kind of row is saved in more than one order, and the takeover from the unknown agent is tried for every table. A table of cases covers who owns a row. Other tests read SQLite's plan for a query and fail when the calls of an agent need a scan or a sort, or when finding the tool call that started an agent needs a scan. One test erases and replaces a text and then looks for its bytes in the database file. No test measures time. The rule about where to go on reading is tested with a made-up repository behind the port.
