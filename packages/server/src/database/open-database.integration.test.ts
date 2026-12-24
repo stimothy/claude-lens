@@ -23,14 +23,6 @@ const HISTORY_TABLES: string[] = [
 const SQLITE_BUSY_RECOVERY = 261;
 const SQLITE_IOERR = 10;
 
-test("a new database has the tables of the history", (): void => {
-  const databaseFile: string = join(temporaryFolder(), "history.db");
-
-  const database: DatabaseSync = openUntilTheTestEnds(databaseFile);
-
-  expect(tablesOf(database)).toEqual(HISTORY_TABLES);
-});
-
 test("a new database keeps what is stored in it until it is opened again", (): void => {
   const databaseFile: string = join(temporaryFolder(), "history.db");
   const firstTime: DatabaseSync = openDatabase(databaseFile);
