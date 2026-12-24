@@ -3,14 +3,14 @@ id: "0008"
 title: Following transcripts
 description: "How the server finds Claude Code's transcripts, reads what is added to them without disturbing a session, tells a replaced file from a grown one, and hands each complete line on."
 createdAt: 2026-12-24T10:23:46Z
-updatedAt: 2026-12-24T16:01:57Z
+updatedAt: 2026-12-24T18:55:13Z
 ---
 
 # Following transcripts
 
 Claude Code adds rows to its transcripts while a session runs. The server has to notice this, read only what is new and hand each complete line on. This is the work of the `TranscriptFollower` in `packages/server/src/transcripts/following/`. It does not look into a line: [Transcripts](0007-transcripts.md) describes what the rows say and how one is read.
 
-Nothing creates a follower yet outside the tests. What is made of the lines that it hands on is described in [Ingestion](0011-ingestion.md).
+The [ingestion](0011-ingestion.md) runs the follower and saves what it hands on. Nothing starts the ingestion yet outside the tests.
 
 What this document says of Claude Code's files was seen in about 420 transcripts of the versions 2.1.351 to 2.1.358 on macOS. Every example is made up.
 
@@ -123,12 +123,14 @@ At the first start there can be hundreds of megabytes to read. Two things keep t
 
 The file that changed last is read first, so that the sessions of the day appear before the old ones. A file that an event names goes ahead of the waiting ones, and one that is only partly read takes turns with it. This order serves the user and is no promise.
 
+The caller can hear when the follower has caught up, through `onCaughtUp`. It is called each time that nothing that was found is waiting to be read any more: once after the first import, and again after each later look. This does not mean that every file was read. One that could not be read was [reported](#problems) and comes again with a later look.
+
 ## What the caller has to do
 
 The follower calls back, and five rules hold for the code behind it:
 
 - **Keep the lines and their position together.** `onLines` gets both, and the next step waits for its promise. When they are saved in one transaction, a crash loses nothing. `positionOf` has to find each position again by its `fileId`, also while the follower runs, because a moved file is found through it. A file whose position is not found is read from its start, which costs time and loses nothing.
-- **Catch the fault of a single row or of a file about an agent.** An error that a callback throws ends the whole run, for all files, and `run` passes it on. A failed save has to end it, because the lines would otherwise be lost. A row that cannot be read must not, and neither must a file about an agent that Claude Code has not finished writing. It comes again when it is complete.
+- **Catch the fault of a single row or of a file about an agent.** An error that a callback throws ends the whole run, for all files, and `run` passes it on. When a save fails because the database cannot be used, this is right: the next follower gets the lines again from the kept position. When only what one file says is refused, the caller need not end the run. It can keep the old position and [pass over the further lines of that file](0011-ingestion.md#a-file-that-is-set-aside). A row that cannot be read must not end the run, and neither must a file about an agent that Claude Code has not finished writing. It comes again when it is complete.
 - **Always settle the promise.** The follower waits for the promise of `onLines` and of `onAgentFile` without a limit. One that is never settled holds `run` for ever: no other file is read any more, and `stop` does not end the run either.
 - **Rely on no order of files.** An agent can arrive before the conversation that started it. The lines of one file do arrive in their order. When `fromStart` is set, what the caller remembers of the earlier lines of that file no longer holds.
 - **Expect repetition.** The same lines and the same file about an agent can come more than once.

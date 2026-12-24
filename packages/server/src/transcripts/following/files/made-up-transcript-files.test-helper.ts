@@ -3,6 +3,9 @@ import { FilePart, FileState, FileWatch, ListedFile, TranscriptFiles, Transcript
 import { FollowedFile, followedFileAt } from "./transcript-path";
 import { UnreadablePathError } from "./unreadable-path-error";
 
+// Many more lists than any test needs.
+const MOST_LISTS = 1000;
+
 interface MadeUpFile {
   fileId: string;
   content: Buffer;
@@ -106,9 +109,16 @@ export class MadeUpTranscriptFiles implements TranscriptFiles {
     this.runningWatch?.onFailure(new UnreadablePathError(code));
   }
 
-  /** Finds the files that a test has written. */
+  /**
+   * Finds the files that a test has written. After very many lists it never answers again: code that lists without ever
+   * waiting would otherwise keep the process busy for good, because nothing made-up lets the event loop have its turn, and
+   * not even the time limit of the test could end it.
+   */
   async list(): Promise<TranscriptListing> {
     this.timesListed += 1;
+    if (this.timesListed > MOST_LISTS) {
+      return new Promise((): void => undefined);
+    }
     const files: ListedFile[] = [...this.files].map(([path, file]: [string, MadeUpFile]): ListedFile => {
       const followed: FollowedFile | null = followedFileAt(path);
       if (followed === null) {

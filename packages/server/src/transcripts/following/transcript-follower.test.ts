@@ -810,6 +810,7 @@ test.each([
   { callback: "onProblem", files: filesWithUnreadableTranscript(), why: "a transcript that cannot be read" },
   { callback: "onProblem", files: filesThatCannotBeWatched(), why: "files that are not watched" },
   { callback: "positionOf", files: filesWithTranscript(), why: "a transcript" },
+  { callback: "onCaughtUp", files: filesWithTranscript(), why: "having read everything" },
 ])(
   "an error that $callback throws about $why ends the run",
   async ({ callback, files }: FaultyCallback): Promise<void> => {
@@ -885,6 +886,23 @@ test("a follower that is stopped by the one that hears of a problem ends at once
 
   expect(onEnd).toHaveBeenCalledOnce();
   expect(clock.waitingTimers).toBe(0);
+});
+
+test("the caller hears each time that all that was found is read", async (): Promise<void> => {
+  const files = new MadeUpTranscriptFiles();
+  files.write(BAKERY, "flour\n");
+  files.write(GARDEN, "seeds\n");
+  const heard: string[] = [];
+  const history = new History();
+  const onCaughtUp = (): void => {
+    heard.push(history.texts.join(" "));
+  };
+  const clock: MadeUpClock = await follow(files, history, { onCaughtUp });
+
+  files.append(BAKERY, "water\n");
+  await clock.pass(SWEEP_PAUSE);
+
+  expect(heard).toEqual(["seeds flour", "seeds flour water"]);
 });
 
 test("the file about an agent is handed on whole, also before its transcript is there", async (): Promise<void> => {

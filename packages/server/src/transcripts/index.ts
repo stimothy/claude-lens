@@ -2,6 +2,7 @@ export type { AgentFileReading } from "./agents/agent-file";
 export { readAgentFile } from "./agents/agent-file";
 export { UnreadableAgentFileError } from "./agents/unreadable-agent-file-error";
 export type { AddedLines, TranscriptLine } from "./following/added-lines";
+export type { Clock } from "./following/clock";
 export type { FollowingProblem, ProblemReason } from "./following/files/following-problem";
 export type { TranscriptFile } from "./following/files/transcript-path";
 export type { ReadPosition } from "./following/read-position";

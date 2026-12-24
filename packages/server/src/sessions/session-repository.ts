@@ -11,15 +11,22 @@ export interface SessionRepository {
    * that it was first saved for, so a copy of a transcript adds nothing a second time. Only what was saved for the unknown
    * agent of a session goes over to an agent of the same session that is known.
    *
-   * @throws Whatever the store reports when the section cannot be saved.
+   * @throws `HistoryUnavailableError` if the history cannot be written for now.
+   * @throws `HistoryRefusalError` if the history refuses what the section says.
    */
   save(section: TranscriptSection): void;
   /**
    * Saves what the small files beside the transcripts of agents say, all of it or nothing. An agent need not be known.
    *
-   * @throws Whatever the store reports when the files cannot be saved.
+   * @throws `HistoryUnavailableError` if the history cannot be written for now.
+   * @throws `HistoryRefusalError` if the history refuses what the files say.
    */
   saveAgentFiles(files: AgentFile[]): void;
-  /** Finds how far a file was read, or `null` if nothing of it was. */
+  /**
+   * Finds how far a file was read, or `null` if nothing of it was.
+   *
+   * @throws `HistoryUnavailableError` if the history cannot be read for now.
+   * @throws Whatever else the store reports when it does not understand what is stored.
+   */
   progressOf(fileId: string): ReadingProgress | null;
 }

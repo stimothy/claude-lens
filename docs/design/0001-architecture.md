@@ -3,7 +3,7 @@ id: "0001"
 title: Architecture
 description: "What the project is, the parts it is made of and how they fit together. Start here."
 createdAt: 2026-12-22T21:14:21Z
-updatedAt: 2026-12-24T16:01:57Z
+updatedAt: 2026-12-24T17:56:22Z
 ---
 
 # Architecture
@@ -16,7 +16,7 @@ This document describes only what is built. The rest is planned in the [design s
 
 The code is a TypeScript monorepo, in which every folder in `packages/` is a package of its own. There are two so far, and neither uses the other yet.
 
-`packages/server` is the backend. It cannot be started yet. It follows the files in which Claude Code keeps its sessions, reads single rows of them, turns these into what the history keeps, can save that in the database, holds the prices of Claude's models and works out what an API call costs. Nothing uses any of this outside the tests.
+`packages/server` is the backend. It cannot be started yet. It follows the files in which Claude Code keeps its sessions, reads their rows, turns these into what the history keeps and saves that in the database. It also holds the prices of Claude's models and works out what an API call costs. Nothing starts any of this outside the tests.
 
 `packages/web` is the web app. It is only a frame so far: a header, a footer, a theme that the user can switch, and one page that says there is nothing to show yet. It can be built, but nothing serves it. It loads nothing from the internet, and the built page forbids it. [Web app](0010-web-app.md) explains it.
 
@@ -34,7 +34,7 @@ There are six topics so far:
 
 - `configuration` works out where the tool keeps its files. It has no layers.
 - `database` opens the SQLite database and brings its tables up to date. It is the layer below the repositories.
-- `ingestion` turns the rows of a transcript into what `sessions` saves. It is the only topic that knows both `transcripts` and `sessions`. It has no layers so far, because it only calculates.
+- `ingestion` runs the reading: it has `transcripts` follow the files, turns their rows into what `sessions` keeps and has that saved. It is the only topic that knows both. It has a service, and the rest of it only calculates.
 - `pricing` works out what an API call costs. It has no layers, because it only calculates, from the call it is given and from a catalog that is part of the code.
 - `sessions` keeps the history of the sessions. It has a service and a repository, and takes from `pricing` the type that says what the price of a call depends on.
 - `transcripts` follows the files of the sessions and turns a row of them into a fact. It has no layers, because it only reads and saves nothing. It uses `pricing` for one thing: the type that splits the tokens of a call by what they are billed as.
@@ -53,7 +53,9 @@ The tool is going to keep its history in an SQLite database in a folder of its o
 
 The topic `sessions` saves what was read into tables. They hold the sessions, their agents and what started each, the turns, the messages, the calls with their tool calls, the requests and errors, the compactions, the titles and recaps, the worktrees and what Claude Code itself says a session has cost. They also hold how far each transcript was read and what was not understood in it. Everything is stored under a key that stays the same, so reading a transcript twice counts nothing twice. A row that was copied from another session is saved for the session that it names, and a row that leaves its agent open is never taken for one of the main conversation. The topic knows nothing of the format of the transcripts, and `transcripts` knows nothing of the history. [Session store](0009-session-store.md) explains the tables and the rules of saving.
 
-The topic `ingestion` stands between the two. It takes the lines that were added to a transcript and makes of them what is saved in one go, together with the place that the reading has reached. It counts the turns of an agent, which has no numbers for them, and what was not understood. It keeps nothing in memory about a file, so a reading can stop at any line and go on later with the same result. Nothing runs it yet. [Ingestion](0011-ingestion.md) explains which row becomes what.
+The topic `ingestion` stands between the two. It takes the lines that were added to a transcript and makes of them what is saved in one go, together with the place that the reading has reached. It counts the turns of an agent, which has no numbers for them, and what was not understood. It remembers no content of a file, so a reading can stop at any line and go on later with the same result.
+
+When something fails, it holds up as little as it can. A row that cannot be read is counted, a transcript that cannot be saved is set aside, and when the database cannot be used, the reading pauses and tries again. Its status tells whether it has caught up and what went wrong, without quoting a session. [Ingestion](0011-ingestion.md) explains which row becomes what, the failures and the status.
 
 ## What a call costs
 

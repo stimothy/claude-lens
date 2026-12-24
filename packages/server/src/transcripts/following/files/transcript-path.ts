@@ -13,15 +13,34 @@ export interface TranscriptFile {
   agentId: string | null;
 }
 
-/** A file that is followed, told by its place and its name. */
-export interface FollowedFile {
-  /** Tells a transcript from the small file that describes an agent. */
-  kind: "transcript" | "agentFile";
-  /** Where this file lies, written like {@link TranscriptFile.path}. */
+/** A transcript that is never that of the main conversation. */
+export interface AgentTranscriptFile extends TranscriptFile {
+  /** The agent that the transcript belongs to. */
+  agentId: string;
+}
+
+/** A transcript that is followed. */
+export interface FollowedTranscript {
+  /** Tells it from the small file that describes an agent. */
+  kind: "transcript";
+  /** Where the file lies, written like {@link TranscriptFile.path}. */
   path: string;
-  /** The transcript that this file is or that it describes. A described one may not be there yet. */
+  /** The transcript that the file is. */
   transcript: TranscriptFile;
 }
+
+/** The small file that describes an agent. */
+export interface FollowedAgentFile {
+  /** Tells it from a transcript. */
+  kind: "agentFile";
+  /** Where the file lies, written like {@link TranscriptFile.path}. */
+  path: string;
+  /** The transcript of the agent that the file describes. It may not be there yet. */
+  transcript: AgentTranscriptFile;
+}
+
+/** A file that is followed, told by its place and its name. */
+export type FollowedFile = FollowedAgentFile | FollowedTranscript;
 
 /**
  * Tells what a file is, from its path relative to the folder of all projects, or `null` if it is not followed.

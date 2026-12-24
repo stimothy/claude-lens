@@ -1,7 +1,7 @@
 ---
 id: "G0012"
 area: Checks
-summary: "What the reader does not understand in the small file beside the transcript of an agent is kept nowhere, so a change of that file by Claude Code goes unnoticed."
+summary: "What the reader does not understand in the small file beside the transcript of an agent is counted in memory only, so the history cannot show that Claude Code has changed that file."
 priority: C4
 foundBy: Forgemaster
 createdAt: 2026-12-24T15:24:23Z
@@ -11,7 +11,7 @@ createdAt: 2026-12-24T15:24:23Z
 
 ## Impact
 
-The history counts, for each transcript, what the reader did not understand, so that a new version of Claude Code that changes the format shows up. The small file beside an agent's transcript, which names the type of the agent and what started it, has no such count. If its format changes, agents lose their type and their parent without any sign.
+The history counts, for each transcript, what the reader did not understand, so that a new version of Claude Code that changes the format shows up. The small file beside an agent's transcript, which names the type of the agent and what started it, has no such count in the history. The ingestion counts what it did not understand in these files and shows it in its status, by name and with the number of files, for as long as the server runs. If the format changes, agents lose their type and their parent, and the only sign is in that status.
 
 ## Details
 
@@ -19,4 +19,4 @@ The history counts, for each transcript, what the reader did not understand, so 
 
 ## Proposed fix
 
-When the ingestion is built, have it report an unreadable small file in its own log at least. If a page later shows the problems of the reading, give the small files a row of their own in a later migration.
+The change that builds the server shows the count from the status of the ingestion. If a page later shows the problems of the reading from the history, give the small files a row of their own in a later migration.

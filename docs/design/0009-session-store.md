@@ -3,12 +3,12 @@ id: "0009"
 title: Session store
 description: "Which tables hold the history of the sessions and what each value means, how saving the same thing again changes nothing, and what the queries over the history have to watch for."
 createdAt: 2026-12-24T10:15:28Z
-updatedAt: 2026-12-24T16:49:27Z
+updatedAt: 2026-12-24T18:18:34Z
 ---
 
 # Session store
 
-Claude Code deletes its transcripts after 30 days. The topic `sessions` in `packages/server/src/sessions/` keeps what the tool needs of them in the SQLite database, which [Database and configuration](0006-database-and-configuration.md) describes. It can save what was read of a transcript and of the small files beside the transcripts of agents, and tell how far a file was read. It has no query that shows a session yet, and nothing outside the tests saves with it.
+Claude Code deletes its transcripts after 30 days. The topic `sessions` in `packages/server/src/sessions/` keeps what the tool needs of them in the SQLite database, which [Database and configuration](0006-database-and-configuration.md) describes. It can save what was read of a transcript and of the small files beside the transcripts of agents, and tell how far a file was read. It has no query that shows a session yet. The [ingestion](0011-ingestion.md) saves with it, but nothing starts that yet outside the tests.
 
 The history holds figures, names and paths, and four kinds of [text](#texts): the initial prompt of a session, its titles, its recaps and the descriptions of its agents. Nothing that is derived from these is stored yet, neither the BITE and the cost of a call nor the project of a session. The only money in it is what Claude Code itself says that a session has cost.
 
@@ -91,7 +91,7 @@ The tests hold this query as SQL, in [history.test-helper.ts](../../packages/ser
 
 When no tool call is left, or its owner is `<unknown>`, **the parent is not known**. This also holds when the only tool call that names the agent belongs to another session. This is never the same as the main conversation being the parent. The column `depth` says how many agents deep the agent was started, and 1 means by the main conversation, also when the tool call was never read.
 
-What the reader did not understand of a small file is not kept.
+What the reader did not understand of a small file is not kept. Only the [status of the ingestion](0011-ingestion.md#the-small-files-of-agents) shows it.
 
 ### Turns
 
@@ -131,6 +131,17 @@ Code that reads a transcript hands a `TranscriptSection` to the `SessionService`
 The service passes the section to the port `SessionRepository`. Its adapter, `DatabaseSessionRepository`, gets its connection from the start-up code. It saves the section and the progress in one [transaction](0006-database-and-configuration.md#writing-to-the-database), so after a crash the two never disagree. The small files of agents have no progress. `saveAgentFiles` takes a list of what they say and saves it in one transaction, before or after the transcripts of the agents.
 
 **A section should hold at most 2,500 calls or 25,000 rows of a transcript.** Nothing checks this here, and the ingestion [keeps to it](0011-ingestion.md#a-step-that-is-too-long-for-one-section). [Size and time](#size-and-time) says how long saving takes.
+
+### When saving fails
+
+Whoever saves has to know whether the same section can succeed later. The adapter therefore tells two kinds of failure apart, by the number that SQLite gives the error:
+
+- **The database cannot be used**, such as when it is locked, full, damaged or closed. The error is a `HistoryUnavailableError`. The same section can be saved later. This holds for every error of SQLite but those of the other kind, also when the tables are not those that the code knows.
+- **The section is refused for what it says**, because a value breaks a constraint, has the wrong type or is too big. The error is a `HistoryRefusalError`, and the section would be refused each time.
+
+Both errors carry SQLite's number of the failure as their code, and name the reason in the fixed words that SQLite has for it. The number also tells the kind of constraint, such as 2067 for a unique one and 1299 for a missing value. Only a closed database has a code of Node.js instead. **Neither error quotes anything of what was to be saved.** SQLite's own message says more, such as the table and the column, and nothing promises that it never quotes a value. It therefore stays in the `cause` of the error.
+
+Finding a progress can fail because the database cannot be used, too. Any other error then means that what is stored cannot be understood, and is passed on as it is.
 
 ### Whose a row is
 
