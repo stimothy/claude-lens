@@ -26,7 +26,8 @@ const THEME = ":root{--color-page:light-dark(#fff,#000)}";
 
 test("a page that loads only files of the build passes", () => {
   const styles = `${THEME} /* See https://example.com/ and url(https://example.com/). */
-    @import "/assets/theme.css"; @import url("/assets/theme.css"); a::before { content: "Loading..."; }
+    @import "/assets/theme.css"; @import url("/assets/theme.css"); a::before { content: "1.5"; }
+    a { grid-template-areas: ".main" "nav.main"; }
     a { background: url( /assets/a.svg#icon ); fill: url(#b); mask: image-set("/assets/a.svg" 1x, url('/assets/a.svg') 2x); }`;
 
   expect(() => check({ styles })).not.toThrow();
@@ -41,6 +42,7 @@ test.each([
   ["the policy below a script", pageOf(FIRST_SCRIPT + POLICY + APP)],
   ["the policy below an object", pageOf(`<object data="/assets/a.svg"></object>${POLICY}${FIRST_SCRIPT}${APP}`)],
   ["the policy below a text, which starts the body", pageOf(`Text${POLICY}${FIRST_SCRIPT}${APP}`)],
+  ["the policy below a no-break space, which is a text too", PAGE.replace("<head>", "\u00a0<head>")],
   ["something above the page", `<script src="/assets/app.js"></script>${PAGE}`],
   ["no language", PAGE.replace(' lang="en"', "")],
   ["no first script", pageOf(POLICY + APP)],
@@ -77,6 +79,7 @@ test.each([
   ["a title, which would hide the one of each page", "<title>claude-lens</title>", "<title>"],
   ["a slash in place of a space", '<script async/src="https://example.com/a.js"></script>', "<script async/src"],
   ["an unknown attribute of a known element", '<script async src="/assets/app.js"></script>', "<script async"],
+  ["a no-break space, which belongs to the name", '<div\u00a0id="root"></div>', "<div\u00a0id"],
   ["an address without quotes", "<script src=https://example.com/a.js></script>", "<script src=https"],
   ["single quotes", "<script src='https://example.com/a.js'></script>", "<script src='https"],
   ["capital letters", '<SCRIPT SRC="https://example.com/a.js"></SCRIPT>', "<SCRIPT"],
@@ -113,13 +116,14 @@ test.each([
   ['a { src: url( "//example.com/a.woff2" ); }', "//example.com/a.woff2"],
   ['a { background: image-set("https://example.com/a.png" 1x); }', "https://example.com/a.png"],
   ['a { background: image-set("/missing.png" 1x); }', "/missing.png"],
-  ["a { background: image-set('missing.png' 1x); }", "missing.png"],
   ['@import "https://example.com/a.css";', "https://example.com/a.css"],
   ['@import"https://example.com/a.css";', "https://example.com/a.css"],
   ['@import "\\68ttps\\3a\\2f\\2f example.com";', "\\68ttps"],
   ['a::before { content: "\\"https://example.com"; }', "https://example.com"],
+  ['a { content: "\f image-set(" https://example.com/a.png" 1x); }', "https://example.com/a.png"],
+  ['a { content: "a\\\r\nb" "https://example.com/a.png"; }', "names a\\"],
   ['a { content: "/*"; background: url(https://example.com/a.png); content: "*/"; }', "/*"],
-])("styles with %s are refused", (part, address) => {
+])("styles with %j are refused", (part, address) => {
   expect(() => check({ styles: `${THEME}\n${part}` })).toThrow(address);
 });
 

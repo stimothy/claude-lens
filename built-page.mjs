@@ -4,10 +4,13 @@
 
 import { CONTENT_SECURITY_POLICY } from "./packages/web/content-security-policy.mjs";
 
+// The patterns for HTML name its five white-space characters, because \s matches more, such as a no-break space. A browser
+// reads such a character as text, which starts the body.
+
 // The policy holds only for what stands below it, and a browser ignores one outside the head. The first script has no
 // type, defer or async, because the browser then waits for it before it paints.
 const START =
-  /^<!doctype html>\s*<html lang="en">\s*<head>\s*<meta http-equiv="Content-Security-Policy" content="([^"]*)">\s*<script src="(\/assets\/first-[\w-]+\.js)"><\/script>/;
+  /^<!doctype html>[\t\n\f\r ]*<html lang="en">[\t\n\f\r ]*<head>[\t\n\f\r ]*<meta http-equiv="Content-Security-Policy" content="([^"]*)">[\t\n\f\r ]*<script src="(\/assets\/first-[\w-]+\.js)"><\/script>/;
 
 // What may stand below the start.
 const ATTRIBUTES_OF_ELEMENT = new Map([
@@ -22,13 +25,14 @@ const ATTRIBUTES_WITH_ADDRESS = ["src", "href"];
 // A comment in its plainest form, or everything from one < to the next >.
 const COMMENT_OR_TAG = /<!--(?:[^<>-]|-(?!-))*-->|<[^>]*>?/g;
 const COMMENT_OR_CLOSING_TAG = /^<(?:!--.*--|\/[a-z]+)>$/s;
-const OPENING_TAG = /^<([a-z]+)((?:\s+[a-z-]+(?:="[^"<]*")?)*)\s*\/?>$/;
+const OPENING_TAG = /^<([a-z]+)((?:[\t\n\f\r ]+[a-z-]+(?:="[^"<]*")?)*)[\t\n\f\r ]*\/?>$/;
 const ATTRIBUTE = /([a-z-]+)(?:="([^"]*)")?/g;
 
 // A comment, a url() with or without quotes, or a quoted string anywhere else, such as in @import or image-set().
 const COMMENT_ADDRESS_OR_STRING =
   /\/\*.*?\*\/|url\(\s*(?:"((?:[^"\\\n]|\\.)*)"|'((?:[^'\\\n]|\\.)*)'|([^\s"')]+))|"((?:[^"\\\n]|\\.)*)"|'((?:[^'\\\n]|\\.)*)'/gis;
-const COULD_BE_ADDRESS = /[/\\:]|\.\w/;
+// An address of another server cannot be written without one of these.
+const COULD_BE_ADDRESS = /[/\\:]/;
 
 /**
  * Checks the built page and its styles.
@@ -80,7 +84,10 @@ function addressesInTag(tag) {
 }
 
 function addressesInStyles(styles) {
-  return [...styles.matchAll(COMMENT_ADDRESS_OR_STRING)]
+  // CSS reads each of these as the end of a line, and a quoted text ends there.
+  const lines = styles.replace(/\r\n?|\f/g, "\n");
+
+  return [...lines.matchAll(COMMENT_ADDRESS_OR_STRING)]
     .flatMap(([, quoted, singleQuoted, bare, ...strings]) => [
       ...[quoted, singleQuoted, bare].filter((address) => address !== undefined),
       ...strings.filter((string) => string !== undefined && COULD_BE_ADDRESS.test(string)),
