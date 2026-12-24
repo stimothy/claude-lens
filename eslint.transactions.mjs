@@ -20,7 +20,11 @@ const noOwnTransaction = {
 
     return {
       Literal: (node) => refuse(node, String(node.value)),
-      TemplateElement: (node) => refuse(node, node.value.cooked ?? ""),
+      TemplateElement: (node) => {
+        // Only the first piece is the start of the text. Before every other one stands a value, here as a question mark.
+        const valueBefore = node === node.parent.quasis[0] ? "" : "?";
+        refuse(node, valueBefore + (node.value.cooked ?? ""));
+      },
     };
   },
 };

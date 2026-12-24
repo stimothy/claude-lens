@@ -22,6 +22,7 @@ test.each([
   [REPOSITORY, "database.exec(`\n  BEGIN;\n  DELETE FROM turn;\n`);"],
   [REPOSITORY, 'database.exec("DELETE FROM turn; COMMIT");'],
   [REPOSITORY, "database.exec(`DELETE FROM ${table};COMMIT`);"],
+  [REPOSITORY, "database.exec(`BEGIN; DELETE FROM ${table}`);"],
   ["packages/server/src/sessions/session.integration.test.ts", 'database.exec("BEGIN");'],
   ["packages/server/src/start-server.ts", 'database.exec("BEGIN");'],
 ])("%s may not hold: %s", async (file, code) => {
@@ -36,6 +37,7 @@ test.each([
   [REPOSITORY, 'const event = "end";'],
   [REPOSITORY, 'const reason = "END_TURN";'],
   [REPOSITORY, 'database.prepare("SELECT CASE WHEN id = 1 THEN 1 END FROM turn");'],
+  [REPOSITORY, "database.prepare(`SELECT CASE WHEN ${time} IS NULL THEN 0 ELSE ${time} END FROM agent`);"],
   [REPOSITORY, "const answer = 7;"],
 ])("%s may hold: %s", async (file, code) => {
   const refusals = await refusalsOf(file, code);
