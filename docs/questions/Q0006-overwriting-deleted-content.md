@@ -22,5 +22,5 @@ SQLite has the setting `secure_delete`, which fills deleted content with zeros. 
 
 - **A. Turn it on.** Every connection sets `secure_delete`. Removed text is gone from the database file as soon as the log is moved into it. The Quartermaster suggests this option, because it is cheap and the history holds text that the user may want gone.
 - **B. Leave it off.** SQLite's default stays. Old bytes stay in the file until the space is used again, readable only by the user.
-- **D. Never replace a stored prompt.** The first text that was stored for a session stays, also when an earlier prompt of the first turn is read later or the row is read again. No second text ever reaches the disk, but the stored text can then be the wrong prompt, and a secret that was removed from a transcript stays in the history.
 - **C. Turn it on and add a way to forget.** As A, with a later command that removes a session's text from the history on request. This is a feature of its own and would get its own change.
+- **D. Never replace a stored prompt.** The first text that was stored for a session stays, also when an earlier prompt of the first turn is read later or the row is read again. No second text ever reaches the disk, but the stored text can then be the wrong prompt, and a secret that was removed from a transcript stays in the history.
