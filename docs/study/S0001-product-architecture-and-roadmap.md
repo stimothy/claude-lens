@@ -23,6 +23,8 @@ These points are decided and are not reopened here:
 - The tool never holds up or breaks a Claude session.
 - Claude judging the sessions is out of scope. Claude reading the session data cheaply is in scope.
 
+The decisions that settle the questions of this study are listed under [Questions](#questions), and the approach below follows them.
+
 ## Current state
 
 ### The repository
@@ -91,7 +93,7 @@ flowchart LR
     server -->|"API and live events"| web["Web app in the browser"]
 ```
 
-The tool never writes to Claude Code's files, apart from the installation that Question 16 decides. A Claude session does not depend on the tool in any way: its only touch point is a background hook that ends successfully whatever happens.
+The tool never writes to Claude Code's files. The hook is installed through a Claude Code plugin in this repository, which the user installs. A Claude session does not depend on the tool in any way: its only touch point is a background hook that ends successfully whatever happens.
 
 ### The monorepo
 
@@ -106,7 +108,9 @@ The tool never writes to Claude Code's files, apart from the installation that Q
 
 [Architecture](../../.claude/rules/code-conventions/general/architecture.md#reach-the-backend-from-the-frontend-through-its-api) lets the frontend and the backend share only plain data types. So `contract` holds types and no code, and each side checks what it receives itself.
 
-The packages are npm workspaces. Node.js 24 runs TypeScript directly, so the server and the CLI need no build step, and only the web app is built. This was tried by hand: `npm link` in the root of a small workspace put a TypeScript command on the path, and it could import another package.
+The packages are npm workspaces, and every package is built before it runs. The TypeScript compiler turns the contract, the server and the CLI into JavaScript, and Vite builds the web app. The `claude-lens` command runs the built JavaScript, so `npm link` puts a working command on the path only after a build, and every update needs one again.
+
+A build that is older than its source runs old code without a sign of it, so the command makes a stale or missing build visible. The linked checkout is the installed tool: whatever it holds runs once it is built. The server therefore refuses a database that is newer than its code.
 
 ### The server's topics
 
@@ -144,7 +148,13 @@ erDiagram
     SESSION ||--o{ RECAP : has
 ```
 
-A call keeps its model, times, stop reason, error and the token counts by kind, together with its BITE and the base price that applied. A tool call keeps its name, its skill if any, and the sizes of its input and result, but not their text.
+A call keeps its model, times, stop reason, error and the token counts by kind. It also keeps everything else its price depends on: the speed, the place of processing, the service tier and the number of web searches. Its BITE, its base price and its cost are derived from these and from the catalog, and are worked out again when the catalog changes. The catalog dates each price and each ratio, so a new price leaves earlier calls alone, while a corrected or late entry also corrects the past. A tool call keeps its name, its skill if any, and the sizes of its input and result, but not their text.
+
+### What the stored facts mean
+
+- **A turn** runs from the prompt that starts it to the end of Claude's work on it, whoever sent the prompt, and the source of the prompt is stored. In the main conversation it is the turn that Claude Code itself marks, so a notification that arrives during a turn and the summary after a compaction belong to the running one. An agent's transcript carries no turn marks. There the first prompt and each later message from its parent start a turn.
+- **A project** is the repository, with the worktrees under its `.claude/worktrees/` counted as part of it. It is worked out from the session's own rows and never by asking Git, because most worktree folders are gone by the time their history is read. The session keeps its start folder, its worktree and its branch, so the grouping can be worked out again.
+- **A running session** is one whose file `sessions/<pid>.json` names a live process. This is worked out when it is asked for and never stored, so a stopped server leaves no session marked as running. A marker that cannot be read shows the session as unknown.
 
 Transcripts vanish after 30 days, so the first series already stores all these facts, though it shows only a few. A later milestone would otherwise start with an empty past. While a transcript still exists, a newer version of the parser can read it again and fill in what an older version left out.
 
@@ -160,7 +170,7 @@ Charts ask for a series with an axis, a window and a number of points. The serve
 
 All charts of a page share one window, held in the state of the page: an axis (time, API calls or turns), a start and an end. Zooming in one chart changes the window, so every chart follows. One slider rail under the charts, drawn over an overview of the whole session, moves the window and changes its size, and a button resets it. The rail and the zoom are components of the project and not of the chart library.
 
-This makes the choice of the library small. Recharts draws a line of 1,000 points in about 24 ms and one of 100,000 in about 264 ms, by a competitor's benchmark. With bucketed data, only the first figure matters. The alternatives are weighed in Question 8.
+This makes the choice of the library small. Recharts draws a line of 1,000 points in about 24 ms and one of 100,000 in about 264 ms, by a competitor's benchmark. With bucketed data, only the first figure matters.
 
 ### The web app
 
@@ -173,17 +183,19 @@ This makes the choice of the library small. Recharts draws a line of 1,000 point
 - `claude-lens start` runs the server in the terminal, and `claude-lens start --detached` runs it in the background with its output in a log file. `claude-lens stop`, `status` and `open` do what they say. The web app has a stop button.
 - Only one server runs at a time. It binds a fixed port on `127.0.0.1`, and a second start finds the first one and says so.
 - A `SessionStart` hook for `startup` and `resume` runs `claude-lens` as an asynchronous command. It prints nothing, because Claude Code would add its output to the conversation, and it always ends with success. If the server is not running, it starts it detached.
-- The server knows whether a page is open, because every page holds an event connection. After a start it waits a few seconds for pages that were already open to reconnect. Only when none does, it opens the default browser.
+- The server knows whether a page is open, because every page holds an event connection. After a start it waits a few seconds for pages that were already open to reconnect. Only when none does, it opens the default browser. A setting turns this off.
 
 ### The maintenance scripts
 
 The study suggests Python for them. The price script has to read Markdown tables, compare them with the catalog and write JSON, which is error-prone in bash and needs only Python's standard library. The pricing page and the models page are both available as plain Markdown. The script writes the catalog file and prints what changed, and Claude checks the result and opens a pull request.
 
-A `.venv` would live at `scripts/.venv`, ignored by Git, and hold only the tools that check the scripts. Running a script needs no `.venv`. Question 13 covers those tools.
+A `.venv` would live at `scripts/.venv`, ignored by Git, and hold only the tools that check the scripts. Running a script needs no `.venv`. The tools are `ruff` and `coverage`, and the tests use Python's own `unittest`.
 
 ### Tests and checks
 
 Vitest runs the unit and integration tests of all packages, and also the stories in a real browser through Storybook's addon. Integration tests use a real SQLite file and a real folder of made-up transcripts. Playwright covers the few whole flows. The coverage mark of 80% is set for each package, so that a well-tested one cannot hide another. No session data of the Commander's is ever used in a test.
+
+CI runs each kind of check as a check of its own, and the ruleset requires each of them: `Type check`, `Lint`, `Format`, `Unit tests`, `Integration tests`, `Component tests`, `Coverage` and `End-to-end tests`, beside the existing `Markdown lint` and `Script tests`. `Coverage` is a check of its own because its mark holds only for a run of all the tests. A check becomes required once its job is on the default branch. A flaky test counts as a failure and is fixed when it shows.
 
 ### Alternatives set aside
 
@@ -242,23 +254,23 @@ The following table shows where each part of the request lands. "First" stands f
 
 ### The first series
 
-The changes are numbered in the order they would merge. The numbers in brackets are the questions a change waits on.
+The changes are numbered in the order they would merge.
 
-1. **Workspace and checks.** The npm workspaces, the TypeScript, lint, format, test and coverage setup, and the CI job that runs them. The `server` package starts with the BITE calculation, so that the checks have real code to run on. Updates README, CONTRIBUTING and CLAUDE.md, and adds a design document for the checks. Depends on nothing. [1, 2, 3, 9, 14]
-2. **Model catalog.** The file of models with their prices, the dates they apply from and their context windows, and the lookup that gives a call its ratios and base price. A model that is not in the catalog is reported and not guessed. Depends on 1. [6, 20]
-3. **Database.** The configuration, the data folder, opening SQLite and the migrations. Depends on 1. [4, 11]
-4. **Transcript rows.** The function that turns one row into a typed fact, for sessions, calls, failed calls and prompts, with builders for made-up rows for all later tests. Depends on 1. [6]
-5. **More transcript rows.** The same for agents and their link to a parent, tool and skill calls, compactions, recaps, titles and Claude Code's own cost totals. Depends on 4. [12]
-6. **Following files.** Finding the files, reading what was added, unfinished lines, replaced files, events and the sweep. Depends on 1. No question.
-7. **Session store.** The tables, repositories and services of the `sessions` topic. Depends on 3. [12, 18, 19]
-8. **Ingestion.** Connects 2, 5, 6 and 7, saves facts so that a repeat changes nothing, marks the running sessions, and reports what changed. Depends on those four. [17]
-9. **Server.** The HTTP server with the checks on where a request comes from, health, stop, and serving the built web app. Depends on 3. [5, 15]
-10. **Session API and live events.** The session list, one session, its series in buckets, and the event stream. Fills the `contract` package. Depends on 8 and 9. No question of its own.
-11. **Command line.** `start`, `start --detached`, `stop`, `status`, `open` and the setup with `npm link`. Depends on 9. No question of its own.
-12. **Web app frame.** The React app with its eight theme sets and a switch, a plain header and footer, Storybook, and the stories running as tests in CI. Depends on 1. [7, 9, 10, 26]
-13. **Session list page.** The list with its live updates and the running mark, and the stop button. Depends on 10 and 12. No question of its own.
-14. **Session page with one chart.** The facts of a session and a chart of BITE and cost as they grow. Depends on 13. [8]
-15. **Whole flow and documentation.** One Playwright test that starts the command, writes made-up rows and sees them appear. Completes [0001 Architecture](../design/0001-architecture.md), moves the roadmap into a design document so that it outlives this study, and removes the study. Depends on 11 and 14. [10]
+1. **Workspace and checks.** The npm workspaces, the build, the TypeScript, lint, format, test and coverage setup, and the checks `Type check`, `Lint`, `Format`, `Unit tests` and `Coverage` in CI. The `server` package starts with the BITE calculation, so that the checks have real code to run on. Updates README, CONTRIBUTING and CLAUDE.md, and adds a design document for the checks. Depends on nothing.
+2. **Model catalog.** The file of models with their prices, the dates they apply from and their context windows, and the lookup that gives a call its ratios and base price. A model that is not in the catalog is reported and not guessed. Depends on 1.
+3. **Database.** The configuration, the data folder, opening SQLite and the migrations. The server refuses a database that is newer than its code. Adds the check `Integration tests` with the first test that uses a real database. Depends on 1.
+4. **Transcript rows.** The function that turns one row into a typed fact, for sessions, calls, failed calls and prompts, with builders for made-up rows for all later tests. Depends on 1.
+5. **More transcript rows.** The same for agents and their link to a parent, tool and skill calls, compactions, recaps, titles and Claude Code's own cost totals. Depends on 4.
+6. **Following files.** Finding the files, reading what was added, unfinished lines, replaced files, events and the sweep. Depends on 1.
+7. **Session store.** The tables, repositories and services of the `sessions` topic. Depends on 3.
+8. **Ingestion.** Connects 2, 5, 6 and 7, saves facts so that a repeat changes nothing, marks the running sessions, and reports what changed. Depends on those four.
+9. **Server.** The HTTP server with the checks on where a request comes from, health, stop, and serving the built web app. Depends on 3.
+10. **Session API and live events.** The session list, one session, its series in buckets, and the event stream. Fills the `contract` package. Depends on 8 and 9.
+11. **Command line.** `start`, `start --detached`, `stop`, `status`, `open` and the setup with `npm link`. The command makes a stale or missing build visible. Depends on 9.
+12. **Web app frame.** The React app with its eight theme sets and a switch, a plain header and footer, Storybook, and the check `Component tests`, which runs the stories as tests in CI. Depends on 1.
+13. **Session list page.** The list with its live updates and the running mark, and the stop button. Depends on 10 and 12.
+14. **Session page with one chart.** The facts of a session and a chart of BITE and cost as they grow. Depends on 13.
+15. **Whole flow and documentation.** One Playwright test that starts the command of its own worktree by its path, writes made-up rows and sees them appear. Adds the check `End-to-end tests`. Completes [0001 Architecture](../design/0001-architecture.md), moves the roadmap into a design document so that it outlives this study, and removes the study. Depends on 11 and 14.
 
 The following diagram shows which changes wait for which.
 
