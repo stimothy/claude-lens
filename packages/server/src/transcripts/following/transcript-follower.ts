@@ -25,7 +25,8 @@ export const LONGEST_AGENT_FILE: number = 1024 * 1024;
 
 // A step never reads more than the longest line and its line break.
 const LONGEST_STEP: number = LONGEST_LINE + 1;
-// A hint about something unknown, such as a new file or a folder, asks for a new list. All hints within this time ask for one list.
+// A hint about something unknown, such as a new file or a folder, asks for a new list. All hints within this time ask for
+// one list.
 const PAUSE_BEFORE_LISTING_IN_MILLISECONDS = 1000;
 const ALL_PROJECTS = ".";
 
