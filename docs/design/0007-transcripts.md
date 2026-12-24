@@ -3,7 +3,7 @@ id: "0007"
 title: Transcripts
 description: "What the rows of Claude Code's transcripts look like, which typed facts the server reads from them, and what happens to a row or a field that it does not know or cannot read."
 createdAt: 2026-12-24T08:07:27Z
-updatedAt: 2026-12-24T08:29:40Z
+updatedAt: 2026-12-24T08:31:51Z
 ---
 
 # Transcripts
@@ -120,7 +120,7 @@ The ID of the call and its model have to be there. The stop reason and the ID of
 
 The token counts have to be there, and the two kinds of cache write have to add up to their total. Otherwise the row is unreadable, because a call that is missing and counted as a problem does less harm than one with a wrong number. A call that wrote nothing to the cache may leave the two kinds out, since both are then zero. When the sum fails, the error also names the unknown fields beside the two kinds, because a new kind of cache write is the likeliest cause.
 
-The speed, the place of processing, the service tier, the number of web searches, the effort and the thinking tokens are `null` when the row does not say them. A value that was never seen is passed on as it is. Whether a call can be priced with it is for the topic `pricing` to say.
+The speed, the place of processing, the service tier, the number of web searches, the effort and the thinking tokens are `null` when the row does not say them. A value that was never seen is passed on as it is. Whether a call has a price with it, or without a value that is missing, is for `priceCall` to say, as [Pricing](0005-pricing.md#the-price-of-a-call) describes.
 
 ### Failed calls
 
