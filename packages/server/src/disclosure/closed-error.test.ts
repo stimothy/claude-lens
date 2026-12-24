@@ -186,7 +186,7 @@ test.each<[string, Error, string]>([
     "<withheld>",
   ],
   ["a class that cannot be read", unreadable(new Error("SECRET"), "constructor"), "<withheld>"],
-  ["a stack that is no text", withProperty(new Error("SECRET"), "stack", { value: ["SECRET"] }), "Error"],
+  ["a stack that is no text", withProperty(new Error("SECRET"), "stack", { value: 7 }), "Error"],
 ])("an error with %s is closed like any other", (_case: string, error: Error, name: string): void => {
   const closed: ClosedError = discloseError(Object.assign(error, { code: "ENOSPC" }));
 
@@ -195,7 +195,7 @@ test.each<[string, Error, string]>([
 });
 
 test("a message that is no text is held back, also when its class is known to quote nothing", (): void => {
-  const error: Error = withProperty(new QuietError(), "message", { value: Symbol("SECRET") });
+  const error: Error = withProperty(new QuietError(), "message", { value: ["SECRET"] });
 
   const closed: ClosedError = discloseError(error);
 

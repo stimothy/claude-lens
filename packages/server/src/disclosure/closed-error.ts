@@ -86,17 +86,16 @@ export function textOfError({ causes, hasMoreCauses, ...error }: ClosedError): s
 /** Names the class of an error, or the type of a thrown value that is none. It quotes nothing of what the error says. */
 export function classOf(error: unknown): string {
   try {
-    // The property `name` of an error is a text that anybody can set.
-    return error instanceof Error ? nameOf(error.constructor) : typeof error;
+    if (!(error instanceof Error)) {
+      return typeof error;
+    }
+    // The property `name` of the error itself is a text that anybody can set. That of its class can be something else.
+    const name: unknown = error.constructor.name;
+
+    return typeof name === "string" ? shortNameOrWithheld(name) : WITHHELD;
   } catch {
     return WITHHELD;
   }
-}
-
-function nameOf(errorClass: unknown): string {
-  const name: unknown = typeof errorClass === "function" ? errorClass.name : null;
-
-  return typeof name === "string" ? shortNameOrWithheld(name) : WITHHELD;
 }
 
 function closedPart(error: unknown, quietErrors: readonly QuietErrorClass[]): ClosedErrorPart {
