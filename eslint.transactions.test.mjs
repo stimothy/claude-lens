@@ -11,6 +11,10 @@ const linter = new ESLint({
   overrideConfig: [{ files: ["**/*.ts"], languageOptions: { parser: typescript.parser } }, transactionRules],
 });
 
+// The first run loads the parser and prepares the rules. It happens here and not in a test, because a test has a time
+// limit that a busy machine can exceed.
+await refusalsOf(REPOSITORY, "const answer = 7;");
+
 test.each([
   [REPOSITORY, 'database.exec("BEGIN");'],
   [REPOSITORY, 'database.exec("BEGIN IMMEDIATE");'],

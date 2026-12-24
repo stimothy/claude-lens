@@ -9,6 +9,10 @@ const FILE: TranscriptFile = { path: "bakery/session-1.jsonl", sessionId: "sessi
 const LONGEST_LINE = 33_554_432;
 const PRECEDING_BYTES = 1024;
 const START: ReadPosition = startOfFile(FILE.path, "7");
+// These are made here and not in a test, because a test has a time limit, and making so many bytes takes long on a busy
+// machine.
+const LINE_OF_GREATEST_LENGTH: Buffer = Buffer.concat([Buffer.alloc(LONGEST_LINE, "x"), Buffer.from("\n")]);
+const LINE_BEYOND_GREATEST_LENGTH: Buffer = Buffer.alloc(LONGEST_LINE + 1, "x");
 
 test.each([
   { about: "an empty file", content: "", texts: null },
@@ -110,24 +114,20 @@ test("a position holds the hash of what was read and not its text", (): void => 
 });
 
 test("a line of the greatest length is handed on", (): void => {
-  const content: Buffer = Buffer.concat([Buffer.alloc(LONGEST_LINE, "x"), Buffer.from("\n")]);
-
-  const step: LineStep = stepThrough(content, START, LONGEST_LINE + 1);
+  const step: LineStep = stepThrough(LINE_OF_GREATEST_LENGTH, START, LONGEST_LINE + 1);
 
   expect(step).toMatchObject({ outcome: "added", lineTooLong: false });
   expect(addedBy(step).lines[0]?.text).toHaveLength(LONGEST_LINE);
 });
 
 test("an unfinished line of the greatest length may still end and is not passed over", (): void => {
-  const step: LineStep = stepThrough(Buffer.alloc(LONGEST_LINE, "x"), START, LONGEST_LINE + 1);
+  const step: LineStep = stepThrough(LINE_OF_GREATEST_LENGTH.subarray(0, -1), START, LONGEST_LINE + 1);
 
   expect(step).toEqual({ outcome: "nothing" });
 });
 
 test("a line beyond the greatest length is passed over without its text", (): void => {
-  const content: Buffer = Buffer.alloc(LONGEST_LINE + 1, "x");
-
-  const step: LineStep = stepThrough(content, START, LONGEST_LINE + 1);
+  const step: LineStep = stepThrough(LINE_BEYOND_GREATEST_LENGTH, START, LONGEST_LINE + 1);
 
   expect(step).toMatchObject({
     outcome: "added",
@@ -177,7 +177,7 @@ interface SkippedLineCase {
 }
 
 function stepThrough(content: string | Buffer, position: ReadPosition, stepLength: number = 4096): LineStep {
-  const bytes: Buffer = Buffer.from(content);
+  const bytes: Buffer = typeof content === "string" ? Buffer.from(content) : content;
   const { from, length }: ByteRange = rangeAfter(position, stepLength);
   const part: FilePart = {
     state: { fileId: position.fileId, size: bytes.length, modifiedAt: 1n },

@@ -3,7 +3,7 @@ id: "0004"
 title: Workspace and checks
 description: "How the monorepo is laid out and built, how its imports resolve, and how the type check, the linter, the formatter, the tests and the coverage mark hold the code to its conventions."
 createdAt: 2026-12-24T06:52:18Z
-updatedAt: 2026-12-24T16:29:47Z
+updatedAt: 2026-12-24T17:25:21Z
 ---
 
 # Workspace and checks
@@ -138,9 +138,12 @@ Vitest runs the unit and integration tests of all packages from one configuratio
 
 Unit and integration tests end in `.test.ts`, so one pattern finds both. A test under another name, such as `<file>.spec.ts`, would never run. The linter therefore refuses to import Vitest, or the test runner built into Node.js, in any other file, also with `import()`, and refuses the functions that declare a test in a test helper. For TypeScript, this covers only the `src/` of a package, and the linter does not notice a test in a file outside it. Such a test would never run, with one exception: [both-widths.ts](../../packages/web/.storybook/both-widths.ts), the setup file of the component tests, imports Vitest on purpose, and a test in it would run again with every file of stories. No test belongs in either place. The tests of the configuration, of the build of the web app and of the checks of the build end in `.test.mjs`, stand at the root and run with the unit tests.
 
-Vitest stops a test after 5 seconds and a hook such as `beforeAll` after 10, and a busy machine can make a compiler, a build, the loading of the whole linter configuration or several programs in a row that slow. A test at the root that needs one of these therefore runs it at the top level of its file. Vitest sets no limit for that, and an error there fails the file.
+Vitest stops a test after 5 seconds and a hook such as `beforeAll` after 10, and a busy machine can make a compiler, a build, the loading of the whole linter configuration, several programs in a row or a line of many megabytes that slow. A test that needs one of these, at the root or in a package, therefore does that work at the top level of its file. Vitest sets no limit for that, and an error there fails the file. Two things have to be taken care of there, because Vitest no longer does:
 
-Each of these two kinds is a project of its own in the configuration of Vitest, and each command runs one of them. `npx vitest run <file>` finds a test of either kind. The component tests have a configuration of their own, [vitest.component.config.mjs](../../vitest.component.config.mjs), so `npx vitest run --config vitest.component.config.mjs <file>` runs the stories of one file. [Web app](0010-web-app.md#stories-and-component-tests) describes them and the browser that they need.
+- **Cleaning up.** When the top level throws, or when `-t` chooses no test of the file, Vitest runs no hook. Whatever the top level makes outside the memory of the test, such as a temporary folder, is therefore removed there too, in a `finally`. What the tests themselves still need is made in a hook.
+- **An end.** Nothing stops a program that hangs. The tests at the root start their programs through [run-program.test-helper.mjs](../../run-program.test-helper.mjs), which stops a program after two minutes and fails the file with a message that says so. That is no limit for slow work: it is far longer than such a program takes on a very busy machine. Any other top-level work that waits for a program gives it a timeout of its own in the same way.
+
+The unit tests and the integration tests are each a project of their own in the configuration of Vitest, and each command runs one of them. `npx vitest run <file>` finds a test of either kind. The component tests have a configuration of their own, [vitest.component.config.mjs](../../vitest.component.config.mjs), so `npx vitest run --config vitest.component.config.mjs <file>` runs the stories of one file. [Web app](0010-web-app.md#stories-and-component-tests) describes them and the browser that they need.
 
 ### Only an integration test opens a database
 

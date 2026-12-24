@@ -36,6 +36,13 @@ const IMPORTED_FILES = [
   "packages/web/src/sessions/sessions-page.tsx",
 ];
 
+// The first run loads the parser and prepares the rules. It happens here and not in a test, because a test has a time
+// limit that a busy machine can exceed. It writes nothing: a file that is made here would stay behind when an error
+// follows or when no test of this file is chosen, because Vitest then runs no hook.
+await linterOf(import.meta.dirname).lintText('import { loadSessions } from "./api";', {
+  filePath: join(import.meta.dirname, "packages/web/src/page.ts"),
+});
+
 let project;
 let linter;
 
