@@ -3,7 +3,7 @@ id: "0007"
 title: Transcripts
 description: "What the rows of Claude Code's transcripts look like, which typed facts the server reads from them, and what happens to a row or a field that it does not know or cannot read."
 createdAt: 2026-12-24T08:07:27Z
-updatedAt: 2026-12-24T16:49:27Z
+updatedAt: 2026-12-24T21:55:16Z
 ---
 
 # Transcripts
@@ -64,7 +64,7 @@ A transcript can hold secrets, and the history outlives it. A fact therefore car
 
 This also holds for errors. `UnreadableRowError` names the type of the row and the paths of the fields that could not be read, each once, but no other value. For a line that is not JSON it hands on no cause, because the error of the JSON parser quotes the line.
 
-The type of a row, its subtype and the name of an unknown field come from the row as well, so a text could stand there. Each is handed on only when it is a short name: at most 64 letters, digits, underscores, hyphens and dots. Otherwise `<withheld>` takes its place. The same guard holds for the name of a tool, the kind of a part of a result, the trigger of a compaction, the origin of a prompt or a queued message, the two sources of a prompt, the name of a model in a cost total, and the type and the way in which a session derives from another.
+The type of a row, its subtype and the name of an unknown field come from the row as well, so a text could stand there. Each is handed on only when it is a short name: at most 64 letters, digits, underscores, hyphens and dots. Otherwise `<withheld>` takes its place. This guard stands in the topic `disclosure`, because the code of an error and the name of a function in a stack [pass through it too](0012-http-server.md#what-is-logged-of-an-error). In a row, the same guard holds for the name of a tool, the kind of a part of a result, the trigger of a compaction, the origin of a prompt or a queued message, the two sources of a prompt, the name of a model in a cost total, and the type and the way in which a session derives from another.
 
 When a name that a fact carries is withheld, its field is also reported among the unknown parts, by its path, so that it shows while the transcript still exists.
 

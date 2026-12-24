@@ -3,6 +3,7 @@ import { DatabaseSync } from "node:sqlite";
 
 import { Configuration, createDataFolder } from "./configuration";
 import { LockPatience, openDatabase, ServerLock } from "./database";
+import { discloseError } from "./error-disclosure";
 import { buildIdOf, createApplication, NodeHttpServer, readWebApp, WebApp, WebAppMissingError } from "./http-server";
 import { ServerController } from "./http-server/server-controller";
 import { WebAppController } from "./http-server/web-app/web-app-controller";
@@ -69,6 +70,7 @@ export async function startServer(configuration: Configuration, options: StartOp
           port: http.port,
           mounts: [{ path: "/api", routes: new ServerController(health, options.requestStop).routes() }],
           pages: new WebAppController(webApp).routes(),
+          discloseError,
         }),
       );
 

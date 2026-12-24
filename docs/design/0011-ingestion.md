@@ -3,7 +3,7 @@ id: "0011"
 title: Ingestion
 description: "How the server reads the transcripts into its history: which row becomes what, how turns and problems are counted, what happens when something fails, what the status tells, and when a file is read again."
 createdAt: 2026-12-24T16:01:57Z
-updatedAt: 2026-12-24T19:57:17Z
+updatedAt: 2026-12-24T21:55:16Z
 ---
 
 # Ingestion
@@ -207,7 +207,7 @@ While the status is `reading`, a session can be in the history by half, and its 
 
 One file that is set aside points to that file. Many with the same class of error point to a fault that they share, such as tables that do not fit the code.
 
-**A failure shows the class and the code of its error, and its message only when that is known to quote nothing.** The status will end on a page and perhaps in a log, and the message of an unforeseen error can quote what a session says. Three messages are shown: that the history is unavailable, that it refuses a section, and that lines do not fit the stored place. One list in `status/ingestion-failure.ts` names their classes.
+**A failure shows the class and the code of its error, and its message only when that is known to quote nothing.** The status will end on a page and perhaps in a log, and the message of an unforeseen error can quote what a session says. Three messages are seen here: that the history is unavailable, that it refuses a section, and that lines do not fit the stored place. The start-up code hands in the function that closes an error, which is [the one for everything that the server logs](0012-http-server.md#what-is-logged-of-an-error). Its list of classes is the only one. The status leaves out where the error was thrown and what caused it.
 
 ## The thread and the write lock
 

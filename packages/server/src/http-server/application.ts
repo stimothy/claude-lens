@@ -1,6 +1,7 @@
 import { Context, Hono, Next } from "hono";
 import { bodyLimit } from "hono/body-limit";
 
+import { ErrorDisclosure, textOfError } from "../disclosure";
 import { saysItIsJson } from "./requests/json-request";
 import { Verdict, verdictOn } from "./requests/request-source";
 import { secure } from "./security-headers";
@@ -27,13 +28,15 @@ export interface ApplicationParts {
   mounts: Mount[];
   /** The routes that answer every path that does not belong to the API. */
   pages: Hono;
+  /** Makes of an error what may be logged of it. */
+  discloseError: ErrorDisclosure;
 }
 
 /**
  * Puts together what answers the requests. The checks stand before every route, so a new route is behind them without
  * doing anything: where a request comes from, that one that changes something says it is JSON, and the size of its body.
  */
-export function createApplication({ port, mounts, pages }: ApplicationParts): Hono {
+export function createApplication({ port, mounts, pages, discloseError }: ApplicationParts): Hono {
   const application = new Hono();
   application.use(async (context: Context, next: Next): Promise<void> => {
     await next();
@@ -54,8 +57,8 @@ export function createApplication({ port, mounts, pages }: ApplicationParts): Ho
   application.route("/", pages);
   application.notFound(notFound);
   application.onError((error: Error, context: Context): Response => {
-    // The page hears only that something failed. What failed can name a path of the user.
-    console.error(error);
+    // The page hears only that something failed. The log hears what quotes nothing of a session.
+    console.error(textOfError(discloseError(error)));
 
     return context.json<ErrorAnswer>({ error: "internal-error" }, 500);
   });

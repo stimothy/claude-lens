@@ -1,0 +1,162 @@
+import { shortNameOrWithheld, WITHHELD } from "./short-name";
+
+// Enough to reach the failure of the system below two errors that wrap it, and an end for causes that form a circle.
+const MOST_CAUSES = 3;
+
+// What stands before the message at the top of a stack: the name of the error, and at times its code. Node.js leaves out
+// the colon when there is no message, and a tool that maps the places to the source does not.
+const NAME_IN_STACK = /^[A-Za-z0-9_$.]+(?: \[[A-Z0-9_]+\])?(?:: )?$/;
+
+// A frame names a function in most cases and always a place, which is a line of a file or of Node.js itself.
+const FRAME =
+  /^ {4}at (?:(?<functionName>.+?) \()?(?<place>(?:file:\/\/|\/|[A-Za-z]:\\|node:)[^\n]*:\d+:\d+|<anonymous>|index \d+)\)?$/;
+
+const CALL_PREFIX = /^(?:async |new )+/;
+
+/** What SQLite itself says about a failure. Unlike the message of the error, it quotes nothing of what was saved. */
+export interface SqliteFailure {
+  /** Which failure it was, such as 5 for a database that is locked. */
+  number: number;
+  /** The fixed words that SQLite has for the number. */
+  words: string;
+}
+
+/** What may be shown of one error: nothing that can quote a session. */
+export interface ClosedErrorPart {
+  /** The class of the error, such as `TypeError`, or the type of a thrown value that is no error. */
+  errorClass: string;
+  /** What the thrower calls the failure, such as `ENOSPC`, or `null` when it gave no such name. */
+  code: string | null;
+  /** What SQLite says, or `null` for an error that does not come from it. */
+  sqlite: SqliteFailure | null;
+  /** What the error says, or `null` unless its class is known to quote nothing of a session. */
+  message: string | null;
+  /** Where the error was thrown, the innermost call first. */
+  frames: string[];
+}
+
+/** What may be shown of an error with its causes. Every part is closed by its own class. */
+export interface ClosedError extends ClosedErrorPart {
+  /** The cause of the error, then the cause of that, and so on. */
+  causes: ClosedErrorPart[];
+  /** Whether there are more causes than are told here. */
+  hasMoreCauses: boolean;
+}
+
+/** A class of errors whose message is known to quote nothing of a session. */
+export type QuietErrorClass = abstract new (...values: never[]) => Error;
+
+/** Turns something that was thrown into what may be shown of it. */
+export type ErrorDisclosure = (error: unknown) => ClosedError;
+
+/** Makes the one function through which every error passes before it is shown or logged. */
+export function disclosureOf(quietErrors: readonly QuietErrorClass[]): ErrorDisclosure {
+  return (error: unknown): ClosedError => {
+    const causes: unknown[] = causesOf(error);
+
+    return {
+      ...closedPart(error, quietErrors),
+      causes: causes.slice(0, MOST_CAUSES).map((cause: unknown): ClosedErrorPart => closedPart(cause, quietErrors)),
+      hasMoreCauses: causes.length > MOST_CAUSES,
+    };
+  };
+}
+
+/** Writes a closed error the way that Node.js writes an error, with a mark in the place of what is held back. */
+export function textOfError({ causes, hasMoreCauses, ...error }: ClosedError): string {
+  return [
+    textOfPart(error),
+    ...causes.map((cause: ClosedErrorPart): string => `Caused by ${textOfPart(cause)}`),
+    ...(hasMoreCauses ? ["Caused by more errors, which are not shown."] : []),
+  ].join("\n");
+}
+
+/** Names the class of an error, or the type of a thrown value that is none. It quotes nothing of what the error says. */
+export function classOf(error: unknown): string {
+  // The property `name` of an error is a text that anybody can set.
+  return error instanceof Error ? shortNameOrWithheld(error.constructor.name) : typeof error;
+}
+
+function closedPart(error: unknown, quietErrors: readonly QuietErrorClass[]): ClosedErrorPart {
+  const isQuiet: boolean = quietErrors.some((quietError: QuietErrorClass): boolean => error instanceof quietError);
+
+  return {
+    errorClass: classOf(error),
+    code: error instanceof Error ? codeOf(error) : null,
+    sqlite: error instanceof Error ? sqliteFailureOf(error) : null,
+    message: isQuiet && error instanceof Error ? error.message : null,
+    frames: error instanceof Error ? framesOf(error) : [],
+  };
+}
+
+/** Lists the causes up to the first one that is too deep, so that the caller sees that there are more. */
+function causesOf(error: unknown): unknown[] {
+  const causes: unknown[] = [];
+  let current: unknown = error;
+  while (current instanceof Error && current.cause !== undefined && causes.length <= MOST_CAUSES) {
+    current = current.cause;
+    causes.push(current);
+  }
+
+  return causes;
+}
+
+function codeOf(error: Error): string | null {
+  return "code" in error && typeof error.code === "string" ? shortNameOrWithheld(error.code) : null;
+}
+
+function sqliteFailureOf(error: Error): SqliteFailure | null {
+  const isFromSqlite: boolean = "code" in error && error.code === "ERR_SQLITE_ERROR";
+
+  return isFromSqlite &&
+    "errcode" in error &&
+    typeof error.errcode === "number" &&
+    "errstr" in error &&
+    typeof error.errstr === "string"
+    ? { number: error.errcode, words: error.errstr }
+    : null;
+}
+
+/**
+ * Takes the frames off the stack of an error. The stack begins with the message, which can have several lines and can look
+ * like a frame itself. Only when the message is cut off exactly is the rest known to be frames.
+ */
+function framesOf({ message, stack }: Error): string[] {
+  if (stack === undefined) {
+    return [];
+  }
+  const cutOff: string = message === "" ? "" : `: ${message}`;
+  const start: number = stack.indexOf(`${cutOff}\n`);
+  if (start === -1 || !NAME_IN_STACK.test(stack.slice(0, start))) {
+    return [WITHHELD];
+  }
+
+  return stack
+    .slice(start + cutOff.length + 1)
+    .split("\n")
+    .map(closedFrame);
+}
+
+function closedFrame(line: string): string {
+  const { functionName, place }: Record<string, string | undefined> = FRAME.exec(line)?.groups ?? {};
+  if (place === undefined) {
+    return WITHHELD;
+  }
+
+  return functionName === undefined
+    ? place
+    : `${shortNameOrWithheld(functionName.replace(CALL_PREFIX, ""))} (${place})`;
+}
+
+function textOfPart({ errorClass, code, sqlite, message, frames }: ClosedErrorPart): string {
+  const details: string[] = [
+    ...(code === null ? [] : [`code ${code}`]),
+    ...(sqlite === null ? [] : [`SQLite ${sqlite.number}: ${sqlite.words}`]),
+  ];
+  const inBrackets: string = details.length === 0 ? "" : ` (${details.join(", ")})`;
+
+  return [
+    `${errorClass}${inBrackets}: ${message ?? WITHHELD}`,
+    ...frames.map((frame: string): string => `    at ${frame}`),
+  ].join("\n");
+}

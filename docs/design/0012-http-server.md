@@ -3,7 +3,7 @@ id: "0012"
 title: HTTP server
 description: "How the local server starts and stops, which requests it answers and which it refuses, how it serves the web app, and where the later parts of the tool plug in."
 createdAt: 2026-12-24T19:31:29Z
-updatedAt: 2026-12-24T21:04:17Z
+updatedAt: 2026-12-24T21:55:16Z
 ---
 
 # HTTP server
@@ -92,7 +92,26 @@ Every request with another method than `GET` and `HEAD` has to say that its cont
 
 All headers of a request have to arrive within 5 seconds and the whole request within 10, and the headers may hold 16 KB, which is the default of Node.js. An answer may take as long as it needs. A body may hold 64 KB.
 
-When a route fails, the answer says only that something went wrong, because the message of an error can name a path of the user. The error itself goes to the terminal in which the server runs.
+When a route fails, the answer says only that something went wrong. The terminal in which the server runs gets the error, without anything that could quote a session.
+
+### What is logged of an error
+
+The message of an error can quote a row of a transcript, a value that was to be saved or the text of the settings file. The terminal can be read by others, and its output is easily copied into a report. An error is therefore closed before it is written: only the following is left of it.
+
+| Part | What is written |
+| --- | --- |
+| Class | The name of the class that made the error. The name that the error says of itself is a text that anybody can set |
+| Code | The name that the thrower gives the failure, such as `ENOSPC`, if it passes [the guard for names](0007-transcripts.md#what-leaves-a-row) |
+| An error of SQLite | Also its number and the fixed words that SQLite has for that number |
+| Message | Only when the class stands in the list `QUIET_ERRORS`, and otherwise `<withheld>` |
+| Places | The file and the line of each frame of the stack. The name of the function is written when it passes the guard |
+| Causes | At most three, each closed in the same way by its own class. A last line says when there are more |
+
+**The list** stands in [error-disclosure.ts](../../packages/server/src/error-disclosure.ts), in the start-up code, and there is no other. It names the ten classes whose messages are made only of the tool's own files, settings, port and versions, of places in a file and of the fixed words of SQLite. A cause is judged by its own class. So when the settings file is no JSON, the message that names the file is shown, and that of the JSON parser below it, which quotes the file, is not.
+
+**The places** are taken from the stack, which begins with the message. They are used only when that message can be cut off exactly, because a line of it can look like a frame. Otherwise one `<withheld>` stands for all of them.
+
+The topic `disclosure` holds the function that does this and imports no other topic. The start-up code gives it the list, and hands the result to `createApplication` and to the [ingestion](0011-ingestion.md#the-status), whose status shows part of the same. Not everything goes through it yet: an error that ends a start is [told in full](#the-start), and so is one that nothing catches.
 
 ### The answers
 

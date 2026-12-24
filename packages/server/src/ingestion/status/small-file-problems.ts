@@ -1,5 +1,5 @@
+import { classOf } from "../../disclosure";
 import { TranscriptFile, UnreadableAgentFileError } from "../../transcripts";
-import { classOf } from "./ingestion-failure";
 
 /** Something that kept the small file of an agent from being understood or saved. */
 export interface SmallFileProblem {

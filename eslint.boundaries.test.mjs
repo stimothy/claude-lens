@@ -11,6 +11,7 @@ import { boundaryRules, boundarySettings } from "./eslint.boundaries.mjs";
 // The resolver looks for the files that are imported, so these exist while the tests run.
 const IMPORTED_FILES = [
   "packages/server/src/start-server.ts",
+  "packages/server/src/disclosure/index.ts",
   "packages/server/src/http-server/index.ts",
   "packages/server/src/database/index.ts",
   "packages/server/src/database/open-database.ts",
@@ -71,6 +72,8 @@ test.each([
   ["packages/server/src/sessions/session-service.ts", 'import { callCost } from "../pricing";'],
   ["packages/server/src/ingestion/import-service.ts", 'import { announce } from "../live";'],
   ["packages/server/src/ingestion/import-service.ts", 'import { readRow } from "../transcripts";'],
+  ["packages/server/src/http-server/application.ts", 'import { textOfError } from "../disclosure";'],
+  ["packages/server/src/transcripts/row-name.ts", 'import { isShortName } from "../disclosure";'],
   ["packages/server/src/start-server.ts", 'import { SessionRepository } from "./sessions/session-repository";'],
   // Layers
   ["packages/server/src/sessions/session-controller.ts", 'import { SessionService } from "./session-service";'],
@@ -124,6 +127,7 @@ test.each([
   ["packages/server/src/pricing/catalog.ts", 'import { Session } from "../sessions";'],
   ["packages/server/src/sessions/session.ts", 'import { CallFact } from "../transcripts";'],
   ["packages/server/src/live/announce-service.ts", 'import { importAll } from "../ingestion";'],
+  ["packages/server/src/disclosure/closed-error.ts", 'import { HistoryRefusalError } from "../sessions";'],
   ["packages/server/src/unlisted/anything.ts", 'import { callCost } from "../pricing";'],
   ["packages/server/src/sessions/session.ts", 'import { startServer } from "../start-server";'],
   // Layers

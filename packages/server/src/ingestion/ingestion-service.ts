@@ -1,3 +1,4 @@
+import { ErrorDisclosure } from "../disclosure";
 import { HistoryUnavailableError, ReadingProgress, SessionService } from "../sessions";
 import {
   AddedLines,
@@ -32,6 +33,8 @@ export interface IngestionConnections extends Pick<FollowerConnections, "files" 
   history: SessionService;
   /** Tells the time. */
   clock: IngestionClock;
+  /** Makes of an error what the status may show of it. */
+  discloseError: ErrorDisclosure;
   /** Hears which sessions changed, each time that something was saved. */
   onSaved: (sessionIds: string[]) => void;
   /** Hears of a file or folder that cannot be followed. */
@@ -232,6 +235,6 @@ export class IngestionService {
   }
 
   private failureFrom(error: unknown): IngestionFailure {
-    return failureFrom(error, this.connections.clock.now());
+    return failureFrom(this.connections.discloseError(error), this.connections.clock.now());
   }
 }

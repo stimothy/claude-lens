@@ -1,6 +1,7 @@
 import { Mock, onTestFinished, vi } from "vitest";
 
-import { AgentFile, ReadingProgress, SessionService, TranscriptSection } from "../sessions";
+import { disclosureOf } from "../disclosure";
+import { AgentFile, HistoryUnavailableError, ReadingProgress, SessionService, TranscriptSection } from "../sessions";
 import { FollowingPace, FollowingProblem } from "../transcripts";
 import { MadeUpTranscriptFiles } from "../transcripts/following/files/made-up-transcript-files.test-helper";
 import { everythingIsDone, MadeUpClock } from "../transcripts/following/made-up-clock.test-helper";
@@ -104,6 +105,7 @@ export class MadeUpIngestion {
         giveWay: (): Promise<void> => this.clock.giveWay(),
         now: this.now,
       },
+      discloseError: disclosureOf([HistoryUnavailableError]),
       onSaved: this.onSaved,
       onProblem: this.onProblem,
       pace,

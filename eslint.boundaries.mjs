@@ -5,6 +5,8 @@ const SERVER = "@claude-lens/server";
 
 // A topic may import only the topics above it, so topics can never import each other in a circle.
 const SERVER_TOPICS = [
+  // Says what may be shown and logged, so every topic may use it, and it imports none.
+  "disclosure",
   "configuration",
   // Stands above every topic with a controller, because a controller may use what the server shares.
   "http-server",

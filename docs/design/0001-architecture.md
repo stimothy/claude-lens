@@ -3,7 +3,7 @@ id: "0001"
 title: Architecture
 description: "What the project is, the parts it is made of and how they fit together. Start here."
 createdAt: 2026-12-22T21:14:21Z
-updatedAt: 2026-12-24T21:04:17Z
+updatedAt: 2026-12-24T21:55:16Z
 ---
 
 # Architecture
@@ -32,10 +32,11 @@ A **topic** is what a piece of code is about, and each has a folder of its own i
 
 Inside a topic, code that answers requests, applies the rules of the product or stores data belongs to a **layer**. Each layer uses the one below it: a controller answers a request and calls a service, a service applies the rules and calls a repository, and only a repository reaches the stored data. Code that does none of this, such as a plain calculation, belongs to no layer, and every layer may use it.
 
-There are seven topics so far:
+There are eight topics so far:
 
 - `configuration` works out where the tool keeps its files and reads the settings of the user. It has no layers.
 - `database` opens the SQLite database, brings its tables up to date and lets only one server at a time use it. It is the layer below the repositories.
+- `disclosure` says what may be shown and logged of an error and of a name that comes from elsewhere, so that neither quotes a session. It has no layers, and it knows no other topic.
 - `http-server` answers requests: it refuses those that do not come from the user's own pages and programs, serves the web app and holds what every controller needs. The types of its answers stand in `packages/contract`. It has controllers, and no service yet.
 - `ingestion` runs the reading: it has `transcripts` follow the files, turns their rows into what `sessions` keeps and has that saved. It is the only topic that knows both. It has a service, and the rest of it only calculates.
 - `pricing` works out what an API call costs. It has no layers, because it only calculates, from the call it is given and from a catalog that is part of the code.
