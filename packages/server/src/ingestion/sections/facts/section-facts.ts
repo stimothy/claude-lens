@@ -1,12 +1,11 @@
 import { TranscriptIdentity, TranscriptSection } from "../../../sessions";
 
-/** The lists of a section, without whose transcript it is and how far the reading came. */
-export type SectionFacts = Omit<TranscriptSection, keyof TranscriptIdentity | "progress">;
+/** The lists of a section that its facts go into. The starts of the agents come from the surroundings of all rows. */
+export type SectionFacts = Omit<TranscriptSection, keyof TranscriptIdentity | "progress" | "starts">;
 
 /** Lists to fill while the rows of a section are read. */
 export function noFacts(): SectionFacts {
   return {
-    starts: [],
     agentTypes: [],
     mainAgentTypes: [],
     turns: [],

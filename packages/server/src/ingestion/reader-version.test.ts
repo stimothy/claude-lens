@@ -1,8 +1,9 @@
 import { expect, test } from "vitest";
 
-import { FactOwner, RunningTurn, TranscriptSection } from "../sessions";
+import { ApiCall, FactOwner, RunningTurn, TranscriptSection, Turn } from "../sessions";
 import { mainOf } from "../sessions/transcript-section.test-helper";
 import {
+  agentPromptRow,
   apiErrorRow,
   attachmentRow,
   callRow,
@@ -27,9 +28,11 @@ import {
   toolResultRow,
   turnDurationRow,
   worktreeRow,
+  writtenByAgent,
 } from "../transcripts/rows/row-builders.test-helper";
-import { aStep, MAIN_FILE, onlySectionFrom } from "./sections/made-up-step.test-helper";
+import { AGENT_FILE, aStep, MAIN_FILE, onlySectionFrom, sectionOf } from "./sections/made-up-step.test-helper";
 
+const WHEN_IT_FAILS = "If the history gets something else from the same rows, raise READER_VERSION.";
 const OWNER: FactOwner = mainOf(SESSION_ID);
 const TURN: RunningTurn = { owner: OWNER, turnIndex: 1 };
 
@@ -37,20 +40,29 @@ const TURN: RunningTurn = { owner: OWNER, turnIndex: 1 };
 const ROWS = {
   mainAgent: mainAgentRow(),
   attachment: at(1, attachmentRow()),
-  prompt: at(2, promptRow()),
+  prompt: at(2, promptRow({ rowSource: "recorded" })),
   request: { ...requestRow(), timestamp: timeAt(3).toISOString() },
   call: at(
     4,
     callRow({
-      message: { content: [toolCallBlock()] },
-      usage: { crust: "golden" },
+      message: { content: [toolCallBlock({ name: "Skill", input: { skill: "bakery:knead" } })] },
+      usage: { crust: "golden", server_tool_use: { web_search_requests: 2, web_fetch_requests: 0 } },
       row: { attributionAgent: "baker", attributionSkill: "bakery:knead" },
     }),
   ),
-  toolResult: at(5, toolResultRow()),
+  toolResult: at(
+    5,
+    toolResultRow({
+      message: {
+        role: "user",
+        content: [{ type: "tool_result", tool_use_id: "toolu_made_up_1", content: "12 rolls", is_error: true }],
+      },
+      toolUseResult: { agentId: "a1" },
+    }),
+  ),
   queuedMessage: at(6, queuedMessageRow()),
   apiError: at(7, apiErrorRow()),
-  compaction: at(8, compactionRow()),
+  compaction: at(8, compactionRow({ precomputed: true })),
   compactionSummary: at(9, compactionSummaryRow()),
   recap: at(10, recapRow()),
   turnEnd: at(11, turnDurationRow()),
@@ -59,7 +71,10 @@ const ROWS = {
   derivedFrom: derivedFromRow({ sessions: [{ id: "session-0", type: "claude_code_session", via: "compact" }] }),
   generatedTitle: generatedTitleRow(),
   customTitle: customTitleRow(),
-  costTotal: costTotalRow({ modelUsage: { "claude-example-1": modelUsage(), "SECRET model": modelUsage() } }),
+  costTotal: costTotalRow({
+    hasUnknownModelCost: true,
+    modelUsage: { "claude-example-1": modelUsage(), "SECRET model": modelUsage() },
+  }),
   withoutFact: { type: "mode", sessionId: SESSION_ID },
   unknown: { type: "oven-state", sessionId: SESSION_ID },
   unreadable: at(12, promptRow({ message: undefined })),
@@ -70,7 +85,7 @@ test("a transcript with every kind of row makes this section", (): void => {
 
   const section: TranscriptSection = onlySectionFrom(aStep(lines), null);
 
-  expect(section, "If the history gets something else from the same rows, raise READER_VERSION.").toEqual({
+  expect(section, WHEN_IT_FAILS).toEqual({
     sessionId: SESSION_ID,
     agentId: null,
     starts: [
@@ -95,7 +110,7 @@ test("a transcript with every kind of row makes this section", (): void => {
         time: timeAt(2),
         origin: "human",
         promptSource: "typed",
-        rowSource: null,
+        rowSource: "recorded",
         initialText: "Bake a dozen rolls.",
       },
     ],
@@ -108,7 +123,7 @@ test("a transcript with every kind of row makes this section", (): void => {
         kind: "prompt",
         origin: "human",
         promptSource: "typed",
-        rowSource: null,
+        rowSource: "recorded",
         ownPosition: { turnIndex: 1, promptIndex: 1 },
         followsRowUuid: "row 1",
       },
@@ -149,7 +164,7 @@ test("a transcript with every kind of row makes this section", (): void => {
         tokensAfter: 12000,
         droppedTokensSoFar: 148000,
         durationInMilliseconds: 45000,
-        wasPrepared: null,
+        wasPrepared: true,
       },
     ],
     recaps: [
@@ -183,20 +198,22 @@ test("a transcript with every kind of row makes this section", (): void => {
         speed: "standard",
         processingPlace: "global",
         serviceTier: "standard",
-        webSearches: 0,
+        webSearches: 2,
         unknownUsageParts: ["message.usage.crust"],
       },
     ],
-    toolCalls: [{ toolUseId: "toolu_made_up_1", messageId: "msg_made_up_1", name: "Bash", skill: null, inputSize: 25 }],
+    toolCalls: [
+      { toolUseId: "toolu_made_up_1", messageId: "msg_made_up_1", name: "Skill", skill: "bakery:knead", inputSize: 24 },
+    ],
     toolResults: [
       {
         toolUseId: "toolu_made_up_1",
         owner: OWNER,
         time: timeAt(5),
-        isError: false,
+        isError: true,
         textSize: 8,
         otherParts: [],
-        startedAgentId: null,
+        startedAgentId: "a1",
       },
     ],
     requests: [
@@ -251,7 +268,7 @@ test("a transcript with every kind of row makes this section", (): void => {
         sessionId: SESSION_ID,
         countedSince: new Date("2026-01-15T10:00:00.000Z"),
         costInDollars: 1.25,
-        isCostIncomplete: false,
+        isCostIncomplete: true,
         models: [
           {
             model: "claude-example-1",
@@ -284,6 +301,35 @@ test("a transcript with every kind of row makes this section", (): void => {
       ],
     },
   });
+});
+
+test("the transcript of an agent has these turns", (): void => {
+  const rows: MadeUpRow[] = [
+    agentPromptRow({ uuid: "first prompt" }),
+    writtenByAgent(callRow({ message: { id: "call 1" } })),
+    agentPromptRow({ uuid: "prompt of the user", origin: { kind: "human" } }),
+    writtenByAgent(callRow({ message: { id: "call 2" } })),
+    agentPromptRow({ uuid: "prompt of the parent", origin: { kind: "coordinator" } }),
+    writtenByAgent(callRow({ message: { id: "call 3" } })),
+  ];
+
+  const { turns, calls }: TranscriptSection = sectionOf(rows, AGENT_FILE);
+
+  expect(
+    turns.map(({ turnIndex, promptRowUuid }: Turn): [number, string] => [turnIndex, promptRowUuid]),
+    WHEN_IT_FAILS,
+  ).toEqual([
+    [1, "first prompt"],
+    [2, "prompt of the parent"],
+  ]);
+  expect(
+    calls.map(({ messageId, turn }: ApiCall): [string, number | undefined] => [messageId, turn?.turnIndex]),
+    WHEN_IT_FAILS,
+  ).toEqual([
+    ["call 1", 1],
+    ["call 2", 1],
+    ["call 3", 2],
+  ]);
 });
 
 function at(second: number, row: MadeUpRow): MadeUpRow {

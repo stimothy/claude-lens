@@ -10,16 +10,21 @@ import {
   apiErrorRow,
   attachmentRow,
   callRow,
+  costTotalRow,
   derivedFromRow,
+  generatedTitleRow,
   MadeUpRow,
+  mainAgentRow,
   promptRow,
   requestRow,
+  rowLine,
   SESSION_ID,
   toolCallBlock,
   toolResultRow,
+  worktreeRow,
   writtenByAgent,
 } from "../../transcripts/rows/row-builders.test-helper";
-import { AGENT_FILE, MAIN_FILE, sectionOf } from "./made-up-step.test-helper";
+import { AGENT_FILE, aStep, MAIN_FILE, sectionOf } from "./made-up-step.test-helper";
 
 const MAIN: FactOwner = mainOf(SESSION_ID);
 const AGENT: FactOwner = agentOf(SESSION_ID, AGENT_ID);
@@ -130,6 +135,44 @@ test("each session that a session derives from is an origin of its own", (): voi
     { sessionId: SESSION_ID, originSessionId: "session-0", type: null, via: null, position: 0 },
     { sessionId: SESSION_ID, originSessionId: SESSION_ID, type: "claude_code_session", via: "compact", position: 0 },
   ]);
+});
+
+test("a fact about a session as a whole belongs to the session that its row names", (): void => {
+  const firstRow: MadeUpRow = { type: "mode" };
+  const sessionId = "session-2";
+
+  const section: TranscriptSection = sectionOf([
+    firstRow,
+    mainAgentRow({ sessionId }),
+    generatedTitleRow({ sessionId }),
+    derivedFromRow({ sessionId }),
+    { ...worktreeRow(), sessionId },
+    costTotalRow({ sessionId }),
+  ]);
+
+  expect(section).toMatchObject({
+    mainAgentTypes: [{ sessionId, position: aStep([rowLine(firstRow)]).position.offset }],
+    titles: [{ sessionId }],
+    origins: [{ sessionId }],
+    worktrees: [{ sessionId }],
+    costTotals: [{ sessionId }],
+  });
+});
+
+test("every tool that a call asks for and every result that a row holds is kept", (): void => {
+  const toolCalls: MadeUpRow[] = [toolCallBlock({ id: "tool 1" }), toolCallBlock({ id: "tool 2" })];
+  const results: MadeUpRow[] = [
+    { type: "tool_result", tool_use_id: "tool 1", content: "12 rolls" },
+    { type: "tool_result", tool_use_id: "tool 2", content: "3 loaves" },
+  ];
+
+  const section: TranscriptSection = sectionOf([
+    callRow({ message: { content: toolCalls } }),
+    toolResultRow({ message: { role: "user", content: results } }),
+  ]);
+
+  expect(section.toolCalls).toMatchObject([{ toolUseId: "tool 1" }, { toolUseId: "tool 2" }]);
+  expect(section.toolResults).toMatchObject([{ toolUseId: "tool 1" }, { toolUseId: "tool 2" }]);
 });
 
 test("a row without a fact counts for the problems when a part of it is missing", (): void => {

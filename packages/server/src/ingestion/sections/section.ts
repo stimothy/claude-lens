@@ -12,7 +12,7 @@ import { Turns } from "./turns";
  *
  * Each section is made only when it is asked for, so its caller can save it and give way before the next one is read. Only
  * the last one moves the progress of the file on. After a crash between two of them the whole step comes again, which
- * changes nothing.
+ * loses nothing and counts nothing twice.
  *
  * @param stored - How far the history has read the file by its own account. It does not count when the lines are the first
  * ones of the file, because they then replace what was read before.

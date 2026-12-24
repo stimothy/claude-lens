@@ -3,7 +3,7 @@ id: "0007"
 title: Transcripts
 description: "What the rows of Claude Code's transcripts look like, which typed facts the server reads from them, and what happens to a row or a field that it does not know or cannot read."
 createdAt: 2026-12-24T08:07:27Z
-updatedAt: 2026-12-24T16:01:57Z
+updatedAt: 2026-12-24T16:49:27Z
 ---
 
 # Transcripts
@@ -202,7 +202,7 @@ Several prompts can have the same position. This was seen once, with two prompts
 
 - It knows a turn by its `turnIndex`, and never counts the facts that have a position.
 - It lets the earliest prompt of a turn start that turn, and of two with the same time the one that is saved first.
-- It keeps one `initialText` at a time for a session, that of the earliest prompt of turn 1 that was read so far. The fact carries this text for every prompt of turn 1 whose row says that it belongs to the main conversation. When a later one is read first, its text is stored until the earlier prompt replaces it. SQLite can leave the bytes of a replaced text in its files until it uses their place again.
+- It keeps one `initialText` at a time for a session, that of the earliest prompt of turn 1 that was read so far. The fact carries this text for every prompt of turn 1 whose row says that it belongs to the main conversation. When a later one is read first, its text is stored until the earlier prompt replaces it. The bytes of the replaced text are then overwritten, as [Session store](0009-session-store.md#texts) explains.
 
 ### Compactions and recaps
 

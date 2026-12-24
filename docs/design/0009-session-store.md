@@ -3,7 +3,7 @@ id: "0009"
 title: Session store
 description: "Which tables hold the history of the sessions and what each value means, how saving the same thing again changes nothing, and what the queries over the history have to watch for."
 createdAt: 2026-12-24T10:15:28Z
-updatedAt: 2026-12-24T16:01:57Z
+updatedAt: 2026-12-24T16:49:27Z
 ---
 
 # Session store
@@ -197,6 +197,8 @@ When a transcript was rewritten, such as to take a secret out of its first promp
 **Titles after a replaced file.** When a transcript is [replaced](0008-following-transcripts.md#replaced-files), such as by a shorter one, its last title can begin before the position of the stored one. The old title then stays until a title is written past that position, also when the user had removed it. The same holds for the type of an agent and the origins of a session.
 
 **Titles in a copy.** The positions of a title in two files are compared as if they were places in one. When a [copy](#copies-of-a-transcript) still names the original session in its rows, an old title in the copy can stand further down than the newest one in the original. The old title then holds, in whichever order the two are read, until the original writes one past that position. Types and origins can be held back in the same way. No such copy was seen.
+
+**A worktree in two files.** The rows about a worktree have no time either, and their position is not kept. When two files name the same worktree of a session with different values, such as another branch or another folder before entering it, the file that is read last decides.
 
 **Cost totals.** Claude Code writes the whole total again each time, and a count only grows, so the greatest figure is the newest, whichever total is read first. A total with another start is a count of its own. One that does not say when its count began is stored with the start -1, so that it is one total and not another one each time. A reader that corrects a figure downwards does not get through. Whoever saves a total has to leave out a model whose name the reader withheld: two such models would be taken for one. Their cost is still in the total of the session, so it shows there as a rest that no model explains.
 

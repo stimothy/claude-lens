@@ -91,6 +91,18 @@ test.each<[string, boolean, boolean, number]>([
   },
 );
 
+test("a replaced file forgets the line that was being passed over", (): void => {
+  const step: AddedLines = aStep([]);
+  step.position.insideSkippedLine = true;
+
+  const { progress }: TranscriptSection = onlySectionFrom(step, aStoredProgress({ insideSkippedLine: true }));
+
+  expect(progress).toMatchObject({
+    readRows: 1,
+    problems: [{ kind: "unreadableRow", name: "<tooLong>", rowCount: 1 }],
+  });
+});
+
 test("a section ends at 2,500 calls", (): void => {
   const callsInEach: number[] = ONE_CALL_TOO_MANY.map(({ calls }: TranscriptSection): number => calls.length);
 

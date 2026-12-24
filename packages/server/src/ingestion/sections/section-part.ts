@@ -105,7 +105,7 @@ export class SectionPart {
       owner,
       turn: started ?? this.turns.running,
       // The turn of an unknown agent runs as well, so that what follows gets no turn, but nobody can say whose it is.
-      startsTurn: started !== null && owner.isKnown,
+      startedTurn: owner.isKnown ? started : null,
       position,
     });
   }

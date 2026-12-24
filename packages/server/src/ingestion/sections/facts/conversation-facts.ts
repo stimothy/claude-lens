@@ -8,8 +8,8 @@ export interface ConversationPlace {
   owner: FactOwner;
   /** The turn that is running there, which is the one that the row starts if it starts one. */
   turn: RunningTurn | null;
-  /** Whether the row is a prompt that starts this turn. */
-  startsTurn: boolean;
+  /** The turn that the row starts and that the history keeps, or `null` when there is none. */
+  startedTurn: RunningTurn | null;
   /** The byte at which the row begins in its file. */
   position: number;
 }
@@ -103,7 +103,7 @@ function addPrompt(
   section: SectionFacts,
   prompt: PromptFact,
   { uuid, parentUuid, time }: RowContext,
-  { owner, turn, startsTurn }: ConversationPlace,
+  { owner, turn, startedTurn }: ConversationPlace,
 ): void {
   const { origin, promptSource, rowSource, turnPosition }: PromptFact = prompt;
   section.messages.push({
@@ -118,9 +118,9 @@ function addPrompt(
     ownPosition: turnPosition,
     followsRowUuid: parentUuid,
   });
-  if (startsTurn && turn !== null) {
+  if (startedTurn !== null) {
     section.turns.push({
-      ...turn,
+      ...startedTurn,
       promptIndex: turnPosition?.promptIndex ?? null,
       promptRowUuid: uuid,
       time,

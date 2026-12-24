@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
 import { AgentStart, FactOwner } from "../../sessions";
-import { agentOf, aStart, MAIN, UNKNOWN } from "../../sessions/transcript-section.test-helper";
+import { agentOf, MAIN, UNKNOWN } from "../../sessions/transcript-section.test-helper";
 import { RowContext } from "../../transcripts";
 import { AgentStarts } from "./agent-starts";
 
@@ -46,14 +46,6 @@ test("each conversation has a start of its own, and nobody knows that of an unkn
   }
 
   expect(starts.found().map(({ owner }: AgentStart): FactOwner => owner)).toEqual(owners.slice(0, 3));
-});
-
-test("a start holds the surroundings of its row and nothing else of it", (): void => {
-  const starts = new AgentStarts();
-
-  starts.lookAt(MAIN, contextIn("/made-up/bakery", 1000));
-
-  expect(starts.found()).toEqual([aStart()]);
 });
 
 function contextIn(folder: string, time: number): RowContext {

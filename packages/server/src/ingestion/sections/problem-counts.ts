@@ -3,8 +3,8 @@ import { ReadingProblem } from "../../sessions";
 // Every saving writes all problems of a file again, so a file in which each row has another one would slow them all down.
 const MOST_NAMES = 250;
 
-// The names of the reader consist of short names, "[]" and "<withheld>", joined by "." and "/". No short name has an angle
-// bracket, so none of them can be one of these two.
+// The names of the reader consist of short names, "[]", "<withheld>" and "<synthetic>", joined by "." and "/". No short name
+// has an angle bracket, so none of them can be one of these two.
 const OTHER_NAMES = "<others>";
 const LINE_TOO_LONG = "<tooLong>";
 
