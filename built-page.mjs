@@ -28,9 +28,11 @@ const COMMENT_OR_CLOSING_TAG = /^<(?:!--.*--|\/[a-z]+)>$/s;
 const OPENING_TAG = /^<([a-z]+)((?:[\t\n\f\r ]+[a-z-]+(?:="[^"<]*")?)*)[\t\n\f\r ]*\/?>$/;
 const ATTRIBUTE = /([a-z-]+)(?:="([^"]*)")?/g;
 
-// A comment, a url() with or without quotes, or a quoted string anywhere else, such as in @import or image-set().
-const COMMENT_ADDRESS_OR_STRING =
-  /\/\*.*?\*\/|url\(\s*(?:"((?:[^"\\\n]|\\.)*)"|'((?:[^'\\\n]|\\.)*)'|([^\s"')]+))|"((?:[^"\\\n]|\\.)*)"|'((?:[^'\\\n]|\\.)*)'/gis;
+// A backslash, a comment, a url() with or without quotes, or a quoted string anywhere else, such as in @import or
+// image-set(). Only the first matches a backslash that stands outside the other three.
+const BACKSLASH = "\\";
+const PART_OF_STYLES =
+  /\\|\/\*.*?\*\/|url\(\s*(?:"((?:[^"\\\n]|\\.)*)"|'((?:[^'\\\n]|\\.)*)'|([^\s"')]+))|"((?:[^"\\\n]|\\.)*)"|'((?:[^'\\\n]|\\.)*)'/gis;
 // An address of another server cannot be written without one of these.
 const COULD_BE_ADDRESS = /[/\\:]/;
 
@@ -56,7 +58,7 @@ export function checkBuiltPage({ html, styles, files }) {
 
   checkAddresses("The page", [firstScript, ...addressesInHtml(html.slice(start.length))], files);
   for (const [file, content] of styles) {
-    checkAddresses(file, addressesInStyles(content), files);
+    checkAddresses(file, addressesInStyles(file, content), files);
   }
 }
 
@@ -83,11 +85,18 @@ function addressesInTag(tag) {
   return attributes.filter(([name]) => ATTRIBUTES_WITH_ADDRESS.includes(name)).map(([, value]) => value);
 }
 
-function addressesInStyles(styles) {
+function addressesInStyles(file, styles) {
   // CSS reads each of these as the end of a line, and a quoted text ends there.
   const lines = styles.replace(/\r\n?|\f/g, "\n");
 
-  return [...lines.matchAll(COMMENT_ADDRESS_OR_STRING)]
+  const parts = [...lines.matchAll(PART_OF_STYLES)];
+  if (parts.some(([part]) => part === BACKSLASH)) {
+    throw new Error(
+      `${file} of the built web app holds a backslash outside a quoted text, which can hide an address: u\\72l() is url().`,
+    );
+  }
+
+  return parts
     .flatMap(([, quoted, singleQuoted, bare, ...strings]) => [
       ...[quoted, singleQuoted, bare].filter((address) => address !== undefined),
       ...strings.filter((string) => string !== undefined && COULD_BE_ADDRESS.test(string)),

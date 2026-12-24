@@ -131,6 +131,26 @@ test.each([
   expect(() => check({ styles: `${THEME}\n${part}` })).toThrow(address);
 });
 
+test.each([
+  "a { background: u\\72l(https://example.com/a.png); }",
+  "a { background: U\\52L(https://example.com/a.png); }",
+  "a { background: \\75rl(https://example.com/a.png); }",
+  "a { background: \\75 rl(https://example.com/a.png); }",
+  "a { background: \\url(https://example.com/a.png); }",
+  "@import \\75rl(https://example.com/a.css);",
+  '@\\69mport "https://example.com/a.css";',
+  'a { background: im\\61ge-set("https://example.com/a.png" 1x); }',
+  "a { --mine: u\\72l(https://example.com/a.png); background: var(--mine); }",
+  '.a\\"{} b { background: image-set("https://example.com/a.png" 1x); }',
+  ".a\\:b { margin: 0; }",
+])("styles with an escape outside a quoted text are refused: %s", (part) => {
+  expect(() => check({ styles: `${THEME}\n${part}` })).toThrow("holds a backslash outside a quoted text");
+});
+
+test("styles with a backslash in a comment pass", () => {
+  expect(() => check({ styles: `${THEME} /* u\\72l( */` })).not.toThrow();
+});
+
 test("styles whose pairs of colors were rewritten for older browsers are refused", () => {
   const styles = ":root{--color-page:var(--lightningcss-light,#fff)var(--lightningcss-dark,#000)}";
 
