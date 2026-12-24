@@ -9,6 +9,9 @@ import { openDatabase } from "./open-database";
 import { interceptStatement } from "./statement-interception.test-helper";
 
 const NEWER_VERSION = 1_000_000;
+// Codes of SQLite: another connection recovers the log, and the disk fails.
+const SQLITE_BUSY_RECOVERY = 261;
+const SQLITE_IOERR = 10;
 
 test("a new database keeps what is stored in it until it is opened again", (): void => {
   const databaseFile: string = join(temporaryFolder(), "history.db");
@@ -27,42 +30,74 @@ test("an open database can be read while it is written, waits for a lock and enf
   const database: DatabaseSync = openUntilTheTestEnds(databaseFile);
 
   expect(database.prepare("PRAGMA journal_mode").get()).toEqual({ journal_mode: "wal" });
-  expect(database.prepare("PRAGMA busy_timeout").get()).toEqual({ timeout: 5000 });
+  expect(lockWaitOf(database)).toBe(5000);
   expect(database.prepare("PRAGMA foreign_keys").get()).toEqual({ foreign_keys: 1 });
 });
 
-test("a database that another server is creating at the same time is waited for", (): void => {
+test("the start waits for another server that is migrating the database", (): void => {
+  const databaseFile: string = join(temporaryFolder(), "history.db");
+  const waits: unknown[] = [];
+  interceptStatement(
+    DatabaseSync.prototype,
+    "BEGIN IMMEDIATE",
+    (runStatement: () => void, _attempt: number, connection: DatabaseSync): void => {
+      waits.push(lockWaitOf(connection));
+      runStatement();
+    },
+  );
+
+  openUntilTheTestEnds(databaseFile);
+
+  expect(waits).toEqual([5000]);
+});
+
+test("the switch to write-ahead logging waits for another server's lock for the time that is left", (): void => {
   const databaseFile: string = join(temporaryFolder(), "history.db");
   const otherServer: DatabaseSync = connectUntilTheTestEnds(databaseFile);
+  const waits: unknown[] = [];
   stopTheClockUntilTheTestEnds();
   interceptStatement(
     DatabaseSync.prototype,
     "PRAGMA journal_mode",
-    (runStatement: () => void, attempt: number): void => {
+    (runStatement: () => void, attempt: number, connection: DatabaseSync): void => {
+      waits.push(lockWaitOf(connection));
       vi.advanceTimersByTime(1000);
       if (attempt === 1) {
-        runWhileWriting(otherServer, runStatement);
-      } else {
-        runStatement();
+        otherServer.exec("BEGIN IMMEDIATE");
       }
+      runStatement();
+    },
+  );
+  // The other server is done only once the start waits for it, so a start that only tries again finds it locked.
+  interceptStatement(
+    DatabaseSync.prototype,
+    "BEGIN EXCLUSIVE",
+    (runStatement: () => void, _attempt: number, connection: DatabaseSync): void => {
+      waits.push(lockWaitOf(connection));
+      vi.advanceTimersByTime(1000);
+      otherServer.exec("COMMIT");
+      runStatement();
     },
   );
 
   const database: DatabaseSync = openUntilTheTestEnds(databaseFile);
 
+  expect(waits).toEqual([5000, 4000, 3000]);
+  expect(lockWaitOf(database)).toBe(5000);
   expect(database.prepare("PRAGMA journal_mode").get()).toEqual({ journal_mode: "wal" });
-  expect(database.prepare("PRAGMA busy_timeout").get()).toEqual({ timeout: 5000 });
 });
 
-test("a database that stays locked is given up after a while", (): void => {
+test("a database that stays locked is given up after 5 seconds", (): void => {
   const databaseFile: string = join(temporaryFolder(), "history.db");
   const otherServer: DatabaseSync = connectUntilTheTestEnds(databaseFile);
+  let secondsPassed = 0;
   stopTheClockUntilTheTestEnds();
   interceptStatement(
     DatabaseSync.prototype,
     "PRAGMA journal_mode",
     (runStatement: () => void, attempt: number): void => {
       vi.advanceTimersByTime(1000);
+      secondsPassed = attempt;
       // Lets go of the lock long after the limit, so that code without one fails the test and does not run without end.
       if (attempt <= 20) {
         runWhileWriting(otherServer, runStatement);
@@ -71,7 +106,28 @@ test("a database that stays locked is given up after a while", (): void => {
   );
 
   expect((): DatabaseSync => openDatabase(databaseFile)).toThrow("database is locked");
+
+  expect(secondsPassed).toBe(5);
 });
+
+test("a switch that meets another kind of lock is tried again", (): void => {
+  const databaseFile: string = join(temporaryFolder(), "history.db");
+  failTheFirstSwitchWith(sqliteError("database is locked", SQLITE_BUSY_RECOVERY));
+
+  const database: DatabaseSync = openUntilTheTestEnds(databaseFile);
+
+  expect(database.prepare("PRAGMA journal_mode").get()).toEqual({ journal_mode: "wal" });
+});
+
+test.each([sqliteError("disk I/O error", SQLITE_IOERR), new Error("something else")])(
+  "a switch that fails for another reason than a lock is not tried again: %s",
+  (error: Error): void => {
+    const databaseFile: string = join(temporaryFolder(), "history.db");
+    failTheFirstSwitchWith(error);
+
+    expect((): DatabaseSync => openDatabase(databaseFile)).toThrow(error);
+  },
+);
 
 test("a database whose first migration was cut off is recovered and opened", (): void => {
   const databaseFile: string = join(temporaryFolder(), "history.db");
@@ -118,16 +174,21 @@ test("a database that a newer server migrates during the start is refused and cl
   const folder: string = temporaryFolder();
   const databaseFile: string = join(folder, "history.db");
   openDatabase(databaseFile).close();
-  interceptStatement(DatabaseSync.prototype, "BEGIN IMMEDIATE", (runStatement: () => void): void => {
-    const newerServer = new DatabaseSync(databaseFile);
-    newerServer.exec(`PRAGMA user_version = ${NEWER_VERSION}`);
-    newerServer.close();
-    runStatement();
-  });
+  migrateToNewerVersionDuringTheStart(databaseFile);
 
   expect((): DatabaseSync => openDatabase(databaseFile)).toThrow(DatabaseNewerThanCodeError);
 
   expect(filesAfterTheLastConnection(folder)).toEqual(["history.db"]);
+});
+
+test("a database that is refused during the start keeps its settings", (): void => {
+  const databaseFile: string = join(temporaryFolder(), "history.db");
+  migrateToNewerVersionDuringTheStart(databaseFile);
+
+  expect((): DatabaseSync => openDatabase(databaseFile)).toThrow(DatabaseNewerThanCodeError);
+
+  const database: DatabaseSync = connectUntilTheTestEnds(databaseFile);
+  expect(database.prepare("PRAGMA journal_mode").get()).toEqual({ journal_mode: "delete" });
 });
 
 function openUntilTheTestEnds(databaseFile: string): DatabaseSync {
@@ -142,6 +203,36 @@ function connectUntilTheTestEnds(databaseFile: string): DatabaseSync {
   onTestFinished((): void => database.close());
 
   return database;
+}
+
+function lockWaitOf(connection: DatabaseSync): unknown {
+  return connection.prepare("PRAGMA busy_timeout").get()?.timeout;
+}
+
+function sqliteError(message: string, errcode: number): Error {
+  return Object.assign(new Error(message), { errcode });
+}
+
+function failTheFirstSwitchWith(error: Error): void {
+  interceptStatement(
+    DatabaseSync.prototype,
+    "PRAGMA journal_mode",
+    (runStatement: () => void, attempt: number): void => {
+      if (attempt === 1) {
+        throw error;
+      }
+      runStatement();
+    },
+  );
+}
+
+function migrateToNewerVersionDuringTheStart(databaseFile: string): void {
+  interceptStatement(DatabaseSync.prototype, "BEGIN IMMEDIATE", (runStatement: () => void): void => {
+    const newerServer = new DatabaseSync(databaseFile);
+    newerServer.exec(`PRAGMA user_version = ${NEWER_VERSION}`);
+    newerServer.close();
+    runStatement();
+  });
 }
 
 /** Lets the time that the code measures pass only when the test says so. */

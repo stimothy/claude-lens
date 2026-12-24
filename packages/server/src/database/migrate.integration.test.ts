@@ -3,7 +3,6 @@ import { DatabaseSync, SQLOutputValue } from "node:sqlite";
 import { expect, onTestFinished, test } from "vitest";
 
 import { temporaryFolder } from "../configuration/temporary-folder.test-helper";
-import { DatabaseNewerThanCodeError } from "./database-newer-than-code-error";
 import { migrate } from "./migrate";
 import { Migration } from "./migration";
 import { MigrationError } from "./migration-error";
@@ -64,6 +63,20 @@ test("a migration that ends the transaction as it fails is reported like any oth
   );
 });
 
+test.each(["PRAGMA user_version", "COMMIT"])(
+  "a migration is undone when the last steps of its transaction fail: %s",
+  (lastStep: string): void => {
+    const database: DatabaseSync = emptyDatabase();
+    interceptStatement(database, lastStep, (): void => {
+      throw new Error("disk I/O error");
+    });
+
+    expect((): void => migrate(database, [CREATE_PARCELS])).toThrow("disk I/O error");
+
+    expect(tablesOf(database)).toEqual([]);
+  },
+);
+
 test("a server that waits for another one finds its migrations done", (): void => {
   const databaseFile: string = join(temporaryFolder(), "history.db");
   const firstServer: DatabaseSync = connectUntilTheTestEnds(databaseFile);
@@ -107,6 +120,16 @@ test("a migration that leaves a row referring to nothing is undone", (): void =>
   expect(idsIn(database, "parcel")).toEqual([1]);
 });
 
+test("a database that is up to date is not checked again", (): void => {
+  const database: DatabaseSync = emptyDatabase();
+  migrate(database, [CREATE_PARCELS, CREATE_LABELS]);
+  database.exec("PRAGMA foreign_keys = OFF; DELETE FROM parcel");
+
+  migrate(database, [CREATE_PARCELS, CREATE_LABELS]);
+
+  expect(idsIn(database, "label")).toEqual([1]);
+});
+
 test("a reference that SQLite cannot check is reported as a failed migration", (): void => {
   const database: DatabaseSync = emptyDatabase();
   const refersToNoKey: Migration = {
@@ -139,7 +162,13 @@ test("a database that is newer than the code is refused", (): void => {
   const database: DatabaseSync = emptyDatabase();
   migrate(database, [CREATE_PARCELS, CREATE_LABELS]);
 
-  expect((): void => migrate(database, [CREATE_PARCELS])).toThrow(new DatabaseNewerThanCodeError(2, 1));
+  expect((): void => migrate(database, [CREATE_PARCELS])).toThrow(
+    expect.objectContaining({
+      name: "DatabaseNewerThanCodeError",
+      message:
+        "The database is at version 2, but this code knows only version 1. Update claude-lens and build it again.",
+    }),
+  );
 });
 
 function emptyDatabase(): DatabaseSync {
