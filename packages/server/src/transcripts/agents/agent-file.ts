@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { KnownFields, knownByName, unknownFields } from "../rows/known-fields";
-import { malformedFields, missingFields, OPTIONAL_COUNT, OPTIONAL_TEXT } from "../rows/raw-row";
+import { DISPENSABLE_TEXT, malformedFields, missingFields, OPTIONAL_COUNT, OPTIONAL_TEXT } from "../rows/raw-row";
 import { isWithheld, qualifiedNameOrWithheld } from "../rows/row-name";
 import { UnreadableAgentFileError } from "./unreadable-agent-file-error";
 
@@ -27,10 +27,11 @@ const AGENT_FILE_FIELDS: KnownFields = knownByName(
   "worktreePath",
 );
 
-const REPORTED_WHEN_MISSING = ["agentType", "toolUseId", "spawnDepth"] as const;
+const REPORTED_WHEN_MISSING = ["agentType", "description", "toolUseId", "spawnDepth"] as const;
 
 const AGENT_FILE: z.ZodType<AgentFile> = z.looseObject({
   agentType: OPTIONAL_TEXT,
+  description: DISPENSABLE_TEXT,
   toolUseId: OPTIONAL_TEXT,
   spawnDepth: OPTIONAL_COUNT,
 });
@@ -39,6 +40,11 @@ const AGENT_FILE: z.ZodType<AgentFile> = z.looseObject({
 export interface AgentFileReading {
   /** The type of the agent, or `<withheld>` when it does not look like the name of one. */
   agentType: string | null;
+  /**
+   * What Claude wrote in a few words on what the agent is for, or `undefined` when the file says nothing that can be read.
+   * It is a text about the work of the user, and the only one of the file that is handed on.
+   */
+  description: string | undefined;
   /** The `toolUseId` of the tool call that started the agent. The agent that made this call is the parent. */
   toolUseId: string | null;
   /** How many agents deep it was started: 1 for an agent of the main conversation. */
@@ -49,6 +55,7 @@ export interface AgentFileReading {
 
 interface AgentFile {
   agentType: string | null;
+  description: string | null;
   toolUseId: string | null;
   spawnDepth: number | null;
 }
@@ -56,10 +63,10 @@ interface AgentFile {
 /**
  * Reads the text of the small file that Claude Code keeps beside the transcript of an agent.
  *
- * It opens no file. The file names neither its agent nor its session, which only its path does. Claude Code describes the
- * task of the agent in it too, and that text is not handed on.
+ * It opens no file. The file names neither its agent nor its session, which only its path does. A description that is
+ * malformed is reported like a missing one and does not refuse the file, because the rest tells who started the agent.
  *
- * @throws {@link UnreadableAgentFileError} if the text is no JSON object or if a field is malformed.
+ * @throws {@link UnreadableAgentFileError} if the text is no JSON object or if another field is malformed.
  */
 export function readAgentFile(content: string): AgentFileReading {
   let json: unknown;
@@ -73,11 +80,12 @@ export function readAgentFile(content: string): AgentFileReading {
   if (!file.success) {
     throw new UnreadableAgentFileError(malformedFields(file.error).filter((field: string): boolean => field !== ""));
   }
-  const { spawnDepth, toolUseId }: AgentFile = file.data;
+  const { description, spawnDepth, toolUseId }: AgentFile = file.data;
   const agentType: string | null = file.data.agentType === null ? null : qualifiedNameOrWithheld(file.data.agentType);
 
   return {
     agentType,
+    description: description ?? undefined,
     toolUseId,
     depth: spawnDepth,
     unknownParts: [

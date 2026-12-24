@@ -14,14 +14,26 @@ const HISTORY_TABLES: string[] = [
   "api_call",
   "api_error",
   "api_request",
+  "compaction",
+  "cost_total",
+  "message",
+  "model_cost",
+  "reading_problem",
+  "recap",
   "session",
+  "session_origin",
+  "session_title",
   "session_worktree",
+  "tool_call",
   "transcript_file",
   "turn",
+  "turn_end",
 ];
 // Codes of SQLite: another connection recovers the log, and the disk fails.
 const SQLITE_BUSY_RECOVERY = 261;
 const SQLITE_IOERR = 10;
+// What SQLite answers for the full setting. 2 would be FAST, which leaves the pages that become free as they are.
+const FULL_OVERWRITING = 1;
 
 test("a new database keeps what is stored in it until it is opened again", (): void => {
   const databaseFile: string = join(temporaryFolder(), "history.db");
@@ -43,6 +55,32 @@ test("an open database can be read while it is written, waits for a lock and enf
   expect(lockWaitOf(database)).toBe(5000);
   expect(database.prepare("PRAGMA foreign_keys").get()).toEqual({ foreign_keys: 1 });
 });
+
+test.each<[string, (databaseFile: string) => void]>([
+  ["is new", (): void => undefined],
+  ["was opened before", (databaseFile: string): void => openDatabase(databaseFile).close()],
+  ["is recovered from a first migration that was cut off", leaveInterruptedWrite],
+])(
+  "a connection overwrites all that is removed, also during a migration, when the database %s",
+  (_case: string, prepareFile: (databaseFile: string) => void): void => {
+    const databaseFile: string = join(temporaryFolder(), "history.db");
+    prepareFile(databaseFile);
+    const duringMigrations: unknown[] = [];
+    interceptStatement(
+      DatabaseSync.prototype,
+      "BEGIN IMMEDIATE",
+      (runStatement: () => void, _attempt: number, connection: DatabaseSync): void => {
+        duringMigrations.push(overwritingOf(connection));
+        runStatement();
+      },
+    );
+
+    const database: DatabaseSync = openUntilTheTestEnds(databaseFile);
+
+    expect(duringMigrations).toEqual([FULL_OVERWRITING]);
+    expect(overwritingOf(database)).toBe(FULL_OVERWRITING);
+  },
+);
 
 test("the start waits for another server that is migrating the database", (): void => {
   const databaseFile: string = join(temporaryFolder(), "history.db");
@@ -231,6 +269,10 @@ function tablesOf(database: DatabaseSync): (SQLOutputValue | undefined)[] {
     .prepare("SELECT name FROM sqlite_schema WHERE type = 'table' ORDER BY name")
     .all()
     .map((row: Record<string, SQLOutputValue>): SQLOutputValue | undefined => row.name);
+}
+
+function overwritingOf(connection: DatabaseSync): unknown {
+  return connection.prepare("PRAGMA secure_delete").get()?.secure_delete;
 }
 
 function lockWaitOf(connection: DatabaseSync): unknown {
