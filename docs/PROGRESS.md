@@ -16,7 +16,7 @@ This section lists work being done now.
 
 This section lists work that needs a decision or input from the Commander.
 
-- Question [Q0009](questions/Q0009-python-for-the-checks-of-the-scripts.md) asks which Python the checks of the Python scripts use, and [Q0010](questions/Q0010-required-checks-for-the-python-scripts.md) whether their lint is a required check of its own. The script that updates the model prices waits for both.
+- Question [Q0009](questions/Q0009-python-for-the-checks-of-the-scripts.md) asks which Python the checks of the Python scripts use, and [Q0010](questions/Q0010-required-checks-for-the-python-scripts.md) whether their lint and their format check are required checks of their own. The script that updates the model prices waits for both.
 - Question [Q0011](questions/Q0011-type-checker-for-the-python-scripts.md) asks whether a type checker checks the Python scripts. Nothing waits for the answer.
 - Question [Q0008](questions/Q0008-left-over-copies-of-removed-text.md) asks whether the history also removes the rare copies of a removed text that stay in the database file. Nothing waits for the answer.
 - The history has never read a copied transcript, a rewind or an agent that started an agent. Before the tool first saves real sessions, the Commander is asked to make one of each in a throwaway session: branch a session, rewind one, and have an agent start an agent. Gaps [G0005](backlog/G0005-turn-index-after-a-rewind.md) and [G0010](backlog/G0010-copies-of-a-transcript.md) wait for what these show.
