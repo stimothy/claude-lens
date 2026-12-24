@@ -12,11 +12,11 @@ createdAt: 2026-12-24T21:28:39Z
 
 ## Context
 
-The start page of the web app is going to list the sessions. How a page looks and feels is the Commander's alone to decide. The Forgemaster of that page drew three drafts of the list and found eight smaller choices of the same kind. The look as a whole, with the themes, belongs to the second milestone, so these answers only have to carry the first series.
+The start page of the web app is going to list the sessions. How a page looks and feels is the Commander's alone to decide. The Forgemaster of that page drew three drafts of the list and found nine smaller choices of the same kind. The look as a whole, with the themes, belongs to the second milestone, so these answers only have to carry the first series.
 
 ## Details
 
-Until the Commander has answered, the first option of each point below is built, as the plainest that the present frame carries. Nothing waits for the answer, and each point is easy to change later. The pictures of the three drafts, at 1200 and at 320 pixels, are with the Quartermaster, who shows them with this question.
+Until the Commander has answered, the first option of each point below is built, as the plainest that the present frame carries. Nothing waits for the answer, and each point is easy to change later. The wording of the notices on the page, such as what it says when claude-lens has stopped, is built as the Forgemaster drafted it and is the Commander's to change as well. The pictures of the three drafts, at 1200 and at 320 pixels, are with the Quartermaster, who shows them with this question.
 
 Draft A of point 1 at 1200 pixels, for one session:
 
@@ -52,7 +52,7 @@ An answer can be as short as "1A, 2A, 3B".
 6. **The project.**
    - **A. The full path of its folder.**
    - **B. Only the last folder,** where two projects of the same name look alike.
-7. **How long a session ran.** The request names it.
+7. **How long a session ran.** The request for the tool asks for it, in the words "session id, what project it ran in, how long it was running for".
    - **A. Only the start and the last activity** in the list. The time between them would say "3 days" for a session that was resumed on the third day, so the figure waits for the page of a session, which knows when the session worked.
    - **B. Also the time between the two** in the list.
 8. **Before the stop button stops the server.**
@@ -61,3 +61,6 @@ An answer can be as short as "1A, 2A, 3B".
 9. **After a stop.**
    - **A. The page keeps its last figures** under a notice that claude-lens has stopped.
    - **B. The page shows only the notice.**
+10. **The session ID.** The same words of the request ask for it.
+    - **A. Only on the page of a session,** and in the list for a session without a title, which shows the first eight characters of its ID.
+    - **B. In the list for every session.**
