@@ -16,8 +16,10 @@ An item's priority reflects how important it is and how much it affects the proj
 
 | ID | Area | Defect | Priority | Found By | Created At |
 | --- | --- | --- | --- | --- | --- |
+| [B0001](backlog/B0001-rate-limit-words-read-as-a-rate-limit.md) | Checks | The `coderabbit` mode of `scripts/wait-for-pr.sh` prints `rate-limited` for any comment by CodeRabbit that contains the words "rate limit", also when the comment is a review of a change about rate limits. | C4 | Forgemaster | 2026-12-24T05:41:56Z |
 
 ## Gaps
 
 | ID | Area | Gap | Priority | Found By | Created At |
 | --- | --- | --- | --- | --- | --- |
+| [G0001](backlog/G0001-emoji-answer-of-coderabbit-not-verified.md) | Checks | Nothing has verified that the `answered` mode of `scripts/wait-for-pr.sh` sees an emoji answer by CodeRabbit. GitHub may report no user for a reaction that a bot left. | C3 | Forgemaster | 2026-12-24T05:41:56Z |
