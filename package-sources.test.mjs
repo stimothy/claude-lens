@@ -2,7 +2,7 @@
 // not show a wrong place: it passes from the source too, and the type check passes from an old build that was left.
 
 import { globSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, normalize } from "node:path";
 import typescript from "typescript";
 import { expect, test } from "vitest";
 
@@ -57,5 +57,6 @@ function fileOfContract(project) {
     },
   );
 
-  return resolvedModule?.resolvedFileName;
+  // The compiler writes every path with slashes, also on Windows, where SOURCE and BUILD hold backslashes.
+  return resolvedModule && normalize(resolvedModule.resolvedFileName);
 }
