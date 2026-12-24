@@ -1,0 +1,136 @@
+import { expect, test } from "vitest";
+
+import { readRow } from "./read-row";
+import {
+  agentPromptRow,
+  compactionSummaryRow,
+  MadeUpRow,
+  promptRow,
+  rowLine,
+  toolResultRow,
+  writtenByAgent,
+} from "./row-builders.test-helper";
+import { RowReading } from "./row-reading";
+import { UnreadableRowError } from "./unreadable-row-error";
+
+test("the prompt that starts the first turn of the main conversation is read with its text", (): void => {
+  const row: MadeUpRow = promptRow({ promptId: "prompt-7", message: { role: "user", content: "Bake bread." } });
+
+  const reading: RowReading = readRow(rowLine(row));
+
+  expect(reading).toMatchObject({ outcome: "fact", context: { promptId: "prompt-7" }, unknownParts: [] });
+  expect(reading).toHaveProperty("fact", {
+    kind: "prompt",
+    turnPosition: { turnIndex: 1, promptIndex: 1 },
+    isCompactionSummary: false,
+    origin: "human",
+    promptSource: "typed",
+    rowSource: null,
+    initialText: "Bake bread.",
+  });
+});
+
+test("the text of a first prompt with an image is what its text blocks say", (): void => {
+  const content: MadeUpRow[] = [
+    { type: "text", text: "Bake this." },
+    { type: "image", source: {} },
+    { type: "text", text: "Twice." },
+  ];
+  const row: MadeUpRow = promptRow({ message: { role: "user", content } });
+
+  const reading: RowReading = readRow(rowLine(row));
+
+  expect(reading).toHaveProperty("fact.initialText", "Bake this.\nTwice.");
+});
+
+test("a later prompt says which turn it starts and who sent it, but not its text", (): void => {
+  const row: MadeUpRow = promptRow({
+    origin: { kind: "peer", name: "SECRET", body: "SECRET" },
+    promptSource: "system",
+    turnPosition: { turnIndex: 5, promptIndex: 2 },
+    message: { role: "user", content: "SECRET" },
+  });
+
+  const reading: RowReading = readRow(rowLine(row));
+
+  expect(reading).toMatchObject({
+    fact: { turnPosition: { turnIndex: 5, promptIndex: 2 }, origin: "peer", promptSource: "system", initialText: null },
+  });
+  expect(JSON.stringify(reading)).not.toContain("SECRET");
+});
+
+test("a prompt that arrives during a turn starts none", (): void => {
+  const row: MadeUpRow = promptRow({
+    origin: { kind: "task-notification" },
+    turnPosition: undefined,
+    turnOrigin: undefined,
+    turnPromptId: undefined,
+  });
+
+  const reading: RowReading = readRow(rowLine(row));
+
+  expect(reading).toMatchObject({
+    fact: { turnPosition: null, isCompactionSummary: false, origin: "task-notification", initialText: null },
+  });
+});
+
+test("a prompt without an origin of its own has the origin of the turn that it starts", (): void => {
+  const row: MadeUpRow = promptRow({ origin: undefined, rowSource: "local", turnOrigin: "system" });
+
+  const reading: RowReading = readRow(rowLine(row));
+
+  expect(reading).toMatchObject({ fact: { origin: "system", rowSource: "local" } });
+});
+
+test("the summary after a compaction starts no turn, although its row names one", (): void => {
+  const row: MadeUpRow = compactionSummaryRow({ turnPosition: { turnIndex: 1, promptIndex: 1 } });
+
+  const reading: RowReading = readRow(rowLine(row));
+
+  expect(reading).toMatchObject({
+    fact: { isCompactionSummary: true, turnPosition: null, origin: null, initialText: null },
+    unknownParts: [],
+  });
+});
+
+test("the first prompt of an agent is read without its text", (): void => {
+  const row: MadeUpRow = agentPromptRow();
+
+  const reading: RowReading = readRow(rowLine(row));
+
+  expect(reading).toMatchObject({
+    context: { parentUuid: null },
+    fact: { turnPosition: null, origin: null, rowSource: "recorded", initialText: null },
+    unknownParts: [],
+  });
+});
+
+test("an agent's prompt never hands on its text, even when it names the first turn", (): void => {
+  const row: MadeUpRow = writtenByAgent(promptRow());
+
+  const reading: RowReading = readRow(rowLine(row));
+
+  expect(reading).toMatchObject({ outcome: "fact", fact: { initialText: null } });
+});
+
+test("the result of a tool is no prompt", (): void => {
+  const row: MadeUpRow = toolResultRow({ promptId: "prompt-7" });
+
+  const reading: RowReading = readRow(rowLine(row));
+
+  expect(reading).toMatchObject({ outcome: "noFact", rowType: "user", context: { promptId: "prompt-7" } });
+});
+
+test("unknown fields of a prompt and its message are reported by their path", (): void => {
+  const row: MadeUpRow = promptRow({ ovenLight: "on", message: { role: "user", content: "Bake.", crust: 1 } });
+
+  const reading: RowReading = readRow(rowLine(row));
+
+  expect(reading).toMatchObject({ unknownParts: ["message.crust", "ovenLight"] });
+});
+
+test("a user row is refused when its content is neither text nor blocks", (): void => {
+  const line: string = rowLine(promptRow({ message: { role: "user", content: 7 } }));
+
+  expect((): RowReading => readRow(line)).toThrow(new UnreadableRowError("user", ["message.content"]));
+});
