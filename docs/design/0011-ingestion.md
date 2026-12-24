@@ -30,7 +30,7 @@ The following diagram shows how a step of lines reaches the history.
 
 ```mermaid
 flowchart TD
-    step["The follower hands a step of lines to the service"] --> aside{"Is the file set aside?"}
+    step["The follower hands a step of lines to the service"] --> aside{"Is the file set aside, and does the step not begin at its start?"}
     aside -->|yes| pass["The service passes the lines over"]
     aside -->|no| ask["The service asks the history how far it has read the file"]
     ask --> fits{"Do the lines begin there, or at the start of the file?"}
@@ -43,7 +43,7 @@ flowchart TD
 
 **Nothing about a transcript is remembered between two steps**, except that it was [set aside](#when-something-fails). What the next step has to know stands in the stored [progress](0009-session-store.md#the-progress-of-a-file): the turn that is running, the number of rows and what was not understood. Going on after a restart is therefore the same as going on after the last step, and a file can be cut at any line without a change in the history.
 
-There are two exceptions, and neither was seen: a result that stands before its tool call and belongs to another session, and two messages that ask for a tool under the same ID while the owner of one is in doubt. What the history then keeps of the tool call, and when it says that an agent was last active, depends on which of the rows were saved together. [Whose a row is](0009-session-store.md#whose-a-row-is) has the rules.
+A cut makes a difference in two cases, and neither was seen: a result that stands before its tool call and belongs to another session, and two messages that ask for a tool under the same ID while the owner of one is in doubt. What the history then keeps of the tool call, and when it says that an agent was last active, depends on which of the rows were saved together. [Whose a row is](0009-session-store.md#whose-a-row-is) has the rules.
 
 **The lines have to fit the stored place.** Each step says at which byte it began, also when it holds no line. When this is not the byte that the history has reached, something else has saved the file meanwhile, such as a second server. The rows would then get a wrong turn and be counted wrongly, so nothing is made of the step. The service asks for the stored place right before it makes the first section of the step and does not wait in between, so nothing else in the process can come between the two.
 
@@ -123,7 +123,7 @@ A section should hold [at most 2,500 calls or 25,000 rows](0009-session-store.md
 
 `sectionsFrom` cuts such a step into parts. It reads a part only when the service asks for it. The service saves each one and lets everything else in the process have its turn before the next is read. A single row is never cut.
 
-**Only the last part moves the progress on.** Every other part is saved with the progress from before the step. When the server stops between two parts, the whole step comes again. Saving the same facts twice changes nothing, apart from [the two exceptions](#from-a-step-to-a-section).
+**Only the last part moves the progress on.** Every other part is saved with the progress from before the step. When the server stops between two parts, the whole step comes again. Saving the same facts twice changes nothing, apart from [the two cases](#from-a-step-to-a-section) in which a cut makes a difference.
 
 When the step begins at the start of the file, the progress from before it is that start, with the current version of the reader. If the stored progress stayed, a stop between two parts would leave a new reader at the place where the old one had stopped, and the rows before it would never be read again.
 
