@@ -1,15 +1,21 @@
 # claude-lens
 
-claude-lens is going to be a tool that runs on your own computer, beside Claude Code, and shows what your sessions do and cost: their context, their tokens and their cost over time, live and as a history. The project is at its very start, and none of this is built yet. The [design study](docs/study/S0001-product-architecture-and-roadmap.md) sets out what is planned.
+claude-lens is going to be a tool that runs on your own computer, beside Claude Code, and shows what your sessions do and cost: their context, their tokens and their cost over time, live and as a history. The project is at its very start: only the calculation of what one API call costs is built, and nothing uses it yet. The [design study](docs/study/S0001-product-architecture-and-roadmap.md) sets out what is planned.
 
 ## Status
 
-There is no software to install or run yet, and nothing has been released. How to build, test and run the tool comes with its first changes. For now the repository holds only documentation, project files and one script.
+There is no tool to run yet, and nothing has been released. The repository is set up as a TypeScript monorepo with npm workspaces, and `packages/` holds its first package, the server.
 
-Two commands check a change:
+## Setting up
 
-- A Markdown linter checks the documentation. Install it with `npm ci --ignore-scripts` and run it with `npm run lint:md`, as [Contributing](CONTRIBUTING.md#proposing-a-change) explains.
-- `npm run test:scripts` tests the script [wait-for-pr.sh](scripts/wait-for-pr.sh), which waits for the checks and reviews of a pull request. The tests need bash and [jq](https://jqlang.org/). [Waiting for pull requests](docs/design/0003-waiting-for-pull-requests.md) explains how the script works.
+The project needs [Node.js](https://nodejs.org/) 24.15 or later. Install its dependencies and build it:
+
+```sh
+npm ci --ignore-scripts
+npm run build
+```
+
+[Contributing](CONTRIBUTING.md#checking-a-change) lists the commands that check a change, and [Workspace and checks](docs/design/0004-workspace-and-checks.md) explains how the build and the checks work. The repository also holds a script, [wait-for-pr.sh](scripts/wait-for-pr.sh), which waits for the checks and reviews of a pull request and is explained in [Waiting for pull requests](docs/design/0003-waiting-for-pull-requests.md).
 
 ## Finding your way around
 

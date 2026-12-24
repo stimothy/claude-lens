@@ -1,0 +1,124 @@
+---
+id: "0004"
+title: Workspace and checks
+description: "How the monorepo is laid out and built, how its imports resolve, and how the type check, the linter, the formatter, the tests and the coverage mark hold the code to its conventions."
+createdAt: 2026-12-24T06:52:18Z
+updatedAt: 2026-12-24T06:52:18Z
+---
+
+# Workspace and checks
+
+The code of the project is a TypeScript monorepo of npm workspaces. This document explains how it is built and which checks hold it to the [code conventions](../../.claude/code-conventions/README.md). [Markdown linting](0002-markdown-linting.md) covers the check of the documentation, and [Contributing](../../CONTRIBUTING.md#checking-a-change) lists the commands.
+
+## The packages
+
+Every folder in `packages/` is a package of its own, named `@claude-lens/<folder>`. A package is added when a change needs it, so `packages/server`, the backend, is the only one so far. The tools are installed once, at the root, and most of their configuration stands there too. A package adds only what differs for it: its scripts `build` and `typecheck`, and its two `tsconfig` files.
+
+The commands `npm run build` and `npm run typecheck` at the root run the script of that name in every package. npm reports an error for a package that lacks the script, so a new package cannot be left out by mistake.
+
+The project needs Node.js 24.15 or later. The tool itself asks only for version 24, which has SQLite built in, but eslint-plugin-jsdoc needs at least 24.15 of it.
+
+## The build
+
+The TypeScript compiler turns `src/` into JavaScript in `dist/`, which Git ignores. The build first removes the old `dist/`, so that no file outlives its source. It leaves out the tests and their helpers.
+
+Each package has two configurations, which both build on [tsconfig.base.json](../../tsconfig.base.json). `tsconfig.json` covers all the code, the tests included, and it is what the type check, the linter and an editor read. `tsconfig.build.json` covers what is built.
+
+### How imports resolve
+
+An import names a file without its extension, as the examples of the code conventions do:
+
+```typescript
+import { TokenCounts } from "./token-counts";
+```
+
+Node.js finds such a file only in the CommonJS module system. In ES modules, every import has to name the file with its extension. The server is therefore compiled to CommonJS, which `"type": "commonjs"` in its `package.json` says. The source is still written with `import` and `export`, and the compiler turns these into `require` calls.
+
+This has two consequences. The code cannot use `import.meta` or an `await` outside a function, and the compiler reports both. A package that exists only as ES modules can be used all the same, because Node.js 24 can load one with `require`, unless it has an `await` outside a function itself.
+
+The two alternatives were set aside. ES modules with an extension on every import would not look like the conventions. A bundler or a loader that adds the extensions would be another tool between the source and what runs.
+
+## The type check
+
+`npm run typecheck` runs the compiler over all the code without writing anything. It is strict, and it also treats an entry read from an array as possibly missing. The type declarations of installed packages are not checked, because the project cannot fix an error there.
+
+## The linter
+
+ESLint checks what the conventions ask for and a tool can see. [eslint.config.mjs](../../eslint.config.mjs) holds the rules, and [eslint.boundaries.mjs](../../eslint.boundaries.mjs) holds the import boundaries. The table shows what checks each convention.
+
+| Convention | What the linter refuses |
+| --- | --- |
+| [Types](../../.claude/rules/code-conventions/general/types.md) | `any`, a parameter or a return value without a written type, and a variable or a property without one when its value does not show it |
+| [Docblocks](../../.claude/rules/code-conventions/general/docblocks.md) | Something exported or public without a docblock, an `export` that stands apart from what it exports, a docblock that only repeats the name, and an error thrown but not named in a `@throws` |
+| [File layout](../../.claude/rules/code-conventions/general/file-layout.md) | Imports out of order, and constants, types, classes, functions or class members out of order, and a property declared in the parameters of a constructor |
+| [Error handling](../../.claude/rules/code-conventions/general/error-handling.md) | An empty `catch`, and one that only throws the same error again |
+| [Testing](../../.claude/rules/code-conventions/general/testing.md) | A comment that turns off the type checker or a rule of the linter |
+| [Architecture](../../.claude/rules/code-conventions/general/architecture.md) | An import across a boundary, as the next section explains |
+
+A value shows its own type when it is written out, as a number or a text is, when it is created with `new`, when it is a function, or when it is cast. Any other value needs a written type, also where a reader might guess it.
+
+Besides these, the linter applies ESLint's own recommended rules and the strict, type-aware set of typescript-eslint. A rule that is changed or turned off says why in a comment. No comment in the code can turn a rule off, so every exception stands in the configuration, where a review sees it.
+
+### Import boundaries
+
+Every import is refused unless a policy allows it. There are three levels, and a file's path and name decide where it belongs.
+
+**Packages.** A package imports another one only by its name, never by a path into its folder.
+
+| Package | May import |
+| --- | --- |
+| `contract` | Nothing |
+| `server` | `contract` |
+| `web` | `contract` |
+| `cli` | `contract` and `server` |
+
+**Topics.** Each folder directly in `packages/server/src/` is a topic. A topic imports another one only through that topic's entry file, `index.ts`. The list `SERVER_TOPICS` in the configuration puts the topics in an order, and a topic may import only those above it. This makes a circle of topics impossible. A folder that is not in the list can import no topic and be imported by none, so a new topic has to be given its place. The list already holds the topics that the [design study](../study/S0001-product-architecture-and-roadmap.md) plans.
+
+**Layers.** The end of a file's name tells its layer: `-controller`, `-service` or `-repository`. The topic `database` is the data layer. The following diagram shows which layer imports which.
+
+```mermaid
+flowchart TD
+    controller["*-controller.ts"] -->|imports| service["*-service.ts"]
+    service -->|imports| repository["*-repository.ts"]
+    repository -->|imports| database["database topic and node:sqlite"]
+```
+
+All of them may import files that name no layer, such as domain objects, plain data types, ports and calculations. Such a file may import no layer itself. Code that needs a repository is a service, and its name has to say so. An entry file hands out no controller and no repository, and only a controller or a service may import something from another topic whose name ends in `Service`.
+
+The files directly in `packages/server/src/` are the start-up code, which creates the parts and connects them. They may import every file of the server, and so may their tests. Other tests may import every layer of their own topic. They reach another topic like any other code, and may also use its test helpers. Only tests import test helpers.
+
+### What the linter cannot see
+
+- A file that acts as a layer but does not say so in its name. It is stopped only when it imports a layer.
+- The adapter of an outside service, which only start-up code and tests may import. No name marks it.
+- An entry file that hands out more than it should, or a service whose name does not end in `Service`.
+- A name that says too little or is abbreviated, a file name that is not in kebab-case, and a test that does not follow the arrange, act, assert format.
+- An abstract member of a class without a docblock, and a docblock with different words that still say nothing.
+
+These are left to the review.
+
+## The formatter
+
+Prettier lays out every file it knows, such as code, JSON and YAML, with its own defaults and lines of up to 120 characters, the width that the examples of the conventions need. It leaves out Markdown, which has [a linter of its own](0002-markdown-linting.md), the lock file, which npm writes, and `.claude/`, which belongs mostly to installers. [.prettierignore](../../.prettierignore) lists these. The order of imports is the linter's to check, and nothing else is checked by both.
+
+## The tests
+
+Vitest runs the tests of all packages from one configuration, [vitest.config.mjs](../../vitest.config.mjs). A test sits beside the code it tests, and its name tells its kind:
+
+| Name | Kind | Run by |
+| --- | --- | --- |
+| `<file>.test.ts` | Unit test, which mocks every edge | `test:unit` and `test:coverage` |
+| `<file>.integration.test.ts` | Integration test, which uses a real edge such as a database | `test:coverage` |
+| `<name>.test-helper.ts` | Not a test, but a helper that several tests share | |
+
+Both kinds of test end in `.test.ts`, so one pattern finds every test. There is no integration test yet, and the first one brings a command and a check of its own. Until then the coverage run already runs any that is added, so none is left out without notice.
+
+### The coverage mark
+
+`npm run test:coverage` runs all the tests and fails when they run less than 80% of the lines of a package. Each package is held to the mark alone, so a well-tested one cannot hide another. The configuration finds the packages by itself, so a new one is held to the mark from its first line of code. Every source file counts, also one that no test loads. Only the tests and their helpers do not count.
+
+## The checks in CI
+
+The [code workflow](../../.github/workflows/code.yml) runs on every pull request and has one job for each kind of check: `Type check`, `Lint`, `Format`, `Unit tests` and `Coverage`. Each is a required check that the repository's ruleset knows by its name, so the names never change. `Type check` also builds the packages, so that a build that fails is noticed. As with the Markdown linter, the jobs have no path filter and do not run on `master`, for the reasons that [Markdown linting](0002-markdown-linting.md#one-version-and-one-configuration) gives.
+
+The versions of all tools are exact, and [Dependabot](../../.github/dependabot.yml) proposes newer ones. TypeScript stays below version 7 until typescript-eslint supports it.
