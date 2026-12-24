@@ -6,7 +6,11 @@ import { CatalogModel, DatedPrice, ModelCatalog, undatedModelId } from "./model-
 export interface PricedCall {
   /** The ID of the model that answered, with or without a date at its end. */
   model: string;
-  /** When the call was made, which decides which of the model's prices applies. */
+  /**
+   * When the call was made, which decides which of the model's prices applies.
+   *
+   * It has to be a valid date. An invalid one is not noticed, and the call gets the oldest price.
+   */
   time: Date;
   /** The tokens, because some models charge more for a long prompt. */
   tokens: TokenCounts;

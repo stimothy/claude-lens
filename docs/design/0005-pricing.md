@@ -3,7 +3,7 @@ id: "0005"
 title: Pricing
 description: "How BITE and the cost of a call are worked out, what the catalog of models holds, how a call gets its price from it, and what is reported instead of guessed."
 createdAt: 2026-12-24T08:05:05Z
-updatedAt: 2026-12-24T08:07:51Z
+updatedAt: 2026-12-24T08:19:58Z
 ---
 
 # Pricing
@@ -68,7 +68,7 @@ A price holds everything that decides what the model charges:
 
 - **The base input price** is in dollars for a million tokens, the unit in which Claude's prices are published.
 - **The ratios** say what a token of each other kind costs relative to it. The published price of a kind of token is the base price multiplied by its ratio, which is how the file is compared with the page. Only the ratio of a cache read differs between today's models.
-- **The large prompt price** replaces the base price when the prompt is longer than a limit. The prompt is all the input of the call, with what was read from the cache and written to it. Only Haiku 5.5 has such a price.
+- **The large prompt price** replaces the base price when the prompt is longer than a limit. The prompt is all the input of the call, with what was read from the cache and written to it. It replaces only the base price, so a model whose ratios also changed with the length of the prompt could not be recorded. Claude's pricing page names only Haiku 5.5 as a model whose price depends on that length, and its ratios stay the same.
 - **The multipliers** raise or lower the base price for fast mode, for processing in the United States only, and for a batch. They also apply to the price for a large prompt. A multiplier that is missing means that the model does not offer this. Fast mode exists for a few models only, and the choice of the place exists from the 4.6 generation on.
 
 The large prompt price and the multipliers change the base price and leave the ratios alone. BITE therefore stays comparable between a call in fast mode and one without it, and only the cost differs.
@@ -81,7 +81,14 @@ Each price is complete. When only one figure changes, the new price repeats the 
 
 The first prices are the ones that the page showed on the day the file was first written. The page does not say since when they apply, so an earlier price that nobody has added goes unnoticed.
 
-To record a price change, add a price with its date at the end of the model's list and leave the older ones alone. To record a change that was missed, insert it where its date belongs. To correct a mistake, change the wrong figure itself. BITE and cost are derived from the call and the catalog, so a late or corrected price also holds for the calls of the past.
+What to do with the list depends on what happened:
+
+- **A price changes.** Add the new price with its date at the end of the model's list, and leave the older ones alone.
+- **A change was missed, and it lies after the first price.** Insert the price where its date belongs.
+- **A change was missed, and it lies before the first price.** This is the case for every change from before the file was written. Insert the older figures as the new first price, with `null`, and give the price that had `null` until then the date of the change. Its figures stay as they are.
+- **A figure is wrong.** Correct the figure itself.
+
+BITE and cost are derived from the call and the catalog, so a late or corrected price also holds for the calls of the past.
 
 ### The rules of the file
 
@@ -91,6 +98,8 @@ The catalog is checked with the package zod when it is read, and a file that bre
 - Every price, ratio, multiplier and number of tokens is above zero.
 - Every model is listed once, under an ID without a date, and has at least one price.
 - The first price has no date, and every later one has a later date than the one before it.
+
+One mistake cannot be seen when the file is read: of a property that stands twice in one object, JSON keeps only the last. A unit test finds this in the file that ships. It compares the file with its own content written again, so the file has to be laid out as `JSON.stringify` does it, with an indentation of two spaces.
 
 The compiler copies the file into the build. The start-up code is to read it once, with `claudeModelCatalog`, and to pass it to what needs it.
 
@@ -106,7 +115,7 @@ Claude's pages confirm the IDs of Fable 5.2, Mythos 5.2, Opus 5.6, 5.5 and 4.8, 
 
 ### What is reported
 
-A price that cannot be known is never guessed. Such a call has no price and so neither a BITE nor a cost, until the catalog knows what was missing. This is a normal answer and not an error, because the catalog is always a little behind: it changes only when somebody updates it.
+A price that cannot be known is never guessed. Such a call has no price and so neither a BITE nor a cost. This is a normal answer and not an error, because the catalog is always a little behind: it changes only when somebody updates it. Once the catalog holds a model or a multiplier that was missing, the calls that lacked it get their price.
 
 The table shows what each text means for a model with the multiplier in question and for one without it.
 
@@ -123,6 +132,8 @@ The table shows what each text means for a model with the multiplier in question
 | Speed or tier | Anything else | Unknown | Unknown |
 
 A call that says nothing could have been either where the model offers a choice, and can only have been standard where it does not.
+
+Updating the catalog does not help every call. A call that says nothing where the model offers a choice stays without a price, and so does one with a text that `priceCall` does not know. Only a change of the rule in the code can price these. The tier shows it best: every price in the catalog has a multiplier for a batch, so a call whose transcript names no service tier is never priced. In the transcripts seen so far, every call names its speed, its place and its tier.
 
 The place has a rule of its own. Models before the 4.6 generation do not support the choice of a place, and Claude's pricing page says that they "always use standard pricing". An unknown text for the place of such a call therefore changes nothing about its price. Only `us` is reported, because it claims something that the model does not offer.
 

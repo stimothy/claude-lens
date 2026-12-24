@@ -3,7 +3,7 @@ id: "0004"
 title: Workspace and checks
 description: "How the monorepo is laid out and built, how its imports resolve, and how the type check, the linter, the formatter, the tests and the coverage mark hold the code to its conventions."
 createdAt: 2026-12-24T06:52:18Z
-updatedAt: 2026-12-24T08:05:47Z
+updatedAt: 2026-12-24T08:19:58Z
 ---
 
 # Workspace and checks
@@ -12,7 +12,7 @@ The code of the project is a TypeScript monorepo of npm workspaces. This documen
 
 ## The packages
 
-Every folder in `packages/` is a package of its own, named `@claude-lens/<folder>`. A package is added when a change needs it, so `packages/server`, the backend, is the only one so far. The tools are installed once, at the root, and most of their configuration stands there too. A package adds only what differs for it: its scripts `build` and `typecheck`, and its two `tsconfig` files.
+Every folder in `packages/` is a package of its own, named `@claude-lens/<folder>`. A package is added when a change needs it, so `packages/server`, the backend, is the only one so far. The tools are installed once, at the root, and most of their configuration stands there too. A package adds only what differs for it: its scripts `build` and `typecheck`, its two `tsconfig` files, and the installed packages that its own code needs when it runs, such as zod for the server.
 
 The commands `npm run build` and `npm run typecheck` at the root run the script of that name in every package. npm reports an error for a package that lacks the script, so a new package cannot be left out by mistake. How packages reach each other, and in which order they are built, is settled when a second package is added.
 
@@ -133,13 +133,13 @@ There is no integration test yet, and no command would run one, so the linter re
 
 ### The coverage mark
 
-`npm run test:unit` measures which lines the tests run, and fails when they run less than 80% of the lines of a package. The unit tests are all the tests there are, so the mark is held on a run of all the tests, and no test has to run a second time for it. Each package is held to the mark alone, so a well-tested one cannot hide another. The configuration finds the packages by itself, so a new one is held to the mark from its first line of code. Every source file counts, also one that no test loads. Only the tests and their helpers do not count, and neither does the configuration at the root, which belongs to no package.
+`npm run test:unit` measures which lines the tests run, and fails when they run less than 80% of the lines of a package. The unit tests are all the tests there are, so the mark is held on a run of all the tests, and no test has to run a second time for it. Each package is held to the mark alone, so a well-tested one cannot hide another. The configuration finds the packages by itself, so a new one is held to the mark from its first line of code. Every source file counts, also one that no test loads. Only the tests and their helpers do not count, and neither does what stands at the root, which is the configuration and the program that checks the build, because it belongs to no package.
 
 It is decided how this goes on once there are integration tests. Each check that runs tests then records its own coverage, and a final check named `Coverage` adds the reports up and holds the mark without running a test.
 
 ## The check of the build
 
-`npm run test:build` loads every entry file that the build made, which is each `index.js` in the `dist/` of a package. It fails when one of them does not load, such as when it needs a package that cannot be loaded with `require` or a file that is missing from `dist/`. It also fails when it finds no entry file, so an empty build does not pass. It loads the files with `require`, as the built server does.
+`npm run test:build` loads every entry file that the build made, which is each `index.js` in the `dist/` of a package. It fails when one of them does not load, such as when it needs a package that cannot be loaded with `require` or a file that is missing from `dist/`. It also fails when it finds no entry file in any package. It does not notice a single package without one while another package has some. It loads the files with `require`, as the built server does.
 
 The check runs none of the functions in these files, and it does not see a file that no entry file leads to. The program is [load-built-entries.mjs](../../load-built-entries.mjs), and its own tests run with the unit tests.
 

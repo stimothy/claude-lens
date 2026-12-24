@@ -11,11 +11,11 @@ export interface LargePromptPrice {
 /** What the base input price is multiplied by for a way of running a call. One that is missing is not offered. */
 export interface PriceMultipliers {
   /** For a call that asks for faster answers. */
-  fastMode?: number | undefined;
+  fastMode?: number;
   /** For a call that may be processed only in the United States. */
-  usProcessing?: number | undefined;
+  usProcessing?: number;
   /** For a call that is sent in a batch and answered later. */
-  batch?: number | undefined;
+  batch?: number;
 }
 
 /** Everything that decides what a model charges, from one date until the next one that the catalog holds. */
@@ -23,7 +23,7 @@ export interface DatedPrice extends ModelPrice {
   /** The moment the price starts to apply, or null for the first price, which reaches back as far as the model does. */
   appliesFrom: Date | null;
   /** Missing for a model that charges the same whatever the length of the prompt. */
-  largePrompt?: LargePromptPrice | undefined;
+  largePrompt?: LargePromptPrice;
   /** How the base input price changes with the way a call is run. The ratios stay as they are. */
   multipliers: PriceMultipliers;
 }

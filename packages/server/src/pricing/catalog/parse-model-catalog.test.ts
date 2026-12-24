@@ -55,6 +55,10 @@ test.each([
     contentWithPrices(PRICE, { ...PRICE, appliesFrom: "2020-04-02" }, { ...PRICE, appliesFrom: "2020-04-01" }),
   ],
   ["has a price of zero", contentWithPrices({ ...PRICE, baseInputPriceInDollarsPerMillionTokens: 0 })],
+  [
+    "has a limit of zero tokens",
+    contentWithPrices({ ...PRICE, largePrompt: { ...LARGE_PROMPT, abovePromptTokens: 0 } }),
+  ],
   ["has a ratio below zero", contentWithPrices({ ...PRICE, ratios: { ...RATIOS, cacheRead: -0.1 } })],
   ["has a multiplier of zero", contentWithPrices({ ...PRICE, multipliers: { fastMode: 0 } })],
   ["lacks a ratio", contentWithPrices({ ...PRICE, ratios: { output: 5 } })],

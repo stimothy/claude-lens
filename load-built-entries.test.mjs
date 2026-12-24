@@ -19,13 +19,13 @@ afterEach(() => {
 });
 
 test("every built entry file of every package is loaded", async () => {
-  write("packages/server/dist/pricing/index.js", "");
-  write("packages/cli/dist/index.js", "");
+  write("packages/server/dist/pricing/index.js", 'console.log("The server ran.");');
+  write("packages/cli/dist/index.js", 'console.log("The command line ran.");');
 
   const output = await loadBuiltEntries();
 
-  expect(output).toContain(join("packages", "server", "dist", "pricing", "index.js"));
-  expect(output).toContain(join("packages", "cli", "dist", "index.js"));
+  expect(output).toContain("The server ran.");
+  expect(output).toContain("The command line ran.");
 });
 
 test("an entry file that needs a module with an await outside a function is refused", async () => {
