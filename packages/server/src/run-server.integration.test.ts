@@ -13,6 +13,7 @@ import { RunOptions, runServer } from "./run-server";
 // No test waits this long: one that did would run into its time limit.
 const ENDLESS_IN_MILLISECONDS = 60_000;
 const PORT_OF_THE_TOOL = 25367;
+const STOP: RequestInit = { method: "POST", headers: { "Content-Type": "application/json" } };
 
 /** Stands in for the process, and keeps what the server tells the person who started it. */
 class MadeUpProgram implements Program {
@@ -91,10 +92,7 @@ test("a server that is asked to stop answers first and ends with success", async
   const program = new MadeUpProgram();
   const run: Promise<void> = runServer(homeFolder, optionsWith(program));
 
-  const answer: Response = await fetch(`${await program.address()}/api/stop`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-  });
+  const answer: Response = await fetch(`${await program.address()}/api/stop`, STOP);
   await run;
 
   expect(await answer.json()).toEqual({ stopping: true });
@@ -225,6 +223,49 @@ test("a second wish to stop ends the program at once", async (): Promise<void> =
     grace: ENDLESS_IN_MILLISECONDS,
   });
   const socket: Socket = await hangingRequest(await program.address());
+  program.signal();
+  const afterTheFirst: number[] = [...program.exits];
+
+  program.time += 501;
+  program.signal();
+
+  expect(afterTheFirst).toEqual([]);
+  expect(program.exits).toEqual([1]);
+  socket.destroy();
+  await run;
+});
+
+test("the half second counts from the first signal, however many follow", async (): Promise<void> => {
+  const program = new MadeUpProgram();
+  const run: Promise<void> = runServer(temporaryFolder(), {
+    ...optionsWith(program),
+    grace: ENDLESS_IN_MILLISECONDS,
+  });
+  const socket: Socket = await hangingRequest(await program.address());
+  program.signal();
+  program.time += 300;
+  program.signal();
+  const afterTheSecond: number[] = [...program.exits];
+
+  program.time += 300;
+  program.signal();
+
+  expect(afterTheSecond).toEqual([]);
+  expect(program.exits).toEqual([1]);
+  socket.destroy();
+  await run;
+});
+
+test("a stop by request is no signal, so only the second signal after it ends the program at once", async (): Promise<void> => {
+  const program = new MadeUpProgram();
+  const run: Promise<void> = runServer(temporaryFolder(), {
+    ...optionsWith(program),
+    grace: ENDLESS_IN_MILLISECONDS,
+  });
+  const address: string = await program.address();
+  const socket: Socket = await hangingRequest(address);
+  await fetch(`${address}/api/stop`, STOP);
+  program.time += 501;
   program.signal();
   const afterTheFirst: number[] = [...program.exits];
 

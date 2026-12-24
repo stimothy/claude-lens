@@ -3,7 +3,7 @@ id: "0013"
 title: HTTP server
 description: "How the local server starts and stops, which requests it answers and which it refuses, how it serves the web app, and where the later parts of the tool plug in."
 createdAt: 2026-12-24T19:31:29Z
-updatedAt: 2026-12-24T19:57:17Z
+updatedAt: 2026-12-24T20:09:22Z
 ---
 
 # HTTP server
@@ -167,7 +167,7 @@ sequenceDiagram
 ```
 
 - **The limit.** A stop that takes longer than 10 seconds is given up, and the process ends with code 1. The limit is a timer, which cannot interrupt a step that holds the only thread of the process, such as a wait for the database. The stop then takes as long as that step.
-- **A second wish to stop.** A signal that comes more than 500 milliseconds after the first one ends the process at once, with code 1. One that comes sooner counts as the same wish and changes nothing, because one action of a person can arrive as two signals about a millisecond apart. Pressing Ctrl and C once does so when the server runs through `npx`, and so does closing a terminal that runs zsh. Only signals count here: the first signal after a stop that was asked for by request changes nothing.
+- **A second wish to stop.** A signal that comes more than 500 milliseconds after the first one ends the process at once, with code 1. Any other one counts as the same wish and changes nothing, because one action of a person can arrive as two signals about a millisecond apart. Pressing Ctrl and C once does so when the server runs through `npx`, and so does closing a terminal that runs zsh. Only signals count here: the first signal after a stop that was asked for by request changes nothing. The time of a signal is the moment at which the server hears it, so a step that holds the thread for more than 500 milliseconds between the two signals of one action would make two wishes of them. No step does so today.
 - **A stop during the start** lets the step end that is running. What was taken is then given back in the same order, and the process ends with code 0. When that step fails by itself, such as the wait for a lock that another server keeps, the error is told as at any other start, and the code is 1.
 - **An error that nothing catches** ends the process with code 1, as Node.js does by itself.
 

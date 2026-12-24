@@ -36,7 +36,8 @@ export interface RunOptions {
 
 /**
  * Runs the server until a signal or a request stops it, and then ends the program: with code 0 after a stop in order,
- * and with code 1 if the server cannot start or stop, if a stop takes too long, or at a second wish to stop.
+ * and with code 1 if the server cannot start or stop, if a stop takes too long, or at once when a signal comes more
+ * than half a second after the first one. A stop by request does not count as a signal.
  *
  * Says where the server listens once it does, and warns about what the user should know. An error that nothing catches
  * also ends the program with code 1, as Node.js does by itself.

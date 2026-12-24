@@ -48,8 +48,8 @@ export interface RunningServer {
  * Starts the server: takes the lock on the data folder, then the port, and opens the database last. A start that fails
  * gives back what it has taken, and one that cannot get the lock or the port leaves the database alone.
  *
- * @throws `ServerAlreadyRunningError`, `LockFileReadOnlyError`, `PortTakenError`, `DatabaseNewerThanCodeError` or `MigrationError`, each with a
- * message for the user, and the reason of the signal if that ends the start.
+ * @throws `ServerAlreadyRunningError`, `LockFileReadOnlyError`, `PortTakenError`, `DatabaseNewerThanCodeError` or
+ * `MigrationError`, each with a message for the user, and the reason of the signal if that ends the start.
  */
 export async function startServer(configuration: Configuration, options: StartOptions): Promise<RunningServer> {
   const startedAt: string = new Date().toISOString();
