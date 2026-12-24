@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { KnownFields, knownByName, unknownFields } from "../known-fields";
-import { ContentBlock, MESSAGE_CONTENT, MessageContent, textParts } from "../message-content";
+import { isTextMissing, MESSAGE_CONTENT, MessageContent, otherTypes, textParts } from "../message-content";
 import { checkedRow, RawRow } from "../raw-row";
 import { ContextReading, CONVERSATION_FIELDS, readContext } from "../row-context";
 import { isShortName, isWithheld, shortNameOrWithheld } from "../row-name";
@@ -69,7 +69,7 @@ interface ToolResultRow {
 
 /** Tells whether a user's message holds the result of a tool, so that it is no prompt. */
 export function isToolResultRow(row: RawRow): boolean {
-  return ROW_WITH_BLOCKS.safeParse(row).data?.message.content.some(isResult) ?? false;
+  return blocksOf(row).some(isResult);
 }
 
 /**
@@ -82,9 +82,10 @@ export function readToolResultRow(row: RawRow): FactReading {
   const { message, toolUseResult }: ToolResultRow = checkedRow(row, TOOL_RESULT_ROW);
   const blocks: ResultBlock[] = message.content;
   const agentId: unknown = STARTED_AGENT.safeParse(toolUseResult).data?.agentId ?? null;
-  // The field belongs to the row, so it says nothing of the tool call when the row answers several.
+  const allBlocks: number = blocksOf(row).length;
+  // The field belongs to the row, so it does not say which tool call it is about when the row may answer several.
   const startedAgentId: string | null =
-    blocks.length === 1 && typeof agentId === "string" && isShortName(agentId) ? agentId : null;
+    allBlocks === 1 && typeof agentId === "string" && isShortName(agentId) ? agentId : null;
 
   const results: ToolResult[] = blocks.map((block: ResultBlock): ToolResult => toolResult(block, startedAgentId));
   const isPartWithheld: boolean = results
@@ -98,7 +99,9 @@ export function readToolResultRow(row: RawRow): FactReading {
     unknownParts: [
       ...missingParts,
       ...unknownFields(row, TOOL_RESULT_FIELDS),
+      ...(allBlocks > blocks.length ? ["message.content[].type"] : []),
       ...(blocks.some((block: ResultBlock): boolean => block.content === null) ? ["message.content[].content"] : []),
+      ...(blocks.some(lacksText) ? ["message.content[].content[].text"] : []),
       ...(isPartWithheld ? ["message.content[].content[].type"] : []),
       // The fields of what a tool recorded are data of the tool, so nothing below it is ever named.
       ...(agentId !== startedAgentId ? ["toolUseResult"] : []),
@@ -106,8 +109,16 @@ export function readToolResultRow(row: RawRow): FactReading {
   };
 }
 
+function blocksOf(row: RawRow): unknown[] {
+  return ROW_WITH_BLOCKS.safeParse(row).data?.message.content ?? [];
+}
+
 function isResult(block: unknown): boolean {
   return RESULT.safeParse(block).success;
+}
+
+function lacksText(block: ResultBlock): boolean {
+  return block.content !== null && isTextMissing(block.content);
 }
 
 function toolResult(block: ResultBlock, startedAgentId: string | null): ToolResult {
@@ -125,14 +136,11 @@ function lengthOfText(content: MessageContent): number {
 }
 
 function partsWithoutText(content: MessageContent): PartCount[] {
-  if (typeof content === "string") {
-    return [];
+  const counts: Map<string, number> = new Map();
+  for (const type of otherTypes(content)) {
+    const kind: string = shortNameOrWithheld(type);
+    counts.set(kind, (counts.get(kind) ?? 0) + 1);
   }
-  const kinds: string[] = content
-    .filter((block: ContentBlock): boolean => block.type !== "text")
-    .map((block: ContentBlock): string => shortNameOrWithheld(block.type));
 
-  return [...new Set(kinds)].map((kind: string): PartCount => {
-    return { kind, count: kinds.filter((other: string): boolean => other === kind).length };
-  });
+  return [...counts].map(([kind, count]: [string, number]): PartCount => ({ kind, count }));
 }

@@ -22,7 +22,24 @@ export function textParts(content: MessageContent): string[] {
     return [content];
   }
 
-  return content
-    .filter((block: ContentBlock): boolean => block.type === "text")
-    .map((block: ContentBlock): string => block.text ?? "");
+  return content.filter(isText).map((block: ContentBlock): string => block.text ?? "");
+}
+
+/** Tells whether a block of the type `text` lacks its text, which {@link textParts} then gives as an empty one. */
+export function isTextMissing(content: MessageContent): boolean {
+  return (
+    typeof content !== "string" &&
+    content.some((block: ContentBlock): boolean => isText(block) && block.text === undefined)
+  );
+}
+
+/** Collects the types of the blocks that are not of the type `text`, once for each block. */
+export function otherTypes(content: MessageContent): string[] {
+  return typeof content === "string"
+    ? []
+    : content.filter((block: ContentBlock): boolean => !isText(block)).map((block: ContentBlock): string => block.type);
+}
+
+function isText(block: ContentBlock): boolean {
+  return block.type === "text";
 }

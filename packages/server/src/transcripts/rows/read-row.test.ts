@@ -192,25 +192,39 @@ test.each([
   expect(String(error)).not.toContain("SECRET");
 });
 
-test("a row is refused when a field of its context is malformed, also one that it may lack", (): void => {
-  const fields: string[] = [
-    "sessionId",
+test("a row is refused when its session, its ID, its time or its folder is malformed, and for no other field", (): void => {
+  const needed: string[] = ["sessionId", "uuid", "timestamp", "cwd"];
+  const others: string[] = [
     "agentId",
     "isSidechain",
-    "uuid",
     "parentUuid",
     "promptId",
-    "timestamp",
-    "cwd",
     "gitBranch",
     "version",
     "entrypoint",
     "sessionKind",
   ];
-  const malformed: MadeUpRow = Object.fromEntries(fields.map((field: string): [string, number] => [field, 7]));
-  const line: string = rowLine(attachmentRow(malformed));
 
-  expect((): RowReading => readRow(line)).toThrow(new UnreadableRowError("attachment", fields));
+  const reading: RowReading = readRow(rowLine(attachmentRow(malformed(others))));
+
+  expect(reading).toMatchObject({
+    outcome: "noFact",
+    context: {
+      agentId: null,
+      isSidechain: null,
+      parentUuid: null,
+      promptId: null,
+      branch: null,
+      version: null,
+      entrypoint: null,
+      sessionKind: null,
+    },
+  });
+  expect(new Set(unknownPartsOf(reading))).toEqual(new Set(others));
+  expect(unknownPartsOf(reading)).toHaveLength(others.length);
+  expect((): RowReading => readRow(rowLine(attachmentRow(malformed([...needed, ...others]))))).toThrow(
+    new UnreadableRowError("attachment", needed),
+  );
 });
 
 test("a row that does not say where it belongs is refused, and only the names of its fields are told", (): void => {
@@ -274,7 +288,7 @@ test("the name of an unknown field that is no short name is withheld", (): void 
   expect(JSON.stringify(reading)).not.toContain("SECRET");
 });
 
-test("lists that are nested without end are read like any other unknown part", (): void => {
+test("lists and objects that are nested without end are read like any other unknown part", (): void => {
   const depth = 100_000;
   const nested: string = "[".repeat(depth) + "]".repeat(depth);
   const call: string = rowLine(callRow({ usage: { iterations: "NESTED" } })).replace('"NESTED"', nested);
@@ -286,13 +300,17 @@ test("lists that are nested without end are read like any other unknown part", (
   );
   const toolResult: string = rowLine(toolResultRow({ toolUseResult: "NESTED" })).replace('"NESTED"', nested);
 
-  const readings: RowReading[] = [call, apiError, toolCall, toolResult].map(readRow);
+  const objects: string = '{"a":'.repeat(depth) + "1" + "}".repeat(depth);
+  const content: string = rowLine(callRow({ message: { content: "NESTED" } })).replace('"NESTED"', objects);
+
+  const readings: RowReading[] = [call, apiError, toolCall, toolResult, content].map(readRow);
 
   expect(readings).toMatchObject([
     { fact: { kind: "call" }, unknownParts: ["message.usage.iterations"] },
     { fact: { kind: "apiError" }, unknownParts: [] },
     { fact: { kind: "call", toolCalls: [{ inputSize: null }] }, unknownParts: ["message.content[].input"] },
     { fact: { kind: "toolResults" }, unknownParts: [] },
+    { fact: { kind: "call" }, unknownParts: ["message.content"] },
   ]);
 });
 
@@ -314,6 +332,14 @@ test("no text of a tool, a queued message, an attachment or a compaction leaves 
 
   expect(JSON.stringify(readings)).not.toContain("SECRET");
 });
+
+function malformed(fields: string[]): MadeUpRow {
+  return Object.fromEntries(fields.map((field: string): [string, number] => [field, 7]));
+}
+
+function unknownPartsOf(reading: RowReading): string[] {
+  return reading.outcome === "unknownRow" ? [] : reading.unknownParts;
+}
 
 function errorOf(action: () => unknown): unknown {
   try {

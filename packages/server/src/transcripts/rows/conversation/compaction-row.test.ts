@@ -112,7 +112,7 @@ test("a compaction is refused when any of its fields is malformed", (): void => 
       trigger: 7,
       preTokens: -1,
       postTokens: 0.5,
-      cumulativeDroppedTokens: "many",
+      cumulativeDroppedTokens: -1,
       durationMs: -1,
       precomputed: "yes",
     }),

@@ -12,6 +12,19 @@ export const COUNT: z.ZodType<number> = z.int().nonnegative();
 /** Checks a count that a row may leave out or set to `null`, which both become `null`. */
 export const OPTIONAL_COUNT: z.ZodType<number | null> = COUNT.nullable().default(null);
 
+/**
+ * Checks a text that a row is read without, so that one of another form becomes `null` instead of refusing the row.
+ *
+ * Only {@link tolerantlyCheckedRow} tells that such a value was lost, so a schema that uses this check goes through it.
+ */
+export const DISPENSABLE_TEXT: z.ZodType<string | null> = OPTIONAL_TEXT.catch(null);
+
+/** Checks a count that a row is read without, in the way of {@link DISPENSABLE_TEXT}. */
+export const DISPENSABLE_COUNT: z.ZodType<number | null> = OPTIONAL_COUNT.catch(null);
+
+/** Checks a yes or no that a row is read without, in the way of {@link DISPENSABLE_TEXT}. */
+export const DISPENSABLE_FLAG: z.ZodType<boolean | null> = z.boolean().nullable().default(null).catch(null);
+
 /** Checks a time in UTC as Claude Code writes it, and turns it into a date. */
 export const TIME: z.ZodType<Date> = z.iso.datetime().transform((text: string): Date => new Date(text));
 
@@ -23,6 +36,14 @@ export interface RawRow {
   type: string;
   /** Every other field, as it came from the file. */
   [name: string]: unknown;
+}
+
+/** What a check made of a row that it reads in spite of some malformed fields. */
+export interface TolerantCheck<Checked> {
+  /** The fields of the row, in which a dispensable one that is malformed is `null`. */
+  checked: Checked;
+  /** The fields that were lost this way, each by its path, for the unknown parts of the reading. */
+  lostParts: string[];
 }
 
 /**
@@ -68,6 +89,18 @@ export function checkedRow<Checked>(row: RawRow, schema: z.ZodType<Checked>): Ch
 }
 
 /**
+ * Checks the fields of a row as {@link checkedRow} does, and also names every field that the check turned into `null`
+ * because it was malformed.
+ *
+ * @throws {@link UnreadableRowError} if a field that is not dispensable is missing or malformed.
+ */
+export function tolerantlyCheckedRow<Checked>(row: RawRow, schema: z.ZodType<Checked>): TolerantCheck<Checked> {
+  const checked: Checked = checkedRow(row, schema);
+
+  return { checked, lostParts: lostPartsOf(row, checked, "") };
+}
+
+/**
  * Names the fields that a check found missing or malformed, each once by its path.
  *
  * Every place in a list is written as `[]`. A key can come from the file, as the names of the models in a cost total do,
@@ -87,4 +120,24 @@ function pathOf(keys: PropertyKey[]): string {
     .map((key: PropertyKey): string => (typeof key === "number" ? "[]" : `.${shortNameOrWithheld(String(key))}`))
     .join("")
     .replace(/^\./, "");
+}
+
+function lostPartsOf(raw: unknown, checked: unknown, path: string): string[] {
+  // A part that the check handed on unchanged has lost nothing, however deep it is nested.
+  if (raw === checked || !isRecord(raw) || !isRecord(checked)) {
+    return [];
+  }
+
+  return Object.entries(checked).flatMap(([name, value]: [string, unknown]): string[] => {
+    const original: unknown = raw[name];
+    if (value === null) {
+      return original === null || original === undefined ? [] : [path + name];
+    }
+
+    return lostPartsOf(original, value, `${path}${name}.`);
+  });
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }

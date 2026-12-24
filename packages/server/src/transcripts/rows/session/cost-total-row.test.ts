@@ -147,7 +147,19 @@ test("a total is refused when its session or any of its figures is malformed", (
       startTime: -1,
       totalCostUSD: -1,
       hasUnknownModelCost: "no",
-      modelUsage: { rye: modelUsage({ inputTokens: -1, costUSD: -1, thinkingTokens: -1, webSearchRequests: 0.5 }) },
+      modelUsage: {
+        rye: modelUsage({
+          inputTokens: -1,
+          outputTokens: -1,
+          cacheReadInputTokens: -1,
+          cacheCreationInputTokens: -1,
+          cacheCreationEphemeral5mInputTokens: -1,
+          cacheCreationEphemeral1hInputTokens: -1,
+          costUSD: -1,
+          thinkingTokens: -1,
+          webSearchRequests: 0.5,
+        }),
+      },
     }),
   );
 
@@ -158,6 +170,11 @@ test("a total is refused when its session or any of its figures is malformed", (
       "totalCostUSD",
       "hasUnknownModelCost",
       "modelUsage.rye.inputTokens",
+      "modelUsage.rye.outputTokens",
+      "modelUsage.rye.cacheReadInputTokens",
+      "modelUsage.rye.cacheCreationInputTokens",
+      "modelUsage.rye.cacheCreationEphemeral5mInputTokens",
+      "modelUsage.rye.cacheCreationEphemeral1hInputTokens",
       "modelUsage.rye.costUSD",
       "modelUsage.rye.thinkingTokens",
       "modelUsage.rye.webSearchRequests",

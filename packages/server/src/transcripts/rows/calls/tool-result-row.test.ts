@@ -52,17 +52,20 @@ test("the text parts of a result are measured together, and its other parts are 
   expect(reading).toMatchObject({ unknownParts: ["message.content[].content[].type"] });
 });
 
-test("a text part without a text adds nothing to the size of a result", (): void => {
+test("a text part without a text adds nothing to the size of a result and is reported", (): void => {
   const row: MadeUpRow = toolResultRow(
     messageWith([toolResult({ content: [{ type: "text" }, { type: "text", text: "12 rolls" }] })]),
   );
 
   const reading: RowReading = readRow(rowLine(row));
 
-  expect(reading).toHaveProperty("fact.results.0.textSize", 8);
+  expect(reading).toMatchObject({
+    fact: { results: [{ textSize: 8 }] },
+    unknownParts: ["message.content[].content[].text"],
+  });
 });
 
-test("a row with several results gives each of them, and other blocks beside them are no results", (): void => {
+test("a row with several results gives each of them, and other blocks beside them are no results and are reported", (): void => {
   const row: MadeUpRow = toolResultRow(
     messageWith([
       { type: "text", text: "Two answers." },
@@ -80,7 +83,7 @@ test("a row with several results gives each of them, and other blocks beside the
         { toolUseId: "toolu_2", textSize: 0 },
       ],
     },
-    unknownParts: [],
+    unknownParts: ["message.content[].type"],
   });
 });
 
@@ -149,6 +152,20 @@ test("a started agent is reported as unknown when the row answers several calls,
   expect(reading).toMatchObject({
     fact: { results: [{ startedAgentId: null }, { startedAgentId: null }] },
     unknownParts: ["toolUseResult"],
+  });
+});
+
+test("a started agent is not given to a result with an unknown block beside it, which may answer the call that started it", (): void => {
+  const row: MadeUpRow = toolResultRow({
+    ...messageWith([toolResult(), { type: "new_result", tool_use_id: "toolu_2" }]),
+    toolUseResult: { agentId: "a7" },
+  });
+
+  const reading: RowReading = readRow(rowLine(row));
+
+  expect(reading).toMatchObject({
+    fact: { results: [{ toolUseId: "toolu_1", startedAgentId: null }] },
+    unknownParts: ["message.content[].type", "toolUseResult"],
   });
 });
 

@@ -1,9 +1,10 @@
 import { z } from "zod";
 
 import { KnownFields, knownByName, unknownFields } from "../known-fields";
-import { MESSAGE_CONTENT, MessageContent, textParts } from "../message-content";
+import { isTextMissing, MESSAGE_CONTENT, MessageContent, otherTypes, textParts } from "../message-content";
 import { checkedRow, COUNT, OPTIONAL_TEXT, RawRow } from "../raw-row";
 import { ContextReading, CONVERSATION_FIELDS, readContext } from "../row-context";
+import { isWithheld, shortNameOrWithheld } from "../row-name";
 import { FactReading } from "../row-reading";
 import { TurnPosition } from "./conversation-facts";
 
@@ -80,12 +81,17 @@ interface PromptRow {
  * @throws {@link UnreadableRowError} if a field is missing or malformed.
  */
 export function readPromptRow(row: RawRow): FactReading {
-  const { context, missingParts }: ContextReading = readContext(row);
+  const { context, isMainConversation, missingParts }: ContextReading = readContext(row);
   const prompt: PromptRow = checkedRow(row, PROMPT_ROW);
   // The row of a summary repeats the position of an earlier turn and the origin of the one that is running.
   const turnPosition: TurnPosition | null = prompt.isCompactSummary ? null : prompt.turnPosition;
-  const turnOrigin: string | null = prompt.isCompactSummary ? null : prompt.turnOrigin;
-  const isInitial: boolean = turnPosition?.turnIndex === 1 && context.agentId === null && context.isSidechain !== true;
+  const ownOrigin: string | null = guarded(prompt.origin?.kind ?? null);
+  const turnOrigin: string | null = prompt.isCompactSummary || ownOrigin !== null ? null : guarded(prompt.turnOrigin);
+  const promptSource: string | null = guarded(prompt.promptSource);
+  const rowSource: string | null = guarded(prompt.rowSource);
+  const { content }: { content: MessageContent } = prompt.message;
+  // The history may keep no text of an agent, so a row that leaves this open keeps its text.
+  const isInitial: boolean = turnPosition?.turnIndex === 1 && isMainConversation;
 
   return {
     outcome: "fact",
@@ -93,12 +99,25 @@ export function readPromptRow(row: RawRow): FactReading {
       kind: "prompt",
       turnPosition,
       isCompactionSummary: prompt.isCompactSummary,
-      origin: prompt.origin?.kind ?? turnOrigin,
-      promptSource: prompt.promptSource,
-      rowSource: prompt.rowSource,
-      initialText: isInitial ? textParts(prompt.message.content).join("\n") : null,
+      origin: ownOrigin ?? turnOrigin,
+      promptSource,
+      rowSource,
+      initialText: isInitial ? textParts(content).join("\n") : null,
     },
     context,
-    unknownParts: [...missingParts, ...unknownFields(row, PROMPT_FIELDS)],
+    unknownParts: [
+      ...missingParts,
+      ...(isWithheld(ownOrigin) ? ["origin"] : []),
+      ...(isWithheld(turnOrigin) ? ["turnOrigin"] : []),
+      ...(isWithheld(promptSource) ? ["promptSource"] : []),
+      ...(isWithheld(rowSource) ? ["rowSource"] : []),
+      ...(otherTypes(content).length > 0 ? ["message.content[].type"] : []),
+      ...(isTextMissing(content) ? ["message.content[].text"] : []),
+      ...unknownFields(row, PROMPT_FIELDS),
+    ],
   };
+}
+
+function guarded(name: string | null): string | null {
+  return name === null ? null : shortNameOrWithheld(name);
 }

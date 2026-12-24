@@ -1,7 +1,15 @@
 import { z } from "zod";
 
 import { KnownFields, knownByName } from "./known-fields";
-import { checkedRow, missingFields, OPTIONAL_TEXT, RawRow, TIME } from "./raw-row";
+import {
+  DISPENSABLE_FLAG,
+  DISPENSABLE_TEXT,
+  missingFields,
+  RawRow,
+  TIME,
+  TolerantCheck,
+  tolerantlyCheckedRow,
+} from "./raw-row";
 import { RowContext } from "./row-reading";
 
 /** The fields that every row of the conversation has or may have, whatever its type. */
@@ -30,25 +38,30 @@ const REPORTED_WHEN_MISSING = ["gitBranch", "version", "entrypoint", "isSidechai
 
 const CONVERSATION_ROW: z.ZodType<ConversationRow> = z.object({
   sessionId: z.string(),
-  agentId: OPTIONAL_TEXT,
-  isSidechain: z.boolean().nullable().default(null),
+  agentId: DISPENSABLE_TEXT,
+  isSidechain: DISPENSABLE_FLAG,
   uuid: z.string(),
-  parentUuid: OPTIONAL_TEXT,
-  promptId: OPTIONAL_TEXT,
+  parentUuid: DISPENSABLE_TEXT,
+  promptId: DISPENSABLE_TEXT,
   timestamp: TIME,
   cwd: z.string(),
-  gitBranch: OPTIONAL_TEXT,
-  version: OPTIONAL_TEXT,
-  entrypoint: OPTIONAL_TEXT,
-  sessionKind: OPTIONAL_TEXT,
+  gitBranch: DISPENSABLE_TEXT,
+  version: DISPENSABLE_TEXT,
+  entrypoint: DISPENSABLE_TEXT,
+  sessionKind: DISPENSABLE_TEXT,
 });
 
 /** The context of a row, with what the row leaves out of it. */
 export interface ContextReading {
   /** Where the row belongs. */
   context: RowContext;
-  /** The fields that say where the row belongs and that it lacks, although every known row has them. */
+  /**
+   * The fields that say where the row belongs and that could not be read, or that it lacks although every known row has
+   * them.
+   */
   missingParts: string[];
+  /** Whether the row says without a doubt that it belongs to the main conversation and not to an agent. */
+  isMainConversation: boolean;
 }
 
 interface ConversationRow {
@@ -69,11 +82,12 @@ interface ConversationRow {
 /**
  * Reads where a row of the conversation belongs.
  *
- * @throws {@link UnreadableRowError} if the session, the row's own ID, the time or the folder is missing, or if any field
- * of the context is malformed.
+ * Any other field that is malformed is `null` and reported, because a call must not be lost for it.
+ *
+ * @throws {@link UnreadableRowError} if the session, the row's own ID, the time or the folder is missing or malformed.
  */
 export function readContext(row: RawRow): ContextReading {
-  const checked: ConversationRow = checkedRow(row, CONVERSATION_ROW);
+  const { checked, lostParts }: TolerantCheck<ConversationRow> = tolerantlyCheckedRow(row, CONVERSATION_ROW);
 
   const context: RowContext = {
     sessionId: checked.sessionId,
@@ -92,8 +106,15 @@ export function readContext(row: RawRow): ContextReading {
   // The two agree in every known row. A row in which they do not is read all the same, because its call was paid for.
   const isAgentInDoubt: boolean = checked.isSidechain !== null && checked.isSidechain !== (checked.agentId !== null);
 
+  const missingParts: Set<string> = new Set([
+    ...missingFields(checked, REPORTED_WHEN_MISSING),
+    ...lostParts,
+    ...(isAgentInDoubt ? ["agentId"] : []),
+  ]);
+
   return {
     context,
-    missingParts: [...missingFields(checked, REPORTED_WHEN_MISSING), ...(isAgentInDoubt ? ["agentId"] : [])],
+    missingParts: [...missingParts],
+    isMainConversation: checked.isSidechain === false && !missingParts.has("agentId"),
   };
 }

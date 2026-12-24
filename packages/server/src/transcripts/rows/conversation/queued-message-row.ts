@@ -53,7 +53,7 @@ export function readQueuedMessageRow(row: RawRow): FactReading {
 
   return {
     outcome: "fact",
-    fact: { kind: "queuedMessage", time: context.time, origin },
+    fact: { kind: "queuedMessage", origin },
     context,
     unknownParts: [
       ...missingParts,

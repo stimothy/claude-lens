@@ -11,7 +11,10 @@ export interface PromptFact {
   turnPosition: TurnPosition | null;
   /** Whether the row holds the summary that follows a compaction, which starts no turn. */
   isCompactionSummary: boolean;
-  /** Who sent the prompt, in Claude Code's own words, such as `human`, `peer` or `task-notification`. */
+  /**
+   * Who sent the prompt, in Claude Code's own words, such as `human`, `peer` or `task-notification`. Like the two sources
+   * below, it is `<withheld>` when it does not look like a name.
+   */
   origin: string | null;
   /** How the prompt came in, in Claude Code's own words, such as `typed` or `queued`. */
   promptSource: string | null;
@@ -20,8 +23,9 @@ export interface PromptFact {
   /**
    * The text of a prompt of turn 1 of the main conversation, and `null` for every other prompt.
    *
-   * One row cannot tell whether it is the first of its turn, so several rows can carry a text. The session store keeps
-   * only one of them: that of the row that started turn 1 of the main conversation.
+   * It is also `null` when the row leaves it open whether it belongs to an agent. One row cannot tell whether it is the
+   * first of its turn, so several rows can carry a text. Whoever puts the rows together has to keep only the text of the
+   * prompt that started turn 1.
    */
   initialText: string | null;
 }
@@ -37,13 +41,12 @@ export interface TurnPosition {
 /**
  * A message that arrived while Claude was working, from the user, from another agent or from Claude Code itself.
  *
- * It is no prompt, because it arrives inside a turn that is already running.
+ * It is no prompt, because it arrives inside a turn that is already running. The time in the context of its row is when it
+ * arrived, except for a message from the parent of an agent, whose row does not say that.
  */
 export interface QueuedMessageFact {
   /** Marks a message that arrived while Claude was working. */
   kind: "queuedMessage";
-  /** When the message arrived. */
-  time: Date;
   /**
    * Who sent the message, in Claude Code's own words, such as `human`, or `coordinator` for the parent of an agent. It is
    * `<withheld>` when it does not look like a name.

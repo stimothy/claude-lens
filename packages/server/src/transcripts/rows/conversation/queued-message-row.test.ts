@@ -5,20 +5,13 @@ import { attachmentRow, fieldsNamed, MadeUpRow, queuedMessageRow, rowLine } from
 import { RowReading } from "../row-reading";
 import { UnreadableRowError } from "../unreadable-row-error";
 
-test("a message that arrives while Claude works says when and from whom, and is no prompt", (): void => {
-  const row: MadeUpRow = {
-    ...queuedMessageRow({ origin: { kind: "coordinator" } }),
-    timestamp: "2026-01-15T10:30:00.250Z",
-  };
+test("a message that arrives while Claude works says from whom, and is no prompt", (): void => {
+  const row: MadeUpRow = queuedMessageRow({ origin: { kind: "coordinator" } });
 
   const reading: RowReading = readRow(rowLine(row));
 
   expect(reading).toMatchObject({ outcome: "fact", unknownParts: [] });
-  expect(reading).toHaveProperty("fact", {
-    kind: "queuedMessage",
-    time: new Date("2026-01-15T10:30:00.250Z"),
-    origin: "coordinator",
-  });
+  expect(reading).toHaveProperty("fact", { kind: "queuedMessage", origin: "coordinator" });
 });
 
 test.each([undefined, null])(

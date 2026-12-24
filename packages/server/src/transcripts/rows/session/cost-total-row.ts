@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { KnownFields, knownByName, unknownFields } from "../known-fields";
 import { checkedRow, COUNT, missingFields, OPTIONAL_COUNT, RawRow } from "../raw-row";
-import { shortNameOrWithheld } from "../row-name";
+import { isWithheld, shortNameOrWithheld } from "../row-name";
 import { FactReading } from "../row-reading";
 import { ModelCostTotal } from "./session-facts";
 
@@ -141,7 +141,7 @@ function unknownPartsOfModel([model, usage]: [string, ModelUsage]): string[] {
 
   return [
     // Two models could share the marker, so the figures would no longer say whose they are.
-    ...(safeName === model ? [] : [`modelUsage.${safeName}`]),
+    ...(isWithheld(safeName) ? [`modelUsage.${safeName}`] : []),
     ...missingFields(usage, REPORTED_WHEN_MISSING_FROM_A_MODEL).map(
       (name: string): string => `modelUsage.${safeName}.${name}`,
     ),

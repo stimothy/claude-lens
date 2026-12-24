@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 
+import { KnownFields } from "../known-fields";
 import { readRow } from "../read-row";
 import {
   AGENT_ID,
@@ -14,6 +15,61 @@ import {
 } from "../row-builders.test-helper";
 import { RowReading } from "../row-reading";
 import { UnreadableRowError } from "../unreadable-row-error";
+import { ASSISTANT_FIELDS } from "./call-row";
+
+// What a call cannot be told apart or priced without. A call is refused for these fields and for no other.
+const NEEDED: ReadonlySet<string> = new Set([
+  "cwd",
+  "message",
+  "message.id",
+  "message.model",
+  "message.usage",
+  "message.usage.cache_creation",
+  "message.usage.cache_creation_input_tokens",
+  "message.usage.cache_read_input_tokens",
+  "message.usage.inference_geo",
+  "message.usage.input_tokens",
+  "message.usage.output_tokens",
+  "message.usage.server_tool_use",
+  "message.usage.service_tier",
+  "message.usage.speed",
+  "sessionId",
+  "timestamp",
+  "type",
+  "uuid",
+]);
+
+// The other fields that are read, and what is reported when one holds something unexpected. The rest is not looked at.
+const REPORTED: ReadonlyMap<string, string> = new Map([
+  ...[
+    "agentId",
+    "apiBlockIndex",
+    "attributionAgent",
+    "attributionSkill",
+    "effort",
+    "entrypoint",
+    "gitBranch",
+    "isSidechain",
+    "message.stop_reason",
+    "message.usage.fallback_credit",
+    "message.usage.iterations",
+    "message.usage.output_tokens_details",
+    "parentUuid",
+    "promptId",
+    "requestRef",
+    "sessionKind",
+    "version",
+  ].map((path: string): [string, string] => [path, path]),
+  ["message.content", "message.content[].type"],
+]);
+
+// Taken from the known names, so that a field that is added later is tried here as well.
+const NOT_NEEDED: string[] = [
+  "promptId",
+  ...namesIn("", ASSISTANT_FIELDS),
+  ...namesIn("message.", ASSISTANT_FIELDS.message),
+  ...namesIn("message.usage.", ASSISTANT_FIELDS.message?.usage),
+].filter((path: string): boolean => !NEEDED.has(path));
 
 test("the row of a call says what the call is, what it used and what its price depends on", (): void => {
   const row: MadeUpRow = callRow({
@@ -332,14 +388,36 @@ test("a call is refused when it lacks its ID, its model, a token count or a kind
   );
 });
 
+test.each(NOT_NEEDED)("a call is read with its tokens when its %s holds something unexpected", (path: string): void => {
+  const line: string = rowLine(callWith(path, ["SECRET"]));
+
+  const reading: RowReading = readRow(line);
+
+  expect(reading).toMatchObject({ fact: { kind: "call", tokens: { uncachedInput: 1000, output: 300 } } });
+  expect(reading).toHaveProperty("unknownParts", REPORTED.has(path) ? [REPORTED.get(path)] : []);
+  expect(JSON.stringify(reading)).not.toContain("SECRET");
+});
+
+test.each([-1, 0.25, "2"])("a block index and thinking tokens of %o are open and reported", (count: unknown): void => {
+  const row: MadeUpRow = callRow({
+    row: { apiBlockIndex: count },
+    usage: { output_tokens_details: { thinking_tokens: count } },
+  });
+
+  const reading: RowReading = readRow(rowLine(row));
+
+  expect(reading).toMatchObject({
+    fact: { blockIndex: null, thinkingTokens: null },
+    unknownParts: ["apiBlockIndex", "message.usage.output_tokens_details.thinking_tokens"],
+  });
+});
+
 test.each([-1, 0.25])("a call is refused when its counts are %o", (count: number): void => {
   const line: string = rowLine(
     callRow({
-      row: { apiBlockIndex: count },
       usage: {
         input_tokens: count,
         output_tokens: count,
-        output_tokens_details: { thinking_tokens: count },
         cache_read_input_tokens: count,
         cache_creation_input_tokens: count + count,
         cache_creation: { ephemeral_5m_input_tokens: count, ephemeral_1h_input_tokens: count },
@@ -350,10 +428,8 @@ test.each([-1, 0.25])("a call is refused when its counts are %o", (count: number
 
   expect((): RowReading => readRow(line)).toThrow(
     new UnreadableRowError("assistant", [
-      "apiBlockIndex",
       "message.usage.input_tokens",
       "message.usage.output_tokens",
-      "message.usage.output_tokens_details.thinking_tokens",
       "message.usage.cache_read_input_tokens",
       "message.usage.cache_creation_input_tokens",
       "message.usage.cache_creation.ephemeral_5m_input_tokens",
@@ -379,13 +455,11 @@ test.each(["8000", null])("a call is refused when a token count is %o", (count: 
   );
 });
 
-test("a call is refused when any of its texts or groups of counts is malformed", (): void => {
+test("a call is refused when its ID, its model or anything that its price depends on is malformed", (): void => {
   const line: string = rowLine(
     callRow({
-      row: { requestRef: 7, attributionAgent: 7, attributionSkill: 7, effort: 7 },
-      message: { id: 7, model: 7, stop_reason: 7 },
+      message: { id: 7, model: 7 },
       usage: {
-        output_tokens_details: 7,
         cache_creation: 7,
         speed: 7,
         inference_geo: 7,
@@ -397,14 +471,8 @@ test("a call is refused when any of its texts or groups of counts is malformed",
 
   expect((): RowReading => readRow(line)).toThrow(
     new UnreadableRowError("assistant", [
-      "requestRef",
-      "attributionAgent",
-      "attributionSkill",
-      "effort",
       "message.id",
       "message.model",
-      "message.stop_reason",
-      "message.usage.output_tokens_details",
       "message.usage.cache_creation",
       "message.usage.speed",
       "message.usage.inference_geo",
@@ -430,3 +498,16 @@ test("a message that Claude Code made up itself does not count as a call", (): v
 
   expect(reading).toEqual({ outcome: "unknownRow", rowType: "assistant/<synthetic>" });
 });
+
+function namesIn(path: string, fields: KnownFields | null | undefined): string[] {
+  return Object.keys(fields ?? {}).map((name: string): string => path + name);
+}
+
+function callWith(path: string, value: unknown): MadeUpRow {
+  const changes: MadeUpRow = { [path.slice(path.lastIndexOf(".") + 1)]: value };
+  if (path.startsWith("message.usage.")) {
+    return callRow({ usage: changes });
+  }
+
+  return callRow(path.startsWith("message.") ? { message: changes } : { row: changes });
+}
