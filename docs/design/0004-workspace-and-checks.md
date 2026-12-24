@@ -3,7 +3,7 @@ id: "0004"
 title: Workspace and checks
 description: "How the monorepo is laid out and built, how its imports resolve, and how the type check, the linter, the formatter, the tests and the coverage mark hold the code to its conventions."
 createdAt: 2026-12-24T06:52:18Z
-updatedAt: 2026-12-24T21:04:17Z
+updatedAt: 2026-12-24T21:09:31Z
 ---
 
 # Workspace and checks
@@ -51,9 +51,9 @@ The two alternatives were set aside. ES modules with an extension on every impor
 A package imports another one by its name, such as `@claude-lens/contract`. It lists that package among the `dependencies` in its `package.json`, and npm links the name to the folder in `packages/`. Where the name leads then depends on who asks. The `exports` in the `package.json` of the imported package name two places:
 
 - **Its source**, `src/index.ts`, under the condition `@claude-lens/source`. [tsconfig.base.json](../../tsconfig.base.json) names this condition in `customConditions`, so the type check, the linter and an editor read the source. They need no build, and they notice a change at once.
-- **Its build**, in `dist/`, for everyone else. The `tsconfig.build.json` of the server empties `customConditions`, so its build reads the type declarations that the build of `contract` has written before. With the source instead, the compiler would take the files of `contract` for its own and refuse them, because they stand outside the `src/` of the server.
+- **Its build**, in `dist/`, for everyone else. The `tsconfig.build.json` of the server empties `customConditions`, so its build reads the type declarations that the build of `contract` has written before. The server is then compiled against what `contract` ships, and the source of `contract` is not checked a second time.
 
-The job `Type check` in CI holds both, because it starts without any build: the type check fails there when the source is not found, and the build that follows fails when `contract` is not built before the server. On a computer where an earlier build of `contract` is left, neither is noticed.
+[package-sources.test.mjs](../../package-sources.test.mjs) holds which of the two each configuration of the compiler reads. The build itself would not show it, because it also passes from the source. The order of the packages is held by the job `Type check` in CI, which starts without any build: there, the build of the server fails when `contract` is not built before it. On a computer where an earlier build of `contract` is left, a wrong order is not noticed.
 
 An import of a type is gone once the code is compiled, so neither Vitest nor Vite ever looks for `contract`. That changes with the first package that imports a **value** of another one, which is going to be the command line. Without a build, Vitest then fails with "Failed to resolve entry for package". The change that adds such an import therefore also names the condition in `resolve.conditions` of the configuration of Vitest.
 

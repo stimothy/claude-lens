@@ -5,7 +5,7 @@
     "noEmit": false,
     "rootDir": "src",
     "outDir": "dist",
-    // The build reads what the packages before it have built, and not their source, which it would compile again.
+    // The build reads what the packages before it have built, and not their source.
     "customConditions": []
   },
   "exclude": ["src/**/*.test.ts", "src/**/*.test.tsx", "src/**/*.test-helper.ts", "src/**/*.test-helper.tsx"]
