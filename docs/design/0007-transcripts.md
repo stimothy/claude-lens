@@ -3,12 +3,12 @@ id: "0007"
 title: Transcripts
 description: "What the rows of Claude Code's transcripts look like, which typed facts the server reads from them, and what happens to a row or a field that it does not know or cannot read."
 createdAt: 2026-12-24T08:07:27Z
-updatedAt: 2026-12-24T11:39:08Z
+updatedAt: 2026-12-24T12:33:21Z
 ---
 
 # Transcripts
 
-Claude Code writes the main conversation of a session as a transcript, a file with one JSON object on each line. Every agent of the session has a transcript of its own. Everything that claude-lens shows comes from these rows. The topic `transcripts` in `packages/server/src/transcripts/` turns one row into a typed fact. It opens no file and saves nothing: it gets a line and answers with what the line says. It also reads the text of the small file that Claude Code keeps beside the transcript of an agent, as [Agents and their parents](#agents-and-their-parents) describes.
+Claude Code writes the main conversation of a session as a transcript, a file with one JSON object on each line. Every agent of the session has a transcript of its own. Everything that claude-lens shows comes from these rows. The topic `transcripts` in `packages/server/src/transcripts/` turns one row into a typed fact. This part of the topic opens no file and saves nothing: it gets a line and answers with what the line says. [Following transcripts](0008-following-transcripts.md) describes the part that finds the files and reads their lines. The topic also reads the text of the small file that Claude Code keeps beside the transcript of an agent, as [Agents and their parents](#agents-and-their-parents) describes.
 
 The format is internal to Claude Code and changes between versions. What this document says of it was read from the transcripts of versions 2.1.351 to 2.1.358. Every example is made up.
 
@@ -36,7 +36,7 @@ flowchart TD
 - **An unknown row** is an ordinary outcome, because a new version of Claude Code can add a type at any time.
 - **An unreadable row** is a failure, so it is thrown. The caller can count it and go on with the next row, because every row is read on its own. No line makes `readRow` throw anything else.
 
-A row that is refused today may be readable by a later version of the reading. A later version may also read more from a row that is read today. The change that follows the files therefore has to be able to read a file again when the reading has changed.
+A row that is refused today may be readable by a later version of the reading. A later version may also read more from a row that is read today. A file therefore has to be read again when the reading has changed, and [Following transcripts](0008-following-transcripts.md#what-the-caller-has-to-do) says how.
 
 The checks use the package zod. The folder `rows/` holds what all readers share. Its subfolders hold the readers and their facts by what the rows are about: `calls/` for calls, tools, requests and errors, `conversation/` for prompts, turns, compactions and recaps, and `session/` for what belongs to a session as a whole. The file of a reader holds the schema of its kind of row, the names of the fields that such a row is known to have, and the function that turns it into its fact.
 

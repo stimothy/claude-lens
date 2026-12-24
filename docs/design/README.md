@@ -9,11 +9,12 @@ Naming, front matter, splitting and writing conventions are defined in [.claude/
 
 | ID | Title | Description | Created At | Updated At |
 | --- | --- | --- | --- | --- |
-| [0001](0001-architecture.md) | Architecture | What the project is, the parts it is made of and how they fit together. Start here. | 2026-12-22T21:14:21Z | 2026-12-24T11:37:16Z |
+| [0001](0001-architecture.md) | Architecture | What the project is, the parts it is made of and how they fit together. Start here. | 2026-12-22T21:14:21Z | 2026-12-24T12:33:21Z |
 | [0002](0002-markdown-linting.md) | Markdown linting | How the repository's Markdown is linted, what is left out and why, how local and CI runs give the same result, and how the linter is kept up to date. | 2026-12-22T23:27:42Z | 2026-12-24T07:15:28Z |
 | [0003](0003-waiting-for-pull-requests.md) | Waiting for pull requests | How the script that waits for a pull request works, how the CodeRabbit process uses it, and how it is tested. | 2026-12-24T05:39:52Z | 2026-12-24T06:35:28Z |
 | [0004](0004-workspace-and-checks.md) | Workspace and checks | How the monorepo is laid out and built, how its imports resolve, and how the type check, the linter, the formatter, the tests and the coverage mark hold the code to its conventions. | 2026-12-24T06:52:18Z | 2026-12-24T10:15:28Z |
 | [0005](0005-pricing.md) | Pricing | How BITE and the cost of a call are worked out, what the catalog of models holds, how a call gets its price from it, and what is reported instead of guessed. | 2026-12-24T08:05:05Z | 2026-12-24T09:00:46Z |
 | [0006](0006-database-and-configuration.md) | Database and configuration | Where the tool keeps its files and who may read them, how the server opens its SQLite database, and how migrations bring the tables up to date. | 2026-12-24T08:04:10Z | 2026-12-24T10:15:28Z |
-| [0007](0007-transcripts.md) | Transcripts | What the rows of Claude Code's transcripts look like, which typed facts the server reads from them, and what happens to a row or a field that it does not know or cannot read. | 2026-12-24T08:07:27Z | 2026-12-24T11:39:08Z |
+| [0007](0007-transcripts.md) | Transcripts | What the rows of Claude Code's transcripts look like, which typed facts the server reads from them, and what happens to a row or a field that it does not know or cannot read. | 2026-12-24T08:07:27Z | 2026-12-24T12:33:21Z |
+| [0008](0008-following-transcripts.md) | Following transcripts | How the server finds Claude Code's transcripts, reads what is added to them without disturbing a session, tells a replaced file from a grown one, and hands each complete line on. | 2026-12-24T10:23:46Z | 2026-12-24T10:23:46Z |
 | [0009](0009-session-store.md) | Session store | Which tables hold the history of the sessions and what each value means, how saving the same thing again changes nothing, and what the queries over the history have to watch for. | 2026-12-24T10:15:28Z | 2026-12-24T11:39:08Z |

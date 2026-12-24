@@ -3,7 +3,7 @@ id: "0001"
 title: Architecture
 description: "What the project is, the parts it is made of and how they fit together. Start here."
 createdAt: 2026-12-22T21:14:21Z
-updatedAt: 2026-12-24T11:37:16Z
+updatedAt: 2026-12-24T12:33:21Z
 ---
 
 # Architecture
@@ -14,7 +14,7 @@ This document describes only what is built. The rest is planned in the [design s
 
 ## The parts
 
-The code is a TypeScript monorepo, in which every folder in `packages/` is a package of its own. There is one so far: `packages/server`, the backend. It cannot be started yet. It reads single rows of the files in which Claude Code keeps its sessions, holds the prices of Claude's models, works out what an API call costs and can save what was read of a session in the database of its history. Nothing uses any of this outside the tests.
+The code is a TypeScript monorepo, in which every folder in `packages/` is a package of its own. There is one so far: `packages/server`, the backend. It cannot be started yet. It follows the files in which Claude Code keeps its sessions, reads single rows of them, holds the prices of Claude's models, works out what an API call costs and can save what was read of a session in the database of its history. Nothing uses any of this outside the tests.
 
 [Workspace and checks](0004-workspace-and-checks.md) explains how the packages are built and tested.
 
@@ -32,13 +32,15 @@ There are five topics so far:
 - `database` opens the SQLite database and brings its tables up to date. It is the layer below the repositories.
 - `pricing` works out what an API call costs. It has no layers, because it only calculates, from the call it is given and from a catalog that is part of the code.
 - `sessions` keeps the history of the sessions. It has a service and a repository, and takes from `pricing` the type that says what the price of a call depends on.
-- `transcripts` turns a row of a session into a fact. It has no layers, because it reads no file and saves nothing. It uses `pricing` for one thing: the type that splits the tokens of a call by what they are billed as.
+- `transcripts` follows the files of the sessions and turns a row of them into a fact. The two are not connected yet. It has no layers, because it only reads and saves nothing. It uses `pricing` for one thing: the type that splits the tokens of a call by what they are billed as.
 
 ## What a session leaves behind
 
-Claude Code writes the main conversation of a session as a file of JSON rows, its transcript, and every agent of the session has a transcript of its own. The topic `transcripts` turns one such row into a **fact**: a small typed object that says, for example, which call was answered and which tools it asked for, what a tool gave back, which prompt came in, where the conversation was compacted or what the session has cost by Claude Code's own count. Among the facts is also the link between an agent and the one that started it, which the topic also reads from the text of the small file beside the transcript of an agent. The format of the rows belongs to Claude Code and changes between its versions. A row or a field that the topic does not know is therefore reported and never guessed. A fact carries figures and names, and of the texts of a session only its titles, its recaps and that of a prompt of the first turn. Of the prompts, the history is to keep the initial one alone.
+Claude Code writes the main conversation of a session as a file of JSON rows, its transcript, and every agent of the session has a transcript of its own. These files belong to Claude Code, so the tool only ever reads them. The topic `transcripts` finds them, notices what is added and hands on each complete line. On macOS it does so at once, through the events of the file system, and elsewhere with a regular sweep through the files. What reaches the file system and the clock sits behind ports.
 
-[Transcripts](0007-transcripts.md) describes the rows, the facts and what happens to a row that cannot be read.
+The same topic turns one such row into a **fact**: a small typed object that says, for example, which call was answered and which tools it asked for, what a tool gave back, which prompt came in, where the conversation was compacted or what the session has cost by Claude Code's own count. Among the facts is also the link between an agent and the one that started it, which the topic also reads from the text of the small file beside the transcript of an agent. The format of the rows belongs to Claude Code and changes between its versions. A row or a field that the topic does not know is therefore reported and never guessed. A fact carries figures and names, and of the texts of a session only its titles, its recaps and that of a prompt of the first turn. Of the prompts, the history is to keep the initial one alone.
+
+[Following transcripts](0008-following-transcripts.md) describes how the files are read, and [Transcripts](0007-transcripts.md) the rows, the facts and what happens to a row that cannot be read.
 
 ## Where the history is kept
 

@@ -1,0 +1,137 @@
+---
+id: "0008"
+title: Following transcripts
+description: "How the server finds Claude Code's transcripts, reads what is added to them without disturbing a session, tells a replaced file from a grown one, and hands each complete line on."
+createdAt: 2026-12-24T10:23:46Z
+updatedAt: 2026-12-24T10:23:46Z
+---
+
+# Following transcripts
+
+Claude Code adds rows to its transcripts while a session runs. The server has to notice this, read only what is new and hand each complete line on. This is the work of the `TranscriptFollower` in `packages/server/src/transcripts/following/`. It does not look into a line: [Transcripts](0007-transcripts.md) describes what the rows say and how one is read.
+
+Nothing creates a follower yet outside the tests. The change that builds the ingestion connects it to the reader of the rows and to the history.
+
+What this document says of Claude Code's files was seen in about 420 transcripts of the versions 2.1.351 to 2.1.358 on macOS. Every example is made up.
+
+## Never in the way of a session
+
+The files belong to Claude Code, and a fault of this tool must not reach a session. The follower therefore only looks:
+
+- It opens a file only to read it, for one step at a time, and holds no file open in between. It takes no lock.
+- The port `TranscriptFiles`, through which it reaches the files, has no function that could change, move or delete anything.
+- It is given the folder `projects` and looks at and watches nothing above it. That folder may itself be a symbolic link. A link below it is never followed, because it could lead anywhere.
+- It watches files only on macOS, for the reason that [Events and sweeps](#events-and-sweeps) gives.
+
+## Which files are followed
+
+| File below `projects/` | What it is |
+| --- | --- |
+| `<project>/<session>.jsonl` | The main conversation of a session |
+| `<project>/<session>/subagents/agent-<agent>.jsonl` | The transcript of an agent |
+| `<project>/<session>/subagents/agent-<agent>.meta.json` | The small file that describes the agent |
+
+The files of an agent are also found in folders further below `subagents/`, although none was seen there. The session and the agent are taken from the path. The names agreed with the rows in every file that was compared.
+
+A transcript does not stay where it is. When a session enters a worktree, Claude Code can move its transcript and the folder of its agents to another project folder. The file keeps its identity then.
+
+The **file about an agent** is not made of lines and is replaced as a whole, usually once, when the agent has finished. The follower hands on its whole text when it is new and whenever its length or its time has changed. It can appear before the transcript of its agent. It has no position, so it is handed on again after a restart.
+
+## Reading what was added
+
+The follower reads a transcript in steps. The following diagram shows one of them.
+
+```mermaid
+flowchart TD
+    read["The follower reads the bytes before its position and the new ones behind it"] --> there{"Is it still the file that was listed?"}
+    there -->|no| list["The follower asks for a new list of the files"]
+    there -->|yes| same{"Do the bytes before the position have the hash that was kept?"}
+    same -->|no| start["The follower goes back to the start of the file"]
+    same -->|yes| complete{"Is there a complete line?"}
+    complete -->|no| wait["The unfinished line stays unread until the next look"]
+    complete -->|yes| hand["The follower hands on the lines with the new position"]
+    hand --> keep["The caller keeps both, and only then the next step begins"]
+```
+
+A step reads 256 KiB. When the next line is longer than that, the step is repeated with twice the length until the line fits. A line of more than 32 MiB is not held in memory: it is passed over up to its end and reported. The longest line that was seen had 188 KB.
+
+A line is handed on as text without its line break, with the byte at which it begins. The bytes are read as UTF-8, and nothing else about a line is checked. An empty or a broken line is handed on too, and it is for the reader of the rows to refuse it.
+
+### The position
+
+A position says how far a transcript has been read. It consists of plain values, so that the caller can store it:
+
+| Value | Meaning |
+| --- | --- |
+| `fileId` | Identifies the file. It is made of the numbers of the device and of the inode, and only the adapter knows this |
+| `path` | Where the file was, for a person who looks at the position |
+| `offset` | The byte at which the next line begins |
+| `precedingHash` | The SHA-256 of the last 1,024 bytes before the offset, or of fewer near the start |
+| `insideSkippedLine` | Whether the offset lies inside a line that is passed over |
+
+The hash stands in for the text, which must not leave the transcript.
+
+A file keeps its `fileId` when it is moved, so reading goes on where it was. If the number of a device changes, such as when a disk is attached in another way, its files count as new and are read again. That costs time and changes nothing else, because saving is idempotent.
+
+### Replaced files
+
+A transcript has been replaced when its `fileId` is another one, or when the bytes before the offset no longer have the hash. The hash also finds these cases:
+
+- The file was shortened, also when it has grown past the old offset again.
+- A row before the offset was removed or inserted, which shifts all that follows.
+- The file system has given the inode of a removed file to a new one.
+
+The follower then reads the file from its start and says so with `fromStart`. Only an earlier row that is overwritten with the same number of bytes goes unnoticed. No replaced transcript was seen, so these rules rest on made-up cases.
+
+Lines that were handed on before stay valid. The calls in them were made and paid for, whatever became of the file.
+
+## Events and sweeps
+
+A **sweep** lists all followed files and reads those whose length or time has changed. It opens no other file. It runs at the start and then 30 seconds after the last one has ended. For 417 transcripts and as many files about agents, listing them took about 30 milliseconds of processor time.
+
+On macOS, **events** of the file system also say at once when to look. They are gathered for 100 milliseconds, so that several additions become one step. An event about a file that is not known, or about a folder, asks for a new list after one second. Events are only hints: when they are late, missing or wrong, the next sweep finds the change. macOS, for one, reports nothing about a file that a program holds open until it closes it. In a trial of eight minutes, Claude Code never worked in that way: each of 77 additions had its event within about a tenth of a second.
+
+On every other platform nothing is watched, and only the sweeps find new lines. Node.js 24 cannot have Linux watch a whole tree. It walks through the tree instead, while everything else in the server waits, and puts a watch on every single file. These watches come from a limited number that Claude Code itself uses, so the tool could take them away from a session. The start-up code chooses the pause between two sweeps and the gathering time, and can shorten the pause on such a platform. The follower reports once that nothing is watched.
+
+The follower was tried on macOS only. On Windows, it is also not known whether a file keeps its `fileId`.
+
+## The first import
+
+At the first start there can be hundreds of megabytes to read. Two things keep the server answering meanwhile. After each step the follower gives way to everything else that waits in the process, and it goes on only when the caller has kept the last lines. A trial read 509 MB in 1.3 seconds, and in 2.5 seconds with every line parsed as JSON. Nothing else had to wait longer than 3 milliseconds at a time. Saving takes its own time on top.
+
+The file that changed last is read first, so that the sessions of the day appear before the old ones. A file that an event names goes ahead of the waiting ones, and one that is only partly read takes turns with it. This order serves the user and is no promise.
+
+## What the caller has to do
+
+The follower calls back, and four rules hold for the code behind it:
+
+- **Keep the lines and their position together.** `onLines` gets both, and the next step waits for its promise. When they are saved in one transaction, a crash loses nothing. `positionOf` has to find each position again by its `fileId`, also while the follower runs, because a moved file is found through it.
+- **Catch the fault of a single row.** An error that a callback throws ends the whole run, for all files, and `run` passes it on. A failed save has to end it, because the lines would otherwise be lost. A row that cannot be read must not.
+- **Rely on no order of files.** An agent can arrive before the conversation that started it. The lines of one file do arrive in their order. When `fromStart` is set, what the caller remembers of the earlier lines of that file no longer holds.
+- **Expect repetition.** The same lines and the same file about an agent can come more than once.
+
+A file without a position is read from its start. This is also how files are read again once the reader of the rows has learned more: the caller stores the version of the reader with each position and gives back only those of the present version. Claude Code deletes a transcript 30 days after its last change, so older ones cannot be read again.
+
+## Problems
+
+A problem with one file or folder never stops the others. It is handed to `onProblem` with its path, a reason from the table and the code of the operating system, if there is one. It never holds anything of what a file says.
+
+| Reason | What happened | What follows |
+| --- | --- | --- |
+| `unreadableFolder` | A folder could not be listed, or `projects` is missing | Each sweep tries again |
+| `unreadableFile` | A file could not be read | Each sweep tries again |
+| `lineTooLong` | A line has more than 32 MiB | The line is passed over |
+| `agentFileTooLong` | The file about an agent has more than 1 MiB | It is looked at again when it changes |
+| `unknownFile` | A `.jsonl` file lies where no transcript is expected | It is not read |
+| `symbolicLink` | A link lies where a transcript or its folder is expected | It is not followed |
+| `notWatched` | The watch failed, or without a code: the platform is not watched | A failed watch is started again by each sweep |
+
+A lasting problem is reported when it begins and not again by every sweep. A file that disappears between two looks is no problem, because Claude Code moves and deletes files.
+
+Any other error is a mistake in the code. It is not turned into a problem but ends the run.
+
+## How it is tested
+
+The file system and the clock are ports. The unit tests use a made-up folder and a clock whose time passes only when the test says so, which makes every order of events repeatable. The integration tests list and read real files in a temporary folder.
+
+No test waits for a real event, because it could come late and make the test flaky. That macOS delivers the events, and that they lead to new lines, was tried by hand. In that trial, new lines were handed on between 0.04 and 0.25 seconds after the time that Claude Code had written into them.
