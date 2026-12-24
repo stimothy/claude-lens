@@ -9,9 +9,9 @@ const THEME = "packages/web/src/theme/theme.css";
 
 // Light first and dark second.
 const PAIR = /^light-dark\(#[\da-f]{6}, #[\da-f]{6}\)$/;
-const COLOR_FUNCTION = /\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-mix|light-dark)\(/i;
+const COLOR_FUNCTION = /\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-mix|device-cmyk|light-dark)\(/i;
 const HEX_COLOR = /#(?:[\da-f]{8}|[\da-f]{6}|[\da-f]{3,4})\b/i;
-// The names that CSS gives to colors.
+// The names that CSS gives to colors, and the two words that stand for one.
 const COLOR_NAMES = `
   aliceblue antiquewhite aqua aquamarine azure beige bisque black blanchedalmond blue blueviolet brown burlywood
   cadetblue chartreuse chocolate coral cornflowerblue cornsilk crimson cyan darkblue darkcyan darkgoldenrod darkgray
@@ -26,11 +26,23 @@ const COLOR_NAMES = `
   palegoldenrod palegreen paleturquoise palevioletred papayawhip peachpuff peru pink plum powderblue purple
   rebeccapurple red rosybrown royalblue saddlebrown salmon sandybrown seagreen seashell sienna silver skyblue slateblue
   slategray slategrey snow springgreen steelblue tan teal thistle tomato turquoise violet wheat white whitesmoke yellow
-  yellowgreen
-`
-  .trim()
-  .split(/\s+/);
-const COLOR_NAME = new RegExp(`(?<![\\w-])(?:${COLOR_NAMES.join("|")})(?![\\w-])`, "i");
+  yellowgreen currentcolor transparent
+`;
+// The names for the colors of the browser and the system, first the present ones and then the deprecated ones.
+const SYSTEM_COLOR_NAMES = `
+  accentcolor accentcolortext activetext buttonborder buttonface buttontext canvas canvastext field fieldtext graytext
+  highlight highlighttext linktext mark marktext selecteditem selecteditemtext visitedtext
+  activeborder activecaption appworkspace background buttonhighlight buttonshadow captiontext inactiveborder
+  inactivecaption inactivecaptiontext infobackground infotext menu menutext scrollbar threeddarkshadow threedface
+  threedhighlight threedlightshadow threedshadow window windowframe windowtext
+`;
+const COLOR_NAME = oneOf(COLOR_NAMES);
+const SYSTEM_COLOR_NAME = oneOf(SYSTEM_COLOR_NAMES);
+// Some of the system's names are ordinary words, as in "transition: background 0.2s". These properties take such a word
+// and never a color, and neither a file name nor a quoted text is one.
+const TAKES_NO_COLOR =
+  /^(?:-webkit-)?(?:animation|container|counter|font|grid|transition|view-transition|will-change)/i;
+const ADDRESS_OR_STRING = /url\([^)]*\)|"[^"]*"|'[^']*'/gi;
 
 test("no style sheet beside the theme names a color", () => {
   const styleSheets = globSync("packages/web/{src,.storybook}/**/*.css", { cwd: import.meta.dirname });
@@ -57,14 +69,27 @@ test.each([
   "a { background: linear-gradient(oklch(0.5 0.1 200), transparent); }",
   "a { box-shadow: 0 0 1px\n Red; }",
   "@media print { a { --mine: white; } }",
+  "a { color: device-cmyk(0 1 1 0); }",
+  "a { color: currentColor; }",
+  "a { border: 1px solid TRANSPARENT; }",
+  "a { color: CanvasText; }",
+  "a { outline: 2px solid highlight }",
+  "a { background: var(--mine, BUTTONFACE); }",
+  "a { color: WindowText; }",
+  "a { background: Background; }",
+  "a { --mine: Menu; }",
 ])("a color is found in: %s", (styles) => {
   expect(valuesWithColors(styles)).toHaveLength(1);
 });
 
 test.each([
   "a { color: var(--color-text); border: 1px solid var(--red); }",
-  "a:hover { transition-property: background-color; color: currentColor; }",
-  ".red { background: transparent; } #fff { margin: 0; }",
+  "a:hover { transition-property: background-color; }",
+  ".red { background: none; } #fff { margin: 0; }",
+  "a { transition: background 0.2s; will-change: background; animation: highlight 1s; }",
+  "a { font: menu; grid-area: field; container-name: window; view-transition-name: canvas; }",
+  "a { background: url(./background.svg); content: 'Mark'; }",
+  "a { background-size: cover; appearance: textfield; color: var(--menu); }",
   "/* color: red; */ a { margin: 0; }",
 ])("no color is found in: %s", (styles) => {
   expect(valuesWithColors(styles)).toEqual([]);
@@ -73,9 +98,20 @@ test.each([
 function valuesWithColors(styles) {
   const withoutComments = styles.replace(/\/\*.*?\*\//gs, "");
   // A colon in a selector, as in a:hover, is followed by a brace before the next semicolon or closing brace.
-  const values = [...withoutComments.matchAll(/:([^:;{}]+)(?=[;}])/g)].map(([, value]) => value);
+  const declarations = [...withoutComments.matchAll(/([\w-]*)\s*:([^:;{}]+)(?=[;}])/g)];
 
-  return values.filter((value) => [COLOR_FUNCTION, HEX_COLOR, COLOR_NAME].some((color) => color.test(value)));
+  return declarations.filter(([, property, value]) => holdsColor(property, value)).map(([, , value]) => value);
+}
+
+function holdsColor(property, value) {
+  return (
+    [COLOR_FUNCTION, HEX_COLOR, COLOR_NAME].some((color) => color.test(value)) ||
+    (!TAKES_NO_COLOR.test(property) && SYSTEM_COLOR_NAME.test(value.replace(ADDRESS_OR_STRING, "")))
+  );
+}
+
+function oneOf(names) {
+  return new RegExp(`(?<![\\w-])(?:${names.trim().split(/\s+/).join("|")})(?![\\w-])`, "i");
 }
 
 function contentOf(file) {

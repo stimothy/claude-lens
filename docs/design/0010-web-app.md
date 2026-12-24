@@ -3,7 +3,7 @@ id: "0010"
 title: Web app
 description: "How the web app is laid out and built, what its frame gives every page, how its theme works, how it is kept from loading anything from outside, and how its stories are run as component tests."
 createdAt: 2026-12-24T11:24:00Z
-updatedAt: 2026-12-24T14:33:00Z
+updatedAt: 2026-12-24T14:34:00Z
 ---
 
 # Web app
@@ -51,7 +51,7 @@ There are eight sets of colors. Each is a theme, light or dark, combined with th
 
 Every color is written as a pair, `light-dark(light, dark)`, so none can lack one of its two halves. A set for color blindness replaces only the colors that differ, and every other one comes from the default.
 
-No other style sheet may name a color. The test [theme-colors.test.mjs](../../theme-colors.test.mjs) refuses a color in the theme that is not a pair, and any color in the other style sheets, whether it is written as a number, with a function or by its name, such as `red`. It reads only style sheets. A color that is given to a component in a `.tsx` file, as a chart library takes it, is not covered yet.
+No other style sheet may name a color. The test [theme-colors.test.mjs](../../theme-colors.test.mjs) refuses a color in the theme that is not a pair, and any color in the other style sheets, whether it is written as a number, with a function or by its name, such as `red`. The names of the system's colors, such as `CanvasText`, count too, and so do `currentColor` and `transparent`: a style sheet takes every color from a property of the theme, and writes `none` where it wants no background. It reads only style sheets. A color that is given to a component in a `.tsx` file, as a chart library takes it, is not covered yet.
 
 The function `light-dark()` needs Chrome 123, Firefox 120 or Safari 17.5. These versions are therefore the oldest that the app supports, which is a choice of the product and the Commander's to change. The build is told so in `cssTarget`. Without it, Vite would rewrite the pairs for older browsers, and the page would ship other styles than the ones that the stories test.
 
