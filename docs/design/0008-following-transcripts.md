@@ -3,14 +3,14 @@ id: "0008"
 title: Following transcripts
 description: "How the server finds Claude Code's transcripts, reads what is added to them without disturbing a session, tells a replaced file from a grown one, and hands each complete line on."
 createdAt: 2026-12-24T10:23:46Z
-updatedAt: 2026-12-24T12:32:50Z
+updatedAt: 2026-12-24T12:34:56Z
 ---
 
 # Following transcripts
 
 Claude Code adds rows to its transcripts while a session runs. The server has to notice this, read only what is new and hand each complete line on. This is the work of the `TranscriptFollower` in `packages/server/src/transcripts/following/`. It does not look into a line: [Transcripts](0007-transcripts.md) describes what the rows say and how one is read.
 
-Nothing creates a follower yet outside the tests. The change that builds the ingestion connects it to the reader of the rows and to the history.
+Nothing creates a follower yet outside the tests. The change that builds the ingestion connects it to the reader of the rows and to the [history](0009-session-store.md).
 
 What this document says of Claude Code's files was seen in about 420 transcripts of the versions 2.1.351 to 2.1.358 on macOS. Every example is made up.
 
@@ -39,7 +39,7 @@ The session and the agent are taken from the path. The names agreed with the row
 
 A transcript does not stay where it is. When a session enters a worktree, Claude Code can move its transcript and the folder of its agents to another project folder. The file keeps its identity then.
 
-The **file about an agent** is not made of lines and is replaced as a whole, usually once, when the agent has finished. The follower hands on its whole text when it is new and whenever its length or its time has changed. It can appear before the transcript of its agent. It has no position, so it is handed on again after a restart.
+The **file about an agent** is not made of lines and is replaced as a whole, usually once, when the agent has finished. The follower hands on its whole text when it is new and whenever its length or its time has changed, together with the session and the agent from the path. What the text says is read by `readAgentFile`, which [Agents and their parents](0007-transcripts.md#agents-and-their-parents) describes. It can appear before the transcript of its agent. It has no position, so it is handed on again after a restart.
 
 ## Reading what was added
 
@@ -73,7 +73,7 @@ A position says how far a transcript has been read. It consists of plain values,
 | `precedingHash` | The SHA-256 of the last 1,024 bytes before the offset, or of fewer near the start |
 | `insideSkippedLine` | Whether the offset lies inside a line that is passed over |
 
-The hash stands in for the text, which must not leave the transcript.
+The hash stands in for the text, which must not leave the transcript. The history has a place for these five values in the [progress of a file](0009-session-store.md#the-progress-of-a-file), beside two that only the reader of the rows needs.
 
 A file keeps its `fileId` when it is moved, so reading goes on where it was. If the number of a device changes, such as when a disk is attached in another way, its files count as new and are read again. That costs time and changes nothing else, because saving is idempotent.
 
@@ -113,13 +113,13 @@ The file that changed last is read first, so that the sessions of the day appear
 
 The follower calls back, and five rules hold for the code behind it:
 
-- **Keep the lines and their position together.** `onLines` gets both, and the next step waits for its promise. When they are saved in one transaction, a crash loses nothing. `positionOf` has to find each position again by its `fileId`, also while the follower runs, because a moved file is found through it.
-- **Catch the fault of a single row.** An error that a callback throws ends the whole run, for all files, and `run` passes it on. A failed save has to end it, because the lines would otherwise be lost. A row that cannot be read must not.
+- **Keep the lines and their position together.** `onLines` gets both, and the next step waits for its promise. When they are saved in one transaction, a crash loses nothing. `positionOf` has to find each position again by its `fileId`, also while the follower runs, because a moved file is found through it. A file whose position is not found is read from its start, which costs time and loses nothing.
+- **Catch the fault of a single row or of a file about an agent.** An error that a callback throws ends the whole run, for all files, and `run` passes it on. A failed save has to end it, because the lines would otherwise be lost. A row that cannot be read must not, and neither must a file about an agent that Claude Code has not finished writing. It comes again when it is complete.
 - **Always settle the promise.** The follower waits for the promise of `onLines` and of `onAgentFile` without a limit. One that is never settled holds `run` for ever: no other file is read any more, and `stop` does not end the run either.
 - **Rely on no order of files.** An agent can arrive before the conversation that started it. The lines of one file do arrive in their order. When `fromStart` is set, what the caller remembers of the earlier lines of that file no longer holds.
 - **Expect repetition.** The same lines and the same file about an agent can come more than once.
 
-A file without a position is read from its start. This is also how files are read again once the reader of the rows has learned more: the caller stores the version of the reader with each position and gives back only those of the present version. Claude Code deletes a transcript 30 days after its last change, so older ones cannot be read again.
+A file without a position is read from its start. This is also how files are read again once the reader of the rows has learned more: the caller stores the version of the reader with each position and gives back none that an older version has stored. Claude Code deletes a transcript 30 days after its last change, so older ones cannot be read again.
 
 ## Problems
 
