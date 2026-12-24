@@ -36,15 +36,19 @@ const calledOnATest = [
   .map((path) => `[${path}=${TEST_FUNCTION}]`)
   .join(", ");
 
+// A name can be written as skip, as "skip" or, in backticks, as `skip`.
+const weakensATest = (path) =>
+  `:matches([${path}.name=${WEAKENS_A_TEST}], [${path}.value=${WEAKENS_A_TEST}], [${path}.quasis.0.value.cooked=${WEAKENS_A_TEST}])`;
+
 const everyTestRuns = [
   {
     // Covers test.skip, test["skip"] and a longer chain, such as test.concurrent.skip.
-    selector: `MemberExpression:matches([object.name=${TEST_FUNCTION}], [object.object.name=${TEST_FUNCTION}], [object.callee.object.name=${TEST_FUNCTION}]):matches([property.name=${WEAKENS_A_TEST}], [property.value=${WEAKENS_A_TEST}])`,
+    selector: `MemberExpression:matches([object.name=${TEST_FUNCTION}], [object.object.name=${TEST_FUNCTION}], [object.callee.object.name=${TEST_FUNCTION}])${weakensATest("property")}`,
     message: EVERY_TEST_RUNS,
   },
   {
-    // Covers the options of a test, such as { skip: true }.
-    selector: `CallExpression:matches(${calledOnATest}) > ObjectExpression.arguments > Property[key.name=${WEAKENS_A_TEST}]`,
+    // Covers the options of a test, such as { skip: true } and { ["skip"]: true }.
+    selector: `CallExpression:matches(${calledOnATest}) > ObjectExpression.arguments > Property${weakensATest("key")}`,
     message: EVERY_TEST_RUNS,
   },
 ];
