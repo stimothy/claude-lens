@@ -3,7 +3,7 @@ id: "S0001"
 title: Product architecture and roadmap
 description: "The architecture of claude-lens as a local tool that visualizes Claude Code sessions, the milestones it is built in, and the split of the first series into small changes."
 createdAt: 2026-12-24T05:43:10Z
-updatedAt: 2026-12-24T10:59:26Z
+updatedAt: 2026-12-24T11:41:50Z
 ---
 
 # Product architecture and roadmap
@@ -315,7 +315,7 @@ The study raised 27 questions, numbered here as they were when it was written. A
 | 15 | How the local server is protected | [D0016](../decisions/2026-12-24.md#d0016-the-local-server-answers-only-its-own-pages) |
 | 16 | How the hook is installed in Claude Code | [D0026](../decisions/2026-12-24.md#d0026-a-claude-code-plugin-installs-the-hook) |
 | 17 | How the tool tells that a session is running | [D0020](../decisions/2026-12-24.md#d0020-a-session-is-running-while-its-marker-file-names-a-live-process) |
-| 18 | What counts as a turn | [D0021](../decisions/2026-12-24.md#d0021-a-turn-is-claude-codes-own-turn) |
+| 18 | What counts as a turn | [D0057](../decisions/2026-12-24.md#d0057-a-turn-is-claude-codes-own-turn-and-a-queued-message-starts-none), which replaced D0021 |
 | 19 | What a project is when sessions run in worktrees | [D0022](../decisions/2026-12-24.md#d0022-a-project-is-the-repository-with-its-worktrees) |
 | 20 | Whether a price change alters the cost of past sessions | [D0023](../decisions/2026-12-24.md#d0023-a-price-change-leaves-past-sessions-alone) |
 | 23 | How requests are shown that the transcript does not list | [D0029](../decisions/2026-12-24.md#d0029-background-requests-are-a-line-of-their-own) |
@@ -323,7 +323,7 @@ The study raised 27 questions, numbered here as they were when it was written. A
 | 25 | What the tool looks like, and its logo | [D0030](../decisions/2026-12-24.md#d0030-the-commander-picks-the-look-from-drafts) |
 | 27 | When the tool opens the browser, and when the server stops | [D0028](../decisions/2026-12-24.md#d0028-the-browser-opens-when-no-page-is-open) |
 
-The first change needed further decisions, which the [ledger of 2026-12-24](../decisions/2026-12-24.md) records as D0033 to D0044. The model catalog needed D0045 and D0046. The database needed D0047 to D0049. The transcript rows needed D0050 and D0051. The session store needed D0052 to D0054, and D0055 replaced D0051.
+The first change needed further decisions, which the [ledger of 2026-12-24](../decisions/2026-12-24.md) records as D0033 to D0044. The model catalog needed D0045 and D0046. The database needed D0047 to D0049. The transcript rows needed D0050 and D0051. The session store needed D0052 to D0054, and D0055 replaced D0051. The other kinds of rows needed D0056, and D0057 replaced D0021.
 
 Two questions are open. Neither blocks the first series.
 
