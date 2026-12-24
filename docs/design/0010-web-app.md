@@ -3,7 +3,7 @@ id: "0010"
 title: Web app
 description: "How the web app is laid out and built, what its frame gives every page, how its theme works, how it is kept from loading anything from outside, and how its stories are run as component tests."
 createdAt: 2026-12-24T11:24:00Z
-updatedAt: 2026-12-24T14:39:00Z
+updatedAt: 2026-12-24T14:42:00Z
 ---
 
 # Web app
@@ -51,7 +51,9 @@ There are eight sets of colors. Each is a theme, light or dark, combined with th
 
 Every color is written as a pair, `light-dark(light, dark)`, so none can lack one of its two halves. A set for color blindness replaces only the colors that differ, and every other one comes from the default.
 
-No other style sheet may name a color. The test [theme-colors.test.mjs](../../theme-colors.test.mjs) refuses a color in the theme that is not a pair, and any color in the other style sheets, whether it is written as a number, with a function or by its name, such as `red`. The names of the system's colors, such as `CanvasText`, count too, and so do `currentColor` and `transparent`: a style sheet takes every color from a property of the theme, and writes `none` where it wants no background. It reads only style sheets. A color that is given to a component in a `.tsx` file, as a chart library takes it, is not covered yet.
+No other style sheet may name a color. The test [theme-colors.test.mjs](../../theme-colors.test.mjs) refuses a color in the theme that is not a pair, and any color in the other style sheets, whether it is written as a number, with a function or by its name, such as `red`. The names of the system's colors, such as `CanvasText`, count too, and so does `transparent`: it is a color of its own and can hide a text, so a style sheet that needs it has to take it from the theme. The theme holds only pairs so far, so the test has to learn of it there first. `currentColor` is allowed on purpose. It names no color but takes the one that the theme gave the element, as icons and borders need.
+
+The test reads only style sheets. A color that is given to a component in a `.tsx` file, as a chart library takes it, is not covered yet. Neither is a name that is written with an escape, such as `C\61nvas`.
 
 The function `light-dark()` needs Chrome 123, Firefox 120 or Safari 17.5. These versions are therefore the oldest that the app supports, which is a choice of the product and the Commander's to change. The build is told so in `cssTarget`. Without it, Vite would rewrite the pairs for older browsers, and the page would ship other styles than the ones that the stories test.
 
@@ -127,7 +129,9 @@ A story passes when all of these hold:
 
 The linter refuses what would weaken a story: the tag `!test`, any setting of the accessibility check, and the lists that hide a story from Storybook.
 
-The stories of one file share a page. The preview takes back what a story changed on the root element, and a story keeps a choice of theme in memory. A play function makes what it changes itself, such as a router or a store of choices, and hands it to `mount`, so that a story can run again on the same page. To hold this, every story runs twice, and both runs must pass. Only two stories use the real `localStorage`, and they empty it before and after.
+The stories of one file share a page. The preview takes back what a story changed on the root element, and a story keeps a choice of theme in memory. A play function makes what it changes itself, such as a router or a store of choices, and hands it to `mount`, so that a story can run again on the same page. Only two stories use the real `localStorage`, and they empty it before and after.
+
+Every story runs twice on one page, and both runs have to pass. State that is made once, when the file loads, is as the first run left it when the second one starts, so a story that depends on it fails. This is no second chance: it can only add a failure, and one in the first run stays a failure.
 
 The configuration lists the installed packages that the browser loads, in `LOADED_PACKAGES`. Vite would otherwise find them during the first run and load the page anew, which breaks the tests that are running. The option `noDiscovery` keeps it from doing so. A package that is missing in the list therefore never breaks only some runs: either the stories fail in every run, or they pass without it.
 

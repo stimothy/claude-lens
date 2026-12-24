@@ -11,7 +11,7 @@ const THEME = "packages/web/src/theme/theme.css";
 const PAIR = /^light-dark\(#[\da-f]{6}, #[\da-f]{6}\)$/;
 const COLOR_FUNCTION = /\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-mix|device-cmyk|light-dark)\(/i;
 const HEX_COLOR = /#(?:[\da-f]{8}|[\da-f]{6}|[\da-f]{3,4})\b/i;
-// The names that CSS gives to colors, and the two words that stand for one.
+// The names that CSS gives to colors. currentColor is none: it takes the color that the theme gave the element.
 const COLOR_NAMES = `
   aliceblue antiquewhite aqua aquamarine azure beige bisque black blanchedalmond blue blueviolet brown burlywood
   cadetblue chartreuse chocolate coral cornflowerblue cornsilk crimson cyan darkblue darkcyan darkgoldenrod darkgray
@@ -26,7 +26,7 @@ const COLOR_NAMES = `
   palegoldenrod palegreen paleturquoise palevioletred papayawhip peachpuff peru pink plum powderblue purple
   rebeccapurple red rosybrown royalblue saddlebrown salmon sandybrown seagreen seashell sienna silver skyblue slateblue
   slategray slategrey snow springgreen steelblue tan teal thistle tomato turquoise violet wheat white whitesmoke yellow
-  yellowgreen currentcolor transparent
+  yellowgreen transparent
 `;
 // The names for the colors of the browser and the system, first the present ones and then the deprecated ones.
 const SYSTEM_COLOR_NAMES = `
@@ -70,7 +70,6 @@ test.each([
   "a { box-shadow: 0 0 1px\n Red; }",
   "@media print { a { --mine: white; } }",
   "a { color: device-cmyk(0 1 1 0); }",
-  "a { color: currentColor; }",
   "a { border: 1px solid TRANSPARENT; }",
   "a { color: CanvasText; }",
   "a { outline: 2px solid highlight }",
@@ -84,7 +83,8 @@ test.each([
 
 test.each([
   "a { color: var(--color-text); border: 1px solid var(--red); }",
-  "a:hover { transition-property: background-color; }",
+  "a:hover { transition-property: background-color; color: currentColor; }",
+  "a { border: 1px solid CURRENTCOLOR; }",
   ".red { background: none; } #fff { margin: 0; }",
   "a { transition: background 0.2s; will-change: background; animation: highlight 1s; }",
   "a { font: menu; grid-area: field; container-name: window; view-transition-name: canvas; }",
