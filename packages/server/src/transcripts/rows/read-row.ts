@@ -1,13 +1,13 @@
 import { z } from "zod";
 
-import { isApiErrorRow, readApiErrorRow } from "./api-error-row";
-import { readCallRow } from "./call-row";
-import { readUserRow } from "./prompt-row";
+import { isApiErrorRow, readApiErrorRow } from "./calls/api-error-row";
+import { readCallRow } from "./calls/call-row";
+import { readRequestRow } from "./calls/request-row";
+import { readUserRow } from "./conversation/prompt-row";
 import { RawRow, rawRowFrom, rowTypeOf } from "./raw-row";
-import { readRequestRow } from "./request-row";
 import { ContextReading, readContext } from "./row-context";
 import { RowReading } from "./row-reading";
-import { readWorktreeRow } from "./worktree-row";
+import { readWorktreeRow } from "./session/worktree-row";
 
 // Rows that were seen and that no fact is read from. The first set belongs to the conversation, so its rows say where.
 const CONVERSATION_ROWS_WITHOUT_A_FACT: ReadonlySet<string> = new Set([

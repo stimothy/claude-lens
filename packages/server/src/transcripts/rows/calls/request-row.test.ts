@@ -1,9 +1,9 @@
 import { expect, test } from "vitest";
 
-import { readRow } from "./read-row";
-import { AGENT_ID, MadeUpRow, requestRow, rowLine, SESSION_ID } from "./row-builders.test-helper";
-import { RowReading } from "./row-reading";
-import { UnreadableRowError } from "./unreadable-row-error";
+import { readRow } from "../read-row";
+import { AGENT_ID, MadeUpRow, requestRow, rowLine, SESSION_ID } from "../row-builders.test-helper";
+import { RowReading } from "../row-reading";
+import { UnreadableRowError } from "../unreadable-row-error";
 
 test("the row of a request says who asked which model and when", (): void => {
   const row: MadeUpRow = requestRow({

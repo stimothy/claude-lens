@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { readRow } from "./read-row";
+import { readRow } from "../read-row";
 import {
   AGENT_ID,
   callIteration,
@@ -10,9 +10,9 @@ import {
   MadeUpRow,
   rowLine,
   writtenByAgent,
-} from "./row-builders.test-helper";
-import { RowReading } from "./row-reading";
-import { UnreadableRowError } from "./unreadable-row-error";
+} from "../row-builders.test-helper";
+import { RowReading } from "../row-reading";
+import { UnreadableRowError } from "../unreadable-row-error";
 
 test("the row of a call says what the call is, what it used and what its price depends on", (): void => {
   const row: MadeUpRow = callRow({

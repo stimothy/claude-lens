@@ -1,9 +1,9 @@
 import { expect, test } from "vitest";
 
-import { readRow } from "./read-row";
-import { apiErrorRow, callRow, MadeUpRow, rowLine } from "./row-builders.test-helper";
-import { RowReading } from "./row-reading";
-import { UnreadableRowError } from "./unreadable-row-error";
+import { readRow } from "../read-row";
+import { apiErrorRow, callRow, MadeUpRow, rowLine } from "../row-builders.test-helper";
+import { RowReading } from "../row-reading";
+import { UnreadableRowError } from "../unreadable-row-error";
 
 test("the row of an API error says which request failed and why, and is no call", (): void => {
   const row: MadeUpRow = apiErrorRow({ requestRef: "request-7", error: "rate_limit" });

@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { readRow } from "./read-row";
+import { readRow } from "../read-row";
 import {
   agentPromptRow,
   compactionSummaryRow,
@@ -10,9 +10,9 @@ import {
   rowLine,
   toolResultRow,
   writtenByAgent,
-} from "./row-builders.test-helper";
-import { RowReading } from "./row-reading";
-import { UnreadableRowError } from "./unreadable-row-error";
+} from "../row-builders.test-helper";
+import { RowReading } from "../row-reading";
+import { UnreadableRowError } from "../unreadable-row-error";
 
 test("the prompt that starts the first turn of the main conversation is read with its text", (): void => {
   const row: MadeUpRow = promptRow({ promptId: "prompt-7", message: { role: "user", content: "Bake bread." } });

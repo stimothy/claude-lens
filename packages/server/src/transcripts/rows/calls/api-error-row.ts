@@ -1,10 +1,10 @@
 import { z } from "zod";
 
+import { KnownFields, knownByName, unknownFields } from "../known-fields";
+import { checkedRow, OPTIONAL_TEXT, RawRow } from "../raw-row";
+import { ContextReading, readContext } from "../row-context";
+import { FactReading } from "../row-reading";
 import { ASSISTANT_FIELDS } from "./call-row";
-import { KnownFields, knownByName, unknownFields } from "./known-fields";
-import { checkedRow, OPTIONAL_TEXT, RawRow } from "./raw-row";
-import { ContextReading, readContext } from "./row-context";
-import { FactReading } from "./row-reading";
 
 const API_ERROR_FIELDS: KnownFields = { ...ASSISTANT_FIELDS, ...knownByName("error", "isApiErrorMessage") };
 
