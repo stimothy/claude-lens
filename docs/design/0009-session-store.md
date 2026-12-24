@@ -3,7 +3,7 @@ id: "0009"
 title: Session store
 description: "Which tables hold the history of the sessions and what each value means, how saving the same thing again changes nothing, and what the queries over the history have to watch for."
 createdAt: 2026-12-24T10:15:28Z
-updatedAt: 2026-12-24T10:22:11Z
+updatedAt: 2026-12-24T10:43:23Z
 ---
 
 # Session store
@@ -40,7 +40,7 @@ A request or an error can belong to a turn as well, which the diagram leaves out
 ### Values
 
 - **Times** are whole numbers of milliseconds since 1970 in UTC. A transcript is no more exact than that, and such numbers sort and can be divided into days.
-- **Token counts** are whole numbers, and no money is stored. The tables are `STRICT`, so SQLite refuses a value of another type and never rounds one.
+- **Token counts** are whole numbers, and no money is stored. The tables are `STRICT`, so SQLite refuses a value that it cannot convert without loss and never rounds one.
 - **IDs of Claude Code** are kept as the texts they are. The tables refer to a session and an agent by a small number of their own, so that the long texts are not repeated in every row.
 
 ### Where an agent started
@@ -53,7 +53,7 @@ The folder, the branch, the version of Claude Code and how it was started stand 
 
 A turn is known by its agent and its index. In the main conversation the index is Claude Code's own. The transcript of another agent has none, so the code that reads it counts: the first prompt starts a turn, and so does every later message from the parent, also one that arrives while the agent works. The store only keeps the number.
 
-The index never went down and never came back after another turn in the 14 real transcripts of main conversations that were checked, with 841 prompts and 25 compactions. Several prompts can have the same index, which was seen once. The first one that is saved starts the turn and is the only one in the table. A prompt that starts no turn is not kept so far.
+The index never went down and never came back after another turn in the 14 real transcripts of main conversations that were checked, with 841 prompts and 25 compactions. Several prompts can have the same index, which was seen once. The earliest one starts the turn and is the only one in the table. Of two with the same time, it is the one that was saved first. A prompt that starts no turn is not kept so far.
 
 ### Projects
 
@@ -77,7 +77,7 @@ A transcript can be read twice, a newer version of the tool can read it better, 
 | What | Known by | When it comes again |
 | --- | --- | --- |
 | Call | Its `message.id` | The earliest time stays. The model, the token counts and the unknown parts are replaced. Any other value is replaced too, but never by a missing one |
-| Turn | Agent and index | The prompt that started it replaces it. Another prompt changes nothing |
+| Turn | Agent and index | The prompt that started it replaces it, and an earlier prompt takes it over. Any other prompt changes nothing |
 | Initial prompt | Its session | Only the row of the prompt that started turn 1 of the main conversation writes it, and each reading of that row replaces it |
 | Request and error | The ID of the request, the ID of the row | It is replaced |
 | Start of an agent | The agent | An earlier start or the same one replaces it, and a later one does not |
@@ -85,7 +85,11 @@ A transcript can be read twice, a newer version of the tool can read it better, 
 
 The rows of a call are saved in the order of the file, so the last one has the last word on its figures. In about 10,000 real calls, no two rows of a call had different figures.
 
-A later reading can thus correct or complete what an earlier one saved. It never removes a row that it no longer finds. When a transcript was rewritten, such as to take a secret out of its first prompt, the new text of that prompt replaces the old one, also when it is empty or missing. The row has to keep its ID for this.
+A later reading can thus correct or complete what an earlier one saved. It never removes a row that it no longer finds.
+
+This matters for the turns of an agent, which the reader numbers itself. When a newer reader finds a prompt that an older one had missed, every later number shifts, and each turn gets its right prompt because that prompt is the earlier one. When a newer reader counts fewer turns, the old turns stay with their old prompts, and calls can stand in the wrong one. A reader that changes the counting in this way must first take away the turns of the agent. No code does this yet.
+
+When a transcript was rewritten, such as to take a secret out of its first prompt, the new text of that prompt replaces the old one, also when it is empty or missing. The row has to keep its ID for this.
 
 ### Copies of a transcript
 

@@ -28,16 +28,16 @@ const SAVE_LAST_ACTIVITY = `
   UPDATE agent SET last_active_at = $time WHERE id = $agentKey AND (last_active_at IS NULL OR last_active_at < $time)
 `;
 
-// The first prompt that has the index starts the turn, and only that prompt can change it.
+// The earliest prompt that has the index starts the turn. A better reading can find an earlier one, which takes it over.
 const SAVE_TURN = `
   INSERT INTO turn (
     agent_id, turn_index, prompt_index, prompt_row_uuid, started_at, origin, prompt_source, row_source
   )
   VALUES ($agentKey, $turnIndex, $promptIndex, $promptRowUuid, $time, $origin, $promptSource, $rowSource)
   ON CONFLICT (agent_id, turn_index) DO UPDATE
-  SET prompt_index = excluded.prompt_index, started_at = excluded.started_at, origin = excluded.origin,
-    prompt_source = excluded.prompt_source, row_source = excluded.row_source
-  WHERE prompt_row_uuid = excluded.prompt_row_uuid
+  SET prompt_index = excluded.prompt_index, prompt_row_uuid = excluded.prompt_row_uuid, started_at = excluded.started_at,
+    origin = excluded.origin, prompt_source = excluded.prompt_source, row_source = excluded.row_source
+  WHERE prompt_row_uuid = excluded.prompt_row_uuid OR excluded.started_at < started_at
 `;
 
 const SAVE_INITIAL_PROMPT = "UPDATE session SET initial_prompt = $text WHERE id = $sessionKey";

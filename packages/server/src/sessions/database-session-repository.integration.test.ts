@@ -237,7 +237,36 @@ test("a call is saved without the properties that the history does not know", ()
   expect(rowsOf(database, "api_call")).toHaveLength(1);
 });
 
-test("only the prompt that started a turn can change what is known of it", (): void => {
+test("the turns of a better reading replace those of an earlier one that had missed a prompt", (): void => {
+  const { database, repository }: Store = emptyStore();
+  const first: Turn = aTurn({ promptRowUuid: "prompt-a", time: new Date(100) });
+  const missed: Turn = aTurn({ turnIndex: 2, promptRowUuid: "prompt-b", time: new Date(200) });
+  const last: Turn = aTurn({ promptRowUuid: "prompt-c", time: new Date(300) });
+  repository.save(
+    aSection({
+      agentId: "agent-1",
+      turns: [first, { ...last, turnIndex: 2 }],
+      calls: [aCall({ time: new Date(250) })],
+    }),
+  );
+
+  repository.save(
+    aSection({
+      agentId: "agent-1",
+      turns: [first, missed, { ...last, turnIndex: 3 }],
+      calls: [aCall({ turnIndex: 2, time: new Date(250) })],
+    }),
+  );
+
+  expect(rowsOf(database, "turn")).toEqual([
+    expect.objectContaining({ turn_index: 1, prompt_row_uuid: "prompt-a", started_at: 100 }),
+    expect.objectContaining({ turn_index: 2, prompt_row_uuid: "prompt-b", started_at: 200 }),
+    expect.objectContaining({ turn_index: 3, prompt_row_uuid: "prompt-c", started_at: 300 }),
+  ]);
+  expect(rowsOf(database, "api_call")).toEqual([expect.objectContaining({ turn_index: 2 })]);
+});
+
+test("a later prompt changes nothing about a turn, and the one that started it can change what is known of it", (): void => {
   const { database, repository }: Store = emptyStore();
   const secondPrompt: Turn = aTurn({ promptRowUuid: "prompt-2", time: new Date(9000), origin: "peer" });
   repository.save(aSection({ turns: [aTurn(), secondPrompt] }));
@@ -268,10 +297,16 @@ test("only the prompt that started a turn can change what is known of it", (): v
 test.each([
   ["the prompt that starts turn 1 of the main conversation", null, [aTurn()], "Bake a cake"],
   [
-    "the first of two prompts with the same position",
+    "the first saved of two prompts with the same position and time",
     null,
     [aTurn(), aTurn({ promptRowUuid: "prompt-2", initialText: "Another text" })],
     "Bake a cake",
+  ],
+  [
+    "an earlier prompt with the same position that is read later",
+    null,
+    [aTurn(), aTurn({ promptRowUuid: "prompt-0", time: new Date(1999), initialText: "Bake a loaf" })],
+    "Bake a loaf",
   ],
   ["the same prompt, read better", null, [aTurn(), aTurn({ initialText: "Bake two cakes" })], "Bake two cakes"],
   ["no prompt that has lost its text since", null, [aTurn(), aTurn({ initialText: null })], null],
@@ -322,25 +357,27 @@ test("a request and an error that are read again are changed in their place", ()
 });
 
 test.each([
-  [
-    "an earlier start",
-    aStart({ time: new Date(999), folder: "/made-up/kitchen", branch: null }),
-    "/made-up/kitchen",
-    null,
-  ],
-  ["the same start, read again", aStart({ folder: "/made-up/kitchen", branch: null }), "/made-up/kitchen", null],
-  ["a later start", aStart({ time: new Date(1001), folder: "/made-up/kitchen" }), "/made-up/bakery", "main"],
-  ["no start", null, "/made-up/bakery", "main"],
+  ["an earlier start", anotherStart(999), anotherStart(999)],
+  ["the same start, read again", anotherStart(1000), anotherStart(1000)],
+  ["a later start", anotherStart(1001), aStart()],
+  ["no start", null, aStart()],
 ])(
   "an agent keeps its earliest start when it comes with %s",
-  (_case: string, start: AgentStart | null, expectedFolder: string, expectedBranch: string | null): void => {
+  (_case: string, start: AgentStart | null, expected: AgentStart): void => {
     const { database, repository }: Store = emptyStore();
     repository.save(aSection({ start: aStart() }));
 
     repository.save(aSection({ start }));
 
     expect(rowsOf(database, "agent")).toEqual([
-      expect.objectContaining({ start_folder: expectedFolder, start_branch: expectedBranch }),
+      expect.objectContaining({
+        started_at: expected.time.getTime(),
+        start_folder: expected.folder,
+        start_branch: expected.branch,
+        claude_version: expected.version,
+        entrypoint: expected.entrypoint,
+        session_kind: expected.sessionKind,
+      }),
     ]);
   },
 );
@@ -555,6 +592,18 @@ function aStart(changes: Partial<AgentStart> = {}): AgentStart {
     entrypoint: "cli",
     sessionKind: "bg",
     ...changes,
+  };
+}
+
+/** A start that differs from {@link aStart} in every value. */
+function anotherStart(time: number): AgentStart {
+  return {
+    time: new Date(time),
+    folder: "/made-up/kitchen",
+    branch: null,
+    version: "2.1.359",
+    entrypoint: "sdk",
+    sessionKind: null,
   };
 }
 
