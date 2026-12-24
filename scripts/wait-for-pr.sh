@@ -100,8 +100,8 @@ QUERY='query($owner:String!,$repo:String!,$pr:Int!){
 
 # Every result starts with four flags: whether the comments, the reviews and the review
 # threads have more than one page, and whether the reactions on the last comment
-# of any unanswered thread do. The mode's own jq expression follows them.
-FLAGS_JQ='"\(.comments.pageInfo.hasNextPage) \(.reviews.pageInfo.hasNextPage) \(.reviewThreads.pageInfo.hasNextPage) \([.reviewThreads.nodes[] | select(.isResolved | not) | select(.latest.nodes[0].author.login != "coderabbitai") | .latest.nodes[0].reactions.pageInfo.hasNextPage] | any) "'
+# of any unanswered thread that CodeRabbit opened do. The mode's own jq expression follows them.
+FLAGS_JQ='"\(.comments.pageInfo.hasNextPage) \(.reviews.pageInfo.hasNextPage) \(.reviewThreads.pageInfo.hasNextPage) \([.reviewThreads.nodes[] | select(.opener.nodes[0].author.login == "coderabbitai") | select(.isResolved | not) | select(.latest.nodes[0].author.login != "coderabbitai") | .latest.nodes[0].reactions.pageInfo.hasNextPage] | any) "'
 
 # Prints "<number of CodeRabbit comments and reviews> <1 if any is a rate-limit notice, else 0>".
 # The notice that a draft is not reviewed is skipped, because no review follows it. CodeRabbit

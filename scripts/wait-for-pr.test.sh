@@ -296,6 +296,15 @@ test_answered_refuses_truncated_reactions() {
   assert_error_output_contains "error: PR #7 has more than 50 reactions on a comment; the poller does not paginate"
 }
 
+test_answered_does_not_depend_on_reactions_in_threads_that_others_opened() {
+  given_pull_request '.reviewThreads.nodes = [thread("someone"; "someone")
+    | .latest.nodes[0].reactions.pageInfo.hasNextPage = true]'
+
+  run_script 7 answered
+
+  assert_result 0 $'answered\ncoderabbit-threads=0 unanswered=0'
+}
+
 test_answered_times_out_after_3600_seconds_by_default() {
   given_pull_request '.reviewThreads.nodes = [thread("coderabbitai"; "someone")]'
   given_a_first_sleep_that_takes 3590
