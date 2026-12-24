@@ -44,7 +44,7 @@ There is no tool to run yet.
 
 While you work on one test, `npx vitest run <file>` runs only that file and leaves the mark of 80% out.
 
-A test sits beside the code it tests: a unit test in `<file>.test.ts`, and a test that uses something real outside the code, such as a database, in `<file>.integration.test.ts`. A test under another name is never run, so the linter refuses it. [Workspace and checks](docs/design/0004-workspace-and-checks.md) explains this and the rules of the linter, among them which file may import which.
+A unit test sits beside the code it tests, in `<file>.test.ts`. The name `<file>.integration.test.ts` is reserved for tests that use something real outside the code, such as a database, and is refused until there is a command that runs them. A test under another name is never run, so the linter refuses it. [Workspace and checks](docs/design/0004-workspace-and-checks.md) explains this and the rules of the linter, among them which file may import which.
 
 ## Finding your way around
 

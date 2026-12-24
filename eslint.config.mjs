@@ -16,20 +16,36 @@ const TYPESCRIPT_FILES = ["**/*.{ts,tsx}"];
 const TURNS_A_CHECK_OFF = ["v8", "c8", "istanbul", "node:coverage", "prettier-ignore"];
 
 const TEST_FUNCTION = "/^(describe|it|suite|test)$/";
-// The words that leave a test out, always or on a condition, or that turn its result around.
-const WEAKENS_A_TEST = "/^(fails|only|runIf|skip|skipIf|todo)$/";
+// The words that leave a test out, always or on a condition, that turn its result around, or that run it again.
+const WEAKENS_A_TEST = "/^(fails|only|retry|runIf|skip|skipIf|todo)$/";
+const EVERY_TEST_RUNS =
+  "Let every test run once and pass: change the code or the test instead of leaving the test out, expecting it to fail or running it again.";
+
+// Where the name of the test function stands in what is called, from test(...) to test.concurrent.each(...)(...) and to
+// test.each with a table in backticks.
+const calledOnATest = [
+  "callee.name",
+  "callee.object.name",
+  "callee.object.object.name",
+  "callee.callee.name",
+  "callee.callee.object.name",
+  "callee.callee.object.object.name",
+  "callee.tag.object.name",
+  "callee.tag.object.object.name",
+]
+  .map((path) => `[${path}=${TEST_FUNCTION}]`)
+  .join(", ");
 
 const everyTestRuns = [
   {
     // Covers test.skip, test["skip"] and a longer chain, such as test.concurrent.skip.
     selector: `MemberExpression:matches([object.name=${TEST_FUNCTION}], [object.object.name=${TEST_FUNCTION}], [object.callee.object.name=${TEST_FUNCTION}]):matches([property.name=${WEAKENS_A_TEST}], [property.value=${WEAKENS_A_TEST}])`,
-    message:
-      "Let every test run and pass: change the code or the test instead of leaving the test out or expecting it to fail.",
+    message: EVERY_TEST_RUNS,
   },
   {
-    selector: `CallExpression:matches([callee.name=${TEST_FUNCTION}], [callee.object.name=${TEST_FUNCTION}]) > ObjectExpression.arguments > Property[key.name=${WEAKENS_A_TEST}]`,
-    message:
-      "Let every test run and pass: change the code or the test instead of leaving the test out or expecting it to fail.",
+    // Covers the options of a test, such as { skip: true }.
+    selector: `CallExpression:matches(${calledOnATest}) > ObjectExpression.arguments > Property[key.name=${WEAKENS_A_TEST}]`,
+    message: EVERY_TEST_RUNS,
   },
 ];
 
@@ -250,6 +266,34 @@ export default defineConfig([
           importNames: ["describe", "it", "suite", "test"],
           message: "Put the test in a file named <file>.test.ts, because one in a test helper never runs.",
         },
+        { name: "node:test", message: "Use Vitest, because nothing runs a test of the runner built into Node.js." },
+      ],
+    },
+  },
+  {
+    files: ["**/*.{js,jsx,mjs,cjs}"],
+    ignores: ["*.test.mjs"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              regex: "^(vitest|node:test)$",
+              message: "Name a test of the configuration <file>.test.mjs and put it at the root, or it never runs.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // No command runs an integration test yet. The change that adds the command removes this block.
+    files: ["**/*.integration.test.{ts,tsx}"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        { selector: "Program", message: "Nothing runs an integration test yet, so add the command for them first." },
       ],
     },
   },

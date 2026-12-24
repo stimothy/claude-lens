@@ -73,6 +73,7 @@ test.each([
   // Packages
   ["packages/web/src/page.ts", 'import { startServer } from "@claude-lens/server";'],
   ["packages/web/src/page.ts", 'import type { Session } from "../../server/src/sessions/session";'],
+  ["packages/web/src/page.ts", 'import { startServer } from "../../server/src/start-server";'],
   ["packages/server/src/sessions/session.ts", 'import { Page } from "@claude-lens/web";'],
   ["packages/contract/src/session.ts", 'import { z } from "zod";'],
   // Topics

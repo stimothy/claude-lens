@@ -3,7 +3,7 @@ id: "0004"
 title: Workspace and checks
 description: "How the monorepo is laid out and built, how its imports resolve, and how the type check, the linter, the formatter, the tests and the coverage mark hold the code to its conventions."
 createdAt: 2026-12-24T06:52:18Z
-updatedAt: 2026-12-24T07:29:23Z
+updatedAt: 2026-12-24T07:34:42Z
 ---
 
 # Workspace and checks
@@ -56,7 +56,7 @@ ESLint checks what the conventions ask for and a tool can see. [eslint.config.mj
 | [Docblocks](../../.claude/rules/code-conventions/general/docblocks.md) | Something exported or public without a docblock, an `export` that stands apart from what it exports, a docblock that only repeats the name, and a function that throws but whose docblock has no `@throws` |
 | [File layout](../../.claude/rules/code-conventions/general/file-layout.md) | Imports out of order, and constants, types, classes, functions or class members out of order, and a property declared in the parameters of a constructor |
 | [Error handling](../../.claude/rules/code-conventions/general/error-handling.md) | A `catch` that is empty or holds only a comment, and one that only throws the same error again |
-| [Testing](../../.claude/rules/code-conventions/general/testing.md) | A comment that turns a check off, a test that is left out with `skip`, `only`, `todo`, `skipIf` or `runIf` or turned around with `fails`, and an import of Vitest in a file whose name is not that of a test or a test helper |
+| [Testing](../../.claude/rules/code-conventions/general/testing.md) | A comment that turns a check off, a test that is left out with `skip`, `only`, `todo`, `skipIf` or `runIf`, turned around with `fails` or run again with `retry`, and an import of Vitest in a file whose name is not that of a test or a test helper |
 | [Architecture](../../.claude/rules/code-conventions/general/architecture.md) | An import across a boundary, as the next section explains |
 
 A value shows its own type when it is written out, as a number or a text is, when it is created with `new`, when it is a function, or when it is cast. Any other value needs a written type, also where a reader might guess it.
@@ -107,6 +107,7 @@ The files directly in `packages/server/src/` are the start-up code, which create
 - A variable above a constant.
 - An error that is swallowed in another way than by an empty `catch`, such as by logging it or by an empty function given to `.catch()`.
 - A test that leaves itself out while it runs, by calling `skip()` on the context that Vitest hands it.
+- A test that is left out, turned around or run again through another name, such as `check` after `import { test as check }` or a test made with `test.extend`, or through options held in a variable.
 - A test whose name does not fit its kind. A `<file>.test.ts` that opens a real database runs with the unit tests. The change that brings the database adds a policy against it.
 - A `prettier-ignore` comment outside the code, as in a YAML file.
 
@@ -123,12 +124,12 @@ Vitest runs the tests of all packages from one configuration, [vitest.config.mjs
 | Name | Kind | Run by |
 | --- | --- | --- |
 | `<file>.test.ts` | Unit test, which mocks every edge | `test:unit` |
-| `<file>.integration.test.ts` | Integration test, which uses a real edge such as a database | Nothing yet |
+| `<file>.integration.test.ts` | Integration test, which uses a real edge such as a database | Nothing yet, so the name is refused |
 | `<name>.test-helper.ts` | Not a test, but a helper that several tests share | |
 
-Both kinds of test end in `.test.ts`, so one pattern finds every test. A test under another name, such as `<file>.spec.ts`, would never run. The linter therefore refuses to import Vitest, or the test runner built into Node.js, in any other file of a package, and refuses the functions that declare a test in a test helper. The tests of the configuration at the root end in `.test.mjs` and run with the unit tests.
+Both kinds of test end in `.test.ts`, so one pattern finds every test. A test under another name, such as `<file>.spec.ts`, would never run. The linter therefore refuses to import Vitest, or the test runner built into Node.js, in any other file, and refuses the functions that declare a test in a test helper. The tests of the configuration end in `.test.mjs`, stand at the root and run with the unit tests.
 
-There is no integration test yet. The change that adds the first one also adds the command that runs them and a check of their own, so `test:unit` leaves them out from the start.
+There is no integration test yet, and no command would run one, so the linter refuses a file with such a name. The change that adds the first one lifts this, and adds the command that runs them and a check of their own. `test:unit` leaves them out from the start.
 
 ### The coverage mark
 
