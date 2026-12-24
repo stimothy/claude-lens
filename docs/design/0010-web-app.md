@@ -3,7 +3,7 @@ id: "0010"
 title: Web app
 description: "How the web app is laid out and built, what its frame gives every page, how it fits a narrow screen, how its theme works, how it is kept from loading anything from outside, and how its stories are run as component tests."
 createdAt: 2026-12-24T11:24:00Z
-updatedAt: 2026-12-24T16:10:21Z
+updatedAt: 2026-12-24T16:29:47Z
 ---
 
 # Web app
@@ -45,7 +45,7 @@ Every page works in a window that is 320 CSS pixels wide, on a phone as well as 
 
 The styles are written for the narrow window first. What stands side by side moves onto more lines when it lacks the room, so the frame needs no break point. `index.html` tells a phone to show the page as wide as its screen.
 
-The frame breaks a word or an address in a running text when it is longer than its line. A table cell, an item of a flex or grid row and a button are different: they never get narrower than their longest word, so that a number in a table is not cut in two. Where such an element holds a long address, the check fails until its own style lets the address break. An item of a row needs `min-width: 0`, and a cell or a button needs `overflow-wrap: anywhere`.
+The frame breaks a word or an address in a running text when it is longer than its line. A table cell, an item of a flex or grid row, an item that is centered in a flex column, an `inline-block`, a `fieldset` and a button are different: they never get narrower than their longest word, so that a number in a table is not cut in two. Where such an element holds a long address, the check fails until its own style lets the address break. An item of a row needs `min-width: 0`, and each of the others needs `overflow-wrap: anywhere`.
 
 Every story is held to this, as [Both widths](#both-widths) explains, so a new page needs no test of its own for it. It needs a story that shows it.
 

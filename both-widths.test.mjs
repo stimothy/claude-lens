@@ -14,7 +14,7 @@ vi.mock("vitest", async (importOriginal) => ({
 // It refuses to be loaded outside a browser.
 vi.mock("vitest/browser", () => ({ page: {} }));
 // It needs the page of a browser. The stories in window-fit.stories.tsx test it there.
-vi.mock("./packages/web/.storybook/window-fit.ts", () => ({ findWhatDoesNotFit: vi.fn(() => []) }));
+vi.mock("./packages/web/.storybook/window-fit.ts", () => ({ findWhatDoesNotFit: vi.fn() }));
 
 // Loaded here and not above, because the imports are sorted and this one needs the hooks to be replaced first.
 await import("./packages/web/.storybook/both-widths.ts");
@@ -22,18 +22,12 @@ await import("./packages/web/.storybook/both-widths.ts");
 test.each([
   { repeatCount: 0, width: 1200 },
   { repeatCount: 1, width: 320 },
-])("a run with the repeat count $repeatCount passes only in a window $width pixels wide", ({ repeatCount, width }) => {
+])("with repeat count $repeatCount, a run passes only when all fits into $width pixels", ({ repeatCount, width }) => {
   startRun({ repeatCount });
 
   expect(endRunInWindow(width)).not.toThrow();
   expect(endRunInWindow(width - 1)).toThrow("The window does not have the width of this run");
-});
-
-test("a run in which something does not fit fails", () => {
-  startRun({ repeatCount: 1 });
-  findWhatDoesNotFit.mockReturnValueOnce(["<p> reaches past the right edge of the window"]);
-
-  expect(endRunInWindow(320)).toThrow("Something does not fit into the window");
+  expect(endRunInWindow(width, ["<p> is too wide"])).toThrow("Something does not fit into the window");
 });
 
 test("an error names the width of the window in the run that it belongs to", () => {
@@ -57,9 +51,10 @@ function startRun(result) {
   return onTestFinished.mock.calls[0][0];
 }
 
-function endRunInWindow(innerWidth) {
+function endRunInWindow(innerWidth, problems = []) {
   return () => {
     vi.stubGlobal("window", { innerWidth });
+    findWhatDoesNotFit.mockReturnValue(problems);
     hooks.afterRun();
   };
 }
