@@ -759,14 +759,20 @@ test.each([
 ])(
   "an error that $callback throws about $why ends the run",
   async ({ callback, files }: FaultyCallback): Promise<void> => {
-    const failure = new Error("The caller made a mistake.");
-    const follower: TranscriptFollower = followerOf(files, new MadeUpClock(), new History(), {
-      [callback]: (): never => {
-        throw failure;
-      },
+    // The follower knows this kind of error as a refusal of the system, which it is not when a callback throws it.
+    const failure = new UnreadablePathError("EACCES");
+    const throwOnce: Mock = vi.fn().mockImplementationOnce((): never => {
+      throw failure;
     });
+    const follower: TranscriptFollower = followerOf(files, new MadeUpClock(), new History(), { [callback]: throwOnce });
+    onTestFinished((): void => follower.stop());
+    const onEnd: Mock = vi.fn();
 
-    await expect(follower.run()).rejects.toBe(failure);
+    void follower.run().catch(onEnd);
+    await everythingIsDone();
+
+    expect(onEnd).toHaveBeenCalledExactlyOnceWith(failure);
+    expect(throwOnce).toHaveBeenCalledOnce();
   },
 );
 

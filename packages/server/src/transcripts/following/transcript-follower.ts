@@ -225,19 +225,25 @@ export class TranscriptFollower {
   }
 
   private startWatch(): void {
+    let watch: FileWatch | null;
+    // Only the start of the watch belongs in here. An error of the caller would otherwise pass for a refusal.
     try {
-      this.runningWatch = this.files.watch(
+      watch = this.files.watch(
         (path: string | null): void => this.hear(path),
         (error: UnreadablePathError): void => {
           this.watchFailure = error;
           this.wake();
         },
       );
-      if (this.runningWatch === null) {
-        this.reportUnwatched(null);
-      }
     } catch (error: unknown) {
       this.endFailedWatch(refusalFrom(error));
+
+      return;
+    }
+
+    this.runningWatch = watch;
+    if (watch === null) {
+      this.reportUnwatched(null);
     }
   }
 
