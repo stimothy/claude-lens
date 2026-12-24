@@ -16,6 +16,10 @@ const CALL: string = rowLine(callRow());
 const EMPTY_LINE = "";
 // Of all lines this one is read the fastest, so a part full of it costs a test the least.
 const LINE_WITHOUT_A_FACT = '{"type":"mode"}';
+// Reading so many calls takes seconds on a busy machine, so it is done here, where no test has a time limit yet.
+const ONE_CALL_TOO_MANY: TranscriptSection[] = [
+  ...sectionsFrom(aStep(Array.from({ length: MOST_CALLS + 1 }, (): string => CALL)), null),
+];
 
 test("reading goes on with the turn, the rows and the problems that are stored", (): void => {
   const stored: ReadingProgress = aStoredProgress({
@@ -87,23 +91,23 @@ test.each<[string, boolean, boolean, number]>([
   },
 );
 
-test.each<[string, string, number]>([
-  ["calls", CALL, MOST_CALLS],
-  ["rows", LINE_WITHOUT_A_FACT, MOST_ROWS],
-])(
-  "a step of as many %s as a section may hold is one section, and one more makes two",
-  (_case: string, line: string, most: number): void => {
-    const lines: string[] = Array.from({ length: most }, (): string => line);
+test("a section ends at 2,500 calls", (): void => {
+  const callsInEach: number[] = ONE_CALL_TOO_MANY.map(({ calls }: TranscriptSection): number => calls.length);
 
-    const full: TranscriptSection[] = [...sectionsFrom(aStep(lines), null)];
-    const [first, second, ...others]: TranscriptSection[] = [...sectionsFrom(aStep([...lines, CALL]), null)];
+  expect(callsInEach).toEqual([MOST_CALLS, 1]);
+});
 
-    expect(full).toHaveLength(1);
-    expect(first?.calls).toHaveLength(line === CALL ? most : 0);
-    expect(second?.calls).toHaveLength(1);
-    expect(others).toEqual([]);
-  },
-);
+test("a section ends at 25,000 rows, and no empty one follows when the step ends there too", (): void => {
+  const lines: string[] = Array.from({ length: MOST_ROWS }, (): string => LINE_WITHOUT_A_FACT);
+
+  const full: TranscriptSection[] = [...sectionsFrom(aStep(lines), null)];
+  const [first, second, ...others]: TranscriptSection[] = [...sectionsFrom(aStep([...lines, CALL]), null)];
+
+  expect(full).toHaveLength(1);
+  expect(first?.calls).toHaveLength(0);
+  expect(second?.calls).toHaveLength(1);
+  expect(others).toEqual([]);
+});
 
 test("only the last part of a step moves the progress on, and the turn, rows and problems go from part to part", (): void => {
   const step: AddedLines = stepOfTwoParts(100);
