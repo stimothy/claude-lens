@@ -121,6 +121,7 @@ test.each<NodeJS.Platform>(["linux", "win32"])("on %s nothing is watched", (plat
 test.each([
   null,
   "bakery",
+  "bakery/notes.txt",
   "bakery/session-1",
   "bakery/session-1.jsonl",
   "bakery/session-1/subagents",
