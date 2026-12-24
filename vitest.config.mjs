@@ -1,5 +1,4 @@
-import { globSync } from "node:fs";
-import { dirname } from "node:path";
+import { join } from "node:path";
 import { defineConfig } from "vitest/config";
 
 const TESTS = "packages/*/src/**/*.test.{ts,tsx}";
@@ -9,25 +8,33 @@ const INTEGRATION_TESTS = "packages/*/src/**/*.integration.test.{ts,tsx}";
 const ROOT_TESTS = "*.test.mjs";
 const TEST_HELPERS = "packages/*/src/**/*.test-helper.{ts,tsx}";
 
-const MINIMUM_LINE_COVERAGE = 80;
-
-// Every package is found by its package.json, so a new package is held to the mark without a change here.
-const packageFolders = globSync("packages/*/package.json", { cwd: import.meta.dirname })
-  .map(dirname)
-  .sort();
-
 export default defineConfig({
   test: {
-    include: [TESTS, ROOT_TESTS],
-    exclude: [INTEGRATION_TESTS],
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: "unit",
+          include: [TESTS, ROOT_TESTS],
+          exclude: [INTEGRATION_TESTS],
+          // A unit test that opens a real database fails, also when it does so through other code.
+          alias: { "node:sqlite": join(import.meta.dirname, "vitest.sqlite-stub.mjs") },
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: "integration",
+          include: [INTEGRATION_TESTS],
+        },
+      },
+    ],
+    // One kind of test is not held to the coverage mark alone: vitest.coverage.config.mjs holds all of them to it.
     coverage: {
       provider: "v8",
       include: ["packages/*/src/**/*.{ts,tsx}"],
       exclude: [TESTS, TEST_HELPERS],
       reporter: ["text"],
-      thresholds: Object.fromEntries(
-        packageFolders.map((folder) => [`${folder}/src/**`, { lines: MINIMUM_LINE_COVERAGE }]),
-      ),
     },
   },
 });

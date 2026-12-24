@@ -16,7 +16,7 @@ const SERVER_TOPICS = [
 ];
 
 const LAYERS = ["controller", "service", "repository"];
-const TESTS = ["test", "test-helper"];
+const TESTS = ["unit-test", "integration-test", "test-helper"];
 
 const TOPIC = { element: { type: "topic" } };
 const START_UP = { element: { type: "package", captured: { package: "server" } } };
@@ -37,7 +37,8 @@ export const boundarySettings = {
     { category: "source", pattern: "packages/*/src/**" },
     { category: "entry", pattern: "packages/server/src/*/index.ts" },
     ...LAYERS.map((layer) => ({ category: layer, pattern: `packages/server/src/*/**/*-${layer}.ts` })),
-    { category: "test", pattern: "packages/*/src/**/*.test.{ts,tsx}" },
+    { category: "unit-test", pattern: "packages/*/src/**/!(*.integration).test.{ts,tsx}" },
+    { category: "integration-test", pattern: "packages/*/src/**/*.integration.test.{ts,tsx}" },
     { category: "test-helper", pattern: "packages/*/src/**/*.test-helper.{ts,tsx}" },
   ],
 };
@@ -126,6 +127,7 @@ function layerPolicies() {
 
 function testPolicies() {
   const anyTest = { file: { categories: TESTS } };
+  const unitTest = { file: { categories: "unit-test" } };
 
   return [
     { from: { ...TOPIC, ...anyTest }, allow: { to: topicFile("test-helper") } },
@@ -134,6 +136,8 @@ function testPolicies() {
       { to: anyTest },
       "Only a test imports a test or a test helper.",
     ),
+    refuse(unitTest, { to: DATA_LAYER }, "Only an integration test reaches the database."),
+    refuse(unitTest, { dependency: { source: "node:sqlite" } }, "Only an integration test reaches the database."),
   ];
 }
 

@@ -3,7 +3,7 @@ id: "0001"
 title: Architecture
 description: "What the project is, the parts it is made of and how they fit together. Start here."
 createdAt: 2026-12-22T21:14:21Z
-updatedAt: 2026-12-24T08:05:47Z
+updatedAt: 2026-12-24T09:37:26Z
 ---
 
 # Architecture
@@ -14,7 +14,7 @@ This document describes only what is built. The rest is planned in the [design s
 
 ## The parts
 
-The code is a TypeScript monorepo, in which every folder in `packages/` is a package of its own. There is one so far: `packages/server`, the backend. It cannot be started yet. It holds the prices of Claude's models and works out what an API call costs, and nothing uses it outside its tests.
+The code is a TypeScript monorepo, in which every folder in `packages/` is a package of its own. There is one so far: `packages/server`, the backend. It cannot be started yet. It holds the prices of Claude's models, works out what an API call costs and can open the database for its history, which has no tables so far. Nothing uses any of this outside the tests.
 
 [Workspace and checks](0004-workspace-and-checks.md) explains how the packages are built and tested.
 
@@ -26,7 +26,15 @@ A **topic** is what a piece of code is about, and each has a folder of its own i
 
 Inside a topic, code that answers requests, applies the rules of the product or stores data belongs to a **layer**. Each layer uses the one below it: a controller answers a request and calls a service, a service applies the rules and calls a repository, and only a repository reaches the stored data. Code that does none of this, such as a plain calculation, belongs to no layer, and every layer may use it.
 
-The only topic so far is `pricing`. It has no layers, because it only calculates, from the call it is given and from a catalog that is part of the code.
+There are three topics so far:
+
+- `configuration` works out where the tool keeps its files. It has no layers.
+- `database` opens the SQLite database and brings its tables up to date. It is the layer below the repositories.
+- `pricing` works out what an API call costs. It has no layers, because it only calculates, from the call it is given and from a catalog that is part of the code.
+
+## Where the history is kept
+
+The tool is going to keep its history in an SQLite database in a folder of its own in the user's home folder, which only the user can read. On Windows the folder keeps the access that Windows gives it. The server refuses a database that a newer version of the tool has changed. [Database and configuration](0006-database-and-configuration.md) explains both, and how the tables change over time.
 
 ## What a call costs
 

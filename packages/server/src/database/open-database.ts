@@ -1,0 +1,103 @@
+import { DatabaseSync } from "node:sqlite";
+
+import { DatabaseNewerThanCodeError } from "./database-newer-than-code-error";
+import { knownVersionOf, migrate } from "./migrate";
+import { MIGRATIONS } from "./migrations";
+
+const LOCK_WAIT_IN_MILLISECONDS = 5000;
+const SQLITE_BUSY = 5;
+
+/**
+ * Opens the database of the history and brings its tables up to date. Creates the file if it is missing, but not the
+ * folder it lies in.
+ *
+ * @throws {@link DatabaseNewerThanCodeError} if a newer version of the tool has changed the database. The database file
+ * and its log then stay as they were, but SQLite may create or rewrite the `-shm` file beside them and leave an empty
+ * `-wal` file. There are two exceptions. If the newer version changes the database only during this call, or a lock hides
+ * the version at first, SQLite may also move the log into the database file. If a write was cut off before write-ahead
+ * logging was on, SQLite first undoes that write, so the database is as it was before it.
+ * @throws {@link MigrationError} if the tables cannot be brought up to date.
+ */
+export function openDatabase(databaseFile: string): DatabaseSync {
+  refuseNewerDatabase(databaseFile);
+
+  const database = new DatabaseSync(databaseFile, { timeout: LOCK_WAIT_IN_MILLISECONDS });
+  try {
+    migrate(database, MIGRATIONS);
+    // Lets another program read the history while the server writes. The setting changes the file and stays in it, so it
+    // waits until the version is known to fit.
+    turnOnWriteAheadLogging(database);
+  } catch (error: unknown) {
+    database.close();
+
+    throw error;
+  }
+
+  return database;
+}
+
+/**
+ * Looks at the version through a connection that cannot write. Closing one that can would finish the writes that a killed
+ * server left in the log, and so change the files of a database that is refused.
+ *
+ * @throws {@link DatabaseNewerThanCodeError} if a newer version of the tool has changed the database.
+ */
+function refuseNewerDatabase(databaseFile: string): void {
+  try {
+    const database = new DatabaseSync(databaseFile, { readOnly: true, timeout: LOCK_WAIT_IN_MILLISECONDS });
+    try {
+      knownVersionOf(database, MIGRATIONS);
+    } finally {
+      database.close();
+    }
+  } catch (error: unknown) {
+    // Any other failure is for the normal opening to decide, which reads the version again. It creates a missing file and
+    // recovers one with a write that was cut off, and this connection can do neither.
+    if (error instanceof DatabaseNewerThanCodeError) {
+      throw error;
+    }
+  }
+}
+
+/**
+ * Unlike every other statement, the switch does not wait while another server that opens the same new database writes to
+ * it. This waits for the lock in its place, and then tries again.
+ */
+function turnOnWriteAheadLogging(database: DatabaseSync): void {
+  const giveUpAt: number = performance.now() + LOCK_WAIT_IN_MILLISECONDS;
+  while (!switchesToWriteAheadLogging(database, giveUpAt)) {
+    waitForLocksUntil(giveUpAt, database);
+    // Waits for those who read as well, because the switch needs the database for itself.
+    database.exec("BEGIN EXCLUSIVE; COMMIT");
+  }
+  database.exec(`PRAGMA busy_timeout = ${LOCK_WAIT_IN_MILLISECONDS}`);
+}
+
+function switchesToWriteAheadLogging(database: DatabaseSync, giveUpAt: number): boolean {
+  waitForLocksUntil(giveUpAt, database);
+  try {
+    database.exec("PRAGMA journal_mode = WAL");
+
+    return true;
+  } catch (error: unknown) {
+    if (!isLocked(error) || performance.now() >= giveUpAt) {
+      throw error;
+    }
+
+    return false;
+  }
+}
+
+function waitForLocksUntil(giveUpAt: number, database: DatabaseSync): void {
+  const timeLeft: number = Math.max(0, Math.ceil(giveUpAt - performance.now()));
+  database.exec(`PRAGMA busy_timeout = ${timeLeft}`);
+}
+
+function isLocked(error: unknown): boolean {
+  if (!(error instanceof Error) || !("errcode" in error) || typeof error.errcode !== "number") {
+    return false;
+  }
+
+  // The lowest byte is the kind of the error, and the rest says more about it.
+  return (error.errcode & 0xff) === SQLITE_BUSY;
+}

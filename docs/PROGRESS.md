@@ -9,13 +9,13 @@ It is not a changelog or a history.
 
 This section lists work being done now.
 
-- The first series of the product is being built: a thin slice from a transcript on disk to a chart on the screen, in the fifteen changes that study [S0001](study/S0001-product-architecture-and-roadmap.md) lists. The workspace with its checks and the model catalog have landed. The database and the transcript rows are in review. The following of files and the frame of the web app come next.
+- The first series of the product is being built: a thin slice from a transcript on disk to a chart on the screen, in the fifteen changes that study [S0001](study/S0001-product-architecture-and-roadmap.md) lists. The workspace with its checks, the model catalog and the database have landed. The transcript rows are in review. The following of files and the frame of the web app come next.
 
 ## Waiting on the Commander
 
 This section lists work that needs a decision or input from the Commander.
 
-Nothing right now.
+- Question [Q0004](questions/Q0004-use-of-an-existing-data-folder.md) asks whether the tool may use a data folder that already exists. The change that adds the HTTP server waits for the answer.
 
 ## Up next
 

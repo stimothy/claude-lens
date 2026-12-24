@@ -37,3 +37,4 @@ node_modules/
 # Build output and coverage reports
 dist/
 coverage/
+test-reports/

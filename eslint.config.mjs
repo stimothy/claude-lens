@@ -123,7 +123,7 @@ const typescriptSyntax = [
 ];
 
 const NAME_THE_TEST_FILE =
-  "Name a test file <file>.test.ts, or it never runs, and a shared helper <name>.test-helper.ts.";
+  "Name a test file <file>.test.ts or <file>.integration.test.ts, or it never runs, and a shared helper <name>.test-helper.ts.";
 const PUT_THE_TEST_AT_THE_ROOT =
   "Name a test of the configuration <file>.test.mjs and put it at the root, or it never runs.";
 
@@ -294,16 +294,6 @@ export default defineConfig([
         { patterns: [{ regex: "^(vitest|node:test)$", message: PUT_THE_TEST_AT_THE_ROOT }] },
       ],
       "no-restricted-syntax": ["error", ...everyTestRuns, ...noDynamicTestRunner(PUT_THE_TEST_AT_THE_ROOT)],
-    },
-  },
-  {
-    // No command runs an integration test yet. The change that adds the command removes this block.
-    files: ["**/*.integration.test.{ts,tsx}"],
-    rules: {
-      "no-restricted-syntax": [
-        "error",
-        { selector: "Program", message: "Nothing runs an integration test yet, so add the command for them first." },
-      ],
     },
   },
   {
