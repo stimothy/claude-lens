@@ -3,7 +3,7 @@ id: "S0001"
 title: Product architecture and roadmap
 description: "The architecture of claude-lens as a local tool that visualizes Claude Code sessions, the milestones it is built in, and the split of the first series into small changes."
 createdAt: 2026-12-24T05:43:10Z
-updatedAt: 2026-12-24T15:24:23Z
+updatedAt: 2026-12-24T16:16:33Z
 ---
 
 # Product architecture and roadmap
@@ -273,7 +273,7 @@ The changes are numbered in the order they would merge. Every change updates the
 14. **Session page with one chart.** The facts of a session and a chart of BITE and cost as they grow. Depends on 13.
 15. **Whole flow and documentation.** One Playwright test that starts the command of its own worktree by its path, writes made-up rows and sees them appear. Adds the check `End-to-end tests`. Moves the roadmap into a design document so that it outlives this study, and removes the study. Depends on 11 and 14.
 
-One change was added while the series was built. Between changes 7 and 8, a change of its own adds a second migration with the tables for the facts that change 5 reads, and decides who owns the calls of a copied transcript. It depends on 5 and 7, and change 8 depends on it.
+Two changes were added while the series was built. After change 12, a change of its own makes the frame hold in a window 320 pixels wide, has a check hold every story to it, and adds the script that starts Storybook's interface. Between changes 7 and 8, a change of its own adds a second migration with the tables for the facts that change 5 reads, and decides who owns the calls of a copied transcript. It depends on 5 and 7, and change 8 depends on it.
 
 The following diagram shows which changes wait for which.
 
@@ -323,7 +323,7 @@ The study raised 27 questions, numbered here as they were when it was written. A
 | 25 | What the tool looks like, and its logo | [D0030](../decisions/2026-12-24.md#d0030-the-commander-picks-the-look-from-drafts) |
 | 27 | When the tool opens the browser, and when the server stops | [D0028](../decisions/2026-12-24.md#d0028-the-browser-opens-when-no-page-is-open) |
 
-The first change needed further decisions, which the [ledger of 2026-12-24](../decisions/2026-12-24.md) records as D0033 to D0044. The model catalog needed D0045 and D0046. The database needed D0047 to D0049. The transcript rows needed D0050 and D0051. The session store needed D0052 to D0054, and D0055 replaced D0051. The other kinds of rows needed D0056, and D0057 replaced D0021. The following of files needed D0058 and D0059. The frame of the web app needed D0060 to D0062. D0063 records the Commander's answer on the data folder. The second migration needed D0064 to D0066, and D0067 and D0068 record the Commander's answers on the description of an agent and on removed text.
+The first change needed further decisions, which the [ledger of 2026-12-24](../decisions/2026-12-24.md) records as D0033 to D0044. The model catalog needed D0045 and D0046. The database needed D0047 to D0049. The transcript rows needed D0050 and D0051. The session store needed D0052 to D0054, and D0055 replaced D0051. The other kinds of rows needed D0056, and D0057 replaced D0021. The following of files needed D0058 and D0059. The frame of the web app needed D0060 to D0062. D0063 records the Commander's answer on the data folder. The second migration needed D0064 to D0066, and D0067 and D0068 record the Commander's answers on the description of an agent and on removed text. D0069 records the Commander's wish for a web app that works on narrow screens, D0070 the answer on Storybook's interface, and D0071 the check that holds every story to both widths.
 
 Two questions are open. Neither blocks the first series.
 
