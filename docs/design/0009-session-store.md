@@ -3,7 +3,7 @@ id: "0009"
 title: Session store
 description: "Which tables hold the history of the sessions and what each value means, how saving the same thing again changes nothing, and what the queries over the history have to watch for."
 createdAt: 2026-12-24T10:15:28Z
-updatedAt: 2026-12-24T10:54:26Z
+updatedAt: 2026-12-24T11:13:12Z
 ---
 
 # Session store
@@ -113,7 +113,7 @@ A file is known by an ID and not by its path, because Claude Code moves a transc
 
 Saving a progress replaces the one of the same file, whatever its path was. It also removes the one of another file with the same path, which a replaced file leaves behind. The row of a file that Claude Code has deleted stays.
 
-`resumeFrom` tells where to go on. It answers with `null`, which means from the start, when nothing of the file was read or when an older version of the reader read it. A newer reader may read more from the same rows. A file that was read by a newer reader than the current one is not read again.
+`resumeFrom` tells where to go on. It answers with `null`, which means from the start, when nothing of the file was read or when an older version of the reader read it. A newer reader may read more from the same rows. A file that was read by a newer reader than the current one is not started over: the reading goes on where the newer reader stopped, so what was added since is still read.
 
 ## Querying
 

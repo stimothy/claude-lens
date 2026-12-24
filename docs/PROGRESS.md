@@ -17,7 +17,7 @@ This section lists work that needs a decision or input from the Commander.
 
 - Question [Q0004](questions/Q0004-use-of-an-existing-data-folder.md) asks whether the tool may use a data folder that already exists. The change that adds the HTTP server waits for the answer.
 - Question [Q0005](questions/Q0005-description-of-an-agent.md) asks whether the history keeps the description that Claude writes for each agent. The change that first saves sessions needs the answer, because what is not stored is lost when Claude Code deletes a transcript.
-- Question [Q0006](questions/Q0006-overwriting-deleted-content.md) asks whether the database overwrites what it deletes. Nothing waits for the answer.
+- Question [Q0006](questions/Q0006-overwriting-deleted-content.md) asks whether the database overwrites what it deletes, and whether a stored prompt may be replaced. The change that first saves sessions needs the answer.
 
 ## Up next
 
