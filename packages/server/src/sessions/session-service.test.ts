@@ -4,7 +4,7 @@ import { ReadingProgress } from "./reading-progress";
 import { SessionService } from "./session-service";
 
 const PROGRESS: ReadingProgress = {
-  inode: "41",
+  fileId: "41",
   path: "/made-up/session.jsonl",
   offset: 900,
   precedingHash: "made-up-hash",

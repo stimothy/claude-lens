@@ -127,7 +127,7 @@ test("everything that a section says is saved", (): void => {
     ],
     transcript_file: [
       {
-        inode: "41",
+        file_id: "41",
         path: "/made-up/session-1.jsonl",
         read_bytes: 900,
         preceding_hash: "hash-1",
@@ -274,7 +274,7 @@ test.each([
     "Bake a cake",
   ],
   ["the same prompt, read better", null, [aTurn(), aTurn({ initialText: "Bake two cakes" })], "Bake two cakes"],
-  ["the same prompt, read without its text", null, [aTurn(), aTurn({ initialText: null })], "Bake a cake"],
+  ["no prompt that has lost its text since", null, [aTurn(), aTurn({ initialText: null })], null],
   ["no prompt of a later turn", null, [aTurn({ turnIndex: 2 })], null],
   ["no prompt of another agent", "agent-1", [aTurn()], null],
 ])(
@@ -456,7 +456,7 @@ test.each([
 test.each([
   ["with a turn", aProgress()],
   ["inside a skipped line before the first turn", aProgress({ insideSkippedLine: true, runningTurnIndex: null })],
-])("the progress of a file is found again by its inode, %s", (_case: string, progress: ReadingProgress): void => {
+])("the progress of a file is found again by its ID, %s", (_case: string, progress: ReadingProgress): void => {
   const { repository }: Store = emptyStore();
   repository.save(aSection({ progress }));
 
@@ -487,14 +487,14 @@ test("a file that was moved has one progress, the last one", (): void => {
 
 test("a file that takes the place of another one removes its progress and no other", (): void => {
   const { repository }: Store = emptyStore();
-  const elsewhere: ReadingProgress = aProgress({ inode: "43", path: "/made-up/elsewhere.jsonl" });
-  const replacing: ReadingProgress = aProgress({ inode: "42" });
+  const elsewhere: ReadingProgress = aProgress({ fileId: "43", path: "/made-up/elsewhere.jsonl" });
+  const replacing: ReadingProgress = aProgress({ fileId: "42" });
   repository.save(aSection());
   repository.save(aSection({ progress: elsewhere }));
 
   repository.save(aSection({ progress: replacing }));
 
-  expect(["41", "42", "43"].map((inode: string): ReadingProgress | null => repository.progressOf(inode))).toEqual([
+  expect(["41", "42", "43"].map((fileId: string): ReadingProgress | null => repository.progressOf(fileId))).toEqual([
     null,
     replacing,
     elsewhere,
@@ -626,7 +626,7 @@ function aWorktree(changes: Partial<SessionWorktree> = {}): SessionWorktree {
 
 function aProgress(changes: Partial<ReadingProgress> = {}): ReadingProgress {
   return {
-    inode: "41",
+    fileId: "41",
     path: "/made-up/session-1.jsonl",
     offset: 900,
     precedingHash: "hash-1",

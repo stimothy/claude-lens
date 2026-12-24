@@ -100,25 +100,25 @@ const SAVE_WORKTREE = `
     folder_before_entering = excluded.folder_before_entering
 `;
 
-// Replaces the row of the inode and the one of the path, which a file that has taken another one's place leaves behind.
+// Replaces the row of the file and the one of the path, which a file that has taken another one's place leaves behind.
 const SAVE_PROGRESS = `
   INSERT OR REPLACE INTO transcript_file (
-    inode, path, read_bytes, preceding_hash, is_inside_skipped_line, reader_version, running_turn_index
+    file_id, path, read_bytes, preceding_hash, is_inside_skipped_line, reader_version, running_turn_index
   )
-  VALUES ($inode, $path, $offset, $precedingHash, $insideSkippedLine, $readerVersion, $runningTurnIndex)
+  VALUES ($fileId, $path, $offset, $precedingHash, $insideSkippedLine, $readerVersion, $runningTurnIndex)
 `;
 
 const FIND_PROGRESS = `
-  SELECT inode, path, read_bytes AS offset, preceding_hash AS precedingHash,
+  SELECT file_id AS fileId, path, read_bytes AS offset, preceding_hash AS precedingHash,
     is_inside_skipped_line AS insideSkippedLine, reader_version AS readerVersion, running_turn_index AS runningTurnIndex
   FROM transcript_file
-  WHERE inode = $inode
+  WHERE file_id = $fileId
 `;
 
 const KEY_ROW: z.ZodType<{ id: number }> = z.object({ id: z.int() });
 
 const PROGRESS_ROW: z.ZodType<ReadingProgress> = z.object({
-  inode: z.string(),
+  fileId: z.string(),
   path: z.string(),
   offset: z.int(),
   precedingHash: z.string(),
@@ -174,8 +174,8 @@ export class DatabaseSessionRepository implements SessionRepository {
   }
 
   /** @inheritDoc */
-  progressOf(inode: string): ReadingProgress | null {
-    const row: unknown = this.statement(FIND_PROGRESS).get({ inode });
+  progressOf(fileId: string): ReadingProgress | null {
+    const row: unknown = this.statement(FIND_PROGRESS).get({ fileId });
 
     return row === undefined ? null : PROGRESS_ROW.parse(row);
   }
@@ -195,7 +195,7 @@ export class DatabaseSessionRepository implements SessionRepository {
 
   private saveTurn({ initialText, time, ...turn }: Turn, owner: Owner): void {
     const startsTheTurn: boolean = this.saveActivity(SAVE_TURN, time, turn, owner);
-    if (startsTheTurn && owner.isMainConversation && turn.turnIndex === 1 && initialText !== null) {
+    if (startsTheTurn && owner.isMainConversation && turn.turnIndex === 1) {
       this.write(SAVE_INITIAL_PROMPT, { sessionKey: owner.sessionKey, text: initialText });
     }
   }

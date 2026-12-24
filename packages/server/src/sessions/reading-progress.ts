@@ -1,7 +1,7 @@
 /** Where the reading of a transcript stands, and what it has to know to go on from there. */
 export interface ReadingProgress {
-  /** Identifies the file on its disk, also after it was moved. */
-  inode: string;
+  /** Identifies the file, also after it was moved. Only the code that follows the files knows what it is made of. */
+  fileId: string;
   /** Where the file was last seen. */
   path: string;
   /** How many bytes of the file have been read. */

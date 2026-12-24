@@ -3,14 +3,14 @@ id: "0009"
 title: Session store
 description: "Which tables hold the history of the sessions and what each value means, how saving the same thing again changes nothing, and what the queries over the history have to watch for."
 createdAt: 2026-12-24T10:15:28Z
-updatedAt: 2026-12-24T10:15:28Z
+updatedAt: 2026-12-24T10:22:11Z
 ---
 
 # Session store
 
 Claude Code deletes its transcripts after 30 days. The topic `sessions` in `packages/server/src/sessions/` keeps what the tool needs of them in the SQLite database, which [Database and configuration](0006-database-and-configuration.md) describes. It can save what was read of a transcript and tell how far a file was read. It has no query that shows a session yet, and nothing outside the tests uses it.
 
-The history holds figures, names and paths, and one text: the initial prompt of each session.
+The history holds figures, names and paths, and one text: the initial prompt of each session. Nothing that is derived from these is stored yet, neither the BITE and the cost of a call nor the project of a session.
 
 ## The tables
 
@@ -53,7 +53,7 @@ The folder, the branch, the version of Claude Code and how it was started stand 
 
 A turn is known by its agent and its index. In the main conversation the index is Claude Code's own. The transcript of another agent has none, so the code that reads it counts: the first prompt starts a turn, and so does every later message from the parent, also one that arrives while the agent works. The store only keeps the number.
 
-Several prompts can have the same index. The first one that is saved starts the turn and is the only one in the table. A prompt that starts no turn is not kept so far.
+The index never went down and never came back after another turn in the 14 real transcripts of main conversations that were checked, with 841 prompts and 25 compactions. Several prompts can have the same index, which was seen once. The first one that is saved starts the turn and is the only one in the table. A prompt that starts no turn is not kept so far.
 
 ### Projects
 
@@ -78,14 +78,14 @@ A transcript can be read twice, a newer version of the tool can read it better, 
 | --- | --- | --- |
 | Call | Its `message.id` | The earliest time stays. The model, the token counts and the unknown parts are replaced. Any other value is replaced too, but never by a missing one |
 | Turn | Agent and index | The prompt that started it replaces it. Another prompt changes nothing |
-| Initial prompt | Its session | Only the prompt that started turn 1 of the main conversation writes it |
+| Initial prompt | Its session | Only the row of the prompt that started turn 1 of the main conversation writes it, and each reading of that row replaces it |
 | Request and error | The ID of the request, the ID of the row | It is replaced |
 | Start of an agent | The agent | An earlier start or the same one replaces it, and a later one does not |
 | Worktree | Session and folder | It is replaced, but its branch never by a missing one |
 
 The rows of a call are saved in the order of the file, so the last one has the last word on its figures. In about 10,000 real calls, no two rows of a call had different figures.
 
-A later reading can thus correct or complete what an earlier one saved. It never removes a row that it no longer finds.
+A later reading can thus correct or complete what an earlier one saved. It never removes a row that it no longer finds. When a transcript was rewritten, such as to take a secret out of its first prompt, the new text of that prompt replaces the old one, also when it is empty or missing. The row has to keep its ID for this.
 
 ### Copies of a transcript
 
@@ -93,11 +93,13 @@ A copy of a transcript, such as Claude Code makes when a session is branched, re
 
 **Read an original before its copy.** Otherwise the copy owns the calls, and the original session lacks them for good. The sum over all sessions is still right. The store cannot tell which of the two is the copy. No copy was among the transcripts that this design was checked against.
 
+This rule is provisional. When the files that changed last are read first, the copy would usually own the calls, so the change that adds the second migration is to store where a session was copied from and to decide by that.
+
 ### The progress of a file
 
-A file is known by its inode and not by its path, because Claude Code moves a transcript when its session enters a worktree. Beside the path and the number of bytes read, the progress holds a hash of the bytes just before that point, whether the point lies inside a line that is too long to be read, and the turn that was running there. With the turn, the reading can go on in the middle of one.
+A file is known by an ID and not by its path, because Claude Code moves a transcript when its session enters a worktree. The ID is a text that the store does not interpret. Beside the path and the number of bytes read, the progress holds a hash of the bytes just before that point, whether the point lies inside a line that is too long to be read, and the turn that was running there. With the turn, the reading can go on in the middle of one.
 
-Saving a progress replaces the one of the same inode, whatever its path was. It also removes the one of another file with the same path, which a replaced file leaves behind. The row of a file that Claude Code has deleted stays.
+Saving a progress replaces the one of the same file, whatever its path was. It also removes the one of another file with the same path, which a replaced file leaves behind. The row of a file that Claude Code has deleted stays.
 
 `resumeFrom` tells where to go on. It answers with `null`, which means from the start, when nothing of the file was read or when an older version of the reader read it. A newer reader may read more from the same rows. A file that was read by a newer reader than the current one is not read again.
 

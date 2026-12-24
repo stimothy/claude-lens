@@ -13,5 +13,5 @@ export interface SessionRepository {
    */
   save(section: TranscriptSection): void;
   /** Finds how far a file was read, or `null` if nothing of it was. */
-  progressOf(inode: string): ReadingProgress | null;
+  progressOf(fileId: string): ReadingProgress | null;
 }

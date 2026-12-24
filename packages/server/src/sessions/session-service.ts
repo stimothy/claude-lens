@@ -27,8 +27,8 @@ export class SessionService {
    * It starts over when nothing of the file was read, and when an older reader read it, because the current one may read
    * more from the same rows.
    */
-  resumeFrom(inode: string, readerVersion: number): ReadingProgress | null {
-    const progress: ReadingProgress | null = this.history.progressOf(inode);
+  resumeFrom(fileId: string, readerVersion: number): ReadingProgress | null {
+    const progress: ReadingProgress | null = this.history.progressOf(fileId);
 
     return progress !== null && progress.readerVersion >= readerVersion ? progress : null;
   }
