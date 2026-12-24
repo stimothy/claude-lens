@@ -3,7 +3,7 @@ id: "0004"
 title: Workspace and checks
 description: "How the monorepo is laid out and built, how its imports resolve, and how the type check, the linter, the formatter, the tests and the coverage mark hold the code to its conventions."
 createdAt: 2026-12-24T06:52:18Z
-updatedAt: 2026-12-24T07:15:28Z
+updatedAt: 2026-12-24T07:17:18Z
 ---
 
 # Workspace and checks
@@ -56,14 +56,14 @@ ESLint checks what the conventions ask for and a tool can see. [eslint.config.mj
 | [Docblocks](../../.claude/rules/code-conventions/general/docblocks.md) | Something exported or public without a docblock, an `export` that stands apart from what it exports, a docblock that only repeats the name, and a function that throws but whose docblock has no `@throws` |
 | [File layout](../../.claude/rules/code-conventions/general/file-layout.md) | Imports out of order, and constants, types, classes, functions or class members out of order, and a property declared in the parameters of a constructor |
 | [Error handling](../../.claude/rules/code-conventions/general/error-handling.md) | A `catch` that is empty or holds only a comment, and one that only throws the same error again |
-| [Testing](../../.claude/rules/code-conventions/general/testing.md) | A comment that turns a check off, a test that is left out with `skip`, `only` or `todo`, and an import of Vitest in a file whose name is not that of a test or a test helper |
+| [Testing](../../.claude/rules/code-conventions/general/testing.md) | A comment that turns a check off, a test that is left out with `skip`, `only`, `todo`, `skipIf` or `runIf` or turned around with `fails`, and an import of Vitest in a file whose name is not that of a test or a test helper |
 | [Architecture](../../.claude/rules/code-conventions/general/architecture.md) | An import across a boundary, as the next section explains |
 
 A value shows its own type when it is written out, as a number or a text is, when it is created with `new`, when it is a function, or when it is cast. Any other value needs a written type, also where a reader might guess it.
 
 Besides these, the linter applies ESLint's own recommended rules, which come from the package `@eslint/js`, and the strict, type-aware set of typescript-eslint. A rule that is changed or turned off says why in a comment.
 
-No comment in the code turns off a check. This holds for the linter, the type checker, the coverage count and the formatter: a comment for the linter has no effect and is reported, and the linter refuses the ones for the other three, such as `@ts-expect-error`, `v8 ignore` and `prettier-ignore`. Every exception therefore stands in a configuration file, where a review sees it.
+No comment in the code turns off a check. This holds for the linter, the type checker, the coverage count and the formatter: a comment for the linter has no effect and is reported, and the linter refuses the ones for the other three, such as `@ts-expect-error`, `v8 ignore` and `prettier-ignore`. The names of the coverage tools, `v8`, `c8` and `istanbul`, are refused in any comment, because the coverage tool accepts more spellings than the rule can list. Every exception therefore stands in a configuration file, where a review sees it. A test that fits only one operating system needs such an exception too, because `skipIf` and `runIf` are refused.
 
 TypeScript code stands only in `.ts` and `.tsx` files. The linter refuses `.mts` and `.cts` files everywhere, and JavaScript files in the `src/` of a package, because the import boundaries, the tests and the coverage mark do not look at them.
 
@@ -106,9 +106,9 @@ The files directly in `packages/server/src/` are the start-up code, which create
 - `new Map()` without type arguments, which accepts `any`, because a value created with `new` counts as showing its type.
 - A variable above a constant.
 - An error that is swallowed in another way than by an empty `catch`, such as by logging it or by an empty function given to `.catch()`.
-- A test that is left out in another way, such as with `test.skipIf` or `test.fails`.
+- A test that leaves itself out while it runs, by calling `skip()` on the context that Vitest hands it.
 - A test whose name does not fit its kind. A `<file>.test.ts` that opens a real database runs with the unit tests. The change that brings the database adds a policy against it.
-- A comment for the coverage tool with more than one space in it, such as `v8` and `ignore` two spaces apart, and a `prettier-ignore` outside the code, as in a YAML file.
+- A `prettier-ignore` comment outside the code, as in a YAML file.
 
 These are left to the review.
 

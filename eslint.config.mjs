@@ -11,21 +11,25 @@ import { boundaryRules, boundarySettings } from "./eslint.boundaries.mjs";
 
 const TYPESCRIPT_FILES = ["**/*.{ts,tsx}"];
 
-// A comment with one of these takes the code after it out of the coverage count, or out of the formatter's check.
-const TURNS_A_CHECK_OFF = ["v8 ignore", "c8 ignore", "istanbul ignore", "node:coverage", "prettier-ignore"];
+// A comment with one of these can take the code after it out of the coverage count, or out of the formatter's check. The
+// coverage tools are refused by name, because they accept any spacing in such a comment and the rule compares fixed text.
+const TURNS_A_CHECK_OFF = ["v8", "c8", "istanbul", "node:coverage", "prettier-ignore"];
 
 const TEST_FUNCTION = "/^(describe|it|suite|test)$/";
-const LEAVES_TESTS_OUT = "/^(only|skip|todo)$/";
+// The words that leave a test out, always or on a condition, or that turn its result around.
+const WEAKENS_A_TEST = "/^(fails|only|runIf|skip|skipIf|todo)$/";
 
 const everyTestRuns = [
   {
     // Covers test.skip, test["skip"] and a longer chain, such as test.concurrent.skip.
-    selector: `MemberExpression:matches([object.name=${TEST_FUNCTION}], [object.object.name=${TEST_FUNCTION}], [object.callee.object.name=${TEST_FUNCTION}]):matches([property.name=${LEAVES_TESTS_OUT}], [property.value=${LEAVES_TESTS_OUT}])`,
-    message: "Let every test run: change the code or the test instead of leaving the test out.",
+    selector: `MemberExpression:matches([object.name=${TEST_FUNCTION}], [object.object.name=${TEST_FUNCTION}], [object.callee.object.name=${TEST_FUNCTION}]):matches([property.name=${WEAKENS_A_TEST}], [property.value=${WEAKENS_A_TEST}])`,
+    message:
+      "Let every test run and pass: change the code or the test instead of leaving the test out or expecting it to fail.",
   },
   {
-    selector: `CallExpression:matches([callee.name=${TEST_FUNCTION}], [callee.object.name=${TEST_FUNCTION}]) > ObjectExpression.arguments > Property[key.name=${LEAVES_TESTS_OUT}]`,
-    message: "Let every test run: change the code or the test instead of leaving the test out.",
+    selector: `CallExpression:matches([callee.name=${TEST_FUNCTION}], [callee.object.name=${TEST_FUNCTION}]) > ObjectExpression.arguments > Property[key.name=${WEAKENS_A_TEST}]`,
+    message:
+      "Let every test run and pass: change the code or the test instead of leaving the test out or expecting it to fail.",
   },
 ];
 
