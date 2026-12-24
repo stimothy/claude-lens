@@ -3,7 +3,7 @@ id: "0012"
 title: Updating the prices
 description: "How the script that compares the catalog of models and prices with Claude's documentation is used, how it reads the two pages, what it writes, and what it leaves to a person."
 createdAt: 2026-12-24T18:03:15Z
-updatedAt: 2026-12-24T19:03:58Z
+updatedAt: 2026-12-24T19:07:58Z
 ---
 
 # Updating the prices
@@ -75,7 +75,7 @@ The script stops unless all of this holds:
 | Name, base input price and ratios | The table of the model prices. A ratio is a price divided by the base price. |
 | Large prompt price | The two rows of one model, for prompts up to a limit and over it. Both need the same limit and the same ratios. |
 | Multipliers for a batch and for fast mode | The table of each. It has to change the input and the output in the same way. A model that is not in the table does not offer it. |
-| Multiplier for processing in the United States | One paragraph, which names the first generation that offers the choice and the factor. The script knows the whole paragraph, so any other word in it is a stop, as is another factor elsewhere in the section. Its sentence on long prompts has to name exactly the models that have a large prompt price, with the same limit, and none that is older than the first generation. |
+| Multiplier for processing in the United States | One paragraph, which names the first generation that offers the choice and the factor. The script knows the whole paragraph, so any other word in it is a stop, as is another factor elsewhere in the section. Its sentence on long prompts has to name every model that has a large prompt price and belongs to the first generation or a later one, with the same limit, and no other model. An older model is not covered by the paragraph, so it is not named. |
 | Context window | The table of all models on the models page. |
 | ID | The table of the latest models on the models page, without a date at its end. |
 

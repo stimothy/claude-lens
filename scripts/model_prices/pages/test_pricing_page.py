@@ -118,6 +118,19 @@ class PricingPageTest(unittest.TestCase):
                     factors = {page.prices[name].multipliers.us_processing for name in ("Ballad 7", *others)}
                     self.assertEqual(factors, {Decimal("1.2")})
 
+    def test_a_model_before_the_first_generation_is_not_named_for_its_long_prompts(self) -> None:
+        only_older: str = changed(PRICING_PAGE, LONG_PROMPTS, "")
+        cases = {
+            "beside one that is named": (_page_with_long_prompts_of(["Epic 6.4"], "Claude Ballad 7"), "Epic 6.4"),
+            "without the sentence": (changed(only_older, "For Claude 6.5", "For Claude 7.1"), "Ballad 7"),
+        }
+        for name, (text, older) in cases.items():
+            with self.subTest(name):
+                page: PricingPage = read_pricing_page(text)
+
+                self.assertIsNotNone(page.prices[older].large_prompt)
+                self.assertIsNone(page.prices[older].multipliers.us_processing)
+
     def test_a_sentence_on_long_prompts_that_does_not_fit_the_prices_is_refused(self) -> None:
         both = "Claude Ballad 7 and Claude Epic 8"
         cases = {

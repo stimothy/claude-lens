@@ -165,7 +165,8 @@ def _labels_of(name: str, labels: dict[ModelLabel, _Row] | dict[ModelLabel, Deci
 def _us_processing(page: str, large_prompts: dict[str, int]) -> tuple[tuple[int, int], Decimal]:
     """Read the first generation that offers the choice of the place, and the factor.
 
-    The large prompts are the limit of each model with a price for them. The page has to name exactly these models.
+    The large prompts are the limit of each model with a price for them. Of these, the page has to
+    name every model that has the choice, and no older one.
     """
     section: list[str] = section_without_footnotes(page, _PLACE)
     if has_table(section):
@@ -179,12 +180,12 @@ def _us_processing(page: str, large_prompts: dict[str, int]) -> tuple[tuple[int,
     first: tuple[int, int] = version_of(match["generation"])
     names: list[str] = re.findall(MODEL_NAME, match["models"] or "")
     named = [read_model_label(f"Claude {name} ({match['prompts']})") for name in names]
-    priced = [ModelLabel(name, PromptRange("over", limit)) for name, limit in large_prompts.items()]
-    if len(named) != len(priced) or set(named) != set(priced) or any(version_of(name) < first for name in names):
+    covered = {name: limit for name, limit in large_prompts.items() if version_of(name) >= first}
+    priced = [ModelLabel(name, PromptRange("over", limit)) for name, limit in covered.items()]
+    if len(named) != len(priced) or set(named) != set(priced):
         raise UnexpectedPageError(
             f"{_PLACE} names the long prompts of {', '.join(names) or 'no model'}, and {_PRICES} has a price for those of "
-            f"{', '.join(large_prompts) or 'no model'}. The models and their limit have to be the same, and none of them "
-            f"can be older than {match['generation']}."
+            f"{', '.join(covered) or 'no model'} from {match['generation']} on. The models and their limit have to be the same."
         )
     factor = Decimal(match["factor"])
     others = [text for paragraph in paragraphs for text in _FACTOR.findall(paragraph) if Decimal(text) != factor]
