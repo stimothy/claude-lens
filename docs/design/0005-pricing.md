@@ -3,7 +3,7 @@ id: "0005"
 title: Pricing
 description: "How BITE and the cost of a call are worked out, what the catalog of models holds, how a call gets its price from it, and what is reported instead of guessed."
 createdAt: 2026-12-24T08:05:05Z
-updatedAt: 2026-12-24T08:19:58Z
+updatedAt: 2026-12-24T08:25:56Z
 ---
 
 # Pricing
@@ -84,9 +84,11 @@ The first prices are the ones that the page showed on the day the file was first
 What to do with the list depends on what happened:
 
 - **A price changes.** Add the new price with its date at the end of the model's list, and leave the older ones alone.
-- **A change was missed, and it lies after the first price.** Insert the price where its date belongs.
-- **A change was missed, and it lies before the first price.** This is the case for every change from before the file was written. Insert the older figures as the new first price, with `null`, and give the price that had `null` until then the date of the change. Its figures stay as they are.
+- **A change was missed, and the list holds the figures from before it.** The price that the list gives for the day before the change is then right. Insert the new figures after it, with the date of the change.
+- **A change was missed, and the list lacks the figures from before it.** The price that the list gives for the day before the change then already holds the newer figures. This is the case for a change from before the file was written, as long as it is earlier than every date in the list. Insert the older figures in front of that price and give them the start that it had, which is `null` for the first price. Then give that price the date of the change, and leave its figures as they are.
 - **A figure is wrong.** Correct the figure itself.
+
+Record several missed changes of one model from the newest to the oldest. Whatever the order, every price must in the end hold the figures that applied from its date until the next one begins, so correct a neighbor that does not. The check of the file cannot find such a mistake.
 
 BITE and cost are derived from the call and the catalog, so a late or corrected price also holds for the calls of the past.
 
@@ -99,7 +101,7 @@ The catalog is checked with the package zod when it is read, and a file that bre
 - Every model is listed once, under an ID without a date, and has at least one price.
 - The first price has no date, and every later one has a later date than the one before it.
 
-One mistake cannot be seen when the file is read: of a property that stands twice in one object, JSON keeps only the last. A unit test finds this in the file that ships. It compares the file with its own content written again, so the file has to be laid out as `JSON.stringify` does it, with an indentation of two spaces.
+One mistake cannot be seen when the file is read: of a property that stands twice in one object, JSON keeps only the last. A unit test finds this in the file that ships. It compares the file with its own content written again, so the file has to be laid out as `JSON.stringify` does it, with an indentation of two spaces and a line break at the end.
 
 The compiler copies the file into the build. The start-up code is to read it once, with `claudeModelCatalog`, and to pass it to what needs it.
 
