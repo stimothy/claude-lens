@@ -15,7 +15,7 @@ Claude Code copies rows into a new transcript when a session is branched or resu
 
 ## Details
 
-- A copy whose rows name its own session gets its own turns, its own initial prompt and its own calls. The same call is then stored once for each session, and a total over all sessions counts it twice.
+- A copy whose rows name its own session gets its own turns, its own initial prompt and its own cost totals, so a total of the turns or of the cost totals over all sessions counts the copied ones twice. A copied call is stored once, because a call is known by the ID of its message: it stays with the session it was first saved for, so the order of reading decides and the calls can be split between the two sessions.
 - The positions of rows in two different files are compared for titles, origins and agent types. A copy that still names the original session can hold back a newer title of the original.
 - A row whose owner is in doubt, read before the certain row of the same call, can give the call an earlier time or a value that the certain row lacks. Read after it, it changes nothing.
 - Where in the original a copy branched off is not kept, so a page cannot show the two as one tree.
