@@ -4,7 +4,8 @@
   "license": "MIT",
   "scripts": {
     "lint:md": "markdownlint-cli2",
-    "lint:md:fix": "markdownlint-cli2 --fix"
+    "lint:md:fix": "markdownlint-cli2 --fix",
+    "test:scripts": "scripts/wait-for-pr.test.sh"
   },
   "devDependencies": {
     "markdownlint-cli2": "0.25.0"

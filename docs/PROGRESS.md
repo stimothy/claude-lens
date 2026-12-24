@@ -15,7 +15,7 @@ Nothing right now.
 
 This section lists work that needs a decision or input from the Commander.
 
-- How agents deal with CodeRabbit's reviews of pull requests waits on [Q0001](questions/Q0001-coderabbit-process.md).
+Nothing right now.
 
 ## Up next
 

@@ -29,7 +29,7 @@ The `master` branch changes only by pull request. The maintainer, [@stimothy](ht
 
 ## Development setup
 
-The Markdown linter is the only tool the project uses so far. How to build, test and run the project is still to be defined, together with what it will do.
+The project uses two checks so far: the Markdown linter, and `npm run test:scripts`, which tests the script in `scripts/` and needs bash and [jq](https://jqlang.org/). How to build, test and run the project is still to be defined, together with what it will do.
 
 ## Finding your way around
 
