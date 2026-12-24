@@ -12,11 +12,18 @@ export const EarlierChoice: StoryObj<typeof ThemeSwitch> = {
   play: expectLightAndProtan,
 };
 
-/** The one story that uses the real storage of the browser. A choice shows at once and is kept there. */
+/** A choice shows at once and is kept in the real storage of the browser. */
 export const KeptByTheBrowser: StoryObj<typeof ThemeSwitch> = {
   args: { choices: new LocalStorageThemeChoices() },
   beforeEach: useEmptyStorage,
   play: chooseDarkAndTritan,
+};
+
+/** Only what changed is written to the real storage, so two tabs that save at once keep the choices of both. */
+export const OnlyTheChangeWritten: StoryObj<typeof ThemeSwitch> = {
+  args: { choices: new LocalStorageThemeChoices() },
+  beforeEach: useEmptyStorage,
+  play: chooseEachAlone,
 };
 
 /** Another tab has kept a choice since this page was opened. A choice here adds to it and does not take it back. */
@@ -24,7 +31,7 @@ export const ChoiceOfAnotherTab: StoryObj<typeof ThemeSwitch> = { play: chooseTr
 
 /** A browser that refuses its storage. The choice still shows, and the error stands in the console. */
 export const RefusedStorage: StoryObj<typeof ThemeSwitch> = {
-  args: { choices: { load: refuse, save: refuse } },
+  args: { choices: { load: refuse, saveTheme: refuse, saveColorVision: refuse } },
   play: chooseDarkInVain,
 };
 
@@ -62,6 +69,15 @@ async function chooseDarkAndTritan({ canvas }: StoryContext<ThemeSwitchProps>): 
   await expect(localStorage.getItem("claude-lens.theme")).toBe("dark");
   await expect(localStorage.getItem("claude-lens.color-vision")).toBe("tritan");
   await expect(new LocalStorageThemeChoices().load()).toEqual({ theme: "dark", colorVision: "tritan" });
+}
+
+async function chooseEachAlone({ canvas }: StoryContext<ThemeSwitchProps>): Promise<void> {
+  await userEvent.selectOptions(canvas.getByRole("combobox", { name: "Theme" }), "Dark");
+  await expect(Object.entries(localStorage)).toEqual([["claude-lens.theme", "dark"]]);
+
+  localStorage.clear();
+  await userEvent.selectOptions(canvas.getByRole("combobox", { name: "Colors" }), "Tritan (weak blue)");
+  await expect(Object.entries(localStorage)).toEqual([["claude-lens.color-vision", "tritan"]]);
 }
 
 async function chooseTritanBesideDark({ canvas, mount }: StoryContext<ThemeSwitchProps>): Promise<void> {

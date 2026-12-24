@@ -1,4 +1,4 @@
-import { ThemeChoice, ThemeChoices } from "./theme-choice";
+import { ColorVision, Theme, ThemeChoice, ThemeChoices } from "./theme-choice";
 
 /** Keeps a choice in memory, so that no story reaches the storage that all of them share. */
 export class ThemeChoicesInMemory implements ThemeChoices {
@@ -14,8 +14,13 @@ export class ThemeChoicesInMemory implements ThemeChoices {
     return this.saved;
   }
 
-  /** Replaces the last choice. */
-  public save(choice: ThemeChoice): void {
-    this.saved = choice;
+  /** Replaces the theme of the last choice. */
+  public saveTheme(theme: Theme): void {
+    this.saved = { ...this.saved, theme };
+  }
+
+  /** Replaces the color set of the last choice. */
+  public saveColorVision(colorVision: ColorVision): void {
+    this.saved = { ...this.saved, colorVision };
   }
 }

@@ -22,8 +22,10 @@ export interface ThemeChoice {
 export interface ThemeChoices {
   /** Reads the choice of an earlier visit, or the one of the system and the default set if there is none. */
   load(): ThemeChoice;
-  /** Keeps a choice for the next visit. */
-  save(choice: ThemeChoice): void;
+  /** Keeps the theme for the next visit, and leaves the color set that is kept as it is. */
+  saveTheme(theme: Theme): void;
+  /** Keeps the color set for the next visit, and leaves the theme that is kept as it is. */
+  saveColorVision(colorVision: ColorVision): void;
 }
 
 /** The part of the page's root element that the style sheet reads the choice from. */

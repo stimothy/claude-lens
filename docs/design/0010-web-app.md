@@ -3,7 +3,7 @@ id: "0010"
 title: Web app
 description: "How the web app is laid out and built, what its frame gives every page, how its theme works, how it is kept from loading anything from outside, and how its stories are run as component tests."
 createdAt: 2026-12-24T11:24:00Z
-updatedAt: 2026-12-24T14:37:00Z
+updatedAt: 2026-12-24T14:39:00Z
 ---
 
 # Web app
@@ -57,7 +57,7 @@ The function `light-dark()` needs Chrome 123, Firefox 120 or Safari 17.5. These 
 
 ### How the choice is kept
 
-The switch in the header changes the two attributes at once and keeps the choice for the next visit. It keeps it through the port `ThemeChoices`, for which the start-up code picks the adapter `LocalStorageThemeChoices`. That one uses the browser's `localStorage`, under the names `claude-lens.theme` and `claude-lens.color-vision`. A stored value that the app does not know counts as no choice. The switch adds only what changed to what is stored, so a choice in one tab of the browser does not take back one that was made in another. A tab that is open already shows the other choice after it is loaded anew.
+The switch in the header changes the two attributes at once and keeps the choice for the next visit. It keeps it through the port `ThemeChoices`, for which the start-up code picks the adapter `LocalStorageThemeChoices`. That one uses the browser's `localStorage`, under the names `claude-lens.theme` and `claude-lens.color-vision`. A stored value that the app does not know counts as no choice. The port saves the theme and the color set apart, and the adapter writes only the one that changed. A choice in one tab of the browser therefore never takes back one that was made in another, even when both save at the same moment. A tab that is open already shows the other choice after it is loaded anew.
 
 The browser keeps such a choice for one address. When the tool runs on another port, the choice starts anew. The settings of a later version may keep it on the server instead.
 
@@ -127,7 +127,7 @@ A story passes when all of these hold:
 
 The linter refuses what would weaken a story: the tag `!test`, any setting of the accessibility check, and the lists that hide a story from Storybook.
 
-The stories of one file share a page. The preview takes back what a story changed on the root element, and a story keeps a choice of theme in memory. A play function makes what it changes itself, such as a router or a store of choices, and hands it to `mount`, so that a story can run again on the same page. To hold this, every story runs twice, and both runs must pass. Only one story uses the real `localStorage`, and it empties it before and after.
+The stories of one file share a page. The preview takes back what a story changed on the root element, and a story keeps a choice of theme in memory. A play function makes what it changes itself, such as a router or a store of choices, and hands it to `mount`, so that a story can run again on the same page. To hold this, every story runs twice, and both runs must pass. Only two stories use the real `localStorage`, and they empty it before and after.
 
 The configuration lists the installed packages that the browser loads, in `LOADED_PACKAGES`. Vite would otherwise find them during the first run and load the page anew, which breaks the tests that are running. The option `noDiscovery` keeps it from doing so. A package that is missing in the list therefore never breaks only some runs: either the stories fail in every run, or they pass without it.
 

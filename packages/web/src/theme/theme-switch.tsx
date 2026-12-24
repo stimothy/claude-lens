@@ -44,13 +44,20 @@ export function ThemeSwitch({ choices }: ThemeSwitchProps): React.ReactElement {
     readShownChoice(document.documentElement),
   );
 
-  function choose(change: Partial<ThemeChoice>): void {
-    const next: ThemeChoice = { ...choice, ...change };
+  // Both save last, because the browser can refuse its storage, and the page then still shows the choice.
+  function chooseTheme(theme: Theme): void {
+    show({ ...choice, theme });
+    choices.saveTheme(theme);
+  }
+
+  function chooseColorVision(colorVision: ColorVision): void {
+    show({ ...choice, colorVision });
+    choices.saveColorVision(colorVision);
+  }
+
+  function show(next: ThemeChoice): void {
     setChoice(next);
     showChoice(document.documentElement, next);
-    // Last, because the browser can refuse its storage, and the page then still shows the choice. Only the change is
-    // added to what is kept, because another tab may have kept a choice in the meantime.
-    choices.save({ ...choices.load(), ...change });
   }
 
   return (
@@ -60,14 +67,14 @@ export function ThemeSwitch({ choices }: ThemeSwitchProps): React.ReactElement {
         options={THEMES}
         optionLabels={THEME_LABELS}
         value={choice.theme}
-        onChoose={(theme: Theme): void => choose({ theme })}
+        onChoose={chooseTheme}
       />
       <ChoiceField
         label="Colors"
         options={COLOR_VISIONS}
         optionLabels={COLOR_VISION_LABELS}
         value={choice.colorVision}
-        onChoose={(colorVision: ColorVision): void => choose({ colorVision })}
+        onChoose={chooseColorVision}
       />
     </div>
   );
