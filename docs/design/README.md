@@ -11,4 +11,4 @@ Naming, front matter, splitting and writing conventions are defined in [.claude/
 | --- | --- | --- | --- | --- |
 | [0001](0001-architecture.md) | Architecture | What the project is, the parts it is made of and how they fit together. Start here. | 2026-12-22T21:14:21Z | 2026-12-22T21:14:21Z |
 | [0002](0002-markdown-linting.md) | Markdown linting | How the repository's Markdown is linted, what is left out and why, how local and CI runs give the same result, and how the linter is kept up to date. | 2026-12-22T23:27:42Z | 2026-12-22T23:34:52Z |
-| [0003](0003-waiting-for-pull-requests.md) | Waiting for pull requests | How the script that waits for a pull request works, how the CodeRabbit process uses it, and how it is tested. | 2026-12-24T05:39:52Z | 2026-12-24T06:28:33Z |
+| [0003](0003-waiting-for-pull-requests.md) | Waiting for pull requests | How the script that waits for a pull request works, how the CodeRabbit process uses it, and how it is tested. | 2026-12-24T05:39:52Z | 2026-12-24T06:31:28Z |

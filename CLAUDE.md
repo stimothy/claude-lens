@@ -24,6 +24,7 @@ The project adds its own commands and rules below this line.
 - Report security issues through private vulnerability reporting ([SECURITY.md](SECURITY.md)), never in public issues, pull requests or discussions.
 - The repo is public: never commit secrets, credentials or tokens.
 - Put temp files outside the repo.
+- A flaky test is a failure. Fix it when it shows, in a change of its own first when the pull request that met it did not cause it. Never run a check again to get a pass.
 
 ## Git and pull requests
 
@@ -32,7 +33,7 @@ Git remotes and pull requests belong to the Quartermaster: it pushes, and it ope
 - Work on a branch and open a pull request. Name the branch `<type>/<short-kebab-summary>`, with the Conventional Commits type of the pull request title, such as `docs/record-initial-decisions`. Never push to `master` (a ruleset blocks it) and never force-push it.
 - Open the pull request as a draft with the template in `.github/PULL_REQUEST_TEMPLATE.md`. Mark it ready for review when its turn comes. CodeRabbit does not review a draft, so start the first wait of the [CodeRabbit process](#coderabbit-process) when you mark the pull request ready.
 - Use Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:`, `ci:`) for pull request titles and commit messages. Squash merge only.
-- The required check is `Markdown lint`. The ruleset requires it by name, on a branch that is up to date with `master`: never rename the job. Only the Commander decides which checks are required.
+- The required checks are `Markdown lint` and `Script tests`. The ruleset requires them by name, on a branch that is up to date with `master`: never rename their jobs. Every kind of check is a required check of its own. The Quartermaster adds a new check to the ruleset once its job is on `master` and has run, and tells the Commander. Any other change to which checks are required is the Commander's decision.
 - Update a branch from `master` by rebasing: `git fetch origin && git rebase origin/master`, then `git push --force-with-lease`. Never merge `master` into a branch and never use plain `--force`.
 - The ruleset requires 0 approvals, but `CODEOWNERS` (`* @stimothy`) stands for this rule: the Commander decides whether a pull request from anyone else is valid, and approves it before it merges.
 - Dependabot pull requests upgrade dependencies, which is R1. Merge them only on the Commander's instruction.
@@ -40,7 +41,7 @@ Git remotes and pull requests belong to the Quartermaster: it pushes, and it ope
 **Merge gate.** Merge your own pull request only when all of these hold:
 
 - you are acting for the Commander;
-- every check passes or is skipped, also one that is not required, such as `Script tests`;
+- every check passes or is skipped, also one that the ruleset does not require yet;
 - every review thread is resolved;
 - the review decision is not a change request;
 - the branch is up to date with `master`.
@@ -62,6 +63,6 @@ CodeRabbit is on the free tier and rate-limited. For each PR:
 3. A review with no findings is approved by CodeRabbit automatically. With findings, it usually requests changes.
 4. Wait until the review has arrived, with `scripts/wait-for-pr.sh <n> checks`: CodeRabbit's own check is pending while it reviews. Then read every thread. Validate each comment critically and never accept it blindly. Fix the valid ones, commit and push. Reply to every thread with the fix and its commit SHA, or with why it was declined.
 5. Never resolve CodeRabbit threads yourself. CodeRabbit reads your replies, answers with an emoji or a reply, and resolves a thread itself when it deems it resolved. After replying, wait for that with `scripts/wait-for-pr.sh <n> answered`.
-6. A pushback reply from CodeRabbit is a new review round on that thread: validate it again, fix it if valid, and reply. Go at most 3 rounds per thread. After the third, reply that the thread is being bypassed, resolve it so the merge gate can pass, and tell the Commander.
+6. A pushback reply from CodeRabbit is a new review round on that thread: validate it again, fix it if valid, and reply. A reply that accepts a declined finding but leaves its thread open counts as a round too: reply again and wait. Go at most 3 rounds per thread. After the third, reply that the thread is being bypassed, resolve it so the merge gate can pass, and tell the Commander.
 7. CodeRabbit does not remove its change request on its own. If it is still requesting changes once all its threads are resolved, post a PR comment with exactly `@coderabbitai approve`; a review with no findings is already approved. After posting it, wait with `scripts/wait-for-pr.sh <n> approved`, confirm the merge gate with `scripts/wait-for-pr.sh <n> ready`, then merge.
 8. Never request another full review: no `@coderabbitai review` or `@coderabbitai full review`. It does not re-review on push.

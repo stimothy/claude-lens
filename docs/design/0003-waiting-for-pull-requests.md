@@ -3,7 +3,7 @@ id: "0003"
 title: Waiting for pull requests
 description: "How the script that waits for a pull request works, how the CodeRabbit process uses it, and how it is tested."
 createdAt: 2026-12-24T05:39:52Z
-updatedAt: 2026-12-24T06:28:33Z
+updatedAt: 2026-12-24T06:31:28Z
 ---
 
 # Waiting for pull requests
@@ -92,4 +92,4 @@ The tests are in [wait-for-pr.test.sh](../../scripts/wait-for-pr.test.sh), besid
 
 The script itself runs unchanged in the tests, against two stand-ins. A fake `gh` answers with data that each test prepares, so no test reaches GitHub. It passes that data through the script's own jq expressions, so the tests cover how the script reads GitHub's answers as well as what it does with them. The fake refuses a call that does not ask GitHub for the main fields the script reads, so a request that loses one of them fails the tests. A fake clock moves only when the script sleeps, so a wait of an hour takes no time.
 
-The [test workflow](../../.github/workflows/test.yml) runs the tests on every pull request, in a job named `Script tests`. The ruleset does not require this check, but the merge gate does, because it asks that every check passes.
+The [test workflow](../../.github/workflows/test.yml) runs the tests on every pull request, in a job named `Script tests`. The ruleset requires this check.
