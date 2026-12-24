@@ -28,6 +28,9 @@ class ModelLabelTest(unittest.TestCase):
             "Claude Poem 2 ([retired, except on Shelf (old) and Desk](https://example.com/a))": ModelLabel(
                 "Poem 2", None
             ),
+            "Claude Poem 2 ([retired, except on Poems on Old Shelf (made-up), Desk, and Box](https://example.com/a))": (
+                ModelLabel("Poem 2", None)
+            ),
             "Claude Poem 2 (for prompts up to 1,000 tokens)": ModelLabel("Poem 2", PromptRange("up to", 1000)),
             "Claude Poem 2 (for prompts over 20,000 tokens)": ModelLabel("Poem 2", PromptRange("over", 20000)),
         }
@@ -47,6 +50,8 @@ class ModelLabelTest(unittest.TestCase):
             "Claude Poem 2 (through March 31, 2030)",
             "Claude Poem 2 ([introductory price](https://example.com/a))",
             "Claude Poem 2 ([retired until March 31, 2030](https://example.com/a))",
+            "Claude Poem 2 ([retired, except on Shelf until March](https://example.com/a))",
+            "Claude Poem 2 ([retired, except on Shelf (for $9)](https://example.com/a))",
             "Claude Poem 2 ([limited availability](https://example.com/a) until March 31 (2030))",
             "Claude Poem 2 ([retired](https://example.com/a)) (through March 31, 2030)",
             "Claude Poem 2 ([limited availability](https://example.com/a), through March 31, 2030)",
@@ -75,7 +80,6 @@ class AmountTest(unittest.TestCase):
             "$12.50 / MTok": "12.5",
             "$0.0001 / MTok": "0.0001",
             "$16 USD / MTok": "16",
-            "$0.20 / MTok<sup>1</sup>": "0.2",
         }
         for text, expected in cases.items():
             with self.subTest(text):
@@ -99,6 +103,7 @@ class AmountTest(unittest.TestCase):
             "$0.00001 / MTok",
             "From $8 / MTok",
             "$8 / MTok from March",
+            "$8 / MTok<sup>1</sup>",
             "$8 / MTok\n",
             "$\u0668 / MTok",
             "~~$8 / MTok~~ $4 / MTok",

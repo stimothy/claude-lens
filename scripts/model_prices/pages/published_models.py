@@ -45,6 +45,8 @@ def read_published_models(pricing_page: str, models_page: str) -> PublishedModel
         output_price = price.base_input_price * price.ratios.output
         if (model.input_price, model.output_price) != (price.base_input_price, output_price):
             raise UnexpectedPageError(f"The two pages name different prices for {name}.")
+        if model.costs_more_for_long_prompts != (price.large_prompt is not None):
+            raise UnexpectedPageError(f"Only one of the two pages has another price for long prompts of {name}.")
         models.append(PublishedModel(name, model.id, model.context_window_in_tokens, price))
 
     return PublishedModels(tuple(models), pricing.footnotes)

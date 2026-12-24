@@ -45,7 +45,9 @@ MODELS_PAGE = """# Poems
 | Feature | Claude Sonata 7.1 | Claude Ballad 7 |
 | :---- | :---- | :---- |
 | Description | Long | Short |
+| [Pricing](https://example.com/prices) | $6 / input MTok, $30 / output MTok | From $0.40 / input MTok, From $2 / output MTok |
 | Claude API ID | `claude-sonata-7-1` | `claude-ballad-7-20300101` |
+| [Context window](https://example.com/windows) | 2M tokens | 300K tokens |
 | Claude API alias | `claude-sonata-7-1` | `claude-ballad-7` |
 
 ## All models

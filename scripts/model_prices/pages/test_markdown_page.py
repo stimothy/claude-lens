@@ -13,24 +13,21 @@ Before the table.
 | :---- | ----- |
 | Ode |  $1  |
 |Elegy||
+
 After the table.
-
 ### Rhymes
-Inside.
-
-#### Couplets
-
-Deep inside.
+| Name | Price |
+| --- | --- |
+| Ode | $1 |
 ## Notes
-| Name | Price |"""
+The end."""
 
 
 class SectionTest(unittest.TestCase):
     def test_a_section_reaches_to_the_next_heading_of_its_level_or_above(self) -> None:
         cases = {
-            "## Prices": ("Before the table.", "Deep inside.", "## Notes"),
-            "### Rhymes": ("Inside.", "Deep inside.", "## Notes"),
-            "## Notes": ("| Name | Price |", "| Name | Price |", "Inside."),
+            "### Rhymes": ("| Name | Price |", "| Ode | $1 |", "## Notes"),
+            "## Notes": ("The end.", "The end.", "| Ode | $1 |"),
         }
         for heading, (first, last, outside) in cases.items():
             with self.subTest(heading):
@@ -45,12 +42,28 @@ class SectionTest(unittest.TestCase):
             with self.subTest(heading), self.assertRaisesRegex(UnexpectedPageError, heading):
                 section_of(page, heading)
 
+    def test_a_section_with_a_part_that_nobody_reads_is_refused(self) -> None:
+        for heading in ("### Rhymes", "#### Rhymes"):
+            with self.subTest(heading), self.assertRaisesRegex(UnexpectedPageError, "Prices.*Rhymes"):
+                section_of(PAGE.replace("### Rhymes", heading), "## Prices")
+
 
 class TableTest(unittest.TestCase):
     def test_the_rows_of_a_table_are_read(self) -> None:
-        rows: list[list[str]] = table_in(section_of(PAGE, "## Prices"), "Prices", ["Name", "Price"])
+        lines: list[str] = PAGE[: PAGE.index("### Rhymes")].split("\n")
+
+        rows: list[list[str]] = table_in(lines, "Prices", ["Name", "Price"])
 
         self.assertEqual(rows, [["Ode", "$1"], ["Elegy", ""]])
+
+    def test_a_table_can_end_with_its_section_or_at_a_line_of_spaces(self) -> None:
+        for end in ([], [""], ["  ", "After the table."]):
+            with self.subTest(end):
+                rows: list[list[str]] = table_in(
+                    ["| Name | Price |", "| --- | --- |", "| Ode | $1 |", *end], "Poems", ["Name", "Price"]
+                )
+
+                self.assertEqual(rows, [["Ode", "$1"]])
 
     def test_another_table_is_refused(self) -> None:
         cases = {
@@ -65,6 +78,18 @@ class TableTest(unittest.TestCase):
             "a row with one cell more": ["| Name | Price |", "| --- | --- |", "| Ode | $1 | $2 |"],
             "a row with one cell less": ["| Name | Price |", "| --- | --- |", "| Ode |"],
             "a row without an end": ["| Name | Price |", "| --- | --- |", "| Ode | $1"],
+            "a row without a beginning": ["| Name | Price |", "| --- | --- |", "| Ode | $1 |", "Elegy | $2 |"],
+            "an indented row": ["| Name | Price |", "| --- | --- |", "| Ode | $1 |", " | Elegy | $2 |"],
+            "a text right below the rows": ["| Name | Price |", "| --- | --- |", "| Ode | $1 |", "Until March."],
+            "a text right above the header": ["Until March:", "| Name | Price |", "| --- | --- |", "| Ode | $1 |"],
+            "another table": [
+                *("| Name | Price |", "| --- | --- |", "| Ode | $1 |", ""),
+                *("| Name | Price from March |", "| --- | --- |", "| Ode | $2 |"),
+            ],
+            "another table without outer marks": [
+                *("| Name | Price |", "| --- | --- |", "| Ode | $1 |", ""),
+                *("Name | Price from March", "--- | ---", "Ode | $2"),
+            ],
         }
         for name, lines in cases.items():
             with self.subTest(name), self.assertRaisesRegex(UnexpectedPageError, "Poems"):

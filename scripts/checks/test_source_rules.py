@@ -1,12 +1,18 @@
 from __future__ import annotations
 
+import tempfile
 import unittest
 from pathlib import Path
 
-from checks.source_rules import comments_that_turn_a_check_off, imports_the_test_tool
+from checks.source_rules import (
+    comments_that_turn_a_check_off,
+    folders_that_coverage_leaves_out,
+    imports_the_test_tool,
+    source_files,
+)
 
 SCRIPTS = Path(__file__).resolve().parent.parent
-SOURCE_FILES = [path for path in sorted(SCRIPTS.rglob("*.py")) if ".venv" not in path.relative_to(SCRIPTS).parts]
+SOURCE_FILES = source_files(SCRIPTS)
 
 
 class SourceRulesTest(unittest.TestCase):
@@ -58,8 +64,23 @@ class SourceRulesTest(unittest.TestCase):
 
                 self.assertEqual(found, expected)
 
+    def test_a_folder_that_coverage_would_not_count_is_found(self) -> None:
+        with tempfile.TemporaryDirectory() as name:
+            scripts = Path(name)
+            files = ["top.py", "whole/__init__.py", "whole/a.py", "bare/b.py", "over/under/__init__.py", ".venv/c.py"]
+            for file in files:
+                (scripts / file).parent.mkdir(parents=True, exist_ok=True)
+                (scripts / file).touch()
+
+            found: list[str] = folders_that_coverage_leaves_out(scripts)
+
+        self.assertEqual(found, ["bare", "over"])
+
 
 class ScriptsTest(unittest.TestCase):
+    def test_coverage_counts_every_folder(self) -> None:
+        self.assertEqual(folders_that_coverage_leaves_out(SCRIPTS), [])
+
     def test_no_script_turns_a_check_off(self) -> None:
         found = {str(path): comments_that_turn_a_check_off(path.read_text(encoding="utf-8")) for path in SOURCE_FILES}
 

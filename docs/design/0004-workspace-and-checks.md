@@ -292,7 +292,7 @@ The settings of both tools are in [pyproject.toml](../../scripts/pyproject.toml)
 
 The tests use Python's own `unittest`. They sit beside the code in `test_<file>.py`, and [run_tests.py](../../scripts/checks/run_tests.py) runs them. It fails when a test is skipped or expected to fail, and when it finds none. `unittest` sets no time limit, so the runner sets one of two minutes for all tests together, which normally take a few seconds. Past it, the run ends and shows the line at which it hung. No test reaches the internet, and a test that starts a program gives it a timeout.
 
-As in the TypeScript code, no comment turns off a check. ruff is told to ignore such comments, and the settings of coverage leave it no comment to react to. The formatter cannot be told, so a test refuses a comment for any of these tools. The same test finds a file that uses `unittest` where the runner would not look for it. [source_rules.py](../../scripts/checks/source_rules.py) holds both rules.
+As in the TypeScript code, no comment turns off a check. ruff is told to ignore such comments, and the settings of coverage leave it no comment to react to. The formatter cannot be told, so a test refuses a comment for any of these tools. The same test finds a file that uses `unittest` where the runner would not look for it. It also refuses a folder with Python files that has no `__init__.py`, because coverage would leave out a file there that never ran. [source_rules.py](../../scripts/checks/source_rules.py) holds these rules.
 
 ## The checks in CI
 

@@ -2,17 +2,26 @@ from __future__ import annotations
 
 import contextlib
 import io
+import subprocess
 import tempfile
 import unittest
 from dataclasses import dataclass, replace
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
+from unittest import mock
 
 from model_prices.catalog import Catalog, catalog_text, read_catalog
 from model_prices.command_line import Workplace, run
 from model_prices.pages.made_up_pages import MODELS_PAGE, PRICING_PAGE, changed
-from model_prices.pages.page_source import MODELS_ADDRESS, PRICING_ADDRESS, PageUnavailableError
+from model_prices.pages.page_source import (
+    MODELS_ADDRESS,
+    PRICING_ADDRESS,
+    CurlPages,
+    PageSource,
+    PageUnavailableError,
+    RunProgram,
+)
 
 LAST_READ = date(2030, 1, 10)
 TODAY = date(2030, 1, 20)
@@ -151,6 +160,39 @@ Nothing was written.
                 self.assertIn(message, result.errors)
                 self.assertEqual(self.catalog.read_bytes(), self.before)
 
+    def test_the_catalog_is_whole_when_the_writing_breaks_off(self) -> None:
+        broken_off = mock.patch.object(Path, "replace", side_effect=OSError("made up"))
+
+        with broken_off, self.assertRaisesRegex(OSError, "made up"):
+            self._run("--write")
+
+        self.assertEqual(self.catalog.read_bytes(), self.before)
+
+    def test_nothing_from_outside_can_steer_the_terminal(self) -> None:
+        steering = "\x1b]0;owned\x07\x9b2J\r\u202e"
+        shown = "?]0;owned??2J??"
+        catalog: Catalog = self._catalog()
+        old_model = replace(catalog.models[0], id="claude-ode-1", name=f"Ode{steering} 1")
+        self.catalog.write_text(catalog_text(replace(catalog, models=(*catalog.models, old_model))), encoding="utf-8")
+        footnote: str = changed(PRICING_PAGE, "1 A made-up", f"1 A {steering}")
+        cases = {
+            "a footnote": (FakePages(footnote), f"\n  - 1 A {shown} remark about Sonata 7.1.\n"),
+            "a name in the catalog": (FakePages(), f"\n  - Ode{shown} 1 is no longer on the pages."),
+            "a page": (FakePages(footnote.replace("| $6 /", f"| {steering} /")), "This is not an amount"),
+            "a redirect": (CurlPages(_curl_that_moves_to(f"https://e/{steering}")), f"moved to https://e/{shown}.\n"),
+            "the words of curl": (
+                CurlPages(_curl_that_fails_with(f"{steering}\nThe catalog was written.")),
+                ": ?]0;owned??2J ? The catalog was written.\n",
+            ),
+        }
+        for name, (pages, expected) in cases.items():
+            with self.subTest(name):
+                result: Result = self._run(pages=pages)
+
+                printed: str = result.output + result.errors
+                self.assertIn(expected, printed)
+                self.assertEqual([letter for letter in printed if not letter.isprintable() and letter != "\n"], [])
+
     def test_a_broken_catalog_is_left_as_it_is(self) -> None:
         for broken in (b"{}", b"\xff"):
             with self.subTest(broken):
@@ -208,14 +250,14 @@ Nothing was written.
                 self.assertEqual(stop.exception.code, 2)
                 self.assertIn(message, errors.getvalue().splitlines()[-1])
 
-    def _run(self, *arguments: str, pages: FakePages | NoPages | None = None) -> Result:
+    def _run(self, *arguments: str, pages: PageSource | None = None) -> Result:
         output, errors = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(output), contextlib.redirect_stderr(errors):
             exit_code: int = run(list(arguments), self._workplace(pages or FakePages()))
 
         return Result(exit_code, output.getvalue(), errors.getvalue())
 
-    def _workplace(self, pages: FakePages | NoPages) -> Workplace:
+    def _workplace(self, pages: PageSource) -> Workplace:
         return Workplace(self.catalog, pages, TODAY)
 
     def _catalog(self) -> Catalog:
@@ -234,9 +276,26 @@ def _up_to_date_catalog(folder: Path) -> str:
     return text
 
 
+def _curl_that_moves_to(address: str) -> RunProgram:
+    def run(command: list[str], **_options: object) -> subprocess.CompletedProcess[bytes]:
+        return subprocess.CompletedProcess(command, 0, stdout=f"Moved\n307\ntext/html\n{address}".encode(), stderr=b"")
+
+    return run
+
+
+def _curl_that_fails_with(words: str) -> RunProgram:
+    def run(command: list[str], **_options: object) -> subprocess.CompletedProcess[bytes]:
+        raise subprocess.CalledProcessError(6, command, stderr=words.encode())
+
+    return run
+
+
 def _pages_with_a_lower_price() -> FakePages:
     pricing_page: str = changed(PRICING_PAGE, SONATA_PRICE, LOWER_SONATA_PRICE)
     pricing_page = changed(pricing_page, "$18 USD / MTok | $90 USD", "$12 USD / MTok | $60 USD")
     pricing_page = changed(pricing_page, "$3 / MTok | $15 / MTok", "$2 / MTok | $10 / MTok")
 
-    return FakePages(pricing_page, changed(MODELS_PAGE, "$6 / MTok | $30 / MTok", "$4 / MTok | $20 / MTok"))
+    models_page: str = changed(MODELS_PAGE, "$6 / MTok | $30 / MTok", "$4 / MTok | $20 / MTok")
+    models_page = changed(models_page, "$6 / input MTok, $30 / output", "$4 / input MTok, $20 / output")
+
+    return FakePages(pricing_page, models_page)

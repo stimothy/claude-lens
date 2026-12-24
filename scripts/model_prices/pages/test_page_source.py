@@ -18,16 +18,13 @@ class CurlPagesTest(unittest.TestCase):
         page: str = CurlPages(_curl_that_answers("# Poëms\n\nEnd\n", calls=calls)).read(ADDRESS)
 
         self.assertEqual(page, "# Poëms\n\nEnd\n")
-        ((command, options),) = calls
-        self.assertEqual(command[:2], ["curl", "--disable"])
-        self.assertEqual(command[-1], ADDRESS)
-        self.assertEqual(command[command.index("--proto") + 1], "=https")
-        self.assertEqual(command[command.index("--max-time") + 1], "30")
-        self.assertGreater(options["timeout"], 30)
-        self.assertTrue(options["check"])
-        # Each of these would name another client, send something more or follow the page to another place.
-        forbidden = {"--user-agent", "-A", "--header", "-H", "--referer", "-e", "--cookie", "-b", "--location", "-L"}
-        self.assertEqual(forbidden & set(command), set())
+        # The whole command is held: an option more could name another client, send something or follow the page to
+        # another place. One less, or another text behind --write-out, could let a refusal pass as the page.
+        command = [
+            *("curl", "--disable", "--silent", "--show-error", "--proto", "=https", "--max-time", "30"),
+            *("--write-out", r"\n%{http_code}\n%{content_type}\n%{redirect_url}", ADDRESS),
+        ]
+        self.assertEqual(calls, [(command, {"check": True, "capture_output": True, "timeout": 60})])
 
     def test_an_answer_that_is_not_the_page_is_refused(self) -> None:
         cases = {
@@ -35,6 +32,10 @@ class CurlPagesTest(unittest.TestCase):
             "a page that moved": (
                 _curl_that_answers("Moved", status="307", moved_to="https://example.com/new.md"),
                 "https://example.com/new.md",
+            ),
+            "a page that moved to an address in no known encoding": (
+                _curl_that_answers("Moved", moved_to="https://example.com/ë", encoding="latin-1"),
+                "moved to https://example.com/",
             ),
             "a page for a browser": (_curl_that_answers("<html>", content_type="text/html"), "text/html"),
             "no type": (_curl_that_answers("# Poems", content_type=""), "text/markdown"),

@@ -9,13 +9,16 @@ from decimal import Decimal
 from model_prices.pages.markdown_page import UnexpectedPageError
 
 _NAME = r"[A-Z][a-z]+ [0-9]+(?:\.[0-9]+)?"
+# The name of a platform, whose words begin with a capital letter, so that a limit such as "until March" is none.
+_PLATFORM = r"[A-Z][a-z]+(?: (?:on )?[A-Z][A-Za-z]*)*(?: \([A-Za-z -]+\))?"
+_PLATFORMS = rf"{_PLATFORM}(?:(?:, and|,| and) {_PLATFORM})*"
 # What stands beside a name without changing its price. The text of the link says it.
-_REMARK = r"\[(?:limited availability|retired(?:, except on [^\[\]]+)?)\]\([^()\s]+\)"
+_REMARK = rf"\[(?:limited availability|retired(?:, except on {_PLATFORMS})?)\]\([^()\s]+\)"
 _PROMPTS = r"for prompts (?P<side>up to|over) (?P<limit>[0-9]{1,3}(?:,[0-9]{3})*) tokens"
 _LABEL = re.compile(
     rf"(?:Claude (?P<name>{_NAME})|\[Claude (?P<linked>{_NAME})\]\([^()\s]+\))(?: \((?:{_REMARK}|{_PROMPTS})\))?"
 )
-_AMOUNT = re.compile(r"\$(?P<dollars>[0-9]+(?:\.[0-9]{1,4})?)(?: USD)? / MTok(?:<sup>[0-9]+</sup>)?")
+_AMOUNT = re.compile(r"\$(?P<dollars>[0-9]+(?:\.[0-9]{1,4})?)(?: USD)? / MTok")
 _SMALLEST_STEP = Decimal("0.0001")
 
 

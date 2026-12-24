@@ -37,6 +37,18 @@ class PublishedModelsTest(unittest.TestCase):
                 with self.assertRaisesRegex(UnexpectedPageError, message):
                     read_published_models(PRICING_PAGE, models_page)
 
+    def test_a_price_for_long_prompts_that_only_one_page_has_is_refused(self) -> None:
+        longer = "From $6 / MTok | From $30 / MTok"
+        models_page: str = changed(MODELS_PAGE, "$6 / MTok | $30 / MTok", longer)
+        models_page = changed(models_page, "$6 / input MTok, $30", "From $6 / input MTok, From $30")
+        cases = {
+            "only on the models page": (models_page, "Sonata 7.1"),
+            "only on the pricing page": (MODELS_PAGE.replace("From ", ""), "Ballad 7"),
+        }
+        for name, (other_page, message) in cases.items():
+            with self.subTest(name), self.assertRaisesRegex(UnexpectedPageError, f"long prompts.*{message}"):
+                read_published_models(PRICING_PAGE, other_page)
+
     def test_a_model_that_only_one_page_has_is_refused(self) -> None:
         row: str = next(line for line in MODELS_PAGE.splitlines(keepends=True) if "Sonata 6.4" in line)
         cases = {"only on the pricing page": "", "only on the models page": row + row.replace("6.4", "6.3")}

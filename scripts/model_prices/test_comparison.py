@@ -53,6 +53,13 @@ class ComparisonTest(unittest.TestCase):
                     ),
                 )
 
+    def test_a_price_can_change_on_the_day_of_the_last_reading(self) -> None:
+        answers = Answers(changed_on={"claude-sonata-7": TODAY})
+
+        comparison: Comparison = _compare([CHANGED_SONATA, SAME_BALLAD], answers, last_read_on=TODAY)
+
+        self.assertEqual((comparison.open_points, len(comparison.changes)), ((), 1))
+
     def test_a_price_that_changed_without_a_day_in_the_window_is_an_open_point(self) -> None:
         cases = {
             "no day": {},
@@ -79,6 +86,31 @@ class ComparisonTest(unittest.TestCase):
                 )
 
                 self.assertEqual(len(comparison.open_points), open_points)
+
+    def test_a_price_that_changed_when_no_day_is_left_for_it_is_an_open_point(self) -> None:
+        begun_today: CatalogModel = _sonata_with_a_price_from(TODAY)
+        cases = {
+            "the price before it began today": (
+                begun_today,
+                LAST_READ,
+                1,
+                "already holds one from 2030-01-20.*by hand",
+            ),
+            "the pages are too old": (SONATA, date(2030, 1, 21), 2, "older than the catalog"),
+        }
+        for name, (sonata, last_read_on, open_points, message) in cases.items():
+            with self.subTest(name):
+                comparison: Comparison = _compare(
+                    [CHANGED_SONATA, SAME_BALLAD],
+                    Answers(changed_on={"claude-sonata-7": TODAY}),
+                    sonata,
+                    last_read_on,
+                )
+
+                self.assertEqual(comparison.changes, ())
+                self.assertEqual(len(comparison.open_points), open_points)
+                self.assertRegex(comparison.open_points[-1], message)
+                self.assertNotIn("--changed-on", comparison.open_points[-1])
 
     def test_the_price_of_today_is_compared_and_not_a_later_one(self) -> None:
         for day, price_of_today in {TODAY: NEW_PRICE, date(2030, 1, 21): OLD_PRICE}.items():
@@ -179,6 +211,17 @@ class ComparisonTest(unittest.TestCase):
                 self.assertEqual(len(comparison.open_points), 1)
                 self.assertIn("not needed", comparison.open_points[0])
 
+    def test_an_answer_with_the_name_that_belongs_to_the_other_option_is_an_open_point(self) -> None:
+        day_for_a_name = Answers({"claude-sonata-7": TODAY, "Ballad 8": TODAY}, {"Ballad 8": "claude-ballad-8"})
+        id_for_an_id = Answers({"claude-sonata-7": TODAY}, {"claude-sonata-7": "a", "Ballad 8": "claude-ballad-8"})
+        cases = {"--changed-on.*Ballad 8": day_for_a_name, "--model-id.*claude-sonata-7": id_for_an_id}
+        for message, answers in cases.items():
+            with self.subTest(message):
+                comparison: Comparison = _compare([CHANGED_SONATA, SAME_BALLAD, replace(NEW_BALLAD, id=None)], answers)
+
+                self.assertEqual(len(comparison.open_points), 1)
+                self.assertRegex(comparison.open_points[0], message)
+
     def test_pages_from_before_the_last_reading_are_an_open_point(self) -> None:
         comparison: Comparison = compare(
             replace(CATALOG, read_on=date(2030, 1, 21)),
@@ -200,9 +243,14 @@ class ComparisonTest(unittest.TestCase):
         self.assertEqual(comparison.changes, (f"source: {SOURCE} -> https://example.com/new.md",))
 
 
-def _compare(models: list[PublishedModel], answers: Answers | None = None, sonata: CatalogModel = SONATA) -> Comparison:
+def _compare(
+    models: list[PublishedModel],
+    answers: Answers | None = None,
+    sonata: CatalogModel = SONATA,
+    last_read_on: date = LAST_READ,
+) -> Comparison:
     return compare(
-        replace(CATALOG, models=(sonata, BALLAD)),
+        Catalog(SOURCE, last_read_on, (sonata, BALLAD)),
         PublishedModels(tuple(models), ()),
         SOURCE,
         TODAY,

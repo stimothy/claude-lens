@@ -7,7 +7,15 @@ from dataclasses import dataclass
 from decimal import Decimal
 
 from model_prices.catalog import LargePromptPrice, Multipliers, Price, Ratios
-from model_prices.pages.markdown_page import UnexpectedPageError, section_of, table_in
+from model_prices.pages.markdown_page import (
+    FOOTNOTE_SIGN,
+    UnexpectedPageError,
+    has_table,
+    paragraphs_of,
+    section_of,
+    section_without_footnotes,
+    table_in,
+)
 from model_prices.pages.published_values import (
     ModelLabel,
     PromptRange,
@@ -33,14 +41,19 @@ _PRICE_COLUMNS = [
 _BATCH_COLUMNS = ["Model", "Batch input", "Batch output"]
 _FAST_MODE_COLUMNS = ["Model", "Input", "Output"]
 
-# The page says only in this sentence which models charge more for processing in the United States, and how much.
+# The page says only in this paragraph which models charge more for processing in the United States, and how much. All
+# that it can say is here, because any other word in it can be an exception or an end.
 _US_PROCESSING = re.compile(
     r"For Claude (?P<generation>[0-9]+\.[0-9]+) and later models, specifying US-only inference through the "
     r"`inference_geo` parameter incurs a (?P<factor>[0-9]+(?:\.[0-9]+)?)x multiplier on all "
-    r"token pricing categories"
+    r"token pricing categories(?:, including input tokens, output tokens, cache writes, and cache reads)?\."
+    r"(?: On (?P<long>Claude [^,()]+), the multiplier also applies to the higher prices (?P<prompts>for prompts over "
+    r"[0-9,]+ tokens)(?: \(see \[Long context pricing\]\([^()\s]+\)\))?\.)?"
+    r"(?: Global routing \(the default\) uses standard pricing\.)?"
 )
+_FACTOR = re.compile(r"([0-9]+(?:\.[0-9]+)?)x\b")
 _FOOTNOTE = re.compile(r"\*<sup>(?P<text>.*)</sup>\*")
-_FOOTNOTE_MARK = re.compile(r"MTok<sup>([0-9]+)</sup>")
+_FOOTNOTE_MARK = re.compile(r"(?<=MTok)<sup>([0-9]+)</sup>")
 
 
 @dataclass(frozen=True)
@@ -63,10 +76,11 @@ def read_pricing_page(page: str) -> PricingPage:
     Raises UnexpectedPageError if anything in it is laid out or worded in another way than expected.
     """
     section: list[str] = section_of(page, _PRICES)
-    rows: dict[ModelLabel, _Row] = _price_rows(section)
+    table: list[list[str]] = table_in(section, _PRICES, _PRICE_COLUMNS)
+    rows: dict[ModelLabel, _Row] = _price_rows(table)
     batch: dict[str, Decimal] = _factors(page, _BATCH, _BATCH_COLUMNS, rows)
     fast_mode: dict[str, Decimal] = _factors(page, _FAST_MODE, _FAST_MODE_COLUMNS, rows)
-    first_with_place, us_processing = _us_processing(page)
+    first_with_place, us_processing = _us_processing(page, rows)
 
     prices: dict[str, Price] = {}
     for name in dict.fromkeys(label.name for label in rows):
@@ -78,16 +92,18 @@ def read_pricing_page(page: str) -> PricingPage:
         )
         prices[name] = Price(row.base_input_price, large_prompt, row.ratios, multipliers)
 
-    return PricingPage(prices, _footnotes(section))
+    marks = [mark for cells in table for cell in cells for mark in _FOOTNOTE_MARK.findall(cell)]
+
+    return PricingPage(prices, _footnotes(section, marks))
 
 
-def _price_rows(section: list[str]) -> dict[ModelLabel, _Row]:
+def _price_rows(table: list[list[str]]) -> dict[ModelLabel, _Row]:
     rows: dict[ModelLabel, _Row] = {}
-    for model, *cells in table_in(section, _PRICES, _PRICE_COLUMNS):
+    for model, *cells in table:
         label: ModelLabel = read_model_label(model)
         if label in rows:
             raise UnexpectedPageError(f"{_PRICES} lists {label.name} twice.")
-        base, five_minutes, one_hour, cache_read, output = (read_amount(cell) for cell in cells)
+        base, five_minutes, one_hour, cache_read, output = (read_amount(_FOOTNOTE_MARK.sub("", cell)) for cell in cells)
         rows[label] = _Row(
             base_input_price=base,
             ratios=Ratios(
@@ -118,7 +134,7 @@ def _with_large_prompt(name: str, rows: dict[ModelLabel, _Row]) -> tuple[_Row, L
 def _factors(page: str, heading: str, columns: list[str], rows: dict[ModelLabel, _Row]) -> dict[str, Decimal]:
     """Work out what the prices of each model in a table are multiplied by, relative to its normal prices."""
     found: dict[ModelLabel, Decimal] = {}
-    for model, input_cell, output_cell in table_in(section_of(page, heading), heading, columns):
+    for model, input_cell, output_cell in table_in(section_without_footnotes(page, heading), heading, columns):
         label: ModelLabel = read_model_label(model)
         if label in found or label not in rows:
             raise UnexpectedPageError(f"{heading} lists {label.name} twice or in another way than {_PRICES}.")
@@ -142,19 +158,36 @@ def _labels_of(name: str, labels: dict[ModelLabel, _Row] | dict[ModelLabel, Deci
     return [label for label in labels if label.name == name]
 
 
-def _us_processing(page: str) -> tuple[tuple[int, int], Decimal]:
-    matches = list(_US_PROCESSING.finditer("\n".join(section_of(page, _PLACE))))
+def _us_processing(page: str, rows: dict[ModelLabel, _Row]) -> tuple[tuple[int, int], Decimal]:
+    section: list[str] = section_without_footnotes(page, _PLACE)
+    if has_table(section):
+        raise UnexpectedPageError(f"{_PLACE} has a table, which the script does not read there.")
+    paragraphs: list[str] = paragraphs_of(section)
+    matches = [match for match in map(_US_PROCESSING.fullmatch, paragraphs) if match is not None]
     if len(matches) != 1 or Decimal(matches[0]["factor"]) == 0:
-        raise UnexpectedPageError(f"{_PLACE} does not have the one sentence on US-only inference that is expected.")
+        raise UnexpectedPageError(f"{_PLACE} does not have the one paragraph on US-only inference that is expected.")
 
-    return version_of(matches[0]["generation"]), Decimal(matches[0]["factor"])
+    match: re.Match[str] = matches[0]
+    if match["long"] is not None and read_model_label(f"{match['long']} ({match['prompts']})") not in rows:
+        raise UnexpectedPageError(f"{_PLACE} names long prompts of {match['long']} that {_PRICES} does not have.")
+    factor = Decimal(match["factor"])
+    others = [text for paragraph in paragraphs for text in _FACTOR.findall(paragraph) if Decimal(text) != factor]
+    if others:
+        raise UnexpectedPageError(f"{_PLACE} names another factor than {factor}: {', '.join(others)}")
+
+    return version_of(match["generation"]), factor
 
 
-def _footnotes(section: list[str]) -> tuple[str, ...]:
-    texts = [match["text"] for match in map(_FOOTNOTE.fullmatch, section) if match is not None]
-    for mark in _FOOTNOTE_MARK.findall("\n".join(section)):
+def _footnotes(section: list[str], marks: list[str]) -> tuple[str, ...]:
+    texts: list[str] = []
+    for paragraph in paragraphs_of(section):
+        match: re.Match[str] | None = _FOOTNOTE.fullmatch(paragraph)
+        if match is not None:
+            texts.append(match["text"])
+        elif FOOTNOTE_SIGN in paragraph:
+            raise UnexpectedPageError(f"{_PRICES} has a footnote with something beside it: {paragraph!r}")
+    for mark in marks:
         if not any(text.startswith(f"{mark} ") for text in texts):
             raise UnexpectedPageError(f"{_PRICES} has the mark {mark} but no footnote for it.")
 
-    # The text goes to a terminal, where an unprintable character could do more than be shown.
-    return tuple("".join(letter if letter.isprintable() else "?" for letter in text) for text in texts)
+    return tuple(texts)

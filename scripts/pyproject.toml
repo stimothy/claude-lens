@@ -5,7 +5,7 @@
 # The oldest Python that a script has to run on, which is older than the one that the tools need.
 target-version = "py39"
 line-length = 120
-cache-dir = ".venv/ruff-cache"
+cache-dir = "scripts/.venv/ruff-cache"
 
 [tool.ruff.lint]
 select = [
@@ -28,6 +28,7 @@ select = [
   "RUF", # likely mistakes
   "SIM", # code that can be simpler
   "SLF", # private names of another part
+  "T20", # printing around the one place that cleans what comes from outside
   "TRY", # how errors are raised and caught
   "UP",  # old ways of writing something
   "W",   # layout
@@ -43,6 +44,8 @@ convention = "pep257"
 [tool.ruff.lint.per-file-ignores]
 # The name of a test says what it holds.
 "**/test_*.py" = ["D"]
+# The checks print only their own words.
+"**/checks/*.py" = ["T20"]
 
 [tool.coverage.run]
 source = ["scripts"]
@@ -54,4 +57,3 @@ fail_under = 80
 show_missing = true
 # Without a pattern, no comment takes code out of the count.
 exclude_lines = []
-partial_branches = []

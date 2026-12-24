@@ -8,7 +8,7 @@ import sys
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
-from typing import Callable
+from typing import Callable, TextIO
 
 from model_prices.catalog import Catalog, InvalidCatalogError, catalog_text, read_catalog, read_day
 from model_prices.comparison import Answers, Comparison, compare
@@ -61,20 +61,20 @@ def run(arguments: list[str], workplace: Workplace) -> int:
         catalog: Catalog = _read(workplace.catalog)
         published: PublishedModels = read_published_models(pages.read(PRICING_ADDRESS), pages.read(MODELS_ADDRESS))
     except (InvalidCatalogError, PageUnavailableError, UnexpectedPageError) as error:
-        print(f"error: {error}", file=sys.stderr)
+        _show(f"error: {error}", sys.stderr)
         return FAILED
 
     comparison: Comparison = compare(catalog, published, PRICING_ADDRESS, read_on, answers)
     _print_report(comparison, published, catalog.read_on, read_on)
     if options.write and not comparison.open_points:
         _write(workplace.catalog, comparison.catalog)
-        print("\nThe catalog was written. Check it with: npx vitest run packages/server/src/pricing/catalog")
+        _show("\nThe catalog was written. Check it with: npx vitest run packages/server/src/pricing/catalog")
         return UP_TO_DATE
     if comparison.open_points or comparison.changes:
-        print("\nNothing was written.")
+        _show("\nNothing was written.")
         return NOT_WRITTEN
 
-    print("\nThe catalog holds what the pages say.")
+    _show("\nThe catalog holds what the pages say.")
     return UP_TO_DATE
 
 
@@ -145,7 +145,7 @@ def _read(path: Path) -> Catalog:
 
 
 def _print_report(comparison: Comparison, published: PublishedModels, last_read_on: date, read_on: date) -> None:
-    print(
+    _show(
         f"The pages of {read_on} list {len(published.models)} models. The catalog was last compared on {last_read_on}."
     )
     findings = {
@@ -156,9 +156,19 @@ def _print_report(comparison: Comparison, published: PublishedModels, last_read_
     }
     for title, texts in findings.items():
         if texts:
-            print(f"\n{title}:")
+            _show(f"\n{title}:")
         for text in texts:
-            print(f"  - {text}")
+            _show(f"  - {text}")
+
+
+def _show(text: str, stream: TextIO | None = None) -> None:
+    """Print a text. The report and every error go through here.
+
+    Some of it comes from a page, a file or curl. An unprintable character in it could steer the terminal, so a
+    question mark takes its place. Only the line break stays.
+    """
+    shown: str = "".join(letter if letter.isprintable() or letter == "\n" else "?" for letter in text)
+    (stream or sys.stdout).write(f"{shown}\n")
 
 
 def _write(path: Path, catalog: Catalog) -> None:

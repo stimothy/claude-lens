@@ -52,7 +52,7 @@ class CurlPages:
         except FileNotFoundError as error:
             raise PageUnavailableError("curl is not installed. Download the pages and name their files.") from error
         except subprocess.CalledProcessError as error:
-            reason: str = error.stderr.decode("utf-8", "replace").strip()
+            reason: str = " ".join(error.stderr.decode("utf-8", "replace").split())
             raise PageUnavailableError(f"curl could not fetch {address}: {reason}") from error
         except subprocess.TimeoutExpired as error:
             raise PageUnavailableError(f"curl could not fetch {address}: it timed out.") from error

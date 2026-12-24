@@ -38,7 +38,8 @@ class _Findings:
     last_read_on: date
     changes: list[str] = field(default_factory=list)
     open_points: list[str] = field(default_factory=list)
-    used_answers: set[str] = field(default_factory=set)
+    needed_days: set[str] = field(default_factory=set)
+    needed_ids: set[str] = field(default_factory=set)
 
 
 def compare(catalog: Catalog, published: PublishedModels, source: str, read_on: date, answers: Answers) -> Comparison:
@@ -58,9 +59,15 @@ def compare(catalog: Catalog, published: PublishedModels, source: str, read_on: 
         else:
             models[index] = _updated_model(models[index], page_model, findings)
 
-    for answer in [*answers.changed_on, *answers.model_ids]:
-        if answer not in findings.used_answers:
-            findings.open_points.append(f"The answer for {answer} is not needed. Leave it out, or correct its name.")
+    for option, given, needed in (
+        ("--changed-on", answers.changed_on, findings.needed_days),
+        ("--model-id", answers.model_ids, findings.needed_ids),
+    ):
+        findings.open_points += [
+            f"The answer {option} for {name} is not needed. Leave it out, or correct its name."
+            for name in given
+            if name not in needed
+        ]
 
     listed = {model.name for model in published.models}
     notices = [
@@ -84,7 +91,7 @@ def _add_new_model(
     model_id: str | None = page_model.id
     if model_id is None:
         model_id = findings.answers.model_ids.get(name)
-        findings.used_answers.add(name)
+        findings.needed_ids.add(name)
     if model_id is None:
         findings.open_points.append(
             f'{name} is new, and the models page gives no ID for it. Give it with --model-id "{name}=ID".'
@@ -133,12 +140,18 @@ def _updated_prices(model: CatalogModel, published: Price, findings: _Findings) 
     if published == current.price:
         return model.prices
 
-    findings.used_answers.add(model.id)
+    findings.needed_days.add(model.id)
     difference: str = _difference(current.price, published)
-    if len(started) < len(model.prices):
+    newest: date | None = model.prices[-1].applies_from
+    if newest is not None and newest >= findings.read_on:
         findings.open_points.append(
-            f"{model.name}: the price has changed, but the catalog already holds a later one. "
+            f"{model.name}: the price has changed, but the catalog already holds one from {newest}. "
             f"Change it by hand.{difference}"
+        )
+        return model.prices
+    if findings.read_on < findings.last_read_on:
+        findings.open_points.append(
+            f"{model.name}: the pages have another price, but they are older than the catalog.{difference}"
         )
         return model.prices
 

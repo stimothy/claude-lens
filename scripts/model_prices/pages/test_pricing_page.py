@@ -70,10 +70,28 @@ class PricingPageTest(unittest.TestCase):
 
         self.assertEqual(page.prices["Sonata 7.1"].multipliers.us_processing, Decimal("2"))
 
-    def test_the_footnotes_are_handed_on_without_what_could_steer_a_terminal(self) -> None:
-        page: PricingPage = read_pricing_page(changed(PRICING_PAGE, "1 A made-up", "1 A \x1b[31mmade-up"))
+    def test_every_footnote_is_handed_on(self) -> None:
+        footnote = "*<sup>1 A made-up remark about Sonata 7.1.</sup>*"
+        page: PricingPage = read_pricing_page(
+            changed(PRICING_PAGE, footnote, f"{footnote}\n\n*<sup>Without a mark.</sup>*\n\n*<sup>2 Unused.</sup>*")
+        )
 
-        self.assertEqual(page.footnotes, ("1 A ?[31mmade-up remark about Sonata 7.1.",))
+        self.assertEqual(page.footnotes, ("1 A made-up remark about Sonata 7.1.", "Without a mark.", "2 Unused."))
+
+    def test_the_paragraph_on_the_place_can_say_more_that_is_known(self) -> None:
+        tokens = ", including input tokens, output tokens, cache writes, and cache reads"
+        long_prompts = (
+            " On Claude Ballad 7, the multiplier also applies to the higher prices for prompts over 5,000 tokens"
+        )
+        link = " (see [Long context pricing](https://example.com/long))"
+        default = " Global routing (the default) uses standard pricing."
+        for ending in (f"{tokens}.", f".{long_prompts}.", f".{default}", f"{tokens}.{long_prompts}{link}.{default}"):
+            with self.subTest(ending):
+                page: PricingPage = read_pricing_page(
+                    changed(PRICING_PAGE, f"{US_SENTENCE}.", f"{US_SENTENCE}{ending}\n\nIt is 1.2x or nothing.")
+                )
+
+                self.assertEqual(page, read_pricing_page(PRICING_PAGE))
 
     def test_a_model_whose_prices_do_not_make_one_price_is_refused(self) -> None:
         for_all_prompts = LONG_BALLAD.replace(" (for prompts over 5,000 tokens)", "")
@@ -116,6 +134,63 @@ class PricingPageTest(unittest.TestCase):
             "the sentence for the place twice": (US_SENTENCE, f"{US_SENTENCE} {US_SENTENCE}", "US-only"),
             "a factor for some tokens only": ("on all token", "on all input token", "US-only"),
             "a factor of nothing": ("1.2x", "0x", "US-only"),
+            "a text before the sentence for the place": (
+                US_SENTENCE,
+                f"Until March 2030 only: {US_SENTENCE}",
+                "US-only",
+            ),
+            "a line before the sentence for the place": (US_SENTENCE, f"Until March 2030:\n{US_SENTENCE}", "US-only"),
+            "an exception in the sentence for the place": (
+                f"{US_SENTENCE}.",
+                f"{US_SENTENCE}, except for Claude Ballad 7, which costs 1.2x.",
+                "US-only",
+            ),
+            "some tokens only in the sentence for the place": (
+                f"{US_SENTENCE}.",
+                f"{US_SENTENCE}, including input tokens and output tokens.",
+                "US-only",
+            ),
+            "a sentence behind the one for the place": (
+                f"{US_SENTENCE}.",
+                f"{US_SENTENCE}. From March 2030 it is more.",
+                "US-only",
+            ),
+            "a line behind the sentence for the place": (
+                f"{US_SENTENCE}.",
+                f"{US_SENTENCE}.\nFrom March 2030 it is more.",
+                "US-only",
+            ),
+            "another factor for the place": (f"{US_SENTENCE}.", f"{US_SENTENCE}.\n\nOn Ballad 7, it is 1.5x.", "1.5"),
+            "a table for the place": (
+                f"{US_SENTENCE}.",
+                f"{US_SENTENCE}.\n\n| Model | Factor |\n| --- | --- |\n| Claude Ballad 7 | 2 |",
+                "Data residency pricing.*table",
+            ),
+            "other long prompts for the place": (
+                f"{US_SENTENCE}.",
+                f"{US_SENTENCE}. On Claude Ballad 7, the multiplier also applies to the higher prices for prompts over "
+                "6,000 tokens.",
+                "Ballad 7",
+            ),
+            "a mark at a batch price": ("$15 / MTok |", "$15 / MTok<sup>1</sup> |", "Batch processing.*footnote"),
+            "a mark at a fast price": ("$90 USD / MTok", "$90 USD / MTok<sup>1</sup>", "Fast mode pricing.*footnote"),
+            "a footnote below the batch prices": (
+                SONATA_BATCH + SHORT_BALLAD_BATCH + LONG_BALLAD_BATCH,
+                f"{SONATA_BATCH}{SHORT_BALLAD_BATCH}{LONG_BALLAD_BATCH}\n*<sup>Until March.</sup>*\n",
+                "Batch processing.*footnote",
+            ),
+            "a footnote for the place": (
+                f"{US_SENTENCE}.",
+                f"{US_SENTENCE}.\n\n*<sup>Until March.</sup>*",
+                "Data residency pricing.*footnote",
+            ),
+            "a footnote without a mark and with something behind it": (
+                "* **MTok:**",
+                "*<sup>Without a mark.</sup>* Until March.\n\n* **MTok:**",
+                "footnote",
+            ),
+            "a footnote that goes on in another line": ("7.1.</sup>*", "7.1.</sup>*\nUntil March.", "footnote"),
+            "a second mark at an amount": ("MTok<sup>1</sup>", "MTok<sup>1</sup><sup>1</sup>", "amount"),
             "a mark without its footnote": ("*<sup>1 A", "*<sup>2 A", "footnote"),
             "a mark whose number only begins alike": ("*<sup>1 A", "*<sup>12 A", "footnote"),
             "a footnote with something behind it": ("7.1.</sup>*", "7.1.</sup>* Until March.", "footnote"),
