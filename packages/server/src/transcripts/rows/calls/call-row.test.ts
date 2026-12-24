@@ -31,6 +31,7 @@ const NEEDED: ReadonlySet<string> = new Set([
   "message.usage.input_tokens",
   "message.usage.output_tokens",
   "message.usage.server_tool_use",
+  "message.usage.server_tool_use.web_search_requests",
   "message.usage.service_tier",
   "message.usage.speed",
   "sessionId",
@@ -54,6 +55,7 @@ const REPORTED: ReadonlyMap<string, string> = new Map([
     "message.usage.fallback_credit",
     "message.usage.iterations",
     "message.usage.output_tokens_details",
+    "message.usage.output_tokens_details.thinking_tokens",
     "parentUuid",
     "promptId",
     "requestRef",
@@ -63,12 +65,15 @@ const REPORTED: ReadonlyMap<string, string> = new Map([
   ["message.content", "message.content[].type"],
 ]);
 
-// Taken from the known names, so that a field that is added later is tried here as well.
+// Taken from the known names, so that a field that is added to them later is tried here as well. A field that is read
+// although no row of a call is known to have it, such as promptId, has to be added by hand.
 const NOT_NEEDED: string[] = [
   "promptId",
   ...namesIn("", ASSISTANT_FIELDS),
   ...namesIn("message.", ASSISTANT_FIELDS.message),
   ...namesIn("message.usage.", ASSISTANT_FIELDS.message?.usage),
+  ...namesIn("message.usage.output_tokens_details.", ASSISTANT_FIELDS.message?.usage?.output_tokens_details),
+  ...namesIn("message.usage.server_tool_use.", ASSISTANT_FIELDS.message?.usage?.server_tool_use),
 ].filter((path: string): boolean => !NEEDED.has(path));
 
 test("the row of a call says what the call is, what it used and what its price depends on", (): void => {
@@ -504,10 +509,11 @@ function namesIn(path: string, fields: KnownFields | null | undefined): string[]
 }
 
 function callWith(path: string, value: unknown): MadeUpRow {
-  const changes: MadeUpRow = { [path.slice(path.lastIndexOf(".") + 1)]: value };
-  if (path.startsWith("message.usage.")) {
-    return callRow({ usage: changes });
-  }
+  return withValue(callRow(), path.split("."), value);
+}
 
-  return callRow(path.startsWith("message.") ? { message: changes } : { row: changes });
+function withValue(fields: unknown, [name = "", ...namesInside]: string[], value: unknown): MadeUpRow {
+  const others: MadeUpRow = typeof fields === "object" ? { ...fields } : {};
+
+  return { ...others, [name]: namesInside.length === 0 ? value : withValue(others[name], namesInside, value) };
 }

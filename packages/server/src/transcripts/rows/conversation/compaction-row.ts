@@ -59,7 +59,8 @@ interface CompactionRow {
  *
  * A row that lacks its figures still says that there was a compaction and when.
  *
- * @throws {@link UnreadableRowError} if the row does not say where it belongs, or if a field is malformed.
+ * @throws {@link UnreadableRowError} if the row does not say where it belongs, or if a field that the fact is read
+ * from is malformed.
  */
 export function readCompactionRow(row: RawRow): FactReading {
   const { context, missingParts }: ContextReading = readContext(row);

@@ -75,7 +75,8 @@ export function isToolResultRow(row: RawRow): boolean {
 /**
  * Reads the row that hands the results of tools back to Claude.
  *
- * @throws {@link UnreadableRowError} if a result does not say which tool call it answers, or if a field is malformed.
+ * @throws {@link UnreadableRowError} if the row does not say where it belongs, if a result does not say which
+ * tool call it answers, or if a field of a result is malformed.
  */
 export function readToolResultRow(row: RawRow): FactReading {
   const { context, missingParts }: ContextReading = readContext(row);

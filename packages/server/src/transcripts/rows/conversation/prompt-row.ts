@@ -78,7 +78,8 @@ interface PromptRow {
  * Reads a row that Claude was sent as a user's message. The result of a tool is such a row too, but no prompt, and is not
  * read here.
  *
- * @throws {@link UnreadableRowError} if a field is missing or malformed.
+ * @throws {@link UnreadableRowError} if the row does not say where it belongs, if it has no message with a content, or if a
+ * field that the fact is read from is malformed.
  */
 export function readPromptRow(row: RawRow): FactReading {
   const { context, isMainConversation, missingParts }: ContextReading = readContext(row);

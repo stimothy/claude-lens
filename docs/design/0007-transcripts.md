@@ -3,7 +3,7 @@ id: "0007"
 title: Transcripts
 description: "What the rows of Claude Code's transcripts look like, which typed facts the server reads from them, and what happens to a row or a field that it does not know or cannot read."
 createdAt: 2026-12-24T08:07:27Z
-updatedAt: 2026-12-24T11:15:33Z
+updatedAt: 2026-12-24T11:35:18Z
 ---
 
 # Transcripts
@@ -48,9 +48,9 @@ An unknown part is named by its path, such as `message.usage.iterations[].new_fi
 
 A field that every known row has can also be missing without making the row useless. It is then `null`, and its path is listed among the unknown parts too. This holds for the branch, the version and the entry point of a context, for the block index of a call and for the branch of a worktree. It also holds for the figures of a compaction, the duration of a turn and whatever else a section below says is reported when it is missing. A field that only some rows have, such as the skill that a call follows, is `null` without a report.
 
-A known field can also hold something unexpected, such as a number where a text was. A call was paid for, so this makes its row unreadable only when the call cannot be told apart or priced without the field. These fields are the session, the `uuid`, the time, the folder, the ID of the call, its model, its token counts, and the speed, the place, the tier and the web searches that its price depends on. Every other field of a call is then `null` and reported by its path. The fields of the context are read this way in every kind of row. Where a field of another kind of fact is malformed, its row is unreadable unless a section below says otherwise.
+A known field can also hold something unexpected, such as a number where a text was. A call was paid for, so this makes its row unreadable only when the call cannot be told apart or priced without the field. These fields are the session, the `uuid`, the time, the folder, the ID of the call, its model, its token counts, and the speed, the place, the tier and the web searches that its price depends on. Every other field that is read from a call is then `null` and reported by its path. The fields of the context are read this way in every kind of row. Where a field of another kind of fact is malformed, its row is unreadable unless a section below says otherwise.
 
-A row without a fact can have unknown parts as well, but only the missing fields of its context are listed there. Its other fields are not compared with the known ones.
+A row without a fact can have unknown parts as well, but only what is missing or wrong in its context is listed there. Its other fields are not compared with the known ones.
 
 Two known fields of the usage are also listed when they hold something that was never seen, because it may be billed apart from the token counts: `iterations` with more than one entry or with another type than `message`, and `fallback_credit` with anything in it. Such a call is still read.
 
@@ -76,7 +76,7 @@ The guard stops sentences, but not a secret that itself looks like a short name.
 
 ## The context of a row
 
-A row of the conversation says where it belongs: its session, its agent, its time, the folder, the Git branch, the version of Claude Code and how that was started. It also names itself, by its `uuid`, and the row that it follows. The agent comes from the field `agentId`. The field `isSidechain` says whether a row belongs to an agent, and the context carries both. In every row that was seen the two agree. A row in which they do not agree is still read, since its call was paid for, and `agentId` is reported. A row of an agent that does not name the agent has the `agentId` `null` and must not be taken for one of the main conversation. The path of its file names the agent. A missing or malformed `isSidechain` is `null` and reported. The session, the `uuid`, the time and the folder have to be there, or the row is unreadable, also when it holds no fact. The branch, the version and the entry point may be missing.
+A row of the conversation says where it belongs: its session, its agent, its time, the folder, the Git branch, the version of Claude Code and how that was started. It also names itself, by its `uuid`, and the row that it follows. The agent comes from the field `agentId`. The field `isSidechain` says whether a row belongs to an agent, and the context carries both. In every row that was seen the two agree. A row in which they do not agree is still read, since its call was paid for, and `agentId` is reported. A missing or malformed `isSidechain` is `null` and reported, and so is a malformed `agentId`. A row belongs to the main conversation for certain only when `isSidechain` is `false`, `agentId` is `null` and `agentId` is not among the unknown parts. For any other row without an `agentId`, the path of its file names the agent. The session, the `uuid`, the time and the folder have to be there, or the row is unreadable, also when it holds no fact. The branch, the version and the entry point may be missing.
 
 The branch is what Claude Code writes, and that is often `HEAD`, which names no branch.
 
@@ -158,7 +158,7 @@ Neither carries text, only sizes, which are there to estimate how much of the co
 
 JavaScript counts a `length` in UTF-16 code units, so `é` counts as one and most emoji as two.
 
-Whatever is wrong with its content, a call is never refused for it, because its tokens are money. A tool call without an ID is left out, a missing name, input or skill is `null`, and each is reported by the path of the nearest field that is not data of a tool, such as `message.content[].id`. A type of block other than `text`, `thinking` and `tool_use` was not seen. It may be a new way to call a tool, so it is reported as `message.content[].type`. These parts say nothing about the price of the call and are not among its `unknownUsageParts`. The row of a result has no tokens to lose, so it is refused when a result lacks its `tool_use_id` or a field is malformed.
+Whatever is wrong with its content, a call is never refused for it, because its tokens are money. A tool call without an ID is left out, a missing name, input or skill is `null`, and each is reported by the path of the nearest field that is not data of a tool, such as `message.content[].id`. A type of block other than `text`, `thinking` and `tool_use` was not seen. It may be a new way to call a tool, so it is reported as `message.content[].type`. These parts say nothing about the price of the call and are not among its `unknownUsageParts`. The row of a result has no tokens to lose, so it is refused when a result lacks its `tool_use_id` or a field of a result is malformed.
 
 ### Agents and their parents
 

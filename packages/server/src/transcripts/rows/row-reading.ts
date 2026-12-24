@@ -52,7 +52,9 @@ export interface RowContext {
   /**
    * The agent whose transcript holds the row, or `null` for the main conversation.
    *
-   * It is also `null` when a row of an agent does not name the agent, which {@link RowContext.isSidechain} then shows.
+   * It is also `null` when a row of an agent does not name the agent, or not in a form that can be read. A row belongs to
+   * the main conversation for certain only when {@link RowContext.isSidechain} is `false`, this is `null` and `agentId` is
+   * not among the unknown parts of the reading.
    */
   agentId: string | null;
   /** Whether Claude Code marks the row as one of an agent, or `null` when the row does not say. */
