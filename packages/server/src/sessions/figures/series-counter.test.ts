@@ -52,7 +52,7 @@ test("a call from before the series counts only in the running totals, and one f
 test("the order in which the calls come changes nothing", (): void => {
   const inOrder = new SeriesCounter(windowOf(1000, 2999, 2));
   const outOfOrder = new SeriesCounter(windowOf(1000, 2999, 2));
-  const times: number[] = [500, 1000, 2500];
+  const times: number[] = [500, 1000, 1200, 2500];
 
   times.forEach((time: number): void => inOrder.add(callAt(time), cost(time)));
   times.toReversed().forEach((time: number): void => outOfOrder.add(callAt(time), cost(time)));
