@@ -3,7 +3,7 @@ id: "0003"
 title: Waiting for pull requests
 description: "How the script that waits for a pull request works, how the CodeRabbit process uses it, the commands for review threads, and how the script is tested."
 createdAt: 2026-12-24T05:39:52Z
-updatedAt: 2026-12-24T19:26:43Z
+updatedAt: 2026-12-24T19:45:06Z
 ---
 
 # Waiting for pull requests
@@ -55,7 +55,7 @@ When CodeRabbit's limit is reached, it posts a comment instead of a review. Afte
 
 ## Drafts
 
-Pull requests in this repository are opened as drafts, and CodeRabbit does not review a draft. It posts a comment that says so within seconds, and replaces the text of that comment once the pull request is marked ready for review. The `coderabbit` mode skips this notice, because no review follows it. It recognizes the notice by the same form as the one about the limit, here with the mark `> [!IMPORTANT]` and the heading `Draft PR not reviewed`, so a review that quotes the heading still counts as a review. The wait is therefore useful only from the moment the pull request is marked ready. Started on a pull request that stays a draft, it runs into its timeout.
+Pull requests in this repository are opened as drafts, and CodeRabbit does not review a draft. It posts a comment that says so within seconds, and replaces the text of that comment once the pull request is marked ready for review. The `coderabbit` mode skips this notice, because no review follows it. It recognizes the notice by the same form as the one about the limit, here with the mark `> [!IMPORTANT]` and the heading `Draft PR not reviewed`, so a review that quotes the heading still counts as a review. If CodeRabbit changes the form of this notice, the mode prints `reviewing` although no review is coming, and the `ready` mode still prints `draft`. The wait is therefore useful only from the moment the pull request is marked ready. Started on a pull request that stays a draft, it runs into its timeout.
 
 ## Emoji answers
 
@@ -114,15 +114,17 @@ gh api graphql --paginate -F owner='{owner}' -F repo='{repo}' -F pr=<n> -f query
     | "\(.id) resolved=\(.isResolved) \(.path)", (.comments.nodes[] | "\(.author.login): \(.body)")'
 ```
 
-The other two commands change the pull request, and take the ID of a thread from that list. This one replies to a thread:
+The other two commands change the pull request, and take the ID of a thread from that list. This one replies to a thread. Put the reply between the two `REPLY` lines, where it goes in unchanged, whatever quotes, backticks or dollar signs it holds:
 
 ```bash
-gh api graphql -f thread='<thread-id>' -f body='<reply>' -f query='
+gh api graphql -f thread='<thread-id>' -F body=@- -f query='
   mutation($thread: ID!, $body: String!) {
     addPullRequestReviewThreadReply(input: {pullRequestReviewThreadId: $thread, body: $body}) {
       comment { url }
     }
-  }'
+  }' <<'REPLY'
+<reply>
+REPLY
 ```
 
 This one resolves a thread, which the process allows only after the third round:
