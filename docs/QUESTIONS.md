@@ -24,3 +24,4 @@ A question's priority says how urgently it needs an answer, and the priorities a
 | [Q0009](questions/Q0009-python-for-the-checks-of-the-scripts.md) | Dependencies | Which Python do the checks of the Python scripts use, and how does it get onto a machine? | R1 | P2 | Forgemaster | 2026-12-24T18:37:23Z |
 | [Q0010](questions/Q0010-required-checks-for-the-python-scripts.md) | Checks | Are the lint and the format check of the Python scripts required checks of their own? | R1 | P2 | Forgemaster | 2026-12-24T18:37:23Z |
 | [Q0011](questions/Q0011-type-checker-for-the-python-scripts.md) | Dependencies | Does a type checker check the Python scripts? | R1 | P4 | Forgemaster | 2026-12-24T18:37:23Z |
+| [Q0012](questions/Q0012-other-users-of-the-same-computer.md) | Security | Should the server shut out other users and programs of the same computer? | R1 | P4 | Quartermaster | 2026-12-24T20:14:41Z |
