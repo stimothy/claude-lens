@@ -63,6 +63,10 @@ test.each([
   // Tests
   ["packages/server/src/sessions/session.test.ts", 'import { SessionRepository } from "./session-repository";'],
   ["packages/server/src/pricing/catalog.test.ts", 'import { aSession } from "../sessions/session.test-helper";'],
+  ["packages/server/src/database/open-database.integration.test.ts", 'import { openDatabase } from "./open-database";'],
+  ["packages/server/src/sessions/session.integration.test.ts", 'import { openDatabase } from "../database";'],
+  ["packages/server/src/sessions/session.integration.test.ts", 'import { DatabaseSync } from "node:sqlite";'],
+  ["packages/server/src/start-server.integration.test.ts", 'import { openDatabase } from "./database";'],
 ])("%s may hold: %s", async (file, code) => {
   const refusals = await refusalsOf(file, code);
 
@@ -94,6 +98,15 @@ test.each([
   // Tests
   ["packages/server/src/sessions/session.ts", 'import { aSession } from "./session.test-helper";'],
   ["packages/server/src/sessions/session.test.ts", 'import { CATALOG } from "../pricing/catalog";'],
+  ["packages/server/src/sessions/session.integration.test.ts", 'import { CATALOG } from "../pricing/catalog";'],
+  ["packages/server/src/database/open-database.test.ts", 'import { openDatabase } from "./open-database";'],
+  ["packages/server/src/sessions/session.test.ts", 'import { openDatabase } from "../database";'],
+  ["packages/server/src/sessions/session.test.ts", 'import { DatabaseSync } from "node:sqlite";'],
+  ["packages/server/src/sessions/session.test.ts", 'const sqlite = import("node:sqlite");'],
+  ["packages/server/src/sessions/session.test.ts", 'const sqlite = require("node:sqlite");'],
+  ["packages/server/src/start-server.test.ts", 'import { openDatabase } from "./database";'],
+  ["packages/server/src/start-server.test.ts", 'import { DatabaseSync } from "node:sqlite";'],
+  ["packages/cli/src/start.test.ts", 'import { DatabaseSync } from "node:sqlite";'],
 ])("%s may not hold: %s", async (file, code) => {
   const refusals = await refusalsOf(file, code);
 

@@ -3,7 +3,7 @@ id: "0004"
 title: Workspace and checks
 description: "How the monorepo is laid out and built, how its imports resolve, and how the type check, the linter, the formatter, the tests and the coverage mark hold the code to its conventions."
 createdAt: 2026-12-24T06:52:18Z
-updatedAt: 2026-12-24T08:19:58Z
+updatedAt: 2026-12-24T08:36:01Z
 ---
 
 # Workspace and checks
@@ -44,7 +44,7 @@ The two alternatives were set aside. ES modules with an extension on every impor
 
 ## The type check
 
-`npm run typecheck` runs the compiler over all the code without writing anything. It is strict, and it also treats an entry read from an array as possibly missing. The type declarations of installed packages are not checked, because the project cannot fix an error there.
+`npm run typecheck` runs the compiler over all the code without writing anything. It is strict, and it also treats an entry read from an array as possibly missing. The type declarations of installed packages are not checked, because the project cannot fix an error there. Only the server knows the types of Node.js, from the package `@types/node`, because its `tsconfig.json` asks for them. The major version of that package is that of the oldest Node.js that the project supports, so that the code cannot use what only a newer major version has.
 
 ## The linter
 
@@ -95,6 +95,8 @@ All of them may import files that name no layer, such as domain objects, plain d
 
 The files directly in `packages/server/src/` are the start-up code, which creates the parts and connects them. They may import every file of the server, and so may their tests. Other tests may import every layer of their own topic. They reach another topic like any other code, and may also use its test helpers. Only tests import test helpers.
 
+A unit test may import neither `node:sqlite` nor the topic `database`, not even an error class of it, because only an integration test opens a real database. [Only an integration test opens a database](#only-an-integration-test-opens-a-database) explains what the linter does not see of this.
+
 ### What the linter cannot see
 
 - A file that acts as a layer but does not say so in its name. It is stopped only when it imports a layer.
@@ -108,7 +110,7 @@ The files directly in `packages/server/src/` are the start-up code, which create
 - An error that is swallowed in another way than by an empty `catch`, such as by logging it or by an empty function given to `.catch()`.
 - A test that leaves itself out while it runs, by calling `skip()` on the context that Vitest hands it.
 - A test that is left out, turned around or run again through another name, such as `check` after `import { test as check }` or a test made with `test.extend`, or through options held in a variable.
-- A test whose name does not fit its kind. A `<file>.test.ts` that opens a real database runs with the unit tests. The change that brings the database adds a policy against it.
+- A unit test that reaches a real edge other than the database, such as the file system. Nothing stops it, and it runs with the unit tests.
 - A `prettier-ignore` comment outside the code, as in a YAML file.
 
 These are left to the review.
@@ -124,18 +126,42 @@ Vitest runs the tests of all packages from one configuration, [vitest.config.mjs
 | Name | Kind | Run by |
 | --- | --- | --- |
 | `<file>.test.ts` | Unit test, which mocks every edge | `test:unit` |
-| `<file>.integration.test.ts` | Integration test, which uses a real edge such as a database | Nothing yet, so the name is refused |
+| `<file>.integration.test.ts` | Integration test, which uses a real edge such as a database | `test:integration` |
 | `<name>.test-helper.ts` | Not a test, but a helper that several tests share | |
 
 Both kinds of test end in `.test.ts`, so one pattern finds every test. A test under another name, such as `<file>.spec.ts`, would never run. The linter therefore refuses to import Vitest, or the test runner built into Node.js, in any other file, also with `import()`, and refuses the functions that declare a test in a test helper. The tests of the configuration and of the check of the build end in `.test.mjs`, stand at the root and run with the unit tests.
 
-There is no integration test yet, and no command would run one, so the linter refuses a file with such a name. The change that adds the first one lifts this, and adds the command that runs them and a check of their own. `test:unit` leaves them out from the start.
+Each kind is a project of its own in the configuration of Vitest, and each command runs one of them. `npx vitest run <file>` finds a test of either kind.
+
+### Only an integration test opens a database
+
+Two things hold the unit tests to this. The linter refuses the import, as [Import boundaries](#import-boundaries) says. It looks at one file at a time, so it does not see a unit test that opens a database through other code or through a test helper. While the unit tests run, [vitest.sqlite-stub.mjs](../../vitest.sqlite-stub.mjs) therefore stands in for `node:sqlite`. It throws an error when a database is opened, and not when it is imported, so a unit test can still load code that only imports the module.
+
+Some ways lead past both, because they do not go through an import that Vitest sees:
+
+- `process.getBuiltinModule("node:sqlite")`, and a `require` made with `createRequire`;
+- another process that the test starts;
+- an installed package that opens a database itself.
+
+These are left to the review.
 
 ### The coverage mark
 
-`npm run test:unit` measures which lines the tests run, and fails when they run less than 80% of the lines of a package. The unit tests are all the tests there are, so the mark is held on a run of all the tests, and no test has to run a second time for it. Each package is held to the mark alone, so a well-tested one cannot hide another. The configuration finds the packages by itself, so a new one is held to the mark from its first line of code. Every source file counts, also one that no test loads. Only the tests and their helpers do not count, and neither does what stands at the root, which is the configuration and the program that checks the build, because it belongs to no package.
+All the tests together have to run at least 80% of the lines of each package. No test runs twice for this. `test:unit` and `test:integration` each record which lines their tests ran, in a report in `test-reports/`, which Git ignores. `npm run test:coverage` then adds the reports up and fails below the mark, without running a test. The following diagram shows the steps.
 
-It is decided how this goes on once there are integration tests. Each check that runs tests then records its own coverage, and a final check named `Coverage` adds the reports up and holds the mark without running a test.
+```mermaid
+flowchart LR
+    unit["test:unit runs the unit tests"] --> unitReport[("unit.json")]
+    integration["test:integration runs the integration tests"] --> integrationReport[("integration.json")]
+    unitReport --> coverage["test:coverage adds the reports up and holds the mark"]
+    integrationReport --> coverage
+```
+
+`npm test` runs the three commands in this order, so it is the one command that tells whether all the tests together reach the mark. `test:coverage` alone uses the reports that are there, so they can be older than the code. The two test commands also show the coverage of their own kind, but hold no mark, because one kind of test is not meant to cover everything.
+
+The reports are the `blob` reports of Vitest, which it can merge itself. The mark stands in [vitest.coverage.config.mjs](../../vitest.coverage.config.mjs), which only `test:coverage` uses.
+
+Each package is held to the mark alone, so a well-tested one cannot hide another. The configuration finds the packages by itself, so a new one is held to the mark from its first line of code. Every source file counts, also one that no test loads. Only the tests and their helpers do not count, and neither does what stands at the root, because it belongs to no package: the configuration, the stand-in for `node:sqlite` and the program that checks the build.
 
 ## The check of the build
 
@@ -145,6 +171,10 @@ The check runs none of the functions in these files, and it does not see a file 
 
 ## The checks in CI
 
-The [code workflow](../../.github/workflows/code.yml) runs on every pull request and has one job for each kind of check: `Type check`, `Lint`, `Format` and `Unit tests`. Each is a required check that the repository's ruleset knows by its name, so the names never change. `Type check` also builds the packages and runs the check of the build, so that a build that fails or does not load is noticed. As with the Markdown linter, the jobs have no path filter and do not run on `master`, for the reasons that [Markdown linting](0002-markdown-linting.md#one-version-and-one-configuration) gives.
+The [code workflow](../../.github/workflows/code.yml) runs on every pull request and has one job for each kind of check: `Type check`, `Lint`, `Format`, `Unit tests`, `Integration tests` and `Coverage`. Each is a required check that the repository's ruleset knows by its name, so the names never change. `Type check` also builds the packages and runs the check of the build, so that a build that fails or does not load is noticed.
+
+`Unit tests` and `Integration tests` each upload their report as an artifact of the run, which GitHub keeps for one day. A missing report fails the job. `Coverage` waits for both jobs, downloads the reports and runs `npm run test:coverage`. When one of the two fails, `Coverage` is skipped. GitHub lets a skipped check pass, but the job that failed blocks the merge.
+
+As with the Markdown linter, the jobs have no path filter and do not run on `master`, for the reasons that [Markdown linting](0002-markdown-linting.md#one-version-and-one-configuration) gives.
 
 The versions of all tools are exact, and [Dependabot](../../.github/dependabot.yml) proposes newer ones. TypeScript stays below version 7 until typescript-eslint supports it.
