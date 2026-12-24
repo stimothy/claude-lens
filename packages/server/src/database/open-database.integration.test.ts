@@ -14,10 +14,20 @@ const HISTORY_TABLES: string[] = [
   "api_call",
   "api_error",
   "api_request",
+  "compaction",
+  "cost_total",
+  "message",
+  "model_cost",
+  "reading_problem",
+  "recap",
   "session",
+  "session_origin",
+  "session_title",
   "session_worktree",
+  "tool_call",
   "transcript_file",
   "turn",
+  "turn_end",
 ];
 // Codes of SQLite: another connection recovers the log, and the disk fails.
 const SQLITE_BUSY_RECOVERY = 261;

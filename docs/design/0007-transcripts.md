@@ -3,7 +3,7 @@ id: "0007"
 title: Transcripts
 description: "What the rows of Claude Code's transcripts look like, which typed facts the server reads from them, and what happens to a row or a field that it does not know or cannot read."
 createdAt: 2026-12-24T08:07:27Z
-updatedAt: 2026-12-24T12:34:56Z
+updatedAt: 2026-12-24T14:04:32Z
 ---
 
 # Transcripts
@@ -76,7 +76,7 @@ The guard stops sentences, but not a secret that itself looks like a short name.
 
 ## The context of a row
 
-A row of the conversation says where it belongs: its session, its agent, its time, the folder, the Git branch, the version of Claude Code and how that was started. It also names itself, by its `uuid`, and the row that it follows. The agent comes from the field `agentId`. The field `isSidechain` says whether a row belongs to an agent, and the context carries both. In every row that was seen the two agree. A row in which they do not agree is still read, since its call was paid for, and `agentId` is reported. A missing or malformed `isSidechain` is `null` and reported, and so is a malformed `agentId`. A row belongs to the main conversation for certain only when `isSidechain` is `false`, `agentId` is `null` and `agentId` is not among the unknown parts. For any other row without an `agentId`, the path of its file names the agent. The session, the `uuid`, the time and the folder have to be there, or the row is unreadable, also when it holds no fact. The branch, the version and the entry point may be missing.
+A row of the conversation says where it belongs: its session, its agent, its time, the folder, the Git branch, the version of Claude Code and how that was started. It also names itself, by its `uuid`, and the row that it follows. The agent comes from the field `agentId`. The field `isSidechain` says whether a row belongs to an agent, and the context carries both. In every row that was seen the two agree. A row in which they do not agree is still read, since its call was paid for, and `agentId` is reported. A missing or malformed `isSidechain` is `null` and reported, and so is a malformed `agentId`. A row belongs to the main conversation for certain only when `isSidechain` is `false`, `agentId` is `null` and `agentId` is not among the unknown parts. For any other row without an `agentId`, the path of its file names the agent, if the file is one of an agent and the row names the session of the file. The [session store](0009-session-store.md#whose-a-row-is) keeps to this order, and says what becomes of a row that no agent can be named for. The session, the `uuid`, the time and the folder have to be there, or the row is unreadable, also when it holds no fact. The branch, the version and the entry point may be missing.
 
 The branch is what Claude Code writes, and that is often `HEAD`, which names no branch.
 
@@ -162,7 +162,7 @@ Whatever is wrong with its content, a call is never refused for it, because its 
 
 ### Agents and their parents
 
-A tool call of the name `Agent` starts an agent, and its result names the agent in `toolUseResult.agentId`. The row of the result stands in the transcript of the parent. The link therefore reads like this: the context of the row names the parent, or no agent for the main conversation, `toolUseId` names the tool call, and `startedAgentId` names the agent that was started. The caller trusts `startedAgentId` only when the tool call has the name `Agent`, because another tool could return a field of the same name. The field belongs to the row and not to a result, so it is dropped and reported when the row holds anything beside the one result, and also when it does not look like a short name. A block that is no result was never seen there. It could be a new way to answer a tool call, so it is reported as `message.content[].type`.
+A tool call of the name `Agent` starts an agent, and its result names the agent in `toolUseResult.agentId`. The row of the result stands in the transcript of the parent. The link therefore reads like this: the context of the row names the parent, or no agent for the main conversation, `toolUseId` names the tool call, and `startedAgentId` names the agent that was started. `startedAgentId` can be trusted only when the tool call has the name `Agent`, because another tool could return a field of the same name. The [session store](0009-session-store.md#the-type-of-an-agent-and-its-parent) keeps both, so that whoever looks for the parent can check it. The field belongs to the row and not to a result, so it is dropped and reported when the row holds anything beside the one result, and also when it does not look like a short name. A block that is no result was never seen there. It could be a new way to answer a tool call, so it is reported as `message.content[].type`.
 
 No agent that was started by another agent was seen. That their link looks the same is an assumption.
 

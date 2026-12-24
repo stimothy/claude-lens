@@ -1,4 +1,5 @@
-import { PricedCall } from "../pricing";
+import { PricedCall } from "../../pricing";
+import { ConversationFact } from "../conversation/conversation-fact";
 
 /**
  * An answered API call, as the history keeps it.
@@ -6,13 +7,15 @@ import { PricedCall } from "../pricing";
  * It holds everything that its price depends on and neither its BITE nor its cost, because these are worked out from the
  * call and the model catalog each time.
  */
-export interface ApiCall extends PricedCall {
+export interface ApiCall extends ConversationFact, PricedCall {
+  /** When the call was answered, which also decides its price. */
+  time: Date;
   /** Identifies the call, also in a copy of its transcript. */
   messageId: string;
   /** The request that the call answers, where the transcript says so. */
   requestId: string | null;
-  /** The turn of the agent that needed the call, or `null` for a call before the first turn. */
-  turnIndex: number | null;
+  /** The skill that Claude was following when it made the call. */
+  skill: string | null;
   /** Why the model stopped writing. */
   stopReason: string | null;
   /** The effort that the model was asked to put in. */

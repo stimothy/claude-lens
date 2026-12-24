@@ -1,5 +1,6 @@
 import { ReadingProgress } from "./reading-progress";
 import { SessionRepository } from "./session-repository";
+import { AgentFile } from "./session/agent-start";
 import { TranscriptSection } from "./transcript-section";
 
 /** Keeps the history of the sessions, for those who read it from the transcripts. */
@@ -19,6 +20,16 @@ export class SessionService {
    */
   save(section: TranscriptSection): void {
     this.history.save(section);
+  }
+
+  /**
+   * Saves what the small files beside the transcripts of agents say, all of it or nothing. The same files can be saved any
+   * number of times, before or after the transcripts of their agents.
+   *
+   * @throws Whatever the store reports when the files cannot be saved.
+   */
+  saveAgentFiles(files: AgentFile[]): void {
+    this.history.saveAgentFiles(files);
   }
 
   /**

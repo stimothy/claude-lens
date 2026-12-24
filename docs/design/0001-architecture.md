@@ -3,7 +3,7 @@ id: "0001"
 title: Architecture
 description: "What the project is, the parts it is made of and how they fit together. Start here."
 createdAt: 2026-12-22T21:14:21Z
-updatedAt: 2026-12-24T13:06:00Z
+updatedAt: 2026-12-24T14:04:32Z
 ---
 
 # Architecture
@@ -42,7 +42,7 @@ There are five topics so far:
 
 Claude Code writes the main conversation of a session as a file of JSON rows, its transcript, and every agent of the session has a transcript of its own. These files belong to Claude Code, so the tool only ever reads them. The topic `transcripts` finds them, notices what is added and hands on each complete line. On macOS it does so at once, through the events of the file system, and elsewhere with a regular sweep through the files. What reaches the file system and the clock sits behind ports.
 
-The same topic turns one such row into a **fact**: a small typed object that says, for example, which call was answered and which tools it asked for, what a tool gave back, which prompt came in, where the conversation was compacted or what the session has cost by Claude Code's own count. Among the facts is also the link between an agent and the one that started it, which the topic also reads from the text of the small file beside the transcript of an agent. The format of the rows belongs to Claude Code and changes between its versions. A row or a field that the topic does not know is therefore reported and never guessed. A fact carries figures and names, and of the texts of a session only its titles, its recaps and that of a prompt of the first turn. Of the prompts, the history is to keep the initial one alone.
+The same topic turns one such row into a **fact**: a small typed object that says, for example, which call was answered and which tools it asked for, what a tool gave back, which prompt came in, where the conversation was compacted or what the session has cost by Claude Code's own count. Among the facts is also the link between an agent and the one that started it, which the topic also reads from the text of the small file beside the transcript of an agent. The format of the rows belongs to Claude Code and changes between its versions. A row or a field that the topic does not know is therefore reported and never guessed. A fact carries figures and names, and of the texts of a session only its titles, its recaps and that of a prompt of the first turn. Of the prompts, the history keeps the text of the initial one alone.
 
 [Following transcripts](0008-following-transcripts.md) describes how the files are read, and [Transcripts](0007-transcripts.md) the rows, the facts and what happens to a row that cannot be read.
 
@@ -50,7 +50,7 @@ The same topic turns one such row into a **fact**: a small typed object that say
 
 The tool is going to keep its history in an SQLite database in a folder of its own in the user's home folder, which only the user can read. On Windows the folder keeps the access that Windows gives it. The server refuses a database that a newer version of the tool has changed. [Database and configuration](0006-database-and-configuration.md) explains both, and how the tables change over time.
 
-The topic `sessions` holds the tables of sessions, agents, turns, calls, requests, errors and worktrees, and how far each transcript was read. Everything is stored under an ID, so reading a transcript twice counts nothing twice. The topic knows nothing of the format of the transcripts, and `transcripts` knows nothing of the history. Nothing connects the two yet. [Session store](0009-session-store.md) explains the tables and the rules of saving.
+The topic `sessions` saves what was read into tables. They hold the sessions, their agents and what started each, the turns, the messages, the calls with their tool calls, the requests and errors, the compactions, the titles and recaps, the worktrees and what Claude Code itself says a session has cost. They also hold how far each transcript was read and what was not understood in it. Everything is stored under a key that stays the same, so reading a transcript twice counts nothing twice. A row that was copied from another session is saved for the session that it names, and a row that leaves its agent open is never taken for one of the main conversation. The topic knows nothing of the format of the transcripts, and `transcripts` knows nothing of the history. Nothing connects the two yet. [Session store](0009-session-store.md) explains the tables and the rules of saving.
 
 ## What a call costs
 

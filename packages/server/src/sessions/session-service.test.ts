@@ -2,29 +2,11 @@ import { expect, test } from "vitest";
 
 import { ReadingProgress } from "./reading-progress";
 import { SessionService } from "./session-service";
+import { AgentFile } from "./session/agent-start";
 import { TranscriptSection } from "./transcript-section";
+import { aFullSection, anAgentFile, aProgress } from "./transcript-section.test-helper";
 
-const PROGRESS: ReadingProgress = {
-  fileId: "41",
-  path: "/made-up/session.jsonl",
-  offset: 900,
-  precedingHash: "made-up-hash",
-  insideSkippedLine: false,
-  readerVersion: 3,
-  runningTurnIndex: 2,
-};
-
-const SECTION: TranscriptSection = {
-  sessionId: "session-1",
-  agentId: null,
-  start: null,
-  turns: [],
-  calls: [],
-  requests: [],
-  apiErrors: [],
-  worktrees: [],
-  progress: PROGRESS,
-};
+const PROGRESS: ReadingProgress = aProgress({ readerVersion: 3 });
 
 test.each([
   ["goes on after the same reader", 3, PROGRESS],
@@ -46,25 +28,32 @@ test("the reading of a file that was never read starts at its beginning", (): vo
   expect(progress).toBeNull();
 });
 
-test("a section that is saved reaches the history as it is", (): void => {
-  const saved: TranscriptSection[] = [];
+test("what is saved reaches the history as it is", (): void => {
+  const saved: (AgentFile[] | TranscriptSection)[] = [];
   const service: SessionService = new SessionService({
     save: (section: TranscriptSection): void => {
       saved.push(section);
     },
+    saveAgentFiles: (files: AgentFile[]): void => {
+      saved.push(files);
+    },
     progressOf: (): ReadingProgress | null => null,
   });
 
-  service.save(SECTION);
+  service.save(aFullSection());
+  service.saveAgentFiles([anAgentFile()]);
 
-  expect(saved).toEqual([SECTION]);
+  expect(saved).toEqual([aFullSection(), [anAgentFile()]]);
 });
 
 function serviceWithProgress(progress: ReadingProgress | null): SessionService {
+  const refuse = (): void => {
+    throw new Error("Finding the progress must save nothing.");
+  };
+
   return new SessionService({
-    save: (): void => {
-      throw new Error("Finding the progress must save nothing.");
-    },
+    save: refuse,
+    saveAgentFiles: refuse,
     progressOf: (): ReadingProgress | null => progress,
   });
 }

@@ -3,63 +3,113 @@ id: "0009"
 title: Session store
 description: "Which tables hold the history of the sessions and what each value means, how saving the same thing again changes nothing, and what the queries over the history have to watch for."
 createdAt: 2026-12-24T10:15:28Z
-updatedAt: 2026-12-24T11:39:08Z
+updatedAt: 2026-12-24T14:01:13Z
 ---
 
 # Session store
 
-Claude Code deletes its transcripts after 30 days. The topic `sessions` in `packages/server/src/sessions/` keeps what the tool needs of them in the SQLite database, which [Database and configuration](0006-database-and-configuration.md) describes. It can save what was read of a transcript and tell how far a file was read. It has no query that shows a session yet, and nothing outside the tests uses it.
+Claude Code deletes its transcripts after 30 days. The topic `sessions` in `packages/server/src/sessions/` keeps what the tool needs of them in the SQLite database, which [Database and configuration](0006-database-and-configuration.md) describes. It can save what was read of a transcript and of the small files beside the transcripts of agents, and tell how far a file was read. It has no query that shows a session yet, and nothing outside the tests uses it.
 
-The history holds figures, names and paths, and one text for each session, its [initial prompt](#the-initial-prompt). Nothing that is derived from these is stored yet, neither the BITE and the cost of a call nor the project of a session.
+The history holds figures, names and paths, and three kinds of [text](#texts): the initial prompt of a session, its titles and its recaps. Nothing that is derived from these is stored yet, neither the BITE and the cost of a call nor the project of a session. The only money in it is what Claude Code itself says that a session has cost.
 
 ## The tables
 
-The first migration in [migrations.ts](../../packages/server/src/database/migrations.ts) creates the tables. The following diagram shows how they refer to each other.
+The two migrations in [migrations.ts](../../packages/server/src/database/migrations.ts) create the tables. The following diagram shows the tables of what happens in a conversation, and how they refer to each other.
 
 ```mermaid
 erDiagram
     session ||--|{ agent : "runs in"
-    session ||--o{ session_worktree : "worked in"
     agent ||--o{ turn : has
+    agent ||--o{ message : "was sent"
     agent ||--o{ api_call : made
     agent ||--o{ api_request : sent
     agent ||--o{ api_error : met
+    agent ||--o{ turn_end : finished
+    agent ||--o{ compaction : "went through"
+    agent ||--o{ recap : wrote
     turn |o--o{ api_call : needed
+    api_call |o--o{ tool_call : "asked for"
+```
+
+The next diagram shows the tables about a session as a whole and about the files.
+
+```mermaid
+erDiagram
+    session ||--o{ session_worktree : "worked in"
+    session ||--o{ session_title : "is called"
+    session ||--o{ session_origin : "derives from"
+    session ||--o{ cost_total : "has cost"
+    cost_total ||--o{ model_cost : "is made of"
+    agent |o--o{ transcript_file : "is written in"
+    transcript_file ||--o{ reading_problem : "was not understood in"
 ```
 
 - **`session`** holds the ID that Claude Code gave the session, and its initial prompt.
-- **`agent`** holds the agents of a session, with the surroundings that each started in and the time it was last active. The main conversation is an agent too, so that every call belongs to exactly one agent. It is the one whose `claude_agent_id` is `NULL`.
+- **`agent`** holds the agents of a session, with the surroundings that each started in, its type, what started it and the time it was last active. The main conversation is an agent too, so that every call belongs to exactly one agent. It is the one whose `claude_agent_id` is `NULL`. The one whose `claude_agent_id` is `<unknown>` stands for [rows whose agent is in doubt](#whose-a-row-is).
 - **`turn`** holds the prompt that started a turn: its time, its source and the ID of its row, but not its text.
-- **`api_call`** holds the answered calls. A call keeps everything that its price depends on, and the paths of the parts of its usage that the reader did not know. Its BITE and its cost are not stored, because [they are worked out](0005-pricing.md) from the call and the catalog each time.
+- **`message`** holds every prompt, every summary after a compaction and every queued message, without a text. A prompt that starts a turn is here too, so a prompt that starts none is one whose `row_uuid` no turn names.
+- **`api_call`** holds the answered calls. A call keeps everything that its price depends on, the skill that Claude was following and the paths of the parts of its usage that the reader did not know. Its BITE and its cost are not stored, because [they are worked out](0005-pricing.md) from the call and the catalog each time.
+- **`tool_call`** holds a tool call and its result in one row: the name of the tool, the sizes of the input and of the result, and whether the tool failed, but not what it was given or gave back. A row without `answered_at` has no result yet, and one without `api_call_id` is a result whose tool call was not saved.
 - **`api_request`** holds every request that was sent, and **`api_error`** every error that came back.
+- **`turn_end`**, **`compaction`** and **`recap`** hold what their names say. Only the main conversation says when a turn ended.
 - **`session_worktree`** holds each worktree that a session has worked in. That a session left one is not kept.
-- **`transcript_file`** holds how far each transcript was read. It refers to no other table.
+- **`session_title`** holds the generated title of a session and the one that the user chose.
+- **`session_origin`** holds the sessions that Claude Code says a session derives from. Every one that was seen was the session itself.
+- **`cost_total`** and **`model_cost`** hold what a session has cost by Claude Code's own count, for a later comparison with the tool's own sum.
+- **`transcript_file`** holds whose transcript each file is and how far it was read.
+- **`reading_problem`** holds what the reader did not understand in a file: in how many rows it met each unknown kind of row, each kind that it could not read and each unknown part. With `read_rows` of the file, a page can say how much of it the tool did not understand.
 
-A request or an error can belong to a turn as well, which the diagram leaves out. A call, a request or an error has no turn when it came before the first one.
+A message, a request, an error, the end of a turn, a compaction and a recap can belong to a turn as well, which the diagram leaves out. Like a call, each has no turn when it came before the first one.
 
 ### Values
 
 - **Times** are whole numbers of milliseconds since 1970 in UTC. A transcript is no more exact than that, and such numbers sort and can be divided into days.
-- **Token counts** are whole numbers, and no money is stored. The tables are `STRICT`, so SQLite refuses a value that it cannot convert without loss and never rounds one.
+- **Token counts** are whole numbers. The tables are `STRICT`, so SQLite refuses a value that it cannot convert without loss and never rounds one.
+- **Money** is the count of Claude Code in dollars, a decimal number as the transcript has it.
+- **A position** is the number of line breaks before a row in its file. A title, the type of an agent and the origin of a session come in rows without an ID and without a time, so only their place in the file tells which is the newest. The code that reads the files has to count the lines that were skipped or could not be read as well, so that a row has the same position each time.
 - **IDs of Claude Code** are kept as the texts they are. The tables refer to a session and an agent by a small number of their own, so that the long texts are not repeated in every row.
 
 ### Where an agent started
 
 The folder, the branch, the version of Claude Code and how it was started stand with the agent and not with the session. The transcript of an agent can be read before that of its main conversation, and the folder of the agent, which may be a worktree of its own, would otherwise pass for that of the session.
 
-`last_active_at` is the latest time of any turn, call, request or error that was saved for the agent, whatever became of it later. It is kept in the same transaction as these. It is `NULL` while there are none.
+`last_active_at` is the latest time at which something was saved for the agent that it did: a turn, a call, a request, an error, the result of a tool, the end of a turn or a compaction. The last three have counted only since the second migration. A recap and a message do not count, because they come while nobody works or are followed by a call anyway. It is kept in the same transaction as these, whatever became of them later, and it is `NULL` while there are none.
+
+### The type of an agent and its parent
+
+The type of an agent comes from the rows of its transcript, and the last one in the file holds. The small file beside the transcript names the type too. It counts as the position -1, before every row, so it holds only while no row has named a type.
+
+The parent is not stored as such, because the two places that name it can be read long before the tool call that they name. `agent.started_by_tool_use_id` comes from the small file, and `tool_call.started_claude_agent_id` from the result of the tool call. A query finds the parent like this:
+
+1. Take the tool call that the agent names. When it names none, take the one whose result names the agent, and the earliest when several do.
+2. Trust it only when its name is `Agent`, because another tool could give back a field of the same name.
+3. The owner of the tool call is the parent. When its `claude_agent_id` is `NULL`, the main conversation started the agent.
+
+When there is no such tool call, or its owner is `<unknown>`, **the parent is not known**. This is never the same as the main conversation being the parent. The column `depth` says how many agents deep the agent was started, and 1 means by the main conversation, also when the tool call was never read.
+
+What the reader did not understand of a small file is not kept.
 
 ### Turns
 
 A turn is known by its agent and its index. In the main conversation the index is Claude Code's own. The transcript of another agent has none, so the code that reads it counts: the first prompt starts a turn, and so does each later `user` row from the parent. A message that arrives while the agent works is not such a row. Claude Code hands it over as a [queued message](0007-transcripts.md#prompts-and-turns), which starts no turn, neither here nor in the main conversation. The store only keeps the number.
 
-The index never went down and never came back after another turn in the 14 real transcripts of main conversations that were checked, with 841 prompts and 25 compactions. Several prompts can have the same index, which was seen once. The earliest one starts the turn and is the only one in the table. Of two with the same time, it is the one that was saved first. A prompt that starts no turn is not kept so far.
+**The running turn belongs to one conversation.** A file can hold rows of several, as [Whose a row is](#whose-a-row-is) explains. The caller hands over the turn that was running at the place of a fact together with the conversation that started it. The store gives the fact this turn only when both belong to the same conversation. Otherwise it would name a turn that does not exist, the section could not be saved, and its file would never be read any further.
+
+The index never went down and never came back after another turn in the 14 real transcripts of main conversations that were checked, with 841 prompts and 25 compactions. Several prompts can have the same index, which was seen once. The earliest one starts the turn and is the only one in the table. Of two with the same time, it is the one that was saved first. The table `message` keeps the others too.
+
+Nobody knows which index Claude Code gives a prompt after the user has rewound the conversation, because no transcript that was read holds a rewind. If an index came back, the later prompt would not start a turn here, and its calls would count towards the earlier one. A message therefore keeps the position that its own row gives and the row that it follows. After a rewind two prompts follow the same row, so a later migration can find them and repair the turns.
+
+### Texts
+
+The history keeps three kinds of text of a session, and nothing else that the user, Claude or a tool wrote: the initial prompt, the titles and the recaps.
+
+Each is replaced when its row is read again, also by nothing: when a reader holds a text back that an earlier one gave, the stored text is erased. This rule is provisional. The Commander has not decided yet whether a stored text may be replaced and whether the database overwrites what it deletes.
+
+**A replaced or erased text can stay on the disk.** No query finds it any more, but SQLite can leave its bytes in the database file and in the log until it uses their place again. This also happens when one section holds two prompts of the first turn, the later one first.
 
 ### The initial prompt
 
-A session has one text at a time: that of the earliest prompt of turn 1 of its main conversation that was read so far. When a later prompt of that turn is read first, its text is stored until the earlier one replaces it.
-
-**A replaced text can stay on the disk.** No query finds it any more, but SQLite can leave its bytes in the database file and in the log until it uses their place again. This also happens when one section holds both prompts, the later one first.
+A session has one initial prompt at a time: that of the earliest prompt of turn 1 of its main conversation that was read so far. When a later prompt of that turn is read first, its text is stored until the earlier one replaces it.
 
 ### Projects
 
@@ -72,9 +122,36 @@ A changed rule therefore also holds for old sessions. If a query over all sessio
 
 ## Saving
 
-Code that reads a transcript hands a `TranscriptSection` to the `SessionService`. It holds what was read of one agent's transcript in one go, and where the reading stands after it. The topic knows nothing of the rows of a transcript. The code that reads them turns their [facts](0007-transcripts.md#the-facts) into the types of this topic.
+Code that reads a transcript hands a `TranscriptSection` to the `SessionService`. It holds what was read of one file in one go, and where the reading stands after it. The topic knows nothing of the rows of a transcript. The code that reads them turns their [facts](0007-transcripts.md#the-facts) into the types of this topic.
 
-The service passes the section to the port `SessionRepository`. Its adapter, `DatabaseSessionRepository`, gets its connection from the start-up code. It saves the section and the progress in one [transaction](0006-database-and-configuration.md#writing-to-the-database), so after a crash the two never disagree.
+The service passes the section to the port `SessionRepository`. Its adapter, `DatabaseSessionRepository`, gets its connection from the start-up code. It saves the section and the progress in one [transaction](0006-database-and-configuration.md#writing-to-the-database), so after a crash the two never disagree. The small files of agents have no progress. `saveAgentFiles` takes a list of what they say and saves it in one transaction, before or after the transcripts of the agents.
+
+**A section should hold at most 2,500 calls or 25,000 rows of a transcript.** Nothing checks this. [Size and time](#size-and-time) says how long saving takes.
+
+### Whose a row is
+
+Every fact of a conversation carries its `FactOwner`: the main conversation of a session, an agent, or an unknown agent of the session. Only the functions of this class make one. They ask for everything that a row says about where it belongs, also whether that is in doubt, so code that forgets the doubt does not compile. The row decides before the file that it stands in. The following diagram shows the order for a row of the conversation.
+
+```mermaid
+flowchart TD
+    row["The caller hands over what a row says of its owner"] --> named{"Does the row name an agent?"}
+    named -->|yes| agent["FactOwner gives the fact to that agent"]
+    named -->|no| certain{"Is isSidechain false, and nothing about the agent in doubt?"}
+    certain -->|yes| main["FactOwner gives it to the main conversation"]
+    certain -->|no| file{"Is it the transcript of an agent, and of the session that the row names?"}
+    file -->|yes| own["FactOwner gives it to the agent of the file"]
+    file -->|no| unknown["FactOwner gives it to the unknown agent"]
+```
+
+A request says less. When it names no agent, the main conversation sent it, but in the transcript of an agent the last question above decides.
+
+The session is always the one that the row names. A fact about a session as a whole, such as a title, names its session itself.
+
+**The unknown agent** is stored with the ID `<unknown>`. It keeps calls that were paid for in the sums of their session, without taking them for calls of the main conversation. It has no turns, since nobody can say whose they would be. No such row was seen so far.
+
+**The first owner of a row stays**, with one exception: a row of the unknown agent goes over to an agent of the same session as soon as one claims it, and never back. This is the same for every table with rows of a conversation. The tool calls have a rule of their own, because their two halves come from different rows. The owner of its call decides who owns a tool call, whenever the call is saved. The owner of the result counts only until then.
+
+When a row goes over, the agent `<unknown>` stays in the table and so does the time at which it was last active.
 
 ### What comes again
 
@@ -83,11 +160,21 @@ A transcript can be read twice, a newer version of the tool can read it better, 
 | What | Known by | When it comes again |
 | --- | --- | --- |
 | Call | Its `message.id` | The earliest time stays. The model, the token counts and the unknown parts are replaced. Any other value is replaced too, but never by a missing one |
+| Tool call | Its ID | The half that comes again is replaced as a whole: what was asked, or the result. Either can come first. Of two results, the later one by time holds |
 | Turn | Agent and index | The prompt that started it replaces it, and an earlier prompt takes it over. Any other prompt changes nothing |
 | Initial prompt | Its session | Each reading of the prompt that starts turn 1 of the main conversation replaces it, and so does an earlier prompt that takes the turn over. No other prompt writes it |
-| Request and error | The ID of the request, the ID of the row | It is replaced |
+| Request | Its ID | It is replaced as a whole, also by missing values |
+| Error, message, end of a turn, compaction, recap | The ID of the row | It is replaced as a whole, also by missing values |
 | Start of an agent | The agent | An earlier start or the same one replaces it, and a later one does not |
+| Type of an agent | The agent | One with a greater position or the same one replaces it. A row without a type erases nothing |
+| Small file of an agent | The agent | Its values are replaced, but never by a missing one |
 | Worktree | Session and folder | It is replaced, but its branch never by a missing one |
+| Title | Session and source | One with a greater position or the same one replaces it |
+| Origin of a session | The session and the ID of its origin | One with a greater position or the same one replaces it |
+| Cost total | Session and start of the count, and for its parts the model | Each figure keeps the greatest that was saved |
+| Problems of a file | The file | They are replaced together with the progress |
+
+The rules do not depend on the order in which files are read, except where this document says so. What comes from a single row is replaced as a whole, so that a reader that holds a value back takes it away from the history too.
 
 The rows of a call are saved in the order of the file, so the last one has the last word on its figures. In about 10,000 real calls, no two rows of a call had different figures.
 
@@ -97,31 +184,36 @@ This matters for the turns of an agent, which the reader numbers itself. When a 
 
 When a newer reader counts fewer turns, the old turns stay with their old prompts, and calls can stand in the wrong one. A reader that changes the counting in this way must first take away the turns of the agent. No code does this yet.
 
-When a transcript was rewritten, such as to take a secret out of its first prompt, the new text of that prompt replaces the old one, also when it is empty or missing. The row has to keep its ID for this, and the bytes of the old text can [stay on the disk](#the-initial-prompt).
+When a transcript was rewritten, such as to take a secret out of its first prompt, the new text of that prompt replaces the old one, also when it is empty or missing. The row has to keep its ID for this, and the bytes of the old text can [stay on the disk](#texts).
+
+**Titles after a shorter file.** When a transcript is replaced by a shorter one, the position of a stored title can lie behind the end of the new file. The old title then stays until the file has grown past that position, also when the user had removed it. The same holds for the type of an agent and the origins of a session.
+
+**Cost totals.** Claude Code writes the whole total again each time, and a count only grows, so the greatest figure is the newest, whichever total is read first. A total with another start is a count of its own. One that does not say when its count began is stored with the start -1, so that it is one total and not another one each time. A reader that corrects a figure downwards does not get through. Whoever saves a total has to leave out a model whose name the reader withheld: two such models would be taken for one. Their cost is still in the total of the session, so it shows there as a rest that no model explains.
 
 ### Copies of a transcript
 
-A copy of a transcript, such as Claude Code makes when a session is branched, repeats the calls of the original in another session. A call, a request or an error stays with the agent that it was first saved for, and the copy changes nothing about it. It is thus never counted twice.
+A copy of a transcript, such as Claude Code makes when a session is branched, repeats the rows of the original in the file of another session. **A row belongs to the session that it names, and not to that of its file.** A copied row that still names the original is therefore saved for the original, whichever of the two files is read first, and it is never counted twice.
 
-**Read an original before its copy.** Otherwise the copy owns the calls, and the original session lacks them for good. The sum over all sessions is still right. The store cannot tell which of the two is the copy. No copy was among the transcripts that this design was checked against.
+It is not known whether a copy keeps the session of the original in its rows. No copy was among the transcripts that this design was checked against: each of their rows named the session of its own file, and no ID of a row, a call or a tool call stood in two files. If Claude Code writes the new session into the copied rows, they look like rows of the copy. Each row then stays with the session that it was first saved for, so the order of reading decides, and the calls can be split between the two sessions. The sum over all sessions is still right.
 
-This rule is provisional. When the files that changed last are read first, the copy would usually own the calls, so the change that adds the second migration is to store where a session was copied from and to decide by that.
+Where a copy branched off is not kept either. If a later version of the reader learns this from the rows, it helps only for what is saved from then on.
 
 ### The progress of a file
 
-A file is known by an ID and not by its path, because Claude Code moves a transcript when its session enters a worktree. The ID is a text that the store does not interpret. Beside the path and the number of bytes read, the progress holds a hash of the bytes just before that point, whether the point lies inside a line that is too long to be read, and the turn that was running there. With the turn, the reading can go on in the middle of one.
+A file is known by an ID and not by its path, because Claude Code moves a transcript when its session enters a worktree. The ID is a text that the store does not interpret. Beside the path and the number of bytes read, the progress holds a hash of the bytes just before that point, whether the point lies inside a line that is too long to be read, the number of rows before it, and the turn that was running there with its conversation. With the turn, the reading can go on in the middle of one.
 
-Saving a progress replaces the one of the same file, whatever its path was. It also removes the one of another file with the same path, which a replaced file leaves behind. The row of a file that Claude Code has deleted stays.
+It also holds the problems of the whole file up to that point, as totals and not only those of the last section. The code that reads the file gets them back with the progress and adds to them. A section that is saved twice, or a file that is read again from the start, therefore counts nothing twice.
+
+Saving a progress replaces the one of the same file, whatever its path was. It also removes the one of another file with the same path, which a replaced file leaves behind. The problems of a file go with its progress, so they are written after it. The row of a file that Claude Code has deleted stays.
 
 `resumeFrom` tells where to go on. It answers with `null`, which means from the start, when nothing of the file was read or when an older version of the reader read it. A newer reader may read more from the same rows. A file that was read by a newer reader than the current one is not started over: the reading goes on where the newer reader stopped, so what was added since is still read.
 
 ## Querying
 
-The index `api_call_by_agent_and_time` gives the calls of an agent in the order of their time. The unique index over session and agent lists the agents of a session. These measurements come from a trial with 1.95 million made-up calls, about as many as a year is expected to bring. One of its sessions had 5,000 agents and 50,000 calls.
+The index `api_call_by_agent_and_time` gives the calls of an agent in the order of their time. The unique index over session and agent lists the agents of a session. The index `tool_call_by_started_agent` finds the tool call that started an agent, and holds only the rows that name one. The measurements in this table come from a trial of the first migration with 1.95 million made-up calls, about as many as a year is expected to bring. One of its sessions had 5,000 agents and 50,000 calls.
 
 | What | Result |
 | --- | --- |
-| Size of the database | 641 MB, of which the requests take 191 MB |
 | The 50,000 calls of the largest session, grouped into 1,000 buckets | About 0.1 s, and up to 0.4 s the first time |
 | The token sums of the 50 newest sessions | About 0.3 s |
 | The token sums of all sessions | Almost 3 s |
@@ -133,6 +225,21 @@ A query over the history has to watch for the following:
 - **A list of sessions has to come in pages**, because the sums of all sessions take too long for a page that is loaded often.
 - **Failed requests have no index.** A failed request is one that no call has the ID of. Finding those of a session fast needs an index over the agent and the time of `api_request` and one over the `request_id` of `api_call`. In the trial the two took another 190 MB, so they are left to the change that shows failures.
 
+## Size and time
+
+These measurements come from a trial of both migrations with 2 million made-up calls. For each 1,000 calls it had about 1,100 tool calls with their results, 290 messages, 80 ends of a turn, 5 recaps and 3 compactions, as the real transcripts have on average. The database took 957 MB: 686 MB for the calls, the requests and the turns, 173 MB for the tool calls, 82 MB for the messages and 15 MB for the rest.
+
+Saving a section takes two waits, and both grow with the history. While the section is saved, no other connection can write. After the commit SQLite copies the log into the database file, which it calls a checkpoint, and another connection can write by then. **The thread that saves is blocked during both**, because `node:sqlite` works synchronously, so a server that saves on its main thread answers no request in the meantime. The table gives the median of seven sections of each size, on a machine that was busy with other work.
+
+| Calls in the section | Saving, empty database | Saving, 2 million calls | Checkpoint, 2 million calls | Thread blocked, 2 million calls |
+| --- | --- | --- | --- | --- |
+| 1,000 | 0.1 s | 0.3 to 0.4 s | 0.3 to 0.4 s | 0.6 to 0.8 s |
+| 2,500 | 0.2 s | 0.7 to 0.9 s | 0.5 to 0.8 s | 1.3 to 1.7 s |
+| 5,000 | 0.6 s | 1.5 to 8.7 s | 0.9 to 1.9 s | 2.4 to 10.6 s |
+| 10,000 | 1.8 s | 3.0 to 3.3 s | 1.5 to 1.8 s | 4.6 to 5.0 s |
+
+The two figures of a range come from two runs. How busy the machine is counts for as much as the size: the slowest section of 2,500 calls took 5.7 s to save, against 0.8 s in the other run. Another connection that wants to write [waits 5 seconds](0006-database-and-configuration.md#opening-the-database) and then gets an error. The limit of a section keeps the usual wait short, and guarantees nothing.
+
 ## How it is tested
 
-The tests of the adapter open a real database in a temporary folder and compare whole rows. Another test reads SQLite's plan for a query and fails when the calls of an agent need a scan or a sort. No test measures time. The rule about where to go on reading is tested with a made-up repository behind the port.
+The tests of the adapter open a real database in a temporary folder and compare whole rows. Each kind of row is saved in more than one order, and the takeover from the unknown agent is tried for every table. A table of cases covers who owns a row. Other tests read SQLite's plan for a query and fail when the calls of an agent need a scan or a sort, or when finding the tool call that started an agent needs a scan. No test measures time. The rule about where to go on reading is tested with a made-up repository behind the port.

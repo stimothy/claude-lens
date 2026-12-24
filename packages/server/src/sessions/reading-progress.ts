@@ -1,3 +1,5 @@
+import { RunningTurn } from "./conversation/conversation-fact";
+
 /** Where the reading of a transcript stands, and what it has to know to go on from there. */
 export interface ReadingProgress {
   /** Identifies the file, also after it was moved. Only the code that follows the files knows what it is made of. */
@@ -13,5 +15,19 @@ export interface ReadingProgress {
   /** The version of the reader that read the file. A newer one may read more from the same rows. */
   readerVersion: number;
   /** The turn that was running at the offset, or `null` before the first one. */
-  runningTurnIndex: number | null;
+  runningTurn: RunningTurn | null;
+  /** How many line breaks stand before the offset, which gives the rows that follow their positions. */
+  readRows: number;
+  /** What the reader did not understand from the start of the file to the offset. Each saving replaces the last one. */
+  problems: ReadingProblem[];
+}
+
+/** Something that the reader did not understand, with the number of rows in which it met it. */
+export interface ReadingProblem {
+  /** Whether the kind of the row was unknown, the row could not be read, or a part of a row that was read is unknown. */
+  kind: "unknownPart" | "unknownRow" | "unreadableRow";
+  /** The kind of the row or the path of the part, or `null` for a row that does not even say its kind. */
+  name: string | null;
+  /** In how many rows it was met. */
+  rowCount: number;
 }
