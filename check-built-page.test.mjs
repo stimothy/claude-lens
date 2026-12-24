@@ -26,7 +26,7 @@ const THEME = ":root{--color-page:light-dark(#fff,#000)}";
 
 // The program starts three times, which happens here and not in a test, because a test has a time limit that a busy
 // machine can exceed.
-const outputs = await outputsOfProgram();
+const runs = await runsOfProgram();
 
 test("a page that loads only files of the build passes", () => {
   const styles = `${THEME} /* See https://example.com/ and url(https://example.com/). */
@@ -138,9 +138,12 @@ test("styles whose pairs of colors were rewritten for older browsers are refused
 });
 
 test("the program reads the page, its styles and the names of the files from the build", () => {
-  expect(outputs.withoutBuild).toContain("Run npm run build first");
-  expect(outputs.withOwnFiles).toBe("The built page loads only its own files.\n");
-  expect(outputs.withForeignFont).toContain("/assets/other.css of the built web app names https://example.com/a.woff2");
+  expect(runs.withoutBuild).toEqual({ failed: true, output: expect.stringContaining("Run npm run build first") });
+  expect(runs.withOwnFiles).toEqual({ failed: false, output: "The built page loads only its own files.\n" });
+  expect(runs.withForeignFont).toEqual({
+    failed: true,
+    output: expect.stringContaining("/assets/other.css of the built web app names https://example.com/a.woff2"),
+  });
 });
 
 function pageOf(head, body = BODY) {
@@ -157,17 +160,17 @@ function write(project, file, content) {
   writeFileSync(path, content);
 }
 
-async function outputsOfProgram() {
+async function runsOfProgram() {
   const project = mkdtempSync(join(tmpdir(), "claude-lens-built-page-"));
 
   try {
-    const withoutBuild = await outputIn(project);
+    const withoutBuild = await runIn(project);
     FILES.forEach((file) => write(project, file, ""));
     write(project, "/index.html", PAGE);
     write(project, "/assets/theme.css", THEME);
-    const withOwnFiles = await outputIn(project);
+    const withOwnFiles = await runIn(project);
     write(project, "/assets/other.css", 'a { src: url("https://example.com/a.woff2"); }');
-    const withForeignFont = await outputIn(project);
+    const withForeignFont = await runIn(project);
 
     return { withoutBuild, withOwnFiles, withForeignFont };
   } finally {
@@ -175,10 +178,10 @@ async function outputsOfProgram() {
   }
 }
 
-// What the program prints when it passes, or the error with which it ends.
-async function outputIn(project) {
+// Says whether the program ended with an error, because only that makes npm run test:build fail, and what it said.
+async function runIn(project) {
   return promisify(execFile)(process.execPath, [PROGRAM], { cwd: project }).then(
-    ({ stdout }) => stdout,
-    (error) => error.message,
+    ({ stdout }) => ({ failed: false, output: stdout }),
+    (error) => ({ failed: true, output: error.message }),
   );
 }
