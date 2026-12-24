@@ -3,7 +3,7 @@ id: "0003"
 title: Waiting for pull requests
 description: "How the script that waits for a pull request works, how the CodeRabbit process uses it, the commands for review threads, and how the script is tested."
 createdAt: 2026-12-24T05:39:52Z
-updatedAt: 2026-12-24T19:20:43Z
+updatedAt: 2026-12-24T19:26:43Z
 ---
 
 # Waiting for pull requests
@@ -24,7 +24,7 @@ The script is called with the number of the pull request and a mode, and optiona
 | `approved` | CodeRabbit's latest review that approves or requests changes is an approval. | `approved` | 1 hour |
 | `ready` | The pull request passes the merge gate. | `ready` | 1 hour |
 
-The `ready` mode checks every condition of the merge gate that GitHub can answer: no review thread is unresolved, the review decision is not a request for changes, every check has passed or was skipped, and GitHub reports the merge state as clean. A clean merge state includes that the branch contains the latest `master`, because the repository's ruleset requires it. The script looks at every check, not only at the required ones.
+The `ready` mode checks every condition of the merge gate that GitHub can answer: the pull request is not a draft, no review thread is unresolved, the review decision is not a request for changes, every check has passed or was skipped, and GitHub reports the merge state as clean. A clean merge state includes that the branch contains the latest `master`, because the repository's ruleset requires it. The script looks at every check, not only at the required ones.
 
 ## How a wait ends
 
@@ -33,11 +33,13 @@ The result goes to the standard output and the progress to the standard error ou
 | Exit code | Meaning |
 | --- | --- |
 | 0 | The awaited condition was met. |
-| 1 | A check failed or was cancelled, in which case the script prints `fail` and the names of those checks. Or the pull request is not open and the condition is not met, in which case it prints `merged` or `closed`. Errors also end with this code: a wrong call, a pull request that does not exist, lookups that keep failing, or a list that is too long to read. |
+| 1 | A check failed or was cancelled, in which case the script prints `fail` and the names of those checks. Or the pull request is not open and the condition is not met, in which case it prints `merged` or `closed`. Or the `ready` mode finds a draft, and prints `draft`. Errors also end with this code: a wrong call, a pull request that does not exist, lookups that keep failing, or a list that is too long to read. |
 | 2 | The timeout elapsed first, and the script prints `timeout`. |
 | 3 | In the `ready` mode, the branch is behind `master`, and the script prints `behind`. Waiting cannot solve this, so the script stops at once and the branch has to be rebased. |
 
 Nothing more is expected to happen on a pull request that is merged or closed, so every mode stops at once when it finds the awaited condition unmet and the pull request no longer open. A condition that is already met still counts: the `approved` mode prints `approved` for a merged pull request that CodeRabbit approved. The `ready` mode is the exception. It looks at the state before anything else, because a pull request that is not open can never merge, whatever its checks and its branch look like.
+
+The `ready` mode also stops at once for a draft. GitHub can report the merge state of a draft as clean, but waiting does not turn a draft into a pull request that is ready for review. The other modes work on a draft as on any other pull request, so the `checks` mode waits for the checks of a draft.
 
 ## Polling
 
@@ -53,7 +55,7 @@ When CodeRabbit's limit is reached, it posts a comment instead of a review. Afte
 
 ## Drafts
 
-Pull requests in this repository are opened as drafts, and CodeRabbit does not review a draft. It posts a comment that says so within seconds, and replaces the text of that comment once the pull request is marked ready for review. The `coderabbit` mode skips this notice, because no review follows it. The wait is therefore useful only from the moment the pull request is marked ready. Started on a pull request that stays a draft, it runs into its timeout.
+Pull requests in this repository are opened as drafts, and CodeRabbit does not review a draft. It posts a comment that says so within seconds, and replaces the text of that comment once the pull request is marked ready for review. The `coderabbit` mode skips this notice, because no review follows it. It recognizes the notice by the same form as the one about the limit, here with the mark `> [!IMPORTANT]` and the heading `Draft PR not reviewed`, so a review that quotes the heading still counts as a review. The wait is therefore useful only from the moment the pull request is marked ready. Started on a pull request that stays a draft, it runs into its timeout.
 
 ## Emoji answers
 

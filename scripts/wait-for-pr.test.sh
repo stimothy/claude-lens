@@ -91,7 +91,7 @@ test_coderabbit_reports_a_review_after_a_review_by_coderabbit() {
 }
 
 test_coderabbit_reports_a_rate_limit_notice() {
-  given_pull_request '.comments.nodes = [comment("coderabbitai"; notice("Rate limit exceeded"))]'
+  given_pull_request '.comments.nodes = [comment("coderabbitai"; notice("WARNING"; "Rate limit exceeded"))]'
 
   run_script 7 coderabbit
 
@@ -99,7 +99,7 @@ test_coderabbit_reports_a_rate_limit_notice() {
 }
 
 test_coderabbit_reports_a_review_limit_notice() {
-  given_pull_request '.comments.nodes = [comment("coderabbitai"; notice("Review limit reached"))]'
+  given_pull_request '.comments.nodes = [comment("coderabbitai"; notice("WARNING"; "Review limit reached"))]'
 
   run_script 7 coderabbit
 
@@ -109,9 +109,10 @@ test_coderabbit_reports_a_review_limit_notice() {
 test_coderabbit_reports_a_review_when_a_comment_only_mentions_a_limit() {
   bodies=(
     '"## Walkthrough\n\nThe client waits after the rate limit is exceeded."'
-    '"## Walkthrough\n\nThe script now looks for this notice:\n\n" + notice("Review limit reached")'
+    '"## Walkthrough\n\nThe script now looks for this notice:\n\n" + notice("WARNING"; "Review limit reached")'
     '"<!-- made-up marker -->\n\n> ## Review limit reached\n> \n> The page now has this heading."'
-    'notice("Review skipped") + "\n> The change is about a rate limit."'
+    'notice("NOTE"; "Review limit reached")'
+    'notice("WARNING"; "Review skipped") + "\n> The change is about a rate limit."'
   )
   for body in "${bodies[@]}"; do
     given_pull_request '.comments.nodes = [comment("coderabbitai"; '"$body"')]'
@@ -145,8 +146,7 @@ test_coderabbit_ignores_what_others_write() {
 }
 
 test_coderabbit_waits_past_the_notice_that_a_draft_is_not_reviewed() {
-  given_pull_request '.comments.nodes = [comment("coderabbitai";
-    "> [!IMPORTANT]\n> ## Draft PR not reviewed\n> \n> Draft PRs are not automatically reviewed by default.")]'
+  given_pull_request '.comments.nodes = [comment("coderabbitai"; notice("IMPORTANT"; "Draft PR not reviewed"))]'
   given_pull_request '.comments.nodes = [comment("coderabbitai"; "Currently processing new changes in this PR.")]'
 
   run_script 7 coderabbit
@@ -156,11 +156,22 @@ test_coderabbit_waits_past_the_notice_that_a_draft_is_not_reviewed() {
 }
 
 test_coderabbit_counts_a_comment_that_only_mentions_drafts() {
-  given_pull_request '.comments.nodes = [comment("coderabbitai"; "This change does not touch Draft PR handling.")]'
+  bodies=(
+    '"This change does not touch Draft PR handling."'
+    '"## Walkthrough\n\nThe script now looks for this notice:\n\n" + notice("IMPORTANT"; "Draft PR not reviewed")'
+    '"<!-- made-up marker -->\n\n> ## Draft PR not reviewed\n> \n> The page now has this heading."'
+    'notice("NOTE"; "Draft PR not reviewed")'
+    'notice("IMPORTANT"; "Review skipped") + "\n> ## Draft PR not reviewed"'
+  )
+  for body in "${bodies[@]}"; do
+    given_pull_request '.comments.nodes = [comment("coderabbitai"; '"$body"')]'
+  done
 
-  run_script 7 coderabbit
+  for body in "${bodies[@]}"; do
+    run_script 7 coderabbit 0
 
-  assert_result 0 "reviewing"
+    assert_result 0 "reviewing"
+  done
 }
 
 test_coderabbit_refuses_truncated_comments() {
@@ -568,6 +579,46 @@ test_ready_reports_a_closed_pull_request_before_its_branch_and_checks() {
   assert_result 1 "closed"
 }
 
+# A draft
+
+test_ready_never_accepts_a_draft() {
+  given_pull_request '.isDraft = true'
+  given_checks "Build=pass"
+
+  run_script 7 ready
+
+  assert_result 1 "draft"
+}
+
+test_ready_reports_a_draft_before_its_branch_and_checks() {
+  given_pull_request '.isDraft = true | .mergeStateStatus = "BEHIND"'
+  given_checks "Markdown lint=fail"
+
+  run_script 7 ready
+
+  assert_result 1 "draft"
+}
+
+test_ready_reports_a_closed_draft_as_closed() {
+  given_pull_request '.isDraft = true | .state = "CLOSED"'
+  given_checks "Build=pass"
+
+  run_script 7 ready
+
+  assert_result 1 "closed"
+}
+
+test_checks_wait_for_the_checks_of_a_draft() {
+  given_pull_request '.isDraft = true'
+  given_checks "Build=pending"
+  given_checks "Build=pass"
+
+  run_script 7 checks
+
+  assert_result 0 "pass"
+  assert_waits "5"
+}
+
 # Polling
 
 test_the_delay_doubles_up_to_60_seconds_and_ends_at_the_timeout() {
@@ -700,8 +751,8 @@ given_pull_request() {
   jq --null-input '
     def comment($login; $body): {author: {login: $login}, body: $body};
     def review($login; $state): {author: {login: $login}, body: "", state: $state};
-    def notice($heading):
-      "<!-- made-up marker -->\n<!-- another made-up marker -->\n\n> [!WARNING]\n> ## \($heading)\n> \n> Made-up text.";
+    def notice($mark; $heading):
+      "<!-- made-up marker -->\n<!-- another made-up marker -->\n\n> [!\($mark)]\n> ## \($heading)\n> \n> Made-up text.";
     def thread($opener; $last_commenter): {
       isResolved: false,
       opener: {nodes: [{author: {login: $opener}}]},
@@ -715,6 +766,7 @@ given_pull_request() {
     def empty_list: {pageInfo: {hasNextPage: false}, nodes: []};
     {
       state: "OPEN",
+      isDraft: false,
       reviewDecision: null,
       mergeStateStatus: "CLEAN",
       comments: empty_list,
@@ -920,7 +972,7 @@ case $command in
       *" -f owner=example-owner -f repo=example-repo -F pr=7 "*) ;;
       *) refuse ;;
     esac
-    require_in_query 'pullRequest(number:$pr){ state reviewDecision' mergeStateStatus isResolved 'author{login} body}' 'author{login} body state' \
+    require_in_query 'pullRequest(number:$pr){ state isDraft reviewDecision' mergeStateStatus isResolved 'author{login} body}' 'author{login} body state' \
       'opener:comments(first:1){nodes{author{login}' 'latest:comments(last:1){nodes{author{login}' \
       'nodes{user{login}}' 'comments(first:100){pageInfo{hasNextPage}' 'reviews(first:100){pageInfo{hasNextPage}' \
       'reviewThreads(first:100){ pageInfo{hasNextPage}' 'reactions(first:50){pageInfo{hasNextPage}'
