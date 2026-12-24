@@ -42,6 +42,8 @@ const FIND_PARENT = `
   LIMIT 1
 `;
 
+type Value = SQLOutputValue | undefined;
+
 /** A row as the database gives it. */
 export type Row = Record<string, SQLOutputValue>;
 
@@ -58,8 +60,15 @@ export interface Store {
 
 /** Creates an empty history, which is removed when the test ends. */
 export function emptyStore(): Store {
-  const database: DatabaseSync = openDatabase(join(temporaryFolder(), "history.db"));
-  onTestFinished((): void => database.close());
+  const store: Store = storeIn(temporaryFolder());
+  onTestFinished((): void => store.database.close());
+
+  return store;
+}
+
+/** Creates an empty history in a folder. Whoever calls this closes the connection and removes the folder. */
+export function storeIn(folder: string): Store {
+  const database: DatabaseSync = openDatabase(join(folder, "history.db"));
 
   return { database, repository: new DatabaseSessionRepository(database) };
 }
@@ -97,4 +106,42 @@ export function ownedRowsOf(database: DatabaseSync, table: Table): Row[] {
     ...row,
     owner: agents.get(agentKey) ?? null,
   }));
+}
+
+/** Reads every table with the IDs of Claude Code in place of the keys, which depend on what was saved first. */
+export function namedContentsOf({ database }: Store): Record<string, string[]> {
+  const tables: Record<string, Row[]> = contentsOf(database);
+  const sessions: Map<Value, Value> = namesOf(tables.session, "claude_session_id");
+  const agents: Map<Value, Value> = new Map(
+    tables.agent?.map(({ id, session_id: sessionKey, claude_agent_id: agentId }: Row): [Value, Value] => [
+      id,
+      JSON.stringify([sessions.get(sessionKey), agentId]),
+    ]),
+  );
+  const names: Record<string, Map<Value, Value>> = {
+    session_id: sessions,
+    agent_id: agents,
+    running_turn_agent_id: agents,
+    api_call_id: namesOf(tables.api_call, "message_id"),
+  };
+
+  return Object.fromEntries(
+    Object.entries(tables).map(([table, rows]: [string, Row[]]): [string, string[]] => [
+      table,
+      rows.map((row: Row): string => withNames(row, names)).sort(),
+    ]),
+  );
+}
+
+function namesOf(rows: Row[] | undefined, column: string): Map<Value, Value> {
+  return new Map(rows?.map((row: Row): [Value, Value] => [row.id, row[column]]));
+}
+
+function withNames(row: Row, names: Record<string, Map<Value, Value>>): string {
+  return JSON.stringify(
+    Object.entries({ ...row, id: null }).map(([column, value]: [string, SQLOutputValue]): [string, Value] => [
+      column,
+      value === null ? null : (names[column]?.get(value) ?? value),
+    ]),
+  );
 }

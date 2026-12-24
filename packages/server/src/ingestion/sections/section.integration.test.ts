@@ -1,8 +1,7 @@
-import { SQLOutputValue } from "node:sqlite";
 import { expect, test } from "vitest";
 
 import { ReadingProgress, SessionService, TranscriptSection } from "../../sessions";
-import { contentsOf, emptyStore, Row, Store } from "../../sessions/history.test-helper";
+import { contentsOf, emptyStore, namedContentsOf, Row, Store } from "../../sessions/history.test-helper";
 import { aSection } from "../../sessions/transcript-section.test-helper";
 import { AddedLines, startOfFile, TranscriptFile } from "../../transcripts";
 import {
@@ -123,8 +122,6 @@ const NOTHING_READ: ReadingProgress = {
 const FIRST_READING: TranscriptSection[] = [...sectionsFrom(STEP_OF_TWO_PARTS, null)];
 const READING_AFTER_THE_STOP: TranscriptSection[] = [...sectionsFrom(STEP_OF_TWO_PARTS, NOTHING_READ)];
 
-type Value = SQLOutputValue | undefined;
-
 interface Transcript {
   file: TranscriptFile;
   lines: string[];
@@ -166,7 +163,7 @@ test.each<[string, (store: Store) => void]>([
     readWhole(whole, TRANSCRIPTS);
     read(other);
 
-    expect(historyOf(other)).toEqual(historyOf(whole));
+    expect(namedContentsOf(other)).toEqual(namedContentsOf(whole));
   },
 );
 
@@ -186,7 +183,7 @@ test("a step that is stopped between its parts is read again as a whole, also wh
   saveSections(service, READING_AFTER_THE_STOP);
 
   expect(resumed).toEqual(NOTHING_READ);
-  expect(historyOf(stopped)).toEqual(historyOf(whole));
+  expect(namedContentsOf(stopped)).toEqual(namedContentsOf(whole));
 });
 
 function linesOf(rows: MadeUpRow[]): string[] {
@@ -252,42 +249,4 @@ function saveSections(service: SessionService, sections: Iterable<TranscriptSect
   for (const section of sections) {
     service.save(section);
   }
-}
-
-/** Reads every table with the IDs of Claude Code in place of the keys, which depend on what was saved first. */
-function historyOf({ database }: Store): Record<string, string[]> {
-  const tables: Record<string, Row[]> = contentsOf(database);
-  const sessions: Map<Value, Value> = namesOf(tables.session, "claude_session_id");
-  const agents: Map<Value, Value> = new Map(
-    tables.agent?.map(({ id, session_id: sessionKey, claude_agent_id: agentId }: Row): [Value, Value] => [
-      id,
-      JSON.stringify([sessions.get(sessionKey), agentId]),
-    ]),
-  );
-  const names: Record<string, Map<Value, Value>> = {
-    session_id: sessions,
-    agent_id: agents,
-    running_turn_agent_id: agents,
-    api_call_id: namesOf(tables.api_call, "message_id"),
-  };
-
-  return Object.fromEntries(
-    Object.entries(tables).map(([table, rows]: [string, Row[]]): [string, string[]] => [
-      table,
-      rows.map((row: Row): string => withNames(row, names)).sort(),
-    ]),
-  );
-}
-
-function namesOf(rows: Row[] | undefined, column: string): Map<Value, Value> {
-  return new Map(rows?.map((row: Row): [Value, Value] => [row.id, row[column]]));
-}
-
-function withNames(row: Row, names: Record<string, Map<Value, Value>>): string {
-  return JSON.stringify(
-    Object.entries({ ...row, id: null }).map(([column, value]: [string, SQLOutputValue]): [string, Value] => [
-      column,
-      value === null ? null : (names[column]?.get(value) ?? value),
-    ]),
-  );
 }

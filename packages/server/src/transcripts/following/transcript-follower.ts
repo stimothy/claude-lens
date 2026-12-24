@@ -69,6 +69,8 @@ export interface FollowerConnections {
   onAgentFile: (agentFile: AgentFile) => Promise<void>;
   /** Hears of a problem when it begins, and not again while it lasts. */
   onProblem: (problem: FollowingProblem) => void;
+  /** Hears each time that all that was found so far is read, first when the files that were there at the start are. */
+  onCaughtUp?: () => void;
 }
 
 /** What the follower remembers of one file while it runs. */
@@ -165,6 +167,7 @@ export class TranscriptFollower {
 
     const path: string | null = this.takeNext();
     if (path === null) {
+      this.connections.onCaughtUp?.();
       this.sweep.set();
       await this.sleepUnlessStopped();
 

@@ -24,6 +24,7 @@ import {
 import { Message } from "./conversation/message";
 import { Turn } from "./conversation/turn";
 import { FactOwner, RowOrigin } from "./fact-owner";
+import { reachHistory } from "./history-access";
 import { ReadingProblem, ReadingProgress } from "./reading-progress";
 import { SessionRepository } from "./session-repository";
 import { AgentFile, AgentStart } from "./session/agent-start";
@@ -103,7 +104,7 @@ export class DatabaseSessionRepository implements SessionRepository {
 
   /** @inheritDoc */
   save(section: TranscriptSection): void {
-    inWriteTransaction(this.database, (): void => {
+    this.saveTogether((): void => {
       const saving: Saving = { owners: new Map(), lastActivity: new Map() };
       this.saveConversation(section, saving);
       this.saveCalls(section, saving);
@@ -117,7 +118,7 @@ export class DatabaseSessionRepository implements SessionRepository {
 
   /** @inheritDoc */
   saveAgentFiles(files: AgentFile[]): void {
-    inWriteTransaction(this.database, (): void => {
+    this.saveTogether((): void => {
       for (const { sessionId, agentId, agentType, description, toolUseId, depth } of files) {
         const { agentKey }: OwnerKeys = this.keysOf(sessionId, agentId);
         if (agentType !== null) {
@@ -133,6 +134,14 @@ export class DatabaseSessionRepository implements SessionRepository {
 
   /** @inheritDoc */
   progressOf(fileId: string): ReadingProgress | null {
+    return reachHistory((): ReadingProgress | null => this.findProgress(fileId));
+  }
+
+  private saveTogether(work: () => void): void {
+    reachHistory((): void => inWriteTransaction(this.database, work));
+  }
+
+  private findProgress(fileId: string): ReadingProgress | null {
     const row: unknown = this.statement(FIND_PROGRESS).get({ fileId });
     if (row === undefined) {
       return null;

@@ -1,36 +1,51 @@
 ---
 id: "0011"
 title: Ingestion
-description: "How the lines of a transcript become what the history keeps: which row becomes what, how turns are counted, how a long step is cut, how a problem is counted, and when a file is read again."
+description: "How the server reads the transcripts into its history: which row becomes what, how turns and problems are counted, what happens when something fails, what the status tells, and when a file is read again."
 createdAt: 2026-12-24T16:01:57Z
-updatedAt: 2026-12-24T17:08:34Z
+updatedAt: 2026-12-24T17:56:22Z
 ---
 
 # Ingestion
 
 The topic `transcripts` [follows the files](0008-following-transcripts.md) of Claude Code and [reads single rows](0007-transcripts.md). The topic `sessions` [keeps the history](0009-session-store.md) and knows nothing of rows. The topic `ingestion` in `packages/server/src/ingestion/` stands between the two and is the only one that knows both.
 
-So far it holds one function, `sectionsFrom`, which turns the lines of one step of the follower into the sections that the history saves. It only calculates: it opens no file, saves nothing and starts nothing. Nothing outside the tests calls it yet.
+It has two parts. The function `sectionsFrom` turns the lines of one step of the follower into the sections that the history saves, and only calculates. The class `IngestionService` runs the follower, saves these sections, and knows what to do when something fails. Nothing starts the service yet outside the tests.
+
+## The service
+
+The start-up code hands the `IngestionService` everything that it needs: the history, the files, a clock, how often to look, and two functions that listen. It has three functions of its own:
+
+- `run` follows the files until the service is stopped. It does not end because of a failure. A service runs once.
+- `stop` ends the run as soon as the section that is being saved is saved, also in the middle of a long step or of a pause. `run` has ended when its promise is fulfilled.
+- `status` tells [how the reading goes](#the-status).
+
+The service makes the follower itself, because a follower runs only once and [a failure](#when-something-fails) can call for another.
+
+**Whoever listens hears two things.** `onSaved` gets the IDs of the sessions that a section or the small file of an agent says something about, each time that one was saved. A section can name other sessions than that of its file. The same session can come many times in a second, and holding that back is left to whoever listens. `onProblem` gets the [problems of the follower](0008-following-transcripts.md#problems).
 
 ## From a step to a section
 
-The following diagram shows how a step of lines reaches the history. The caller asks for the stored progress and saves the sections, and `sectionsFrom` does what lies between.
+The following diagram shows how a step of lines reaches the history.
 
 ```mermaid
 flowchart TD
-    step["The follower hands a step of lines to the caller"] --> ask["The caller asks the history how far it has read the file"]
+    step["The follower hands a step of lines to the service"] --> aside{"Is the file set aside?"}
+    aside -->|yes| pass["The service passes the lines over"]
+    aside -->|no| ask["The service asks the history how far it has read the file"]
     ask --> fits{"Do the lines begin there, or at the start of the file?"}
     fits -->|no| refuse["sectionsFrom throws ProgressMismatchError"]
     fits -->|yes| read["sectionsFrom reads the rows from top to bottom and collects their facts"]
     read --> hand["sectionsFrom hands over the section with the new progress"]
-    hand --> save["The caller saves both in one transaction"]
+    hand --> save["The service saves both in one transaction"]
+    save --> tell["The service says which sessions it saved"]
 ```
 
-**Nothing about a transcript is remembered between two steps.** What the next step has to know stands in the stored [progress](0009-session-store.md#the-progress-of-a-file): the turn that is running, the number of rows and what was not understood. Going on after a restart is therefore the same as going on after the last step, and a file can be cut at any line without a change in the history.
+**Nothing about a transcript is remembered between two steps**, except that it was [set aside](#when-something-fails). What the next step has to know stands in the stored [progress](0009-session-store.md#the-progress-of-a-file): the turn that is running, the number of rows and what was not understood. Going on after a restart is therefore the same as going on after the last step, and a file can be cut at any line without a change in the history.
 
 There are two exceptions, and neither was seen: a result that stands before its tool call and belongs to another session, and two messages that ask for a tool under the same ID while the owner of one is in doubt. What the history then keeps of the tool call, and when it says that an agent was last active, depends on which of the rows were saved together. [Whose a row is](0009-session-store.md#whose-a-row-is) has the rules.
 
-**The lines have to fit the stored place.** Each step says at which byte it began, also when it holds no line. When this is not the byte that the history has reached, something else has saved the file meanwhile, such as a second server. The rows would then get a wrong turn and be counted wrongly, so nothing is made of the step.
+**The lines have to fit the stored place.** Each step says at which byte it began, also when it holds no line. When this is not the byte that the history has reached, something else has saved the file meanwhile, such as a second server. The rows would then get a wrong turn and be counted wrongly, so nothing is made of the step. The service asks for the stored place right before it makes the first section of the step and does not wait in between, so nothing else in the process can come between the two.
 
 **The start of a file is an exception.** When a step says that it begins there, the file is new, was replaced or is read again. The stored turn, rows and problems no longer hold, and the section begins without them.
 
@@ -106,7 +121,7 @@ No kind of row and no field can have one of these two names. A name of the reade
 
 A section should hold [at most 2,500 calls or 25,000 rows](0009-session-store.md#saving), because saving holds the write lock. A step of the follower usually has 256 KiB, and the largest that was seen in real transcripts had 279 rows and 41 rows of calls. After one very long line, however, a step can hold up to 32 MiB of ordinary rows.
 
-`sectionsFrom` cuts such a step into parts. It reads a part only when its caller asks for it, so the caller can save each one and let others work before the next is read. A single row is never cut.
+`sectionsFrom` cuts such a step into parts. It reads a part only when the service asks for it. The service saves each one and lets everything else in the process have its turn before the next is read. A single row is never cut.
 
 **Only the last part moves the progress on.** Every other part is saved with the progress from before the step. When the server stops between two parts, the whole step comes again. Saving the same facts twice changes nothing, apart from [the two exceptions](#from-a-step-to-a-section).
 
@@ -122,9 +137,102 @@ A change after which an agent has fewer turns than before needs more than a new 
 
 The number began at 2, because 1 stands for a reading from before the history kept the running turn and the number of rows.
 
+## The small files of agents
+
+The follower also hands over the [small file](0008-following-transcripts.md#which-files-are-followed) that describes an agent. The service [reads it](0007-transcripts.md#agents-and-their-parents) and saves what it says in a transaction of its own. The files come in no fixed order with the transcripts, and all of them come again whenever a follower starts.
+
+What was not understood in a small file is not stored. The service counts it in memory and [shows it in the status](#the-status) by its name, with the number of files. A file counts with its latest reading, so one that Claude Code had not finished writing disappears from the count when it is complete. The entry of a file that Claude Code has deleted stays until the next follower starts.
+
+## When something fails
+
+A failure stops as little as it can. There are three circles.
+
+- **A row.** It is [counted](#what-was-not-understood), and the next one is read. In the same way, a small file that cannot be read or saved is counted and holds up nothing else.
+- **A file.** When the history refuses a section for what it says, or when a mistake in the code keeps the section from being made, the transcript is set aside. The other files are read on.
+- **The run.** When the database cannot be used, when the lines do not fit the stored place, or when the follower itself fails, the follower ends. The service waits and then starts another one, which goes on from what the history holds.
+
+No line is lost in any of them as long as the transcript exists, because the stored progress moves only together with what was saved.
+
+### A file that is set aside
+
+The follower does not know that the lines were not saved and goes on in the file. The service passes these lines over before it looks at the stored place, which they would not fit. The stored progress stays, so a later reading begins with the section that was refused. A file is read again when it comes from its start, such as after it was replaced, and all files set aside are tried again when another follower starts.
+
+Until then the session stands still in the history, and nothing in the history says so. Only the status does. No row was found that the history refuses, so a refusal points to a mistake in the code, which may be in every file. Going past the refused rows would lose data without a sign.
+
+### A pause of the run
+
+The history tells a [failure of the database](0009-session-store.md#when-saving-fails) from a refusal of what is to be saved. The following diagram shows what the run does after one.
+
+```mermaid
+stateDiagram-v2
+    reading: The follower reads what is there
+    following: The follower waits for more
+    paused: The service waits
+    [*] --> reading: run is called
+    reading --> following: the follower has caught up
+    reading --> paused: the follower fails
+    following --> paused: the follower fails
+    paused --> reading: the service starts another follower
+    reading --> [*]: stop is called
+    following --> [*]: stop is called
+    paused --> [*]: stop is called
+```
+
+The first pause takes 5 seconds, and each further one twice as long, up to 5 minutes. **The length goes back to 5 seconds only when a follower has caught up**, and not when something was saved. One file can fail each time while others are still saved, and every new follower lists and looks at all files again.
+
+The service starts the next follower only after the last one has ended, so two never work at once. A new follower reports the problems that last once more.
+
+A stored progress that cannot be understood is no failure of the run. The service answers the follower that there is none, so the file is read from its start and its progress is replaced.
+
+### An error of whoever listens
+
+When `onSaved` or `onProblem` throws an error, the service notes it in the status and goes on. What the listener was told has already happened. If the error reached the follower, the history would take in one section for each pause.
+
+## The status
+
+`status` gives a picture of the moment it is called. Nothing is announced when it changes.
+
+| Value | What it tells |
+| --- | --- |
+| `activity` | `reading` until the follower has caught up, then `following`. `paused` with the failure and its time. `stopped` before the run and after it |
+| `filesSetAside` | Each transcript that is set aside, with its path, its session, its agent and the failure |
+| `smallFileProblems` | What was not understood in the small files of agents, and the class of an error that kept one from being saved, each with the number of files |
+| `listenerFailure` | The last error of a listener, and how many there were |
+
+While the status is `reading`, a session can be in the history by half, and its sums can still grow. This is also so after a pause.
+
+One file that is set aside points to that file. Many with the same class of error point to a fault that they share, such as tables that a newer server has changed.
+
+**A failure shows the class and the code of its error, and its message only when that is known to quote nothing.** The status will end on a page and perhaps in a log, and the message of an unforeseen error can quote what a session says. Only the messages about an unavailable history and about lines that do not fit the stored place are shown.
+
+## The thread and the write lock
+
+The service works on the main thread of the server. While it reads the rows of a step and saves them, nothing else in the server runs. It gives way after each section.
+
+**The first run is not the only long one.** Everything is read again when the [reader version](#when-a-file-is-read-again) is raised, and when the number of the disk changes, because the files then count as new. The history is full by then, so each step takes longer. In a trial with 2 million stored calls, reading 170 MB took 16 seconds, so a folder of several hundred megabytes takes one to a few minutes, in short steps.
+
+**A locked database blocks the whole server.** SQLite waits [up to 5 seconds](0006-database-and-configuration.md#opening-the-database) for the write lock, and `node:sqlite` waits on the thread that asks. The wait belongs to the connection, so it is the same for everything that uses it. In a trial, the server stood still for 5.4 seconds at each attempt. The growing pause makes these attempts rare.
+
+A second program that writes to the history has to do as the service does. When it does not get the lock, it undoes its attempt, waits and repeats the whole transaction. It never writes without the lock.
+
+Two changes could shorten the time for which the server stands still. Neither is made, because no wait was felt so far, and they are for the change that builds the server to weigh:
+
+- **A shorter wait for the lock**, as a parameter of `openDatabase`. The service pauses and tries again anyway.
+- **Moving the log more often**, with the setting `wal_autocheckpoint`. In a trial, 200 pages instead of the usual 1,000 cut the longest step to between a third and three quarters, and the whole run took no longer.
+
 ## Time
 
-These figures come from a trial with made-up data: a database on disk with 2 million calls and 854 MB, to which 40 transcripts of 600 calls each were added. They hold reading the rows of a step, asking for the progress and saving, all of which block the thread. The first run began with nothing of the database in memory, and the second followed it. The machine was very busy with other work.
+**Real transcripts.** The service read 474 transcripts with 607 MB and 460 small files into an empty database on disk. The machine was busy with other work.
+
+| What | Whole run | Sections | One section, median | One section, longest |
+| --- | --- | --- | --- | --- |
+| First run | 12.4 s | 2,672 | 2.4 ms | 15 ms |
+| Restart with nothing new | 0.3 s | 0 | | |
+| Everything again, as after a raised reader version | 11.8 s | 2,672 | 2.5 ms | 11 ms |
+
+Nothing was set aside, and every row and every small file was understood. The thread was never blocked for longer than 18 ms at a time.
+
+**A large history.** These figures come from a trial with made-up data: a database on disk with 2 million calls and 854 MB, to which 40 transcripts of 600 calls each were added. They hold reading the rows of a step, asking for the progress and saving, all of which block the thread. The first run began with nothing of the database in memory, and the second followed it. The machine was very busy with other work.
 
 | Step | Median | 95% | 99% | Longest |
 | --- | --- | --- | --- | --- |
@@ -137,6 +245,8 @@ The longest steps are those after which SQLite moves its log into the database f
 
 ## How it is tested
 
-The unit tests hold a table of cases for the turns, the edges of each limit, the place that a step has to fit and what a transcript of each kind becomes.
+The unit tests hold a table of cases for the turns, the edges of each limit, the place that a step has to fit and what a transcript of each kind becomes. Those of the service use a made-up folder, a made-up history and a clock whose time passes only when the test says so. They hold each circle of failure, the length of the pauses, and a stop in each state: before the run, while it reads, between two parts of a step, while it follows, in a pause, and between a failure and its pause.
 
-An integration test reads three made-up transcripts, of a main conversation, an agent and a copy with rows in doubt, into a real database. It compares every table after reading each file whole with the same tables after a stop at every line, after another order of the files, after taking the files in turns, after reading everything twice and after a stop between two parts of a step.
+An integration test of the service reads real files in a temporary folder into a real database: a first run, a restart, a file that grows, one that is replaced, one that the tables refuse, a locked database, and a stop in four of these states. After each it compares the history with one that has read the same files without a stop. No test waits for a pause or for the lock.
+
+An integration test of the sections reads three made-up transcripts, of a main conversation, an agent and a copy with rows in doubt, into a real database. It compares every table after reading each file whole with the same tables after a stop at every line, after another order of the files, after taking the files in turns, after reading everything twice and after a stop between two parts of a step.
