@@ -15,7 +15,8 @@ export const OPTIONAL_COUNT: z.ZodType<number | null> = COUNT.nullable().default
 /**
  * Checks a text that a row is read without, so that one of another form becomes `null` instead of refusing the row.
  *
- * Only {@link tolerantlyCheckedRow} tells that such a value was lost, so a schema that uses this check goes through it.
+ * The check itself tells nobody that such a value was lost. A schema that uses it therefore either goes through
+ * {@link tolerantlyCheckedRow}, which names the lost fields, or its reader reports the field itself when it is missing.
  */
 export const DISPENSABLE_TEXT: z.ZodType<string | null> = OPTIONAL_TEXT.catch(null);
 

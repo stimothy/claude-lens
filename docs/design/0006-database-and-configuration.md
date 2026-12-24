@@ -3,7 +3,7 @@ id: "0006"
 title: Database and configuration
 description: "Where the tool keeps its files and who may read them, how the server opens its SQLite database, and how migrations bring the tables up to date."
 createdAt: 2026-12-24T08:04:10Z
-updatedAt: 2026-12-24T15:16:53Z
+updatedAt: 2026-12-24T15:29:07Z
 ---
 
 # Database and configuration
@@ -43,7 +43,6 @@ flowchart TD
 - **Waiting for a lock.** When another program holds a lock on the database, SQLite waits up to 5 seconds before it reports an error. Each step waits for itself, so a start that meets several locks can take longer.
 - **Write-ahead logging.** SQLite writes changes to a second file first, the log, so another program can read the history while the server writes. While the database is in use, the files `history.db-wal`, which is the log, and `history.db-shm` can therefore stand beside it. The setting is stored in the database file, so it is made only after the version is known to fit.
 - **Turning write-ahead logging on.** This is the one step for which SQLite does not wait while another connection writes. It matters when two servers create the same database at once. `openDatabase` therefore waits for the lock with a transaction that changes nothing, and then tries again. It gives up after about 5 seconds in all.
-
 - **Overwriting what is removed.** `openDatabase` sets `secure_delete`, as [the next section](#what-is-removed) explains. The setting holds for the connection and changes nothing in the file, so it can stand before the migrations, which may remove something too.
 
 ### What is removed
