@@ -1,12 +1,10 @@
-import { execFile } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import process from "node:process";
-import { promisify } from "node:util";
 import { expect, test } from "vitest";
 
 import { checkBuiltPage } from "./built-page.mjs";
+import { runProgram } from "./run-program.test-helper.mjs";
 
 const PROGRAM = join(import.meta.dirname, "check-built-page.mjs");
 const FILES = ["/index.html", "/assets/first-a_1-.js", "/assets/app.js", "/assets/theme.css", "/assets/a.svg"];
@@ -214,24 +212,16 @@ async function runsOfProgram() {
   const project = mkdtempSync(join(tmpdir(), "claude-lens-built-page-"));
 
   try {
-    const withoutBuild = await runIn(project);
+    const withoutBuild = await runProgram([PROGRAM], { folder: project });
     FILES.forEach((file) => write(project, file, ""));
     write(project, "/index.html", PAGE);
     write(project, "/assets/theme.css", THEME);
-    const withOwnFiles = await runIn(project);
+    const withOwnFiles = await runProgram([PROGRAM], { folder: project });
     write(project, "/assets/other.css", 'a { src: url("https://example.com/a.woff2"); }');
-    const withForeignFont = await runIn(project);
+    const withForeignFont = await runProgram([PROGRAM], { folder: project });
 
     return { withoutBuild, withOwnFiles, withForeignFont };
   } finally {
     rmSync(project, { recursive: true });
   }
-}
-
-// Says whether the program ended with an error, because only that makes npm run test:build fail, and what it said.
-async function runIn(project) {
-  return promisify(execFile)(process.execPath, [PROGRAM], { cwd: project }).then(
-    ({ stdout }) => ({ failed: false, output: stdout }),
-    (error) => ({ failed: true, output: error.message }),
-  );
 }

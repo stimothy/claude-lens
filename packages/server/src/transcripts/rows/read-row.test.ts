@@ -19,7 +19,8 @@ import {
   turnDurationRow,
   writtenByAgent,
 } from "./row-builders.test-helper";
-import { RowReading } from "./row-reading";
+import { FactReading, RowReading } from "./row-reading";
+import { ToolCall, TranscriptFact } from "./transcript-fact";
 import { UnreadableRowError } from "./unreadable-row-error";
 
 const DEPTH = 100_000;
@@ -293,7 +294,7 @@ test("the name of an unknown field that is no short name is withheld", (): void 
 });
 
 // Each of these rows is a test of its own, because they take long together on a busy machine and a test has a time limit.
-test.each([
+test.each<NestedCase>([
   {
     place: "the usage of a call",
     row: callRow({ usage: { iterations: "NESTED" } }),
@@ -355,9 +356,15 @@ test("no text of a tool, a queued message, an attachment or a compaction leaves 
 });
 
 interface NestedCase {
+  place: string;
   row: MadeUpRow;
   nested: string;
-  expected: MadeUpRow;
+  expected: PartOfReading;
+}
+
+/** What a test of the nested parts expects of a reading, and no more of it. */
+interface PartOfReading extends Pick<FactReading, "unknownParts"> {
+  fact: Pick<TranscriptFact, "kind"> & { toolCalls?: Pick<ToolCall, "inputSize">[] };
 }
 
 function malformed(fields: string[]): MadeUpRow {

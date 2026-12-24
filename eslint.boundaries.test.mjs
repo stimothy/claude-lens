@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import typescript from "typescript-eslint";
-import { afterAll, expect, test } from "vitest";
+import { afterAll, beforeAll, expect, test } from "vitest";
 
 import { boundaryRules, boundarySettings } from "./eslint.boundaries.mjs";
 
@@ -36,21 +36,28 @@ const IMPORTED_FILES = [
   "packages/web/src/sessions/sessions-page.tsx",
 ];
 
-const project = realpathSync(mkdtempSync(join(tmpdir(), "claude-lens-boundaries-")));
+// The first run loads the parser and prepares the rules. It happens here and not in a test, because a test has a time
+// limit that a busy machine can exceed. It writes nothing: a file that is made here would stay behind when an error
+// follows or when no test of this file is chosen, because Vitest then runs no hook.
+await linterOf(import.meta.dirname).lintText('import { loadSessions } from "./api";', {
+  filePath: join(import.meta.dirname, "packages/web/src/page.ts"),
+});
+
+let project;
+let linter;
+
+beforeAll(() => {
+  project = realpathSync(mkdtempSync(join(tmpdir(), "claude-lens-boundaries-")));
+  for (const file of IMPORTED_FILES) {
+    mkdirSync(dirname(join(project, file)), { recursive: true });
+    writeFileSync(join(project, file), "export {};\n");
+  }
+  linter = linterOf(project);
+});
 
 afterAll(() => {
   rmSync(project, { recursive: true });
 });
-
-for (const file of IMPORTED_FILES) {
-  mkdirSync(dirname(join(project, file)), { recursive: true });
-  writeFileSync(join(project, file), "export {};\n");
-}
-const linter = linterOf(project);
-
-// The first run loads the parser and prepares the rules. It happens here and not in a test, because a test has a time
-// limit that a busy machine can exceed.
-await refusalsOf("packages/web/src/page.ts", 'import { loadSessions } from "./api";');
 
 test.each([
   // Packages

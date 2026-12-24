@@ -1,12 +1,11 @@
 // Holds the type check of the web app to what docs/design/0010-web-app.md says: its own code runs in a browser, so it
 // does not know the types of Node.js, which the stories and the tests bring in.
 
-import { execFile } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import process from "node:process";
-import { promisify } from "node:util";
 import { expect, test } from "vitest";
+
+import { runProgram } from "./run-program.test-helper.mjs";
 
 const WEB_APP = join(import.meta.dirname, "packages/web");
 const PROGRAM = join(import.meta.dirname, "check-made-up-file.mjs");
@@ -39,7 +38,10 @@ test("nothing that the web app's own code loads brings in the types of Node.js",
 });
 
 async function resultOf(file, code) {
-  const { stdout } = await promisify(execFile)(process.execPath, [PROGRAM, join(WEB_APP, PROJECT), file, code]);
+  const { failed, output } = await runProgram([PROGRAM, join(WEB_APP, PROJECT), file, code]);
+  if (failed) {
+    throw new Error(output);
+  }
 
-  return JSON.parse(stdout);
+  return JSON.parse(output);
 }

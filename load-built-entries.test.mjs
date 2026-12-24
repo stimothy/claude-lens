@@ -1,10 +1,9 @@
-import { execFile } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import process from "node:process";
-import { promisify } from "node:util";
 import { expect, test } from "vitest";
+
+import { runProgram } from "./run-program.test-helper.mjs";
 
 const PROGRAM = join(import.meta.dirname, "load-built-entries.mjs");
 
@@ -33,7 +32,6 @@ test("a build without an entry file is refused", () => {
   expect(withoutEntry).toEqual({ failed: true, output: expect.stringContaining("no built entry file") });
 });
 
-// Says whether the program ended with an error, because only that makes npm run test:build fail, and what it said.
 async function runWith(files) {
   const project = mkdtempSync(join(tmpdir(), "claude-lens-built-entries-"));
 
@@ -43,10 +41,7 @@ async function runWith(files) {
       writeFileSync(join(project, file), content);
     }
 
-    return await promisify(execFile)(process.execPath, [PROGRAM], { cwd: project }).then(
-      ({ stdout }) => ({ failed: false, output: stdout }),
-      (error) => ({ failed: true, output: error.message }),
-    );
+    return await runProgram([PROGRAM], { folder: project });
   } finally {
     rmSync(project, { recursive: true });
   }
