@@ -359,9 +359,10 @@ test("an agent that is read before the main conversation gives it neither its st
   expect(rowsOf(database, "turn").map((turn: Row): SQLOutputValue | undefined => turn.agent_id)).toEqual([1, 2]);
 });
 
-test("agents of the same ID in two sessions are two agents", (): void => {
+test("an agent is one agent in every section of its session, and another one in another session", (): void => {
   const { database, repository }: Store = emptyStore();
 
+  repository.save(aSection({ agentId: "agent-1" }));
   repository.save(aSection({ agentId: "agent-1" }));
   repository.save(aSection({ agentId: "agent-1", sessionId: "session-2" }));
 
