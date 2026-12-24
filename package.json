@@ -2,12 +2,35 @@
   "name": "claude-lens",
   "private": true,
   "license": "MIT",
+  "workspaces": [
+    "packages/*"
+  ],
+  "engines": {
+    "node": "^24.15.0 || >=26.0.0"
+  },
   "scripts": {
+    "build": "npm run build --workspaces",
+    "typecheck": "npm run typecheck --workspaces",
+    "lint": "eslint . --max-warnings 0",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --check .",
+    "format:fix": "prettier --write .",
+    "test:unit": "vitest run --coverage",
     "lint:md": "markdownlint-cli2",
     "lint:md:fix": "markdownlint-cli2 --fix",
     "test:scripts": "scripts/wait-for-pr.test.sh"
   },
   "devDependencies": {
-    "markdownlint-cli2": "0.25.0"
+    "@eslint/js": "10.0.1",
+    "@vitest/coverage-v8": "5.1.2",
+    "eslint": "10.17.0",
+    "eslint-plugin-boundaries": "7.4.5",
+    "eslint-plugin-jsdoc": "65.9.3",
+    "eslint-plugin-perfectionist": "5.14.0",
+    "markdownlint-cli2": "0.25.0",
+    "prettier": "3.10.3",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.77.0",
+    "vitest": "5.1.2"
   }
 }

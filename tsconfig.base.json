@@ -1,0 +1,22 @@
+{
+  // The compiler options that every package shares. docs/design/0004-workspace-and-checks.md explains them.
+  "compilerOptions": {
+    // Node.js 24 runs this language version without any translation.
+    "target": "es2024",
+    "lib": ["es2024"],
+    // The type field of each package.json decides whether a package becomes CommonJS or ES modules.
+    "module": "nodenext",
+    "types": [],
+
+    "strict": true,
+    "noFallthroughCasesInSwitch": true,
+    "noImplicitOverride": true,
+    "noImplicitReturns": true,
+    "noUncheckedIndexedAccess": true,
+
+    // Vitest translates each file on its own, so no file may need another one to be translated.
+    "isolatedModules": true,
+    // Type errors inside the packages the project uses are not the project's to fix.
+    "skipLibCheck": true
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "name": "@claude-lens/server",
+  "private": true,
+  "license": "MIT",
+  "type": "commonjs",
+  "scripts": {
+    "build": "rm -rf dist && tsc --project tsconfig.build.json",
+    "typecheck": "tsc --project tsconfig.json"
+  }
+}

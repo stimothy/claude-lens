@@ -11,7 +11,13 @@ This project is worked on with the Claude War Table, a team of Claude agents led
 
 The project adds its own commands and rules below this line.
 
-- Install the linter with `npm ci --ignore-scripts`. It needs Node.js 22 or later.
+- Install the dependencies with `npm ci --ignore-scripts`. They need Node.js 24.15 or later, but not 25, which Vitest does not support.
+- Build every package with `npm run build`.
+- Run `npm run typecheck`, `npm run lint`, `npm run format` and `npm run test:unit` after changing code or a configuration file, and fix what they report. `npm run lint:fix` and `npm run format:fix` apply the automatic fixes. `npm run test:unit` also fails when the tests run less than 80% of the lines of a package. Run a single test file with `npx vitest run <file>`, which leaves the mark out.
+- Name a unit test `<file>.test.ts` and a shared test helper `<name>.test-helper.ts`. The name `<file>.integration.test.ts` is reserved for tests that reach a real edge, and the linter refuses it until a command runs them. A test under any other name never runs, so the linter refuses to import Vitest elsewhere. Write TypeScript only in `.ts` and `.tsx` files.
+- Name a file of the server after its layer: `*-controller.ts`, `*-service.ts` or `*-repository.ts`. The linter knows the layers by these names, and a file without one may import none of them. Import another topic only through its `index.ts`.
+- Add a new topic of the server to `SERVER_TOPICS` in `eslint.boundaries.mjs`, below every topic it imports. Change a boundary policy test-first in `eslint.boundaries.test.mjs`.
+- Read [docs/design/0004-workspace-and-checks.md](docs/design/0004-workspace-and-checks.md) before changing a `tsconfig` file, the configuration of ESLint, Prettier or Vitest, or the code workflow. No comment in the code turns off a check: not the linter, the type checker, the coverage count or the formatter. Leave no test out, turn none around and run none again: `skip`, `only`, `todo`, `skipIf`, `runIf`, `fails` and `retry` are refused.
 - Run `npm run lint:md` after changing any Markdown file, and fix what it reports. `npm run lint:md:fix` applies the automatic fixes. Never change quoted words to satisfy the linter: before running the automatic fixes, put an HTML comment holding `markdownlint-disable` before a quote it reports and one holding `markdownlint-restore` after it. Do not end with `markdownlint-enable`, which also turns on the rules the project turned off.
 - Read [docs/design/0002-markdown-linting.md](docs/design/0002-markdown-linting.md) before changing `.markdownlint-cli2.jsonc` or the lint workflow.
 - Run `npm run test:scripts` after changing anything in `scripts/`. It needs bash and jq, and no install.
@@ -24,6 +30,8 @@ The project adds its own commands and rules below this line.
 - Report security issues through private vulnerability reporting ([SECURITY.md](SECURITY.md)), never in public issues, pull requests or discussions.
 - The repo is public: never commit secrets, credentials or tokens.
 - Put temp files outside the repo.
+- The Quartermaster makes the decisions. A Forgemaster, or any other agent that the Quartermaster starts, settles no choice above R6 alone: it brings the choice to the Quartermaster with its options and a recommendation.
+- Change a document in the pull request that makes the change necessary, never at the end of a series. Every change keeps [docs/design/0001-architecture.md](docs/design/0001-architecture.md) true to what is built.
 - A flaky test is a failure. Fix it when it shows, in a change of its own first when the pull request that met it did not cause it. Never run a check again to get a pass. This rule governs where the War Table's own instructions allow one more run of a flaky check.
 
 ## Git and pull requests
@@ -33,7 +41,7 @@ Git remotes and pull requests belong to the Quartermaster: it pushes, and it ope
 - Work on a branch and open a pull request. Name the branch `<type>/<short-kebab-summary>`, with the Conventional Commits type of the pull request title, such as `docs/record-initial-decisions`. Never push to `master` (a ruleset blocks it) and never force-push it.
 - Open the pull request as a draft with the template in `.github/PULL_REQUEST_TEMPLATE.md`. Mark it ready for review when its turn comes. CodeRabbit does not review a draft, so start the first wait of the [CodeRabbit process](#coderabbit-process) when you mark the pull request ready.
 - Use Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:`, `ci:`) for pull request titles and commit messages. Squash merge only.
-- The required checks are `Markdown lint` and `Script tests`. The ruleset requires them by name, on a branch that is up to date with `master`: never rename their jobs. Every kind of check is a required check of its own. The Quartermaster adds each check that [D0017](docs/decisions/2026-12-24.md#d0017-every-kind-of-check-is-a-required-check-of-its-own) lists to the ruleset once its job is on `master` and has run, and tells the Commander. Any other check, and any other change to which checks are required, is the Commander's decision.
+- The required checks are `Markdown lint`, `Script tests`, `Type check`, `Lint`, `Format` and `Unit tests`. The ruleset requires them by name, on a branch that is up to date with `master`: never rename their jobs. Every kind of check is a required check of its own. The Quartermaster adds each check that [D0017](docs/decisions/2026-12-24.md#d0017-every-kind-of-check-is-a-required-check-of-its-own) lists to the ruleset once its job is on `master` and has run, and tells the Commander. Any other check, and any other change to which checks are required, is the Commander's decision.
 - Update a branch from `master` by rebasing: `git fetch origin && git rebase origin/master`, then `git push --force-with-lease`. Never merge `master` into a branch and never use plain `--force`.
 - The ruleset requires 0 approvals, but `CODEOWNERS` (`* @stimothy`) stands for this rule: the Commander decides whether a pull request from anyone else is valid, and approves it before it merges.
 - Dependabot pull requests upgrade dependencies, which is R1. Merge them only on the Commander's instruction.

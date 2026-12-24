@@ -14,14 +14,7 @@ For anything larger than a small fix, open an issue first, so that the idea can 
 
 1. Fork the repository and create a branch in your fork.
 2. Make your change, and keep it to one topic. Update any documentation the change affects. Code follows the project's [code conventions](.claude/code-conventions/README.md), and documentation follows its [documentation rules](.claude/rules/documentation.md).
-3. If you changed a Markdown file, lint it. This needs [Node.js](https://nodejs.org/) 22 or later. Install the linter once, then run it:
-
-   ```sh
-   npm ci --ignore-scripts
-   npm run lint:md
-   ```
-
-   `npm run lint:md:fix` fixes what can be fixed automatically. The same check runs on every pull request, and it must pass on a branch that contains the latest `master` before the pull request can merge.
+3. Run the checks that your change affects, as [Checking a change](#checking-a-change) explains. The same checks run on every pull request, and the required ones must pass on a branch that contains the latest `master` before the pull request can merge.
 4. Open a pull request against `master` and fill in the template. Write its title in the [Conventional Commits](https://www.conventionalcommits.org/) form, such as `docs: explain the setup`. Pull requests are squash merged, so the title becomes the commit message.
 5. Answer the review comments. Every review conversation must be resolved before the pull request can be merged.
 
@@ -29,7 +22,29 @@ The `master` branch changes only by pull request. The maintainer, [@stimothy](ht
 
 ## Development setup
 
-The project uses two checks so far: the Markdown linter, and `npm run test:scripts`, which tests the script in `scripts/` and needs bash and [jq](https://jqlang.org/). How to build, test and run the tool comes with its first changes.
+The project needs [Node.js](https://nodejs.org/) 24.15 or later, but not version 25, which Vitest does not support. Install the dependencies with the first command, and build the packages with the second:
+
+```sh
+npm ci --ignore-scripts
+npm run build
+```
+
+There is no tool to run yet.
+
+### Checking a change
+
+| Command | What it checks | Fixes what it can |
+| --- | --- | --- |
+| `npm run typecheck` | The types of the code and its tests | |
+| `npm run lint` | The code against the project's conventions | `npm run lint:fix` |
+| `npm run format` | The layout of every file except Markdown | `npm run format:fix` |
+| `npm run test:unit` | The unit tests, that they run at least 80% of the lines of each package, and the import boundaries of the linter | |
+| `npm run lint:md` | The Markdown files | `npm run lint:md:fix` |
+| `npm run test:scripts` | The script in `scripts/`; needs bash and [jq](https://jqlang.org/) | |
+
+While you work on one test, `npx vitest run <file>` runs only that file and leaves the mark of 80% out.
+
+A unit test sits beside the code it tests, in `<file>.test.ts`. The name `<file>.integration.test.ts` is reserved for tests that use something real outside the code, such as a database, and is refused until there is a command that runs them. A test under another name is never run, so the linter refuses it. [Workspace and checks](docs/design/0004-workspace-and-checks.md) explains this and the rules of the linter, among them which file may import which.
 
 ## Finding your way around
 

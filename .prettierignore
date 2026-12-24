@@ -1,0 +1,9 @@
+# Markdown has a linter of its own, markdownlint-cli2.
+*.md
+*.markdown
+
+# npm writes this file.
+package-lock.json
+
+# The installers of the War Table and the code conventions write the files here.
+.claude/
