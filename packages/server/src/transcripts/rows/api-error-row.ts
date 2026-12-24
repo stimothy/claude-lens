@@ -41,7 +41,9 @@ export function isApiErrorRow(row: RawRow): boolean {
 /**
  * Reads the row of a request that the API answered with an error.
  *
- * Usage in such a row was never seen. It is reported as an unknown part, because the fact has no place for it.
+ * Usage in such a row was never seen, and the fact has no place for it. `message.usage` is therefore an unknown part when
+ * one of seven counts is above zero or malformed: the four totals of the tokens, the two kinds of cache write and the web
+ * searches. The other known fields of the usage are not looked at.
  *
  * @throws {@link UnreadableRowError} if the row does not say where it belongs, or if the link to its request is malformed.
  */

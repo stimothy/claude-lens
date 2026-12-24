@@ -1,7 +1,15 @@
 import { expect, test } from "vitest";
 
 import { readRow } from "./read-row";
-import { FOLDER, MadeUpRow, noWorktreeRow, rowLine, SESSION_ID, worktreeRow } from "./row-builders.test-helper";
+import {
+  fieldsNamed,
+  FOLDER,
+  MadeUpRow,
+  noWorktreeRow,
+  rowLine,
+  SESSION_ID,
+  worktreeRow,
+} from "./row-builders.test-helper";
 import { RowReading } from "./row-reading";
 import { UnreadableRowError } from "./unreadable-row-error";
 
@@ -38,7 +46,7 @@ test("a session that leaves its worktree says that it is in none", (): void => {
 
   const reading: RowReading = readRow(rowLine(row));
 
-  expect(reading).toMatchObject({ fact: { kind: "worktree", worktree: null } });
+  expect(reading).toMatchObject({ fact: { kind: "worktree", worktree: null }, unknownParts: [] });
 });
 
 test("a worktree without a branch is read, and the missing branch is reported as unknown", (): void => {
@@ -60,10 +68,49 @@ test("an unknown field of a worktree is reported by its path", (): void => {
   expect(reading).toMatchObject({ outcome: "fact", unknownParts: ["worktreeSession.ovenLight"] });
 });
 
-test("a worktree without the folder that the session came from is refused", (): void => {
-  const line: string = rowLine(worktreeRow({ preEnterOriginalCwd: undefined }));
+test("the fields that only some worktrees have are known", (): void => {
+  const row: MadeUpRow = worktreeRow(fieldsNamed("originalBranch", "originalHeadCommit"));
+
+  const reading: RowReading = readRow(rowLine(row));
+
+  expect(reading).toMatchObject({ outcome: "fact", unknownParts: [] });
+});
+
+test("a worktree is refused when it lacks the folder that the session came from, its path or its name", (): void => {
+  const line: string = rowLine(
+    worktreeRow({ preEnterOriginalCwd: undefined, worktreePath: undefined, worktreeName: undefined }),
+  );
 
   expect((): RowReading => readRow(line)).toThrow(
-    new UnreadableRowError("worktree-state", ["worktreeSession.preEnterOriginalCwd"]),
+    new UnreadableRowError("worktree-state", [
+      "worktreeSession.preEnterOriginalCwd",
+      "worktreeSession.worktreePath",
+      "worktreeSession.worktreeName",
+    ]),
+  );
+});
+
+test("a worktree is refused when any of its fields is malformed, also the branch that it may lack", (): void => {
+  const line: string = rowLine({
+    ...worktreeRow({ preEnterOriginalCwd: 7, worktreePath: 7, worktreeName: 7, worktreeBranch: 7 }),
+    sessionId: 7,
+  });
+
+  expect((): RowReading => readRow(line)).toThrow(
+    new UnreadableRowError("worktree-state", [
+      "sessionId",
+      "worktreeSession.preEnterOriginalCwd",
+      "worktreeSession.worktreePath",
+      "worktreeSession.worktreeName",
+      "worktreeSession.worktreeBranch",
+    ]),
+  );
+});
+
+test("a row that does not say which session it means or whether it is in a worktree is refused", (): void => {
+  const line: string = rowLine({ type: "worktree-state" });
+
+  expect((): RowReading => readRow(line)).toThrow(
+    new UnreadableRowError("worktree-state", ["sessionId", "worktreeSession"]),
   );
 });

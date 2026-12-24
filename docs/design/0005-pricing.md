@@ -3,12 +3,12 @@ id: "0005"
 title: Pricing
 description: "How BITE and the cost of a call are worked out, what the catalog of models holds, how a call gets its price from it, and what is reported instead of guessed."
 createdAt: 2026-12-24T08:05:05Z
-updatedAt: 2026-12-24T08:25:56Z
+updatedAt: 2026-12-24T09:00:46Z
 ---
 
 # Pricing
 
-The topic `pricing` in `packages/server/src/pricing/` tells what a call to the API cost. It holds a catalog of Claude's models with their prices, finds the price that applies to a call, and works out two figures from it: the call's BITE and its cost. Nothing uses the topic yet outside its tests.
+The topic `pricing` in `packages/server/src/pricing/` tells what a call to the API cost. It holds a catalog of Claude's models with their prices, finds the price that applies to a call, and works out two figures from it: the call's BITE and its cost. So far only the type of the tokens is used outside the topic, by [Transcripts](0007-transcripts.md). Nothing calculates a price yet outside the tests.
 
 The cost is what the tokens cost at the prices of the API. For somebody with a subscription it is an estimate and not what they paid.
 

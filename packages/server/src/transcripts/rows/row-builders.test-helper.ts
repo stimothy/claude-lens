@@ -31,6 +31,11 @@ export function rowLine(row: MadeUpRow): string {
   return JSON.stringify(row);
 }
 
+/** Makes fields that a test needs only for their names. What they hold is made up and has no meaning. */
+export function fieldsNamed(...names: string[]): MadeUpRow {
+  return Object.fromEntries(names.map((name: string): [string, string] => [name, "made up"]));
+}
+
 /** Turns a row of the main conversation into one from the transcript of an agent. */
 export function writtenByAgent(row: MadeUpRow): MadeUpRow {
   return { ...row, session_id: undefined, isSidechain: true, agentId: AGENT_ID, toolLimits: { tools: ["Read"] } };

@@ -4,6 +4,7 @@ import { readRow } from "./read-row";
 import {
   agentPromptRow,
   compactionSummaryRow,
+  fieldsNamed,
   MadeUpRow,
   promptRow,
   rowLine,
@@ -33,14 +34,15 @@ test("the prompt that starts the first turn of the main conversation is read wit
 test("the text of a first prompt with an image is what its text blocks say", (): void => {
   const content: MadeUpRow[] = [
     { type: "text", text: "Bake this." },
-    { type: "image", source: {} },
+    { type: "image", source: {}, text: "SECRET" },
+    { type: "text" },
     { type: "text", text: "Twice." },
   ];
   const row: MadeUpRow = promptRow({ message: { role: "user", content } });
 
   const reading: RowReading = readRow(rowLine(row));
 
-  expect(reading).toHaveProperty("fact.initialText", "Bake this.\nTwice.");
+  expect(reading).toHaveProperty("fact.initialText", "Bake this.\n\nTwice.");
 });
 
 test("a prompt of a later turn says which turn and who sent it, but not its text", (): void => {
@@ -72,6 +74,44 @@ test("a prompt that arrives during a turn starts none", (): void => {
   expect(reading).toMatchObject({
     fact: { turnPosition: null, isCompactionSummary: false, origin: "task-notification", initialText: null },
   });
+});
+
+test("a prompt whose turn, origin and source are null is read like one that does not name them", (): void => {
+  const row: MadeUpRow = promptRow({ origin: null, turnOrigin: null, turnPosition: null, promptSource: null });
+
+  const reading: RowReading = readRow(rowLine(row));
+
+  expect(reading).toMatchObject({ fact: { turnPosition: null, origin: null, promptSource: null }, unknownParts: [] });
+});
+
+test("the fields that only some prompts have are known", (): void => {
+  const row: MadeUpRow = promptRow(
+    fieldsNamed(
+      "acceptedSuggestion",
+      "interruptedBySystem",
+      "interruptedMessageId",
+      "invokedSkill",
+      "isMeta",
+      "joinedNoticeLengths",
+      "joinedNoticeOwn",
+      "joinedNoticeRunIds",
+      "queuePriority",
+      "queueSkipAttachments",
+      "queueSkipSlashCommands",
+      "queueTranscriptOnly",
+      "reportPointer",
+      "resultEndsInWaitingNote",
+      "sentAtMs",
+      "shownAs",
+      "sourceToolUseID",
+      "summarizedTurnPromptUuids",
+      "turnCompanion",
+    ),
+  );
+
+  const reading: RowReading = readRow(rowLine(row));
+
+  expect(reading).toMatchObject({ outcome: "fact", unknownParts: [] });
 });
 
 test("a prompt without an origin of its own has the origin of the turn that it starts", (): void => {
@@ -138,8 +178,43 @@ test("unknown fields of a prompt and its message are reported by their path", ()
   expect(reading).toMatchObject({ unknownParts: ["message.crust", "ovenLight"] });
 });
 
-test("a user row is refused when its content is neither text nor blocks", (): void => {
-  const line: string = rowLine(promptRow({ message: { role: "user", content: 7 } }));
+test.each([
+  ["no message", { message: undefined }, "message"],
+  ["no content", { message: { role: "user" } }, "message.content"],
+  ["content that is neither text nor blocks", { message: { content: 7 } }, "message.content"],
+  ["a block without a type", { message: { content: [{ text: "Bake." }] } }, "message.content"],
+  ["a block whose text is no text", { message: { content: [{ type: "text", text: 7 }] } }, "message.content"],
+  ["an origin that is no object", { origin: "human" }, "origin"],
+  ["an origin without a kind", { origin: {} }, "origin.kind"],
+  ["a turn without its number", { turnPosition: { promptIndex: 1 } }, "turnPosition.turnIndex"],
+  ["a turn without the number of prompts", { turnPosition: { turnIndex: 1 } }, "turnPosition.promptIndex"],
+])("a prompt with %s is refused", (_reason: string, changes: MadeUpRow, field: string): void => {
+  const line: string = rowLine(promptRow(changes));
 
-  expect((): RowReading => readRow(line)).toThrow(new UnreadableRowError("user", ["message.content"]));
+  expect((): RowReading => readRow(line)).toThrow(new UnreadableRowError("user", [field]));
+});
+
+test("a prompt is refused when any of the fields that say what it is is malformed", (): void => {
+  const line: string = rowLine(
+    promptRow({
+      isCompactSummary: "yes",
+      origin: { kind: 7 },
+      promptSource: 7,
+      rowSource: 7,
+      turnOrigin: 7,
+      turnPosition: { turnIndex: -1, promptIndex: -1 },
+    }),
+  );
+
+  expect((): RowReading => readRow(line)).toThrow(
+    new UnreadableRowError("user", [
+      "isCompactSummary",
+      "origin.kind",
+      "promptSource",
+      "rowSource",
+      "turnOrigin",
+      "turnPosition.turnIndex",
+      "turnPosition.promptIndex",
+    ]),
+  );
 });

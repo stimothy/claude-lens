@@ -41,8 +41,30 @@ test("a request of the main conversation has no agent, and an unknown field of i
   expect(reading).toMatchObject({ fact: { agentId: null }, unknownParts: ["ovenLight"] });
 });
 
-test("a request is refused when it names no model", (): void => {
-  const line: string = rowLine(requestRow({ params: {} }));
+test("the field that only some requests have is known", (): void => {
+  const row: MadeUpRow = requestRow({ base: "made up" });
 
-  expect((): RowReading => readRow(line)).toThrow(new UnreadableRowError("api-request", ["params.model"]));
+  const reading: RowReading = readRow(rowLine(row));
+
+  expect(reading).toMatchObject({ outcome: "fact", unknownParts: [] });
+});
+
+test("a request is refused when it does not say what it is, who sent it, when, or to which model", (): void => {
+  const line: string = rowLine(
+    requestRow({ id: undefined, sessionId: undefined, timestamp: undefined, querySource: undefined, params: {} }),
+  );
+
+  expect((): RowReading => readRow(line)).toThrow(
+    new UnreadableRowError("api-request", ["id", "sessionId", "timestamp", "querySource", "params.model"]),
+  );
+});
+
+test("a request is refused when any of its fields is malformed", (): void => {
+  const line: string = rowLine(
+    requestRow({ id: 7, sessionId: 7, agentId: 7, timestamp: 7, querySource: 7, params: { model: 7 } }),
+  );
+
+  expect((): RowReading => readRow(line)).toThrow(
+    new UnreadableRowError("api-request", ["id", "sessionId", "agentId", "timestamp", "querySource", "params.model"]),
+  );
 });

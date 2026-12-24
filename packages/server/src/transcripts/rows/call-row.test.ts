@@ -1,7 +1,16 @@
 import { expect, test } from "vitest";
 
 import { readRow } from "./read-row";
-import { AGENT_ID, callIteration, callRow, MadeUpRow, rowLine, writtenByAgent } from "./row-builders.test-helper";
+import {
+  AGENT_ID,
+  callIteration,
+  callRow,
+  CallRowChanges,
+  fieldsNamed,
+  MadeUpRow,
+  rowLine,
+  writtenByAgent,
+} from "./row-builders.test-helper";
 import { RowReading } from "./row-reading";
 import { UnreadableRowError } from "./unreadable-row-error";
 
@@ -56,6 +65,7 @@ test("the row of a call of an agent names the agent and has no unknown parts", (
 test("what a call does not say of its price, effort, thinking and request stays open", (): void => {
   const row: MadeUpRow = callRow({
     row: { effort: undefined, requestRef: undefined },
+    message: { stop_reason: undefined },
     usage: {
       speed: undefined,
       inference_geo: undefined,
@@ -75,6 +85,7 @@ test("what a call does not say of its price, effort, thinking and request stays 
     expect.objectContaining({
       effort: null,
       requestId: null,
+      stopReason: null,
       speed: null,
       processingPlace: null,
       serviceTier: null,
@@ -84,24 +95,56 @@ test("what a call does not say of its price, effort, thinking and request stays 
   );
 });
 
-test("details of the usage that say nothing leave the thinking and the web searches open", (): void => {
-  const row: MadeUpRow = callRow({ usage: { output_tokens_details: {}, server_tool_use: {} } });
+test.each([
+  { output_tokens_details: {}, server_tool_use: {}, iterations: [] },
+  { output_tokens_details: null, server_tool_use: null, iterations: null },
+  { output_tokens_details: { thinking_tokens: null }, server_tool_use: { web_search_requests: null } },
+])(
+  "details of the usage that say nothing leave the thinking and the web searches open: %o",
+  (usage: MadeUpRow): void => {
+    const row: MadeUpRow = callRow({ usage });
 
-  const reading: RowReading = readRow(rowLine(row));
+    const reading: RowReading = readRow(rowLine(row));
 
-  expect(reading).toMatchObject({ fact: { thinkingTokens: null, webSearches: null } });
-});
+    expect(reading).toMatchObject({ fact: { thinkingTokens: null, webSearches: null }, unknownParts: [] });
+  },
+);
 
-test("a call without the index of its block is read, and the missing index is reported as unknown", (): void => {
-  const row: MadeUpRow = callRow({ row: { apiBlockIndex: undefined } });
-
-  const reading: RowReading = readRow(rowLine(row));
-
-  expect(reading).toMatchObject({
-    fact: { kind: "call", blockIndex: null, unknownUsageParts: [] },
-    unknownParts: ["apiBlockIndex"],
+test("the fields that only some calls have are known", (): void => {
+  const row: MadeUpRow = callRow({
+    row: fieldsNamed(
+      "attributionAgent",
+      "attributionMcpServer",
+      "attributionMcpTool",
+      "attributionSkill",
+      "slug",
+      "staysIfReplyIsCut",
+      "thinkingDisplay",
+      "thinkingDurationMs",
+      "toolInputStreamMs",
+      "wireIngestContext",
+      "wireToolInputs",
+    ),
   });
+
+  const reading: RowReading = readRow(rowLine(row));
+
+  expect(reading).toMatchObject({ outcome: "fact", unknownParts: [] });
 });
+
+test.each([undefined, null])(
+  "a call whose block has the index %s is read, and the index is reported as unknown",
+  (apiBlockIndex: undefined | null): void => {
+    const row: MadeUpRow = callRow({ row: { apiBlockIndex } });
+
+    const reading: RowReading = readRow(rowLine(row));
+
+    expect(reading).toMatchObject({
+      fact: { kind: "call", blockIndex: null, unknownUsageParts: [] },
+      unknownParts: ["apiBlockIndex"],
+    });
+  },
+);
 
 test("fields that the reading does not know are reported by their path at every level that it looks at", (): void => {
   const row: MadeUpRow = callRow({
@@ -156,13 +199,23 @@ test("a call that was billed in several iterations is read, and each unknown par
   });
 });
 
-test("a call with an iteration of another type is read, and the iterations are reported as unknown", (): void => {
-  const row: MadeUpRow = callRow({ usage: { iterations: [callIteration({ type: "compaction" })] } });
+test.each([
+  ["another type", [callIteration({ type: "compaction" })]],
+  ["no type", [callIteration({ type: undefined })]],
+  ["nothing in its place", [null]],
+  ["a text in its place", ["message"]],
+  ["a list in its place", [[callIteration()]]],
+  ["no list around it", callIteration()],
+])(
+  "a call with an iteration that has %s is read, and the iterations are reported as unknown",
+  (_reason: string, iterations: unknown): void => {
+    const row: MadeUpRow = callRow({ usage: { iterations } });
 
-  const reading: RowReading = readRow(rowLine(row));
+    const reading: RowReading = readRow(rowLine(row));
 
-  expect(reading).toMatchObject({ outcome: "fact", unknownParts: ["message.usage.iterations"] });
-});
+    expect(reading).toMatchObject({ outcome: "fact", unknownParts: ["message.usage.iterations"] });
+  },
+);
 
 test("a credit in the usage, which was always empty so far, is reported as unknown", (): void => {
   const row: MadeUpRow = callRow({ usage: { fallback_credit: { tokens: 5 } } });
@@ -172,13 +225,16 @@ test("a credit in the usage, which was always empty so far, is reported as unkno
   expect(reading).toMatchObject({ outcome: "fact", unknownParts: ["message.usage.fallback_credit"] });
 });
 
-test("a call without the split of its cache writes is read when it wrote nothing to the cache", (): void => {
-  const row: MadeUpRow = callRow({ usage: { cache_creation_input_tokens: 0, cache_creation: undefined } });
+test.each([undefined, null])(
+  "a call whose split of the cache writes is %s is read when it wrote nothing to the cache",
+  (split: undefined | null): void => {
+    const row: MadeUpRow = callRow({ usage: { cache_creation_input_tokens: 0, cache_creation: split } });
 
-  const reading: RowReading = readRow(rowLine(row));
+    const reading: RowReading = readRow(rowLine(row));
 
-  expect(reading).toMatchObject({ fact: { tokens: { fiveMinuteCacheWrite: 0, oneHourCacheWrite: 0 } } });
-});
+    expect(reading).toMatchObject({ fact: { tokens: { fiveMinuteCacheWrite: 0, oneHourCacheWrite: 0 } } });
+  },
+);
 
 test("a call that wrote to the cache is refused without the split of its cache writes", (): void => {
   const line: string = rowLine(callRow({ usage: { cache_creation: undefined } }));
@@ -245,15 +301,18 @@ test("a call is refused when it lacks its ID, its model, a token count or a kind
   );
 });
 
-test("a call is refused when token counts are negative, fractional or no numbers, or its block has no whole index", (): void => {
+test.each([-1, 0.25])("a call is refused when its counts are %o", (count: number): void => {
   const line: string = rowLine(
     callRow({
-      row: { apiBlockIndex: 0.5 },
+      row: { apiBlockIndex: count },
       usage: {
-        input_tokens: null,
-        output_tokens: -1,
-        cache_read_input_tokens: "8000",
-        output_tokens_details: { thinking_tokens: 0.5 },
+        input_tokens: count,
+        output_tokens: count,
+        output_tokens_details: { thinking_tokens: count },
+        cache_read_input_tokens: count,
+        cache_creation_input_tokens: count + count,
+        cache_creation: { ephemeral_5m_input_tokens: count, ephemeral_1h_input_tokens: count },
+        server_tool_use: { web_search_requests: count },
       },
     }),
   );
@@ -265,8 +324,62 @@ test("a call is refused when token counts are negative, fractional or no numbers
       "message.usage.output_tokens",
       "message.usage.output_tokens_details.thinking_tokens",
       "message.usage.cache_read_input_tokens",
+      "message.usage.cache_creation_input_tokens",
+      "message.usage.cache_creation.ephemeral_5m_input_tokens",
+      "message.usage.cache_creation.ephemeral_1h_input_tokens",
+      "message.usage.server_tool_use.web_search_requests",
     ]),
   );
+});
+
+test.each(["8000", null])("a call is refused when a token count is %o", (count: unknown): void => {
+  const line: string = rowLine(callRow({ usage: { cache_read_input_tokens: count } }));
+
+  expect((): RowReading => readRow(line)).toThrow(
+    new UnreadableRowError("assistant", ["message.usage.cache_read_input_tokens"]),
+  );
+});
+
+test("a call is refused when any of its texts or groups of counts is malformed", (): void => {
+  const line: string = rowLine(
+    callRow({
+      row: { requestRef: 7, effort: 7 },
+      message: { id: 7, model: 7, stop_reason: 7 },
+      usage: {
+        output_tokens_details: 7,
+        cache_creation: 7,
+        speed: 7,
+        inference_geo: 7,
+        service_tier: 7,
+        server_tool_use: 7,
+      },
+    }),
+  );
+
+  expect((): RowReading => readRow(line)).toThrow(
+    new UnreadableRowError("assistant", [
+      "requestRef",
+      "effort",
+      "message.id",
+      "message.model",
+      "message.stop_reason",
+      "message.usage.output_tokens_details",
+      "message.usage.cache_creation",
+      "message.usage.speed",
+      "message.usage.inference_geo",
+      "message.usage.service_tier",
+      "message.usage.server_tool_use",
+    ]),
+  );
+});
+
+test.each([
+  ["message", { row: { message: undefined } }],
+  ["message.usage", { message: { usage: undefined } }],
+])("a call is refused when it lacks its %s", (field: string, changes: CallRowChanges): void => {
+  const line: string = rowLine(callRow(changes));
+
+  expect((): RowReading => readRow(line)).toThrow(new UnreadableRowError("assistant", [field]));
 });
 
 test("a message that Claude Code made up itself does not count as a call", (): void => {

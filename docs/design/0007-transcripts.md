@@ -3,7 +3,7 @@ id: "0007"
 title: Transcripts
 description: "What the rows of Claude Code's transcripts look like, which typed facts the server reads from them, and what happens to a row or a field that it does not know or cannot read."
 createdAt: 2026-12-24T08:07:27Z
-updatedAt: 2026-12-24T08:31:51Z
+updatedAt: 2026-12-24T09:00:46Z
 ---
 
 # Transcripts
@@ -28,7 +28,7 @@ flowchart TD
     checked -->|no| error
     checked -->|yes| holds{"Does this type of row hold a fact?"}
     holds -->|yes| fact["readRow returns the fact, its context and its unknown parts"]
-    holds -->|no| nofact["readRow returns noFact with the context, if the row has one"]
+    holds -->|no| nofact["readRow returns noFact with its unknown parts, and with the context if the row has one"]
 ```
 
 - **A fact** is what the history needs of the row. The section [The facts](#the-facts) lists them.
@@ -48,6 +48,8 @@ An unknown part is named by its path, such as `message.usage.iterations[].new_fi
 
 A field that every known row has can also be missing without making the row useless. It is then `null`, and its path is listed among the unknown parts too. This holds for the branch, the version and the entry point of a context, for the block index of a call and for the branch of a worktree.
 
+A row without a fact can have unknown parts as well, but only the missing fields of its context are listed there. Its other fields are not compared with the known ones.
+
 Two known fields of the usage are also listed when they hold something that was never seen, because it may be billed apart from the token counts: `iterations` with more than one entry or with another type than `message`, and `fallback_credit` with anything in it. Such a call is still read.
 
 What is unknown in the usage puts the price of a call in doubt. The fact of a call therefore carries these paths itself, in `unknownUsageParts`, so that they can be stored with the call.
@@ -64,7 +66,7 @@ The type of a row, its subtype and the name of an unknown field come from the ro
 
 ## The context of a row
 
-A row of the conversation says where it belongs: its session, its agent, its time, the folder, the Git branch, the version of Claude Code and how that was started. It also names itself, by its `uuid`, and the row that it follows. The session, the `uuid`, the time and the folder have to be there, or the row is unreadable, also when it holds no fact. The branch, the version and the entry point may be missing.
+A row of the conversation says where it belongs: its session, its agent, its time, the folder, the Git branch, the version of Claude Code and how that was started. It also names itself, by its `uuid`, and the row that it follows. The agent comes from the field `agentId` alone, so a row with `isSidechain` set to `true` and no `agentId` is read as one of the main conversation. The session, the `uuid`, the time and the folder have to be there, or the row is unreadable, also when it holds no fact. The branch, the version and the entry point may be missing.
 
 The branch is what Claude Code writes, and that is often `HEAD`, which names no branch.
 
@@ -130,7 +132,7 @@ The row of an API error is an assumption. No such row was among those that were 
 
 - Such a row never counts as a call. Neither does another `assistant` row with the model `<synthetic>`, which is reported as an unknown row of the type `assistant/<synthetic>`.
 - The name of the error is taken only when it consists of lower-case letters and underscores, starts with a letter and has at most 64 characters. Anything else is reported as the unknown part `error`, because it may be a message with words of the session in it.
-- The fact has no place for tokens. When a count in its usage is anything but zero, `message.usage` is reported as an unknown part, and the row stays an API error.
+- The fact has no place for tokens. The reading therefore looks at seven counts in the usage: the four totals of the tokens, the two kinds of cache write and the web searches. When one of them is above zero or malformed, `message.usage` is reported as an unknown part, and the row stays an API error. The other known fields of the usage are not looked at, and an unknown field in it is reported by its own path.
 
 `system` rows about errors were not seen either and are reported as unknown.
 
