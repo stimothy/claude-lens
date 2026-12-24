@@ -3,6 +3,8 @@
   "private": true,
   "license": "MIT",
   "workspaces": [
+    "packages/contract",
+    "packages/server",
     "packages/*"
   ],
   "engines": {

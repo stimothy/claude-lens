@@ -1,6 +1,6 @@
 import { Context, Hono } from "hono";
 
-import { ServerHealth } from "./server-health";
+import { ServerHealth, StopAnswer } from "@claude-lens/contract";
 
 /** Answers what is about the server itself: whether it runs, and the wish that it stops. */
 export class ServerController {
@@ -25,6 +25,6 @@ export class ServerController {
   private stop(context: Context): Response {
     this.requestStop();
 
-    return context.json({ stopping: true }, 202);
+    return context.json<StopAnswer>({ stopping: true }, 202);
   }
 }

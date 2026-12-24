@@ -4,7 +4,7 @@ claude-lens is going to be a tool that runs on your own computer, beside Claude 
 
 ## Status
 
-There is no tool to run yet, and nothing has been released. The repository is set up as a TypeScript monorepo with npm workspaces, and `packages/` holds its first two packages, the server and the web app.
+There is no tool to run yet, and nothing has been released. The repository is set up as a TypeScript monorepo with npm workspaces, and `packages/` holds its first three packages: the server, the web app and the types that the two share.
 
 ## Setting up
 

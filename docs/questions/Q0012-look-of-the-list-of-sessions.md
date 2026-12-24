@@ -1,0 +1,66 @@
+---
+id: "Q0012"
+area: Product
+question: "How does the list of sessions look and behave?"
+rank: R1
+priority: P4
+raisedBy: Forgemaster
+createdAt: 2026-12-24T21:28:39Z
+---
+
+# Look of the list of sessions
+
+## Context
+
+The start page of the web app is going to list the sessions. How a page looks and feels is the Commander's alone to decide. The Forgemaster of that page drew three drafts of the list and found nine smaller choices of the same kind. The look as a whole, with the themes, belongs to the second milestone, so these answers only have to carry the first series.
+
+## Details
+
+Until the Commander has answered, the first option of each point below is built, as the plainest that the present frame carries. Nothing waits for the answer, and each point is easy to change later. The wording of the notices on the page, such as what it says when claude-lens has stopped, is built as the Forgemaster drafted it and is the Commander's to change as well. The pictures of the three drafts, at 1200 and at 320 pixels, are with the Quartermaster, who shows them with this question.
+
+Draft A of point 1 at 1200 pixels, for one session:
+
+```text
+Fix the flaky login test   ● Running
+/home/ada/work/shop
+Cost     BITE    Models                 Started                  Last active
+$12.48   2.5M    Opus 5.6, Haiku 5.5    Dec 24, 2026, 10:05 AM   Dec 24, 2026, 12:05 PM
+```
+
+At 320 pixels the same named figures stand two beside each other. A figure that is a lower bound reads "at least $4.21", with a line below that says why.
+
+## Options
+
+An answer can be as short as "1A, 2A, 3B".
+
+1. **The list.**
+   - **A. Named figures in a grid.** Each session is a block: the title as a link, the project below it, and each figure under its name. It needs no break point between wide and narrow. The Quartermaster suggests it as the plainest.
+   - **B. A table when wide, stacked when narrow.** Columns are easiest to compare across sessions. It needs a break point and more work for screen readers.
+   - **C. One running line of figures for each session.** It is the shortest and the hardest to compare.
+2. **More sessions than one page holds.**
+   - **A. Pages of 50, with "Older sessions" and "Newest sessions".** A reload and the back button keep the place, and a live update costs one request.
+   - **B. A list that grows with "Show more".** It reads on without a jump, and every live update then asks for all its parts again.
+3. **The order while sessions work.** The list has the last active session first, so two sessions at work can swap places every second.
+   - **A. The order is always the true one.**
+   - **B. Places are kept while the pointer or the keyboard focus is in the list.**
+4. **Times.**
+   - **A. Date and time,** as in "Dec 24, 2026, 10:05 AM", in the browser's language and time zone.
+   - **B. Time ago,** as in "3 minutes ago", which ticks while the page is open.
+5. **BITE.**
+   - **A. Short,** as in "2.5M".
+   - **B. Every digit,** as in "2,512,340".
+6. **The project.**
+   - **A. The full path of its folder.**
+   - **B. Only the last folder,** where two projects of the same name look alike.
+7. **How long a session ran.** The request for the tool asks for it, in the words "session id, what project it ran in, how long it was running for".
+   - **A. Only the start and the last activity** in the list. The time between them would say "3 days" for a session that was resumed on the third day, so the figure waits for the page of a session, which knows when the session worked.
+   - **B. Also the time between the two** in the list.
+8. **Before the stop button stops the server.**
+   - **A. It asks first,** in a dialog.
+   - **B. It stops at once.**
+9. **After a stop.**
+   - **A. The page keeps its last figures** under a notice that claude-lens has stopped.
+   - **B. The page shows only the notice.**
+10. **The session ID.** The same words of the request ask for it.
+    - **A. Only on the page of a session,** and in the list for a session without a title, which shows the first eight characters of its ID.
+    - **B. In the list for every session.**

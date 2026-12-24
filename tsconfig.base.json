@@ -6,6 +6,8 @@
     "lib": ["es2024"],
     // The type field of each package.json decides whether a package becomes CommonJS or ES modules.
     "module": "nodenext",
+    // An import of another package of the project leads to its source, so nothing has to be built before the checks.
+    "customConditions": ["@claude-lens/source"],
     "types": [],
 
     "strict": true,

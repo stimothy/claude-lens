@@ -4,6 +4,7 @@ import { bodyLimit } from "hono/body-limit";
 import { saysItIsJson } from "./requests/json-request";
 import { Verdict, verdictOn } from "./requests/request-source";
 import { secure } from "./security-headers";
+import { ErrorAnswer } from "@claude-lens/contract";
 
 const LARGEST_BODY_IN_BYTES = 65_536;
 const REFUSED = "This address answers only its own pages.";
@@ -43,7 +44,7 @@ export function createApplication({ port, mounts, pages }: ApplicationParts): Ho
   application.use(
     bodyLimit({
       maxSize: LARGEST_BODY_IN_BYTES,
-      onError: (context: Context): Response => context.json({ error: "too-large" }, 413),
+      onError: (context: Context): Response => context.json<ErrorAnswer>({ error: "too-large" }, 413),
     }),
   );
   for (const { path, routes } of mounts) {
@@ -56,7 +57,7 @@ export function createApplication({ port, mounts, pages }: ApplicationParts): Ho
     // The page hears only that something failed. What failed can name a path of the user.
     console.error(error);
 
-    return context.json({ error: "internal-error" }, 500);
+    return context.json<ErrorAnswer>({ error: "internal-error" }, 500);
   });
 
   return application;
@@ -95,7 +96,7 @@ async function refuseForeign(context: Context, next: Next, port: number): Promis
 
 async function refuseChangesWithoutJson(context: Context, next: Next): Promise<Response | undefined> {
   if (!READING_METHODS.includes(context.req.method) && !saysItIsJson(context.req.header("Content-Type"))) {
-    return context.json({ error: "json-only" }, 415);
+    return context.json<ErrorAnswer>({ error: "json-only" }, 415);
   }
   await next();
 
@@ -103,5 +104,5 @@ async function refuseChangesWithoutJson(context: Context, next: Next): Promise<R
 }
 
 function notFound(context: Context): Response {
-  return context.json({ error: "not-found" }, 404);
+  return context.json<ErrorAnswer>({ error: "not-found" }, 404);
 }

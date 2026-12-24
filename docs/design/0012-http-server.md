@@ -3,7 +3,7 @@ id: "0012"
 title: HTTP server
 description: "How the local server starts and stops, which requests it answers and which it refuses, how it serves the web app, and where the later parts of the tool plug in."
 createdAt: 2026-12-24T19:31:29Z
-updatedAt: 2026-12-24T20:20:17Z
+updatedAt: 2026-12-24T21:04:17Z
 ---
 
 # HTTP server
@@ -96,7 +96,7 @@ When a route fails, the answer says only that something went wrong, because the 
 
 ### The answers
 
-Besides the page, the files of the web app and the data of a route, the server answers with the following. A route under `/api` answers in JSON.
+Besides the page, the files of the web app and the data of a route, the server answers with the following. A route under `/api` answers in JSON. The types `ErrorAnswer` and `StopAnswer` in `packages/contract` describe the answers in JSON below.
 
 | Status | When | What it says |
 | --- | --- | --- |
@@ -136,7 +136,7 @@ At the start, the server reads the whole build of the web app into memory, about
 
 ## Health and stop
 
-`GET /api/health` tells that the server is ready to answer. A program that finds the port taken can ask it whether claude-lens runs there:
+`GET /api/health` tells that the server is ready to answer. A program that finds the port taken can ask it whether claude-lens runs there. The type `ServerHealth` in `packages/contract` describes the answer:
 
 | Field | What it says |
 | --- | --- |
@@ -175,7 +175,7 @@ However the process ends, the system frees the lock and the port, and SQLite rec
 
 ## Where the later parts plug in
 
-- **The API of a topic.** The topic gets a controller that returns its routes, and `startServer` adds them to the mounts of `createApplication` with a path below `/api`. They then stand behind all checks. The controller answers what the web app needs in types made for sharing, and imports nothing of this topic for the checks.
+- **The API of a topic.** The topic gets a controller that returns its routes, and `startServer` adds them to the mounts of `createApplication` with a path below `/api`. They then stand behind all checks. The controller answers what the web app needs in types of `packages/contract`, and imports nothing of this topic for the checks.
 - **A lasting answer**, such as a stream of events, has to end when the stop begins. Otherwise it holds the stop up until it is cut after 2 seconds.
 - **The [ingestion](0011-ingestion.md).** `startServer` starts it once the database is open. At a stop, its `stop` is called and its `run` is awaited before the database closes.
 - **The command line.** It calls `runServer` with the user's home folder. It learns from the health whether a server runs, never from the lock. A server can be used as soon as its health answers.

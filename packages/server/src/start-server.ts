@@ -3,17 +3,10 @@ import { DatabaseSync } from "node:sqlite";
 
 import { Configuration, createDataFolder } from "./configuration";
 import { LockPatience, openDatabase, ServerLock } from "./database";
-import {
-  buildIdOf,
-  createApplication,
-  NodeHttpServer,
-  readWebApp,
-  ServerHealth,
-  WebApp,
-  WebAppMissingError,
-} from "./http-server";
+import { buildIdOf, createApplication, NodeHttpServer, readWebApp, WebApp, WebAppMissingError } from "./http-server";
 import { ServerController } from "./http-server/server-controller";
 import { WebAppController } from "./http-server/web-app/web-app-controller";
+import { ServerHealth } from "@claude-lens/contract";
 
 // The same from the source and from the build, because the two folders stand beside each other.
 const WEB_APP_FOLDER: string = join(__dirname, "../../web/dist");
