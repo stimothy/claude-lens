@@ -3,7 +3,7 @@ id: "0010"
 title: Web app
 description: "How the web app is laid out and built, what its frame gives every page, how its theme works, how it is kept from loading anything from outside, and how its stories are run as component tests."
 createdAt: 2026-12-24T11:24:00Z
-updatedAt: 2026-12-24T14:34:00Z
+updatedAt: 2026-12-24T14:37:00Z
 ---
 
 # Web app
@@ -127,7 +127,7 @@ A story passes when all of these hold:
 
 The linter refuses what would weaken a story: the tag `!test`, any setting of the accessibility check, and the lists that hide a story from Storybook.
 
-The stories of one file share a page. The preview takes back what a story changed on the root element, and a story keeps a choice of theme in memory. Only one story uses the real `localStorage`, and it empties it before and after.
+The stories of one file share a page. The preview takes back what a story changed on the root element, and a story keeps a choice of theme in memory. A play function makes what it changes itself, such as a router or a store of choices, and hands it to `mount`, so that a story can run again on the same page. To hold this, every story runs twice, and both runs must pass. Only one story uses the real `localStorage`, and it empties it before and after.
 
 The configuration lists the installed packages that the browser loads, in `LOADED_PACKAGES`. Vite would otherwise find them during the first run and load the page anew, which breaks the tests that are running. The option `noDiscovery` keeps it from doing so. A package that is missing in the list therefore never breaks only some runs: either the stories fail in every run, or they pass without it.
 

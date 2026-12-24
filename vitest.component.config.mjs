@@ -29,6 +29,9 @@ export default defineConfig({
         plugins: [storybookTest({ configDir: STORYBOOK })],
         test: {
           name: "component",
+          // Runs every story a second time on the same page, and fails when either run does. A story that leaves
+          // something behind, such as a router that stands on another address, so fails here.
+          repeats: 1,
           browser: {
             enabled: true,
             headless: true,

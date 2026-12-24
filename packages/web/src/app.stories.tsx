@@ -7,29 +7,20 @@ import { framedRoutes } from "./frame";
 import { appRoutes } from "./routes";
 import { ThemeChoicesInMemory } from "./theme/theme-choices.test-helper";
 
-const themeChoices = new ThemeChoicesInMemory();
-
 /** The first page in its frame. The Tab key reaches everything in it, and the first button leads past the header. */
-export const FirstPage: StoryObj<typeof App> = {
-  args: { router: routerAt("/", appRoutes(themeChoices)) },
-  play: walkThroughByKeyboard,
-};
+export const FirstPage: StoryObj<typeof App> = { play: walkThroughByKeyboard };
 
 /** An address without a page, inside the frame. A link leads back to the first page, and the focus follows to it. */
-export const UnknownAddress: StoryObj<typeof App> = {
-  args: { router: routerAt("/no/such/page", appRoutes(themeChoices)) },
-  play: returnToFirstPage,
-};
+export const UnknownAddress: StoryObj<typeof App> = { play: returnToFirstPage };
 
 /** A page that fails, inside the frame, which stays. */
-export const FailingPage: StoryObj<typeof App> = {
-  args: { router: routerAt("/", framedRoutes([{ index: true, element: <Failing /> }], themeChoices)) },
-  play: expectErrorInFrame,
-};
+export const FailingPage: StoryObj<typeof App> = { play: expectErrorInFrame };
 
 export default { component: App } satisfies Meta<typeof App>;
 
-async function walkThroughByKeyboard({ canvas }: StoryContext<AppProps>): Promise<void> {
+async function walkThroughByKeyboard({ canvas, mount }: StoryContext<AppProps>): Promise<void> {
+  const themeChoices = new ThemeChoicesInMemory();
+  await mount(<App router={routerAt("/", appRoutes(themeChoices))} />);
   const skip: HTMLElement = canvas.getByRole("button", { name: "Skip to the content" });
   const theme: HTMLElement = canvas.getByRole("combobox", { name: "Theme" });
   const colors: HTMLElement = canvas.getByRole("combobox", { name: "Colors" });
@@ -59,7 +50,8 @@ async function walkThroughByKeyboard({ canvas }: StoryContext<AppProps>): Promis
   await expect(canvas.getByRole("main")).toHaveFocus();
 }
 
-async function returnToFirstPage({ canvas }: StoryContext<AppProps>): Promise<void> {
+async function returnToFirstPage({ canvas, mount }: StoryContext<AppProps>): Promise<void> {
+  await mount(<App router={routerAt("/no/such/page", appRoutes(new ThemeChoicesInMemory()))} />);
   await expect(canvas.getByRole("heading", { level: 1 })).toHaveTextContent("Page not found");
   await expect(canvas.getByRole("link", { name: "claude-lens" })).toBeVisible();
   await expect(document.body).toHaveFocus();
@@ -70,7 +62,9 @@ async function returnToFirstPage({ canvas }: StoryContext<AppProps>): Promise<vo
   await expect(canvas.getByRole("main")).toHaveFocus();
 }
 
-async function expectErrorInFrame({ canvas }: StoryContext<AppProps>): Promise<void> {
+async function expectErrorInFrame({ canvas, mount }: StoryContext<AppProps>): Promise<void> {
+  const routes: RouteObject[] = framedRoutes([{ index: true, element: <Failing /> }], new ThemeChoicesInMemory());
+  await mount(<App router={routerAt("/", routes)} />);
   await expect(canvas.getByRole("heading", { level: 1 })).toHaveTextContent("Something went wrong");
   await expect(canvas.getByRole("link", { name: "claude-lens" })).toBeVisible();
 }

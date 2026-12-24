@@ -6,8 +6,6 @@ import { showChoice } from "./theme-choice";
 import { ThemeChoicesInMemory } from "./theme-choices.test-helper";
 import { ThemeSwitch, ThemeSwitchProps } from "./theme-switch";
 
-const choicesOfTwoTabs = new ThemeChoicesInMemory({ theme: "dark", colorVision: "default" });
-
 /** The switch starts with the choice that the page shows already. */
 export const EarlierChoice: StoryObj<typeof ThemeSwitch> = {
   beforeEach: showLightAndProtan,
@@ -22,10 +20,7 @@ export const KeptByTheBrowser: StoryObj<typeof ThemeSwitch> = {
 };
 
 /** Another tab has kept a choice since this page was opened. A choice here adds to it and does not take it back. */
-export const ChoiceOfAnotherTab: StoryObj<typeof ThemeSwitch> = {
-  args: { choices: choicesOfTwoTabs },
-  play: chooseTritanBesideDark,
-};
+export const ChoiceOfAnotherTab: StoryObj<typeof ThemeSwitch> = { play: chooseTritanBesideDark };
 
 /** A browser that refuses its storage. The choice still shows, and the error stands in the console. */
 export const RefusedStorage: StoryObj<typeof ThemeSwitch> = {
@@ -33,16 +28,15 @@ export const RefusedStorage: StoryObj<typeof ThemeSwitch> = {
   play: chooseDarkInVain,
 };
 
-export default {
-  component: ThemeSwitch,
-  args: { choices: new ThemeChoicesInMemory() },
-} satisfies Meta<typeof ThemeSwitch>;
+export default { component: ThemeSwitch } satisfies Meta<typeof ThemeSwitch>;
 
 function showLightAndProtan(): void {
   showChoice(document.documentElement, { theme: "light", colorVision: "protan" });
 }
 
-async function expectLightAndProtan({ canvas }: StoryContext<ThemeSwitchProps>): Promise<void> {
+async function expectLightAndProtan({ canvas, mount }: StoryContext<ThemeSwitchProps>): Promise<void> {
+  await mount(<ThemeSwitch choices={new ThemeChoicesInMemory()} />);
+
   await expect(canvas.getByRole("combobox", { name: "Theme" })).toHaveDisplayValue("Light");
   await expect(canvas.getByRole("combobox", { name: "Colors" })).toHaveDisplayValue("Protan (weak red)");
 }
@@ -70,7 +64,10 @@ async function chooseDarkAndTritan({ canvas }: StoryContext<ThemeSwitchProps>): 
   await expect(new LocalStorageThemeChoices().load()).toEqual({ theme: "dark", colorVision: "tritan" });
 }
 
-async function chooseTritanBesideDark({ canvas }: StoryContext<ThemeSwitchProps>): Promise<void> {
+async function chooseTritanBesideDark({ canvas, mount }: StoryContext<ThemeSwitchProps>): Promise<void> {
+  const choicesOfTwoTabs = new ThemeChoicesInMemory({ theme: "dark", colorVision: "default" });
+  await mount(<ThemeSwitch choices={choicesOfTwoTabs} />);
+
   await userEvent.selectOptions(canvas.getByRole("combobox", { name: "Colors" }), "Tritan (weak blue)");
 
   await expect(choicesOfTwoTabs.load()).toEqual({ theme: "dark", colorVision: "tritan" });
