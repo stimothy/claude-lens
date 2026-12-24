@@ -3,7 +3,7 @@ id: "0011"
 title: Ingestion
 description: "How the lines of a transcript become what the history keeps: which row becomes what, how turns are counted, how a long step is cut, how a problem is counted, and when a file is read again."
 createdAt: 2026-12-24T16:01:57Z
-updatedAt: 2026-12-24T16:49:27Z
+updatedAt: 2026-12-24T17:08:34Z
 ---
 
 # Ingestion
@@ -86,7 +86,13 @@ When several rows share the earliest time and name different surroundings, the r
 
 A row that cannot be read never stops the others. It is counted under its kind, and so is a row of a kind that nobody knows. A part of a row that is not understood is counted under its path, once for each row, however often the row holds it. The counts of a file grow with each step and are stored with its progress, beside the number of all its rows.
 
-**A prompt that cannot be read** starts no turn. What follows it counts towards the turn before it, up to the next prompt that starts one, and in the transcript of an agent every later turn has a number that is too low. A reader that understands the row corrects this when the file is read again.
+**A prompt that cannot be read** starts no turn. What follows it counts towards the turn before it, up to the next prompt that starts one. In the transcript of an agent, where the turns are counted, the numbers of later turns can be wrong too:
+
+- When the prompt came from the parent and was not the first of the agent, every later turn has a number that is one too low.
+- When it was the first of the agent, the next prompt starts turn 1, whoever sent it, and what stands before that one has no turn. If the next prompt came from the parent, its turn and every later one have a number that is one too low.
+- Any other prompt would have started no turn, so nothing changes.
+
+A reader that understands the row corrects this when the file is read again.
 
 An error of any other kind is a mistake in the code. It is passed on, so that a fault that may be in every row does not pass for an odd row.
 

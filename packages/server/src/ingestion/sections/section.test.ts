@@ -16,10 +16,23 @@ const CALL: string = rowLine(callRow());
 const EMPTY_LINE = "";
 // Of all lines this one is read the fastest, so a part full of it costs a test the least.
 const LINE_WITHOUT_A_FACT = '{"type":"mode"}';
-// Reading so many calls takes seconds on a busy machine, so it is done here, where no test has a time limit yet.
-const ONE_CALL_TOO_MANY: TranscriptSection[] = [
-  ...sectionsFrom(aStep(Array.from({ length: MOST_CALLS + 1 }, (): string => CALL)), null),
+const FROM_AN_OLD_PLACE: ReadingProgress = aStoredProgress({
+  readerVersion: READER_VERSION + 1,
+  path: "bakery/old-place.jsonl",
+  problems: [{ kind: "unreadableRow", name: null, rowCount: 1 }],
+});
+
+// Reading a full part takes seconds on a busy machine, so every one is read here, where no test has a time limit yet.
+const ONE_CALL_TOO_MANY: TranscriptSection[] = [...sectionsFrom(aStep(linesOf(CALL, MOST_CALLS + 1)), null)];
+const FULL_OF_ROWS: TranscriptSection[] = [...sectionsFrom(aStep(linesOf(LINE_WITHOUT_A_FACT, MOST_ROWS)), null)];
+const ONE_ROW_TOO_MANY: TranscriptSection[] = [
+  ...sectionsFrom(aStep([...linesOf(LINE_WITHOUT_A_FACT, MOST_ROWS), CALL]), null),
 ];
+const STEP_OF_TWO_PARTS: AddedLines = stepOfTwoParts(100);
+const TWO_PARTS: TranscriptSection[] = [...sectionsFrom(STEP_OF_TWO_PARTS, FROM_AN_OLD_PLACE)];
+const WITHIN_A_TURN: ReadingProgress = aStoredProgress({ runningTurn: STORED_TURN });
+const TWO_PARTS_FROM_THE_START: TranscriptSection[] = [...sectionsFrom(stepOfTwoParts(0), WITHIN_A_TURN)];
+const LINES_READ_FOR_ONE_PART: number[] = linesReadForOnePart(stepOfTwoParts(0));
 
 test("reading goes on with the turn, the rows and the problems that are stored", (): void => {
   const stored: ReadingProgress = aStoredProgress({
@@ -110,49 +123,37 @@ test("a section ends at 2,500 calls", (): void => {
 });
 
 test("a section ends at 25,000 rows, and no empty one follows when the step ends there too", (): void => {
-  const lines: string[] = Array.from({ length: MOST_ROWS }, (): string => LINE_WITHOUT_A_FACT);
+  const [first, second, ...others]: TranscriptSection[] = ONE_ROW_TOO_MANY;
 
-  const full: TranscriptSection[] = [...sectionsFrom(aStep(lines), null)];
-  const [first, second, ...others]: TranscriptSection[] = [...sectionsFrom(aStep([...lines, CALL]), null)];
-
-  expect(full).toHaveLength(1);
+  expect(FULL_OF_ROWS).toHaveLength(1);
   expect(first?.calls).toHaveLength(0);
   expect(second?.calls).toHaveLength(1);
   expect(others).toEqual([]);
 });
 
 test("only the last part of a step moves the progress on, and the turn, rows and problems go from part to part", (): void => {
-  const step: AddedLines = stepOfTwoParts(100);
-  const stored: ReadingProgress = aStoredProgress({
-    readerVersion: READER_VERSION + 1,
-    path: "bakery/old-place.jsonl",
-    problems: [{ kind: "unreadableRow", name: null, rowCount: 1 }],
-  });
-
-  const [first, last]: TranscriptSection[] = [...sectionsFrom(step, stored)];
+  const [first, last]: TranscriptSection[] = TWO_PARTS;
 
   // The file has moved, and the old path may belong to another one by now, whose progress must stay.
-  expect(first?.progress).toEqual({ ...stored, path: MAIN_FILE.path });
+  expect(first?.progress).toEqual({ ...FROM_AN_OLD_PLACE, path: MAIN_FILE.path });
   expect(first?.turns).toMatchObject([{ turnIndex: 1 }]);
   expect(last?.turns).toEqual([]);
   expect(last?.starts).toHaveLength(1);
   expect(last?.calls.map(({ turn }: ApiCall): number | undefined => turn?.turnIndex)).toEqual([1]);
   expect(last?.progress).toEqual({
-    ...step.position,
+    ...STEP_OF_TWO_PARTS.position,
     readerVersion: READER_VERSION,
     runningTurn: { owner: mainOf(SESSION_ID), turnIndex: 1 },
-    readRows: 3 + step.lines.length,
+    readRows: 3 + STEP_OF_TWO_PARTS.lines.length,
     problems: [{ kind: "unreadableRow", name: null, rowCount: 2 }],
   });
 });
 
 test("the first part of a step from the start of a file says that nothing of it is read by this reader", (): void => {
-  const stored: ReadingProgress = aStoredProgress({ runningTurn: STORED_TURN });
-
-  const [first]: TranscriptSection[] = [...sectionsFrom(stepOfTwoParts(0), stored)];
+  const [first]: TranscriptSection[] = TWO_PARTS_FROM_THE_START;
 
   expect(first?.progress).toEqual({
-    ...startOfFile(MAIN_FILE.path, stored.fileId),
+    ...startOfFile(MAIN_FILE.path, WITHIN_A_TURN.fileId),
     readerVersion: READER_VERSION,
     runningTurn: null,
     readRows: 0,
@@ -161,24 +162,32 @@ test("the first part of a step from the start of a file says that nothing of it 
 });
 
 test("a part is read only when it is asked for", (): void => {
-  const step: AddedLines = stepOfTwoParts(0);
-  const readTexts: number[] = [];
-  step.lines = step.lines.map(({ text, offset }: TranscriptLine, index: number): TranscriptLine => ({
+  expect(LINES_READ_FOR_ONE_PART).toHaveLength(MOST_ROWS);
+});
+
+function linesOf(line: string, count: number): string[] {
+  return Array.from({ length: count }, (): string => line);
+}
+
+function stepOfTwoParts(startOffset: number): AddedLines {
+  const fillers: string[] = linesOf(LINE_WITHOUT_A_FACT, MOST_ROWS - 2);
+
+  return aStep([rowLine(promptRow()), EMPTY_LINE, ...fillers, CALL], MAIN_FILE, startOffset);
+}
+
+/** Asks for the first part of a step only, and gives the numbers of the lines whose text was read for it. */
+function linesReadForOnePart(step: AddedLines): number[] {
+  const readLines: number[] = [];
+  const lines: TranscriptLine[] = step.lines.map(({ text, offset }: TranscriptLine, index: number): TranscriptLine => ({
     offset,
     get text(): string {
-      readTexts.push(index);
+      readLines.push(index);
 
       return text;
     },
   }));
 
-  sectionsFrom(step, null).next();
+  sectionsFrom({ ...step, lines }, null).next();
 
-  expect(readTexts).toHaveLength(MOST_ROWS);
-});
-
-function stepOfTwoParts(startOffset: number): AddedLines {
-  const fillers: string[] = Array.from({ length: MOST_ROWS - 2 }, (): string => LINE_WITHOUT_A_FACT);
-
-  return aStep([rowLine(promptRow()), EMPTY_LINE, ...fillers, CALL], MAIN_FILE, startOffset);
+  return readLines;
 }

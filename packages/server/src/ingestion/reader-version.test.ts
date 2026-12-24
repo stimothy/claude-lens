@@ -55,7 +55,14 @@ const ROWS = {
     toolResultRow({
       message: {
         role: "user",
-        content: [{ type: "tool_result", tool_use_id: "toolu_made_up_1", content: "12 rolls", is_error: true }],
+        content: [
+          {
+            type: "tool_result",
+            tool_use_id: "toolu_made_up_1",
+            content: [{ type: "text", text: "12 rolls" }, { type: "image" }],
+            is_error: true,
+          },
+        ],
       },
       toolUseResult: { agentId: "a1" },
     }),
@@ -73,19 +80,19 @@ const ROWS = {
   customTitle: customTitleRow(),
   costTotal: costTotalRow({
     hasUnknownModelCost: true,
-    modelUsage: { "claude-example-1": modelUsage(), "SECRET model": modelUsage() },
+    modelUsage: { "claude-example-1": modelUsage({ webSearchRequests: 3 }), "SECRET model": modelUsage() },
   }),
   withoutFact: { type: "mode", sessionId: SESSION_ID },
   unknown: { type: "oven-state", sessionId: SESSION_ID },
   unreadable: at(12, promptRow({ message: undefined })),
 } satisfies Record<string, MadeUpRow>;
+const LINES: string[] = [...Object.values(ROWS).map((row: MadeUpRow): string => rowLine(row)), "no row"];
+// The first row of each kind is read many times slower than the next one, which takes over a second for all kinds on a
+// busy machine. They are read here, where no test has a time limit yet.
+const SECTION_OF_ALL_ROWS: TranscriptSection = onlySectionFrom(aStep(LINES), null);
 
 test("a transcript with every kind of row makes this section", (): void => {
-  const lines: string[] = [...Object.values(ROWS).map((row: MadeUpRow): string => rowLine(row)), "no row"];
-
-  const section: TranscriptSection = onlySectionFrom(aStep(lines), null);
-
-  expect(section, WHEN_IT_FAILS).toEqual({
+  expect(SECTION_OF_ALL_ROWS, WHEN_IT_FAILS).toEqual({
     sessionId: SESSION_ID,
     agentId: null,
     starts: [
@@ -212,7 +219,7 @@ test("a transcript with every kind of row makes this section", (): void => {
         time: timeAt(5),
         isError: true,
         textSize: 8,
-        otherParts: [],
+        otherParts: [{ kind: "image", count: 1 }],
         startedAgentId: "a1",
       },
     ],
@@ -280,14 +287,14 @@ test("a transcript with every kind of row makes this section", (): void => {
               cacheRead: 8000,
             },
             thinkingTokens: 120,
-            webSearches: 0,
+            webSearches: 3,
             costInDollars: 1.25,
           },
         ],
       },
     ],
     progress: {
-      ...aStep(lines).position,
+      ...aStep(LINES).position,
       path: MAIN_FILE.path,
       readerVersion: 2,
       runningTurn: TURN,

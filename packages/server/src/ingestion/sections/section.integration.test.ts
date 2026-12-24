@@ -4,7 +4,7 @@ import { expect, test } from "vitest";
 import { ReadingProgress, SessionService, TranscriptSection } from "../../sessions";
 import { contentsOf, emptyStore, Row, Store } from "../../sessions/history.test-helper";
 import { aSection } from "../../sessions/transcript-section.test-helper";
-import { AddedLines, TranscriptFile } from "../../transcripts";
+import { AddedLines, startOfFile, TranscriptFile } from "../../transcripts";
 import {
   AGENT_ID,
   agentPromptRow,
@@ -110,6 +110,19 @@ const COPY: Transcript = {
 
 const TRANSCRIPTS: Transcript[] = [MAIN, AGENT, COPY];
 
+const STEP_OF_TWO_PARTS: AddedLines = aStep([...MAIN.lines, ...linesWithoutAFact(ROWS_OF_A_FULL_PART), ...COPY.lines]);
+// What the history holds of a step after its first part, when the step begins at the start of the file.
+const NOTHING_READ: ReadingProgress = {
+  ...startOfFile(MAIN_FILE.path, STEP_OF_TWO_PARTS.position.fileId),
+  readerVersion: READER_VERSION,
+  runningTurn: null,
+  readRows: 0,
+  problems: [],
+};
+// Reading a full part takes seconds on a busy machine, so both readings are done here, where no test has a time limit yet.
+const FIRST_READING: TranscriptSection[] = [...sectionsFrom(STEP_OF_TWO_PARTS, null)];
+const READING_AFTER_THE_STOP: TranscriptSection[] = [...sectionsFrom(STEP_OF_TWO_PARTS, NOTHING_READ)];
+
 type Value = SQLOutputValue | undefined;
 
 interface Transcript {
@@ -158,21 +171,21 @@ test.each<[string, (store: Store) => void]>([
 );
 
 test("a step that is stopped between its parts is read again as a whole, also when an older reader had read the file", (): void => {
-  const step: AddedLines = aStep([...MAIN.lines, ...linesWithoutAFact(ROWS_OF_A_FULL_PART), ...COPY.lines]);
-  const [firstPart]: TranscriptSection[] = [...sectionsFrom(step, null)];
+  const [firstPart]: TranscriptSection[] = FIRST_READING;
+  const { position }: AddedLines = STEP_OF_TWO_PARTS;
   const whole: Store = emptyStore();
   const stopped: Store = emptyStore();
   const service = new SessionService(stopped.repository);
-  saveStep(whole, step);
+  saveSections(new SessionService(whole.repository), FIRST_READING);
 
   service.save(
-    aSection({ sessionId: MAIN_FILE.sessionId, progress: aStoredProgress({ ...step.position, ...OLD_READING }) }),
+    aSection({ sessionId: MAIN_FILE.sessionId, progress: aStoredProgress({ ...position, ...OLD_READING }) }),
   );
   service.save(aSection(firstPart));
-  const resumed: ReadingProgress | null = service.resumeFrom(step.position.fileId, READER_VERSION);
-  saveStep(stopped, step);
+  const resumed: ReadingProgress | null = service.resumeFrom(position.fileId, READER_VERSION);
+  saveSections(service, READING_AFTER_THE_STOP);
 
-  expect(resumed).toMatchObject({ offset: 0, readRows: 0, runningTurn: null });
+  expect(resumed).toEqual(NOTHING_READ);
   expect(historyOf(stopped)).toEqual(historyOf(whole));
 });
 
@@ -232,7 +245,11 @@ function stepsOfOneLine(file: TranscriptFile, lines: string[]): AddedLines[] {
 /** Saves a step as after a new start of the tool: nothing is known but what the history holds. */
 function saveStep({ repository }: Store, step: AddedLines): void {
   const service = new SessionService(repository);
-  for (const section of sectionsFrom(step, service.resumeFrom(step.position.fileId, READER_VERSION))) {
+  saveSections(service, sectionsFrom(step, service.resumeFrom(step.position.fileId, READER_VERSION)));
+}
+
+function saveSections(service: SessionService, sections: Iterable<TranscriptSection>): void {
+  for (const section of sections) {
     service.save(section);
   }
 }
