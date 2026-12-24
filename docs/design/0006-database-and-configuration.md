@@ -3,7 +3,7 @@ id: "0006"
 title: Database and configuration
 description: "Where the tool keeps its files and who may read them, how the server opens its SQLite database, and how migrations bring the tables up to date."
 createdAt: 2026-12-24T08:04:10Z
-updatedAt: 2026-12-24T09:02:03Z
+updatedAt: 2026-12-24T09:25:19Z
 ---
 
 # Database and configuration
@@ -76,7 +76,7 @@ All missing migrations run in a single transaction. If one fails, SQLite undoes 
 
 SQLite can change a table only in a few ways. For any other change, a migration creates a new table, copies the rows and drops the old one. With foreign keys enforced, dropping a table first deletes its rows, and with them every row that refers to them through `ON DELETE CASCADE`, without an error.
 
-`migrate` therefore turns foreign keys off while it runs and on again afterwards. When it has run a migration, it checks that every row still refers to one that exists before it ends the transaction. A database that is up to date is not checked, because the check reads all of it. If one does not, or if SQLite cannot check a reference because it points to a column that is not unique, `migrate` undoes everything and throws a `MigrationError`.
+`migrate` therefore turns foreign keys off while it runs and on again afterwards. When it has run a migration, it checks that every row still refers to one that exists before it ends the transaction. If one does not, or if SQLite cannot check a reference because it points to a column that is not unique, `migrate` undoes everything and throws a `MigrationError`. A database that is up to date is not checked, because the check reads all of it.
 
 ### What is not caught
 
