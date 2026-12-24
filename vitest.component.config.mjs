@@ -1,0 +1,42 @@
+import { storybookTest } from "@storybook/addon-vitest/vitest-plugin";
+import { playwright } from "@vitest/browser-playwright";
+import { join } from "node:path";
+import { defineConfig } from "vitest/config";
+
+import configuration from "./vitest.config.mjs";
+
+// What the browser loads of the installed packages. Left to itself, Vite finds these while the tests run and then loads
+// the page anew, which breaks the tests of a first run only. A package that is missing here fails in every run instead.
+const LOADED_PACKAGES = [
+  "react",
+  "react-dom",
+  "react-dom/client",
+  "react-router",
+  "react-router/dom",
+  "react/jsx-dev-runtime",
+  "react/jsx-runtime",
+];
+const STORYBOOK = join(import.meta.dirname, "packages/web/.storybook");
+
+/** Runs every story as a test in a real browser, apart from the other tests, which so never load Storybook. */
+export default defineConfig({
+  test: {
+    projects: [
+      {
+        extends: true,
+        optimizeDeps: { include: LOADED_PACKAGES, noDiscovery: true },
+        plugins: [storybookTest({ configDir: STORYBOOK })],
+        test: {
+          name: "component",
+          browser: {
+            enabled: true,
+            headless: true,
+            provider: playwright(),
+            instances: [{ browser: "chromium" }],
+          },
+        },
+      },
+    ],
+    coverage: configuration.test.coverage,
+  },
+});

@@ -1,0 +1,63 @@
+/** The themes a user can choose. The first one follows the setting of the operating system. */
+export const THEMES = ["system", "light", "dark"] as const;
+
+/** The color sets a user can choose, one for each type of color blindness beside the default. */
+export const COLOR_VISIONS = ["default", "protan", "deutan", "tritan"] as const;
+
+/** One of the themes. */
+export type Theme = (typeof THEMES)[number];
+
+/** One of the color sets. */
+export type ColorVision = (typeof COLOR_VISIONS)[number];
+
+/** What a user chose in the theme switch. */
+export interface ThemeChoice {
+  /** Light, dark or whatever the operating system asks for. */
+  theme: Theme;
+  /** The set of colors that is shown in that theme. */
+  colorVision: ColorVision;
+}
+
+/** Where the choice is kept between two visits. */
+export interface ThemeChoices {
+  /** Reads the choice of an earlier visit, or the one of the system and the default set if there is none. */
+  load(): ThemeChoice;
+  /** Keeps a choice for the next visit. */
+  save(choice: ThemeChoice): void;
+}
+
+/** The part of the page's root element that the style sheet reads the choice from. */
+export type ThemedElement = Pick<HTMLElement, "dataset">;
+
+/** Turns two values from outside into a choice. A value that this version does not know counts as no choice. */
+export function toThemeChoice(theme: string | null | undefined, colorVision: string | null | undefined): ThemeChoice {
+  return {
+    theme: THEMES.find((known: Theme): boolean => known === theme) ?? "system",
+    colorVision: COLOR_VISIONS.find((known: ColorVision): boolean => known === colorVision) ?? "default",
+  };
+}
+
+/** Shows what the user chose on an earlier visit. The page does this before anything is painted, so it never flashes. */
+export function showSavedChoice(page: ThemedElement, choices: ThemeChoices): void {
+  showChoice(page, choices.load());
+}
+
+/** Reads the choice that the page shows at the moment. */
+export function readShownChoice(page: ThemedElement): ThemeChoice {
+  return toThemeChoice(page.dataset.theme, page.dataset.colorVision);
+}
+
+/** Changes the colors of the page to a choice, through the two attributes that theme.css knows. */
+export function showChoice(page: ThemedElement, choice: ThemeChoice): void {
+  if (choice.theme === "system") {
+    delete page.dataset.theme;
+  } else {
+    page.dataset.theme = choice.theme;
+  }
+
+  if (choice.colorVision === "default") {
+    delete page.dataset.colorVision;
+  } else {
+    page.dataset.colorVision = choice.colorVision;
+  }
+}

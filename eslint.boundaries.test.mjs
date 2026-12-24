@@ -25,6 +25,15 @@ const IMPORTED_FILES = [
   "packages/server/src/live/index.ts",
   "packages/server/src/ingestion/index.ts",
   "packages/web/src/api.ts",
+  "packages/web/src/theme/index.ts",
+  "packages/web/src/theme/theme.css",
+  "packages/web/src/theme/theme-choice.ts",
+  "packages/web/src/frame/index.ts",
+  "packages/web/src/frame/frame.module.css",
+  "packages/web/src/frame/header.stories.tsx",
+  "packages/web/src/frame/route.test-helper.tsx",
+  "packages/web/src/sessions/index.ts",
+  "packages/web/src/sessions/sessions-page.tsx",
 ];
 
 let project;
@@ -69,6 +78,20 @@ test.each([
   ["packages/server/src/sessions/session.integration.test.ts", 'import { openDatabase } from "../database";'],
   ["packages/server/src/sessions/session.integration.test.ts", 'import { DatabaseSync } from "node:sqlite";'],
   ["packages/server/src/start-server.integration.test.ts", 'import { openDatabase } from "./database";'],
+  // The web app
+  ["packages/web/src/main.tsx", 'import "./theme/theme.css";'],
+  ["packages/web/.storybook/preview.ts", 'import "../src/theme/theme.css";'],
+  ["packages/web/src/frame/header.tsx", 'import { ThemeSwitch } from "../theme";'],
+  ["packages/web/src/frame/header.tsx", 'import styles from "./frame.module.css";'],
+  ["packages/web/src/sessions/sessions-page.tsx", 'import { Page } from "../frame";'],
+  ["packages/web/src/sessions/sessions-page.tsx", 'import { Session } from "@claude-lens/contract";'],
+  ["packages/web/src/frame/footer.stories.tsx", 'import { expect } from "storybook/test";'],
+  ["packages/web/src/app.stories.tsx", 'import { aRoute } from "./frame/route.test-helper";'],
+  ["packages/web/src/frame/footer.stories.tsx", 'import type { Meta } from "@storybook/react-vite";'],
+  ["packages/web/src/frame/footer.stories.tsx", 'import { Default } from "./header.stories";'],
+  ["packages/web/src/frame/frame.test.tsx", 'import { Default } from "./header.stories";'],
+  ["packages/web/src/frame/route.test-helper.tsx", 'import { within } from "storybook/test";'],
+  ["packages/web/src/sessions/sessions-page.stories.tsx", 'import { aRoute } from "../frame/route.test-helper";'],
 ])("%s may hold: %s", async (file, code) => {
   const refusals = await refusalsOf(file, code);
 
@@ -110,6 +133,25 @@ test.each([
   ["packages/server/src/start-server.test.ts", 'import { openDatabase } from "./database";'],
   ["packages/server/src/start-server.test.ts", 'import { DatabaseSync } from "node:sqlite";'],
   ["packages/cli/src/start.test.ts", 'import { DatabaseSync } from "node:sqlite";'],
+  // The web app
+  ["packages/web/src/sessions/sessions-page.tsx", 'import { startServer } from "@claude-lens/server";'],
+  ["packages/web/src/sessions/sessions-page.tsx", 'import { Session } from "../../../server/src/sessions";'],
+  ["packages/server/src/sessions/session.ts", 'import { SessionsPage } from "../../../web/src/sessions";'],
+  ["packages/web/.storybook/preview.ts", 'import { startServer } from "../../server/src/start-server";'],
+  ["packages/web/src/main.tsx", 'import { join } from "node:path";'],
+  ["packages/web/src/theme/theme-choice.ts", 'import { join } from "node:path";'],
+  ["packages/web/src/frame/header.tsx", 'import { Theme } from "../theme/theme-choice";'],
+  ["packages/web/src/theme/theme-choice.ts", 'import { Page } from "../frame";'],
+  ["packages/web/src/frame/header.tsx", 'import { SessionsPage } from "../sessions";'],
+  ["packages/web/src/unlisted/anything.tsx", 'import { Page } from "../frame";'],
+  ["packages/web/src/sessions/sessions-page.tsx", 'import { App } from "../api";'],
+  ["packages/web/src/frame/header.tsx", 'import { fn } from "storybook/test";'],
+  ["packages/web/src/frame/header.tsx", 'import { Meta } from "@storybook/react-vite";'],
+  ["packages/web/src/frame/header.test.ts", 'import { expect } from "storybook/test";'],
+  ["packages/web/src/frame/header.tsx", 'import { Default } from "./header.stories";'],
+  ["packages/web/src/main.tsx", 'import { Default } from "./frame/header.stories";'],
+  ["packages/web/src/main.tsx", 'import { aRoute } from "./frame/route.test-helper";'],
+  ["packages/web/src/frame/header.tsx", 'import { aRoute } from "./route.test-helper";'],
 ])("%s may not hold: %s", async (file, code) => {
   const refusals = await refusalsOf(file, code);
 
@@ -121,7 +163,7 @@ function linterOf(folder) {
     cwd: folder,
     overrideConfigFile: true,
     overrideConfig: {
-      files: ["**/*.ts"],
+      files: ["**/*.{ts,tsx}"],
       languageOptions: { parser: typescript.parser },
       plugins: { boundaries },
       settings: { ...boundarySettings, "boundaries/root-path": folder },

@@ -3,7 +3,7 @@ id: "0004"
 title: Workspace and checks
 description: "How the monorepo is laid out and built, how its imports resolve, and how the type check, the linter, the formatter, the tests and the coverage mark hold the code to its conventions."
 createdAt: 2026-12-24T06:52:18Z
-updatedAt: 2026-12-24T10:15:28Z
+updatedAt: 2026-12-24T12:36:00Z
 ---
 
 # Workspace and checks
@@ -12,27 +12,27 @@ The code of the project is a TypeScript monorepo of npm workspaces. This documen
 
 ## The packages
 
-Every folder in `packages/` is a package of its own, named `@claude-lens/<folder>`. A package is added when a change needs it, so `packages/server`, the backend, is the only one so far. The tools are installed once, at the root, and most of their configuration stands there too. A package adds only what differs for it: its scripts `build` and `typecheck`, its two `tsconfig` files, and the installed packages that its own code needs when it runs, such as zod for the server.
+Every folder in `packages/` is a package of its own, named `@claude-lens/<folder>`. A package is added when a change needs it. There are two so far: `packages/server`, the backend, and `packages/web`, the [web app](0010-web-app.md). The tools are installed once, at the root, and most of their configuration stands there too. A package adds only what differs for it: its scripts `build` and `typecheck`, its `tsconfig` files, and the installed packages that its own code needs when it runs, such as zod for the server.
 
-The commands `npm run build` and `npm run typecheck` at the root run the script of that name in every package. npm reports an error for a package that lacks the script, so a new package cannot be left out by mistake. How packages reach each other, and in which order they are built, is settled when a second package is added.
+The commands `npm run build` and `npm run typecheck` at the root run the script of that name in every package. npm reports an error for a package that lacks the script, so a new package cannot be left out by mistake. Neither package imports the other. How packages reach each other, and in which order they are built, is settled when one first needs another.
 
 The project needs Node.js 24.15 or later. The tool itself asks only for version 24, which has SQLite built in, but eslint-plugin-jsdoc needs at least 24.15 of it. Vitest supports versions 24 and 26 and later, but not 25.
 
 ## The build
 
-The TypeScript compiler turns `src/` into JavaScript in `dist/`, which Git ignores. The build first removes the old `dist/`, so that no file outlives its source. It leaves out the tests and their helpers, and it copies a JSON file that the code imports.
+Each package is built into its folder `dist/`, which Git ignores. The build first removes the old `dist/`, so that no file outlives its source. Vite builds the web app, as [Web app](0010-web-app.md) describes. The TypeScript compiler builds the server: it turns `src/` into JavaScript, leaves out the tests and their helpers, and copies a JSON file that the code imports.
 
-Each package has two configurations, which both build on [tsconfig.base.json](../../tsconfig.base.json). `tsconfig.json` covers all the code, the tests included, and it is what the type check, the linter and an editor read. `tsconfig.build.json` covers what is built.
+The configurations of the compiler build on [tsconfig.base.json](../../tsconfig.base.json). The `tsconfig.json` of each package covers all its code, the tests included, and it is what the type check, the linter and an editor read. That of the web app also covers the configuration of Storybook in `.storybook/`. The `tsconfig.build.json` of the server covers what is built.
 
 ### How imports resolve
 
-An import names a file without its extension, as the examples of the code conventions do:
+In every package, an import names a file without its extension, as the examples of the code conventions do:
 
 ```typescript
 import { TokenCounts } from "./token-counts";
 ```
 
-Node.js finds such a file only in the CommonJS module system. In ES modules, every import has to name the file with its extension. The server is therefore compiled to CommonJS, which `"type": "commonjs"` in its `package.json` says. The source is still written with `import` and `export`, and the compiler turns these into `require` calls.
+Vite finds such a file for the web app. Node.js finds it only in the CommonJS module system. In ES modules, every import has to name the file with its extension. The server is therefore compiled to CommonJS, which `"type": "commonjs"` in its `package.json` says. The source is still written with `import` and `export`, and the compiler turns these into `require` calls.
 
 This has three consequences:
 
@@ -56,14 +56,14 @@ ESLint checks what the conventions ask for and a tool can see. [eslint.config.mj
 | [Docblocks](../../.claude/rules/code-conventions/general/docblocks.md) | Something exported or public without a docblock, an `export` that stands apart from what it exports, a docblock that only repeats the name, and a function that throws but whose docblock has no `@throws` |
 | [File layout](../../.claude/rules/code-conventions/general/file-layout.md) | Imports out of order, and constants, types, classes, functions or class members out of order, and a property declared in the parameters of a constructor |
 | [Error handling](../../.claude/rules/code-conventions/general/error-handling.md) | A `catch` that is empty or holds only a comment, and one that only throws the same error again |
-| [Testing](../../.claude/rules/code-conventions/general/testing.md) | A comment that turns a check off, a test that is left out with `skip`, `only`, `todo`, `skipIf` or `runIf`, turned around with `fails` or run again with `retry`, and an import of Vitest in a file whose name is not that of a test or a test helper |
+| [Testing](../../.claude/rules/code-conventions/general/testing.md) | A comment that turns a check off, a test that is left out with `skip`, `only`, `todo`, `skipIf` or `runIf`, turned around with `fails` or run again with `retry`, and an import of Vitest in a file whose name is not that of a test or a test helper. A [story](0010-web-app.md#stories-and-component-tests) that is left out of the component tests or changes the accessibility check |
 | [Architecture](../../.claude/rules/code-conventions/general/architecture.md) | An import across a boundary, as the next section explains |
 
 The linter also refuses SQL text that begins or ends a transaction, such as `BEGIN` or `COMMIT`, in every package and outside the topic `database`. [Writing to the database](0006-database-and-configuration.md#writing-to-the-database) says what to use instead. The rule is the project's own, because no installed one looks at the text of SQL. It stands in [eslint.transactions.mjs](../../eslint.transactions.mjs), and [its tests](../../eslint.transactions.test.mjs) hold texts that have to be refused and texts that have to be allowed.
 
 A value shows its own type when it is written out, as a number or a text is, when it is created with `new`, when it is a function, or when it is cast. Any other value needs a written type, also where a reader might guess it.
 
-Besides these, the linter applies ESLint's own recommended rules, which come from the package `@eslint/js`, and the strict, type-aware set of typescript-eslint. A rule that is changed or turned off says why in a comment.
+Besides these, the linter applies ESLint's own recommended rules, which come from the package `@eslint/js`, the strict, type-aware set of typescript-eslint and, for the web app, the recommended rules of eslint-plugin-react-hooks. A rule that is changed or turned off says why in a comment.
 
 No comment in the code turns off a check. This holds for the linter, the type checker, the coverage count and the formatter: a comment for the linter has no effect and is reported, and the linter refuses the ones for the other three, such as `@ts-expect-error`, `v8 ignore` and `prettier-ignore`. The names of the coverage tools, `v8`, `c8` and `istanbul`, are refused in any comment, because the coverage tool accepts more spellings than the rule can list. Every exception therefore stands in a configuration file, where a review sees it. A test that fits only one operating system needs such an exception too, because `skipIf` and `runIf` are refused.
 
@@ -95,7 +95,9 @@ flowchart TD
 
 All of them may import files that name no layer, such as domain objects, plain data types, ports and calculations. Such a file may import no layer itself. Code that needs a repository is a service, and its name has to say so. An entry file hands out no controller and no repository, and only a controller or a service may import something from another topic whose name ends in `Service`.
 
-The files directly in `packages/server/src/` are the start-up code, which creates the parts and connects them. They may import every file of the server, and so may their tests. Other tests may import every layer of their own topic. They reach another topic like any other code, and may also use its test helpers. Only tests import test helpers.
+**The web app.** Each folder in `packages/web/src/` is a topic too, with the same rule for its entry file, and `WEB_TOPICS` holds their order. It has no layers. It may import no module of Node.js, because it runs in a browser. Only a story or a test helper imports Storybook, and only a story or a test imports a story.
+
+The files directly in the `src/` of the server or the web app are the start-up code, which creates the parts and connects them. They may import every file of their package, and so may their tests. Other tests may import every layer of their own topic. They reach another topic like any other code, and may also use its test helpers. Only tests import test helpers.
 
 A unit test may import neither `node:sqlite` nor the topic `database`, not even an error class of it, because only an integration test opens a real database. [Only an integration test opens a database](#only-an-integration-test-opens-a-database) explains what the linter does not see of this.
 
@@ -115,6 +117,7 @@ A unit test may import neither `node:sqlite` nor the topic `database`, not even 
 - A test that is left out, turned around or run again through another name, such as `check` after `import { test as check }` or a test made with `test.extend`, or through options held in a variable.
 - A unit test that reaches a real edge other than the database, such as the file system. Nothing stops it, and it runs with the unit tests.
 - A `prettier-ignore` comment outside the code, as in a YAML file.
+- A component that does something but has no story that checks it.
 
 These are left to the review.
 
@@ -130,11 +133,12 @@ Vitest runs the tests of all packages from one configuration, [vitest.config.mjs
 | --- | --- | --- |
 | `<file>.test.ts` | Unit test, which mocks every edge | `test:unit` |
 | `<file>.integration.test.ts` | Integration test, which uses a real edge such as a database | `test:integration` |
+| `<file>.stories.tsx` | Component test, which shows a component of the web app in a real browser | `test:component` |
 | `<name>.test-helper.ts` | Not a test, but a helper that several tests share | |
 
-Both kinds of test end in `.test.ts`, so one pattern finds every test. A test under another name, such as `<file>.spec.ts`, would never run. The linter therefore refuses to import Vitest, or the test runner built into Node.js, in any other file, also with `import()`, and refuses the functions that declare a test in a test helper. The tests of the configuration and of the check of the build end in `.test.mjs`, stand at the root and run with the unit tests.
+Unit and integration tests end in `.test.ts`, so one pattern finds both. A test under another name, such as `<file>.spec.ts`, would never run. The linter therefore refuses to import Vitest, or the test runner built into Node.js, in any other file, also with `import()`, and refuses the functions that declare a test in a test helper. The tests of the configuration, of the build of the web app and of the checks of the build end in `.test.mjs`, stand at the root and run with the unit tests.
 
-Each kind is a project of its own in the configuration of Vitest, and each command runs one of them. `npx vitest run <file>` finds a test of either kind.
+Each of these two kinds is a project of its own in the configuration of Vitest, and each command runs one of them. `npx vitest run <file>` finds a test of either kind. The component tests have a configuration of their own, [vitest.component.config.mjs](../../vitest.component.config.mjs), so `npx vitest run --config vitest.component.config.mjs <file>` runs the stories of one file. [Web app](0010-web-app.md#stories-and-component-tests) describes them and the browser that they need.
 
 ### Only an integration test opens a database
 
@@ -150,33 +154,37 @@ These are left to the review.
 
 ### The coverage mark
 
-All the tests together have to run at least 80% of the lines of each package. No test runs twice for this. `test:unit` and `test:integration` each record which lines their tests ran, in a report in `test-reports/`, which Git ignores. `npm run test:coverage` then adds the reports up and fails below the mark, without running a test. The following diagram shows the steps.
+All the tests together have to run at least 80% of the lines of each package. No test runs twice for this. `test:unit`, `test:integration` and `test:component` each record which lines their tests ran, in a report in `test-reports/`, which Git ignores. `npm run test:coverage` then adds the reports up and fails below the mark, without running a test. The following diagram shows the steps.
 
 ```mermaid
 flowchart LR
     unit["test:unit runs the unit tests"] --> unitReport[("unit.json")]
     integration["test:integration runs the integration tests"] --> integrationReport[("integration.json")]
+    component["test:component runs the stories"] --> componentReport[("component.json")]
     unitReport --> coverage["test:coverage adds the reports up and holds the mark"]
     integrationReport --> coverage
+    componentReport --> coverage
 ```
 
-`npm test` removes `test-reports/` and then runs the three commands in this order. No report of an earlier run is left to be added up, so it is the one command that tells whether all the tests together reach the mark. `test:coverage` alone removes nothing, because CI downloads the reports before it runs. It uses the reports that are there, so they can be older than the code. The two test commands also show the coverage of their own kind, but hold no mark, because one kind of test is not meant to cover everything.
+`npm test` removes `test-reports/` and then runs the four commands in this order. No report of an earlier run is left to be added up, so it is the one command that tells whether all the tests together reach the mark. `test:coverage` alone removes nothing, because CI downloads the reports before it runs. It uses the reports that are there, so they can be older than the code. The three test commands also show the coverage of their own kind, but hold no mark, because one kind of test is not meant to cover everything.
 
-The reports are the `blob` reports of Vitest, which it can merge itself. The mark stands in [vitest.coverage.config.mjs](../../vitest.coverage.config.mjs), which only `test:coverage` uses.
+The reports are the `blob` reports of Vitest, which it can merge itself. A line that a unit test and a story both ran counts once. In a `.tsx` file, the browser counts one line more than Node.js does, the first one, which holds what the compiler adds. The mark stands in [vitest.coverage.config.mjs](../../vitest.coverage.config.mjs), which only `test:coverage` uses.
 
-Each package is held to the mark alone, so a well-tested one cannot hide another. The configuration finds the packages by itself, so a new one is held to the mark from its first line of code. Every source file counts, also one that no test loads. Only the tests and their helpers do not count, and neither does what stands at the root, because it belongs to no package: the configuration, which includes the stand-in for `node:sqlite`, and the program that checks the build.
+Each package is held to the mark alone, so a well-tested one cannot hide another. The configuration finds the packages by itself, so a new one is held to the mark from its first line of code. Every source file counts, also one that no test loads. Only the tests, the stories and the test helpers do not count, and neither does what stands at the root, because it belongs to no package: the configuration, which includes the stand-in for `node:sqlite`, and the programs that check the build.
 
 ## The check of the build
 
-`npm run test:build` loads every entry file that the build made, which is each `index.js` in the `dist/` of a package. It fails when one of them does not load, such as when it needs a package that cannot be loaded with `require` or a file that is missing from `dist/`. It also fails when it finds no entry file in any package. It does not notice a single package without one while another package has some. It loads the files with `require`, as the built server does.
+`npm run test:build` checks the server and the web app, each with a program of its own. For the server, it loads every entry file that the build made, which is each `index.js` in the `dist/` of a package. It fails when one of them does not load, such as when it needs a package that cannot be loaded with `require` or a file that is missing from `dist/`. It also fails when it finds no entry file in any package. It does not notice a single package without one while another package has some. It loads the files with `require`, as the built server does.
 
-The check runs none of the functions in these files, and it does not see a file that no entry file leads to. The program is [load-built-entries.mjs](../../load-built-entries.mjs), and its own tests run with the unit tests.
+This check runs none of the functions in these files, and it does not see a file that no entry file leads to. The program is [load-built-entries.mjs](../../load-built-entries.mjs).
+
+For the web app, [check-built-page.mjs](../../check-built-page.mjs) reads the built page and its styles, as [Web app](0010-web-app.md#nothing-from-outside) explains. The tests of both programs run with the unit tests.
 
 ## The checks in CI
 
-The [code workflow](../../.github/workflows/code.yml) runs on every pull request and has one job for each kind of check: `Type check`, `Lint`, `Format`, `Unit tests`, `Integration tests` and `Coverage`. Each is a required check that the repository's ruleset knows by its name, so the names never change. `Type check` also builds the packages and runs the check of the build, so that a build that fails or does not load is noticed.
+The [code workflow](../../.github/workflows/code.yml) runs on every pull request and has one job for each kind of check: `Type check`, `Lint`, `Format`, `Unit tests`, `Integration tests`, `Component tests` and `Coverage`. The repository's ruleset requires a check by the name of its job, so the names never change. `Type check` also builds the packages and runs the check of the build, so that a build that fails or does not load is noticed.
 
-`Unit tests` and `Integration tests` each upload their report as an artifact of the run, which GitHub keeps for one day. A missing report fails the job. `Coverage` waits for both jobs, downloads the reports and runs `npm run test:coverage`. When one of the two fails, `Coverage` is skipped. GitHub lets a skipped check pass, but the job that failed blocks the merge.
+`Unit tests`, `Integration tests` and `Component tests` each upload their report as an artifact of the run, which GitHub keeps for one day. A missing report fails the job. `Component tests` first downloads its browser with `npm run browser:install`. `Coverage` waits for the three jobs, downloads the reports and runs `npm run test:coverage`. When one of them fails, `Coverage` is skipped. GitHub lets a skipped check pass, but the job that failed blocks the merge.
 
 As with the Markdown linter, the jobs have no path filter and do not run on `master`, for the reasons that [Markdown linting](0002-markdown-linting.md#one-version-and-one-configuration) gives.
 
