@@ -233,6 +233,31 @@ test("the ingestion pauses after a mistake in the follower, whose message it doe
   expect(ingestion.activity).toEqual({ name: "paused", failure: SECRET_MISTAKE });
 });
 
+test("the next follower starts only after the run of the last one has settled", async (): Promise<void> => {
+  const ingestion = new MadeUpIngestion();
+  const { clock, files }: MadeUpIngestion = ingestion;
+  files.write(BAKERY, LINE);
+  let failTheRead: (error: Error) => void = (): void => undefined;
+  vi.spyOn(files, "read").mockReturnValueOnce(
+    new Promise((_resolve: unknown, reject: (error: Error) => void): void => {
+      failTheRead = reject;
+    }),
+  );
+  await ingestion.start();
+
+  // As long as the read is under way, the run cannot settle, however much time passes.
+  await clock.pass(LONGEST_PAUSE);
+  const whileItRuns: [string, number, number] = [ingestion.activity.name, files.timesListed, clock.waitingTimers];
+  failTheRead(new TypeError("SECRET"));
+  await everythingIsDone();
+  const onceItSettled: [string, number, number] = [ingestion.activity.name, files.timesListed, clock.waitingTimers];
+  await clock.pass(FIRST_PAUSE);
+
+  expect(whileItRuns).toEqual(["reading", 1, 0]);
+  expect(onceItSettled).toEqual(["paused", 1, 1]);
+  expect(files.timesListed).toBe(2);
+});
+
 test("lines that another program has saved meanwhile pause the ingestion, which goes on behind them", async (): Promise<void> => {
   const ingestion = new MadeUpIngestion();
   const { files, history }: MadeUpIngestion = ingestion;
@@ -417,7 +442,7 @@ test("an ingestion that is stopped before it runs reads nothing", async (): Prom
   const ingestion = new MadeUpIngestion();
   ingestion.service.stop();
 
-  await ingestion.service.run();
+  await ingestion.runToItsEnd();
 
   expect(ingestion.files.timesListed).toBe(0);
   expect(ingestion.activity).toEqual({ name: "stopped" });
@@ -429,7 +454,7 @@ test("an ingestion that is stopped while it reads ends the step and reads no oth
   ingestion.files.write(GARDEN, LINE);
   ingestion.onSaved.mockImplementation((): void => ingestion.service.stop());
 
-  await ingestion.service.run();
+  await ingestion.runToItsEnd();
 
   expect(ingestion.history.sections).toMatchObject([{ progress: { path: GARDEN } }]);
 });
@@ -467,7 +492,7 @@ test("an ingestion that is stopped between a failure and its pause ends without 
     return NOW;
   });
 
-  await ingestion.service.run();
+  await ingestion.runToItsEnd();
 
   expect(ingestion.now).toHaveBeenCalledOnce();
   expect(ingestion.clock.waitingTimers).toBe(0);

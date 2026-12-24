@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 
 import { ConversationFact } from "./conversation/conversation-fact";
 import { FactOwner } from "./fact-owner";
-import { contentsOf, emptyStore, Row, Store } from "./history.test-helper";
+import { contentsOf, emptyStore, refusalOf, Row, Store } from "./history.test-helper";
 import { TranscriptSection } from "./transcript-section";
 import {
   aCall,
@@ -306,8 +306,9 @@ test.each<[string, Partial<TranscriptSection>, string]>([
     const { database, repository }: Store = emptyStore();
     const contentsBefore: Record<string, Row[]> = contentsOf(database);
 
-    expect((): void => repository.save(aSection({ turns: [aTurn()], ...changes }))).toThrow(message);
+    const refusal: string = refusalOf((): void => repository.save(aSection({ turns: [aTurn()], ...changes })));
 
+    expect(refusal).toContain(message);
     expect(contentsOf(database)).toEqual(contentsBefore);
   },
 );

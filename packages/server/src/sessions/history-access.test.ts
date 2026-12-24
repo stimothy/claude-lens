@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 
 import { reachHistory } from "./history-access";
+import { HistoryRefusalError } from "./history-refusal-error";
 import { HistoryUnavailableError } from "./history-unavailable-error";
 
 interface FailureCase {
@@ -30,16 +31,32 @@ test.each<FailureCase>([
   expect(String(thrown)).toBe(`HistoryUnavailableError: ${failure.message}`);
 });
 
+test.each<[string, Error, string, string]>([
+  ["a value that is too big", sqliteError(18, "string or blob too big"), "18", "string or blob too big"],
+  ["a broken constraint", sqliteError(1299, "constraint failed"), "1299", "constraint failed"],
+  ["a value of the wrong type", sqliteError(20, "datatype mismatch"), "20", "datatype mismatch"],
+])(
+  "a refusal for %s is told apart, with its number and nothing of the value",
+  (_case: string, error: Error, code: string, reason: string): void => {
+    const thrown: unknown = errorOf(error);
+
+    expect(thrown).toBeInstanceOf(HistoryRefusalError);
+    expect(thrown).toMatchObject({
+      code,
+      message: `The history refuses what was to be saved: ${reason}.`,
+      cause: error,
+    });
+    expect(String(thrown)).toBe(`HistoryRefusalError: The history refuses what was to be saved: ${reason}.`);
+  },
+);
+
 test.each<[string, unknown]>([
-  ["a value that is too big", sqliteError(18, "string or blob too big")],
-  ["a broken constraint", sqliteError(1299, "constraint failed")],
-  ["a value of the wrong type", sqliteError(20, "datatype mismatch")],
   ["a value that cannot be bound", errorWith({ code: "ERR_INVALID_ARG_TYPE" })],
   ["a mistake in the code", new TypeError("SECRET")],
   ["an error whose number is a text", errorWith({ errcode: "5", errstr: "database is locked" })],
   ["an error without the words of SQLite", errorWith({ errcode: 5 })],
   ["a text that was thrown", "SECRET"],
-])("what is no failure of the database is passed on as it is: %s", (_case: string, error: unknown): void => {
+])("what does not come from the database is passed on as it is: %s", (_case: string, error: unknown): void => {
   const thrown: unknown = errorOf(error);
 
   expect(thrown).toBe(error);

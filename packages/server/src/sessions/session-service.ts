@@ -17,7 +17,7 @@ export class SessionService {
    * saved any number of times.
    *
    * @throws `HistoryUnavailableError` if the history cannot be written for now. The same section can be saved later.
-   * @throws Whatever else the store reports when it refuses what the section says, which it does each time.
+   * @throws `HistoryRefusalError` if the history refuses what the section says, which it does each time.
    */
   save(section: TranscriptSection): void {
     this.history.save(section);
@@ -28,7 +28,7 @@ export class SessionService {
    * number of times, before or after the transcripts of their agents.
    *
    * @throws `HistoryUnavailableError` if the history cannot be written for now. The same files can be saved later.
-   * @throws Whatever else the store reports when it refuses what the files say, which it does each time.
+   * @throws `HistoryRefusalError` if the history refuses what the files say, which it does each time.
    */
   saveAgentFiles(files: AgentFile[]): void {
     this.history.saveAgentFiles(files);

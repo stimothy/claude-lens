@@ -188,10 +188,6 @@ export class IngestionService {
         file,
         unknownParts.map((name: string): SmallFileProblem => ({ kind: "unknownPart", name })),
       );
-      if (agentId === null) {
-        // The path of such a file always names its agent, which the type of a transcript cannot say.
-        throw new TypeError("The small file of an agent names no agent.");
-      }
       this.connections.history.saveAgentFiles([{ sessionId, agentId, ...reading }]);
     } catch (error: unknown) {
       if (error instanceof HistoryUnavailableError) {

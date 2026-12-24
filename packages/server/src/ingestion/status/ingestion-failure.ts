@@ -1,5 +1,8 @@
-import { HistoryUnavailableError } from "../../sessions";
+import { HistoryRefusalError, HistoryUnavailableError } from "../../sessions";
 import { ProgressMismatchError } from "../sections/progress-mismatch-error";
+
+/** The errors whose message is known to quote nothing of a session. That of any other error is never shown. */
+const ERRORS_THAT_QUOTE_NOTHING = [HistoryRefusalError, HistoryUnavailableError, ProgressMismatchError] as const;
 
 /**
  * Something that went wrong while the transcripts were read, for whoever looks at the status.
@@ -10,7 +13,7 @@ import { ProgressMismatchError } from "../sections/progress-mismatch-error";
 export interface IngestionFailure {
   /** The class of the error, such as `HistoryUnavailableError`, or the type of a thrown value that is no error. */
   errorClass: string;
-  /** What the thrower calls the failure, such as `ENOSPC`, or `null` when it gave no such name. */
+  /** What the thrower calls the failure, such as the number that SQLite gives it, or `null` when it gave no such name. */
   code: string | null;
   /** What the error says, or `null` when it could quote a session. */
   message: string | null;
@@ -23,7 +26,9 @@ export function failureFrom(error: unknown, time: Date): IngestionFailure {
   if (!(error instanceof Error)) {
     return { errorClass: classOf(error), code: null, message: null, time };
   }
-  const quotesNothing: boolean = error instanceof HistoryUnavailableError || error instanceof ProgressMismatchError;
+  const quotesNothing: boolean = ERRORS_THAT_QUOTE_NOTHING.some(
+    (quietError: (typeof ERRORS_THAT_QUOTE_NOTHING)[number]): boolean => error instanceof quietError,
+  );
 
   return {
     errorClass: classOf(error),

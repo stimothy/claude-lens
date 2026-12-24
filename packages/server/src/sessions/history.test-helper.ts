@@ -5,6 +5,7 @@ import { onTestFinished } from "vitest";
 import { temporaryFolder } from "../configuration/temporary-folder.test-helper";
 import { openDatabase } from "../database";
 import { DatabaseSessionRepository } from "./database-session-repository";
+import { HistoryRefusalError } from "./history-refusal-error";
 
 const TABLES = [
   "session",
@@ -131,6 +132,25 @@ export function namedContentsOf({ database }: Store): Record<string, string[]> {
       rows.map((row: Row): string => withNames(row, names)).sort(),
     ]),
   );
+}
+
+/**
+ * Runs work that the tables refuse and gives SQLite's own message about it, which the refusal holds only as its cause.
+ *
+ * @throws if the work is not refused.
+ */
+export function refusalOf(work: () => void): string {
+  try {
+    work();
+  } catch (error: unknown) {
+    if (error instanceof HistoryRefusalError && error.cause instanceof Error) {
+      return error.cause.message;
+    }
+
+    throw error;
+  }
+
+  throw new Error("The work was expected to be refused.");
 }
 
 function namesOf(rows: Row[] | undefined, column: string): Map<Value, Value> {

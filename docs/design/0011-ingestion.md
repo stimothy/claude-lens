@@ -3,7 +3,7 @@ id: "0011"
 title: Ingestion
 description: "How the server reads the transcripts into its history: which row becomes what, how turns and problems are counted, what happens when something fails, what the status tells, and when a file is read again."
 createdAt: 2026-12-24T16:01:57Z
-updatedAt: 2026-12-24T18:01:56Z
+updatedAt: 2026-12-24T18:18:34Z
 ---
 
 # Ingestion
@@ -155,6 +155,8 @@ No line is lost in any of them as long as the transcript exists, because the sto
 
 ### A file that is set aside
 
+The [status](#the-status) says why. For a section that the history refuses, it shows the class `HistoryRefusalError`, SQLite's number of the refusal as the code, and the fixed words of SQLite for it, such as "The history refuses what was to be saved: constraint failed." The number tells which kind of constraint was broken, but neither tells the table or the value. For a mistake in the code it shows the class of the error only, and its code if it has one.
+
 The follower does not know that the lines were not saved and goes on in the file. The service passes these lines over before it looks at the stored place, which they would not fit. The stored progress stays, so a later reading begins with the section that was refused. A file is read again when it comes from its start, such as after it was replaced, and all files set aside are tried again when another follower starts.
 
 Until then the session stands still in the history, and nothing in the history says so. Only the status does. No row was found that the history refuses, so a refusal points to a mistake in the code, which may be in every file. Going past the refused rows would lose data without a sign.
@@ -180,7 +182,7 @@ stateDiagram-v2
 
 The first pause takes 5 seconds, and each further one twice as long, up to 5 minutes. **The length goes back to 5 seconds only when a follower has caught up**, and not when something was saved. One file can fail each time while others are still saved, and every new follower lists and looks at all files again.
 
-The service starts the next follower only after the last one has ended, so two never work at once. A new follower reports the problems that last once more.
+The service starts the next follower only after the `run` of the last one has settled, so two never work at once. A new follower reports the problems that last once more.
 
 A stored progress that cannot be understood is no failure of the run. The service answers the follower that there is none, so the file is read from its start and its progress is replaced.
 
@@ -203,7 +205,7 @@ While the status is `reading`, a session can be in the history by half, and its 
 
 One file that is set aside points to that file. Many with the same class of error point to a fault that they share, such as tables that a newer server has changed.
 
-**A failure shows the class and the code of its error, and its message only when that is known to quote nothing.** The status will end on a page and perhaps in a log, and the message of an unforeseen error can quote what a session says. Only the messages about an unavailable history and about lines that do not fit the stored place are shown.
+**A failure shows the class and the code of its error, and its message only when that is known to quote nothing.** The status will end on a page and perhaps in a log, and the message of an unforeseen error can quote what a session says. Three messages are shown: that the history is unavailable, that it refuses a section, and that lines do not fit the stored place. One list in `status/ingestion-failure.ts` names their classes.
 
 ## The thread and the write lock
 
@@ -247,6 +249,6 @@ The longest steps are those after which SQLite moves its log into the database f
 
 The unit tests hold a table of cases for the turns, the edges of each limit, the place that a step has to fit and what a transcript of each kind becomes. Those of the service use a made-up folder, a made-up history and a clock whose time passes only when the test says so. They hold each circle of failure, the length of the pauses, and a stop in each state: before the run, while it reads, between two parts of a step, while it follows, in a pause, and between a failure and its pause.
 
-An integration test of the service reads real files in a temporary folder into a real database: a first run, a restart, a file that grows, one that is replaced, one that the tables refuse, a locked database, and a stop in four of these states. After each it compares the history with one that has read the same files without a stop. No test waits for a pause or for the lock.
+An integration test of the service reads real files in a temporary folder into a real database: a first run, a restart, a file that grows, one that is replaced, one that the tables refuse, a locked database, and a stop in four of these states. After each it compares the history with one that has read the same files without a stop. No test waits for a pause or for the lock, and a run that does not end or does not pause fails the test at once or within its time limit.
 
 An integration test of the sections reads three made-up transcripts, of a main conversation, an agent and a copy with rows in doubt, into a real database. It compares every table after reading each file whole with the same tables after a stop at every line, after another order of the files, after taking the files in turns, after reading everything twice and after a stop between two parts of a step.

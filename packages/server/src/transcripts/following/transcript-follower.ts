@@ -10,7 +10,7 @@ import {
   TranscriptFiles,
   TranscriptListing,
 } from "./files/transcript-files";
-import { FollowedFile, TranscriptFile } from "./files/transcript-path";
+import { AgentTranscriptFile, FollowedFile } from "./files/transcript-path";
 import { UnfollowedPathError } from "./files/unfollowed-path-error";
 import { UnreadablePathError } from "./files/unreadable-path-error";
 import { ReadPosition, startOfFile } from "./read-position";
@@ -42,7 +42,7 @@ export interface FollowingPace {
 /** The small file that describes an agent, as Claude Code wrote it. */
 export interface AgentFile {
   /** The transcript of the agent. It may not exist yet. */
-  file: TranscriptFile;
+  file: AgentTranscriptFile;
   /** All that the file holds. It may be incomplete, and is then handed on again when the rest is there. */
   content: string;
 }
@@ -320,13 +320,13 @@ export class TranscriptFollower {
     }
 
     if (progress.file.kind === "agentFile") {
-      await this.lookAtAgentFile(progress);
+      await this.lookAtAgentFile(progress, progress.file.transcript);
     } else {
       await this.lookAtTranscript(progress);
     }
   }
 
-  private async lookAtAgentFile(progress: FileProgress): Promise<void> {
+  private async lookAtAgentFile(progress: FileProgress, transcript: AgentTranscriptFile): Promise<void> {
     const seen: FileState | null = progress.seen;
     const part: FilePart | null = await this.read(progress, 0, LONGEST_AGENT_FILE);
     if (part === null || !hasChanged(part.state, seen)) {
@@ -339,7 +339,7 @@ export class TranscriptFollower {
     }
 
     progress.problem = null;
-    await this.connections.onAgentFile({ file: progress.file.transcript, content: part.bytes.toString("utf8") });
+    await this.connections.onAgentFile({ file: transcript, content: part.bytes.toString("utf8") });
   }
 
   private async lookAtTranscript(progress: FileProgress): Promise<void> {

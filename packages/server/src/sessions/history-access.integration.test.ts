@@ -1,6 +1,7 @@
 import { expect, onTestFinished, test } from "vitest";
 
 import { lockElsewhere } from "../database/write-lock.test-helper";
+import { HistoryRefusalError } from "./history-refusal-error";
 import { HistoryUnavailableError } from "./history-unavailable-error";
 import { contentsOf, emptyStore, Store } from "./history.test-helper";
 import { TranscriptSection } from "./transcript-section";
@@ -31,15 +32,19 @@ test.each<[string, Work, Work, string]>([
   expect(thrown).toMatchObject({ message: `The history cannot be reached: ${reason}.` });
 });
 
-test("a section that the tables refuse is no failure of the history, and nothing of it is saved", (): void => {
+test("a section that the tables refuse is told apart from a failure of the history, and nothing of it is saved", (): void => {
   const store: Store = emptyStore();
   const before: unknown = contentsOf(store.database);
   const refusedSection: TranscriptSection = aSection({ recaps: [aRecap({ time: new Date(NaN) })] });
 
   const thrown: unknown = errorOf((): void => store.repository.save(refusedSection));
 
-  expect(thrown).not.toBeInstanceOf(HistoryUnavailableError);
-  expect(thrown).toMatchObject({ code: "ERR_SQLITE_ERROR" });
+  expect(thrown).toBeInstanceOf(HistoryRefusalError);
+  // The number says which kind of constraint was broken: that of a value that may not be missing.
+  expect(thrown).toMatchObject({
+    code: "1299",
+    message: "The history refuses what was to be saved: constraint failed.",
+  });
   expect(contentsOf(store.database)).toEqual(before);
 });
 

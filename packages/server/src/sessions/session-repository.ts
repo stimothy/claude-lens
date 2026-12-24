@@ -12,14 +12,14 @@ export interface SessionRepository {
    * agent of a session goes over to an agent of the same session that is known.
    *
    * @throws `HistoryUnavailableError` if the history cannot be written for now.
-   * @throws Whatever else the store reports when it refuses what the section says.
+   * @throws `HistoryRefusalError` if the history refuses what the section says.
    */
   save(section: TranscriptSection): void;
   /**
    * Saves what the small files beside the transcripts of agents say, all of it or nothing. An agent need not be known.
    *
    * @throws `HistoryUnavailableError` if the history cannot be written for now.
-   * @throws Whatever else the store reports when it refuses what the files say.
+   * @throws `HistoryRefusalError` if the history refuses what the files say.
    */
   saveAgentFiles(files: AgentFile[]): void;
   /**

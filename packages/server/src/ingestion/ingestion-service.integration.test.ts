@@ -8,6 +8,7 @@ import { lockElsewhere } from "../database/write-lock.test-helper";
 import { SessionService } from "../sessions";
 import { emptyStore, namedContentsOf, Row, rowsOf, Store, storeIn } from "../sessions/history.test-helper";
 import { agentFileContent } from "../transcripts/agents/agent-file.test-helper";
+import { everythingIsDone } from "../transcripts/following/made-up-clock.test-helper";
 import {
   AGENT_ID,
   agentPromptRow,
@@ -88,7 +89,12 @@ test("a transcript that the tables refuse is set aside, and read from its stored
       {
         path: GARDEN,
         sessionId: "session-2",
-        failure: { errorClass: "Error", code: "ERR_SQLITE_ERROR", message: null },
+        // The number is that of a broken unique index.
+        failure: {
+          errorClass: "HistoryRefusalError",
+          code: "2067",
+          message: "The history refuses what was to be saved: constraint failed.",
+        },
       },
     ],
   });
@@ -157,10 +163,14 @@ test.each<[string, Moment]>([
 });
 
 describe("a reading that is stopped between two parts of a step", async (): Promise<void> => {
-  // Reading a full part takes seconds on a busy machine. It is done here, because only a test has a time limit.
-  const { offsets, history, whole }: InterruptedReading = await readingStoppedBetweenParts();
+  // Reading a full part takes seconds on a busy machine. It is done here, because only a test has a time limit. When it
+  // fails, the test says so, because an error here would name no test.
+  const reading: Promise<InterruptedReading> = readingStoppedBetweenParts();
+  await Promise.allSettled([reading]);
 
-  test("keeps the start of the file as its place and is complete after a restart", (): void => {
+  test("keeps the start of the file as its place and is complete after a restart", async (): Promise<void> => {
+    const { offsets, history, whole }: InterruptedReading = await reading;
+
     expect(offsets).toEqual([0]);
     expect(history).toEqual(whole);
   });
@@ -185,6 +195,7 @@ class Ingestion {
   onSaved: () => void = (): void => undefined;
   private readonly timers = new Set<Timer>();
   private run: Promise<void> = Promise.resolve();
+  private hasEnded = true;
   private onTimer: (milliseconds: number) => void = (): void => undefined;
 
   constructor(root: string, store: Store) {
@@ -213,10 +224,17 @@ class Ingestion {
     return this.timers.size;
   }
 
-  /** Runs until a timer of this length is set, by which the ingestion shows what it waits for, or until it ends. */
+  /**
+   * Runs until a timer of this length is set, by which the ingestion shows what it waits for, or until it ends.
+   *
+   * @throws if it waits for something else.
+   */
   async runUntil(milliseconds: number): Promise<void> {
     const timerIsSet: Promise<void> = this.nextTimer(milliseconds);
-    this.run = this.service.run();
+    this.hasEnded = false;
+    this.run = this.service.run().finally((): void => {
+      this.hasEnded = true;
+    });
     await inTime(Promise.race([timerIsSet, this.run]));
   }
 
@@ -241,9 +259,18 @@ class Ingestion {
     return this.pass(SWEEP_PAUSE);
   }
 
+  /**
+   * Stops an ingestion that waits, which has nothing to read any more and therefore ends at once.
+   *
+   * @throws if its run does not end.
+   */
   async stop(): Promise<void> {
     this.service.stop();
-    await inTime(this.run);
+    await everythingIsDone();
+    if (!this.hasEnded) {
+      throw new Error("The run of the ingestion did not end.");
+    }
+    await this.run;
   }
 
   private after(milliseconds: number, ring: () => void): () => void {
@@ -257,10 +284,12 @@ class Ingestion {
   }
 
   private nextTimer(expected: number): Promise<void> {
-    return new Promise((resolve: () => void): void => {
+    return new Promise((resolve: () => void, reject: (error: Error) => void): void => {
       this.onTimer = (milliseconds: number): void => {
         if (milliseconds === expected) {
           resolve();
+        } else if (milliseconds >= FIRST_PAUSE) {
+          reject(new Error(`The ingestion waits for ${milliseconds} milliseconds and not for ${expected}.`));
         }
       };
     });

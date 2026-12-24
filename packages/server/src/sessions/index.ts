@@ -9,6 +9,7 @@ export type { Turn } from "./conversation/turn";
 export type { TurnEnd } from "./conversation/turn-end";
 export type { RequestOrigin, RowOrigin, TranscriptIdentity } from "./fact-owner";
 export { FactOwner } from "./fact-owner";
+export { HistoryRefusalError } from "./history-refusal-error";
 export { HistoryUnavailableError } from "./history-unavailable-error";
 export type { ReadingProblem, ReadingProgress } from "./reading-progress";
 export type { AgentFile, AgentStart, AgentType, MainAgentType } from "./session/agent-start";

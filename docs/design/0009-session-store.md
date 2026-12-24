@@ -3,7 +3,7 @@ id: "0009"
 title: Session store
 description: "Which tables hold the history of the sessions and what each value means, how saving the same thing again changes nothing, and what the queries over the history have to watch for."
 createdAt: 2026-12-24T10:15:28Z
-updatedAt: 2026-12-24T17:56:22Z
+updatedAt: 2026-12-24T18:18:34Z
 ---
 
 # Session store
@@ -136,10 +136,12 @@ The service passes the section to the port `SessionRepository`. Its adapter, `Da
 
 Whoever saves has to know whether the same section can succeed later. The adapter therefore tells two kinds of failure apart, by the number that SQLite gives the error:
 
-- **The database cannot be used**, such as when it is locked, full, damaged or closed. The error is a `HistoryUnavailableError`. It names the reason in SQLite's fixed words and quotes nothing of the history. The same section can be saved later. This holds for every error of SQLite but those of the other kind, also when the tables are not those that the code knows.
-- **The section is refused for what it says**, because a value breaks a constraint, has the wrong type or is too big. The error is passed on as it is, and the section would be refused each time.
+- **The database cannot be used**, such as when it is locked, full, damaged or closed. The error is a `HistoryUnavailableError`. The same section can be saved later. This holds for every error of SQLite but those of the other kind, also when the tables are not those that the code knows.
+- **The section is refused for what it says**, because a value breaks a constraint, has the wrong type or is too big. The error is a `HistoryRefusalError`, and the section would be refused each time.
 
-Finding a progress fails in the same two ways. An error of the second kind then means that what is stored cannot be understood.
+Both errors carry SQLite's number of the failure as their code, and name the reason in the fixed words that SQLite has for it. The number also tells the kind of constraint, such as 2067 for a unique one and 1299 for a missing value. Only a closed database has a code of Node.js instead. **Neither error quotes anything of what was to be saved.** SQLite's own message says more, such as the table and the column, and nothing promises that it never quotes a value. It therefore stays in the `cause` of the error.
+
+Finding a progress can fail because the database cannot be used, too. Any other error then means that what is stored cannot be understood, and is passed on as it is.
 
 ### Whose a row is
 

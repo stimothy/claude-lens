@@ -4,7 +4,7 @@ import { expect, test } from "vitest";
 import { ApiCall } from "../calls/api-call";
 import { ToolCall, ToolResult } from "../calls/tool-call";
 import { FactOwner } from "../fact-owner";
-import { contentsOf, emptyStore, parentOf, Row, rowsOf, Store } from "../history.test-helper";
+import { contentsOf, emptyStore, parentOf, refusalOf, Row, rowsOf, Store } from "../history.test-helper";
 import {
   aCall,
   AGENT,
@@ -181,8 +181,9 @@ test("small files are saved all together or not at all", (): void => {
   const contentsBefore: Record<string, Row[]> = contentsOf(database);
   const broken: AgentFile = anAgentFile({ agentId: "agent-2", depth: 1.5 });
 
-  expect((): void => repository.saveAgentFiles([anAgentFile(), broken])).toThrow("cannot store REAL value");
+  const refusal: string = refusalOf((): void => repository.saveAgentFiles([anAgentFile(), broken]));
 
+  expect(refusal).toContain("cannot store REAL value");
   expect(contentsOf(database)).toEqual(contentsBefore);
 });
 

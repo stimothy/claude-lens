@@ -1,3 +1,4 @@
+import { HistoryRefusalError } from "./history-refusal-error";
 import { HistoryUnavailableError } from "./history-unavailable-error";
 
 // SQLite's own numbers of the failures that lie in what is to be saved: a value that is too big, one that breaks a
@@ -15,14 +16,21 @@ interface SqliteError extends Error {
  * Runs work that reads or writes the history, and tells a failure of the database from a refusal of what is to be saved.
  *
  * @throws {@link HistoryUnavailableError} if the database cannot be used, such as when it is locked, full or closed.
- * @throws Whatever else the work throws, such as the error of SQLite about a broken constraint.
+ * @throws {@link HistoryRefusalError} if the database refuses what is to be saved, such as for a broken constraint.
+ * @throws Whatever else the work throws.
  */
 export function reachHistory<T>(work: () => T): T {
   try {
     return work();
   } catch (error: unknown) {
-    if (isSqliteError(error) && !REFUSALS_OF_CONTENT.has(error.errcode & 0xff)) {
-      throw new HistoryUnavailableError(error.errstr, String(error.errcode), { cause: error });
+    if (isSqliteError(error)) {
+      const FailureError: typeof HistoryRefusalError | typeof HistoryUnavailableError = REFUSALS_OF_CONTENT.has(
+        error.errcode & 0xff,
+      )
+        ? HistoryRefusalError
+        : HistoryUnavailableError;
+
+      throw new FailureError(error.errstr, String(error.errcode), { cause: error });
     }
     if (isAboutClosedDatabase(error)) {
       throw new HistoryUnavailableError("the database is closed", error.code, { cause: error });

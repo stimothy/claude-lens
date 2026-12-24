@@ -90,6 +90,7 @@ export class MadeUpIngestion {
   /** The ingestion itself. */
   readonly service: IngestionService;
   private run: Promise<void> = Promise.resolve();
+  private hasEnded = true;
 
   /** Connects the ingestion with made-up parts, and does not run it. */
   constructor({ files, history, pace }: MadeUpParts = {}) {
@@ -116,14 +117,44 @@ export class MadeUpIngestion {
 
   /** Runs the ingestion until the test ends, and waits until it can do nothing more. */
   async start(): Promise<void> {
-    this.run = this.service.run();
+    this.begin();
     onTestFinished((): Promise<void> => this.stop());
     await everythingIsDone();
   }
 
-  /** Stops the ingestion and waits until its run has ended. */
+  /**
+   * Runs an ingestion that something else stops.
+   *
+   * @throws if its run does not end.
+   */
+  async runToItsEnd(): Promise<void> {
+    this.begin();
+    await this.end();
+  }
+
+  /**
+   * Stops the ingestion and waits until its run has ended.
+   *
+   * @throws if its run does not end.
+   */
   async stop(): Promise<void> {
     this.service.stop();
+    await this.end();
+  }
+
+  private begin(): void {
+    this.hasEnded = false;
+    this.run = this.service.run().finally((): void => {
+      this.hasEnded = true;
+    });
+  }
+
+  // Waiting for the run itself would take the whole time limit of the test when it does not end.
+  private async end(): Promise<void> {
+    await everythingIsDone();
+    if (!this.hasEnded) {
+      throw new Error("The run of the ingestion did not end.");
+    }
     await this.run;
   }
 }
