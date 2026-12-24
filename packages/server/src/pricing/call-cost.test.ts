@@ -22,15 +22,23 @@ test("the BITE of a call adds up its tokens, each kind weighted by its own ratio
   expect(cost.bite).toBeCloseTo(1000 + 1500 + 500 + 200 + 400);
 });
 
-test("a model with cheaper cache reads gives the same tokens a lower BITE", (): void => {
+test("the BITE and the cost of a call follow its own tokens and the price of its own model", (): void => {
+  const tokens: TokenCounts = {
+    uncachedInput: 2000,
+    output: 100,
+    fiveMinuteCacheWrite: 200,
+    oneHourCacheWrite: 300,
+    cacheRead: 5000,
+  };
   const price: ModelPrice = {
-    baseInputPriceInDollarsPerMillionTokens: 4,
-    ratios: { ...RATIOS, cacheRead: 0.025 },
+    baseInputPriceInDollarsPerMillionTokens: 10,
+    ratios: { output: 4, fiveMinuteCacheWrite: 1.5, oneHourCacheWrite: 3, cacheRead: 0.1 },
   };
 
-  const cost: CallCost = callCost(TOKENS, price);
+  const cost: CallCost = callCost(tokens, price);
 
-  expect(cost.bite).toBeCloseTo(1000 + 1500 + 500 + 200 + 200);
+  expect(cost.bite).toBeCloseTo(2000 + 400 + 300 + 900 + 500);
+  expect(cost.costInDollars).toBeCloseTo(0.041, 10);
 });
 
 test("the cost of a call is its BITE multiplied by the base input price", (): void => {

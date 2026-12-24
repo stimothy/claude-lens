@@ -1,8 +1,8 @@
+import javascript from "@eslint/js";
 import boundaries from "eslint-plugin-boundaries";
 import jsdoc from "eslint-plugin-jsdoc";
 import perfectionist from "eslint-plugin-perfectionist";
 import { defineConfig, globalIgnores } from "eslint/config";
-import { builtinRules } from "eslint/use-at-your-own-risk";
 import typescript from "typescript-eslint";
 
 import { boundaryRules, boundarySettings } from "./eslint.boundaries.mjs";
@@ -11,10 +11,23 @@ import { boundaryRules, boundarySettings } from "./eslint.boundaries.mjs";
 
 const TYPESCRIPT_FILES = ["**/*.{ts,tsx}"];
 
-// ESLint publishes this list only as @eslint/js, a package of its own that the project does not have.
-const recommendedRules = Object.fromEntries(
-  [...builtinRules].filter(([, rule]) => rule.meta.docs.recommended).map(([name]) => [name, "error"]),
-);
+// A comment with one of these takes the code after it out of the coverage count, or out of the formatter's check.
+const TURNS_A_CHECK_OFF = ["v8 ignore", "c8 ignore", "istanbul ignore", "node:coverage", "prettier-ignore"];
+
+const TEST_FUNCTION = "/^(describe|it|suite|test)$/";
+const LEAVES_TESTS_OUT = "/^(only|skip|todo)$/";
+
+const everyTestRuns = [
+  {
+    // Covers test.skip, test["skip"] and a longer chain, such as test.concurrent.skip.
+    selector: `MemberExpression:matches([object.name=${TEST_FUNCTION}], [object.object.name=${TEST_FUNCTION}], [object.callee.object.name=${TEST_FUNCTION}]):matches([property.name=${LEAVES_TESTS_OUT}], [property.value=${LEAVES_TESTS_OUT}])`,
+    message: "Let every test run: change the code or the test instead of leaving the test out.",
+  },
+  {
+    selector: `CallExpression:matches([callee.name=${TEST_FUNCTION}], [callee.object.name=${TEST_FUNCTION}]) > ObjectExpression.arguments > Property[key.name=${LEAVES_TESTS_OUT}]`,
+    message: "Let every test run: change the code or the test instead of leaving the test out.",
+  },
+];
 
 // The values that show their own type, so that it need not be written beside them.
 const SHOWS_ITS_TYPE = [
@@ -54,6 +67,14 @@ const explicitTypes = [
   },
 ];
 
+const noSwallowedErrors = [
+  {
+    // ESLint's own no-empty accepts a block that holds a comment.
+    selector: "CatchClause[body.body.length=0]",
+    message: "Act on the error or let it pass on to the caller.",
+  },
+];
+
 const constantsFirst = [
   {
     selector: `Program > :matches([type=${LATER_IN_A_FILE}], ExportNamedDeclaration[declaration.type=${LATER_IN_A_FILE}], ExportDefaultDeclaration) ~ :matches(VariableDeclaration, ExportNamedDeclaration[declaration.type=VariableDeclaration])`,
@@ -63,7 +84,8 @@ const constantsFirst = [
 
 const exportedWhereDeclared = [
   {
-    selector: "ExportNamedDeclaration[source=null][specifiers.length>0]",
+    selector:
+      ":matches(ExportNamedDeclaration[source=null][specifiers.length>0], ExportDefaultDeclaration[declaration.type=Identifier], TSExportAssignment)",
     message: "Write export where the thing is declared, so that the check of the docblocks sees that it is exported.",
   },
 ];
@@ -81,12 +103,15 @@ const documentedKinds = [
 
 export default defineConfig([
   globalIgnores(["**/dist/", "**/coverage/", ".claude/"]),
+  javascript.configs.recommended,
   {
-    // A comment in the code cannot turn a rule off: every exception stands in this file.
+    // No comment in the code turns off a check. A comment for the linter itself has no effect, and rules below refuse the
+    // ones for the type checker, the coverage count and the formatter. Every exception stands in a configuration file.
     linterOptions: { noInlineConfig: true },
     plugins: { perfectionist },
     rules: {
-      ...recommendedRules,
+      "no-restricted-syntax": ["error", ...everyTestRuns],
+      "no-warning-comments": ["error", { location: "anywhere", terms: TURNS_A_CHECK_OFF }],
       "perfectionist/sort-imports": [
         "error",
         {
@@ -106,10 +131,21 @@ export default defineConfig([
     rules: {
       ...boundaryRules,
 
-      "no-restricted-syntax": ["error", ...explicitTypes, ...constantsFirst, ...exportedWhereDeclared],
+      "no-restricted-syntax": [
+        "error",
+        ...everyTestRuns,
+        ...explicitTypes,
+        ...noSwallowedErrors,
+        ...constantsFirst,
+        ...exportedWhereDeclared,
+      ],
       "@typescript-eslint/explicit-function-return-type": [
         "error",
-        { allowTypedFunctionExpressions: false, allowDirectConstAssertionInArrowFunctions: false },
+        {
+          allowTypedFunctionExpressions: false,
+          allowHigherOrderFunctions: false,
+          allowDirectConstAssertionInArrowFunctions: false,
+        },
       ],
       // Every property of a class stands with its other properties and not in the parameters of the constructor.
       "@typescript-eslint/parameter-properties": "error",
@@ -180,6 +216,47 @@ export default defineConfig([
             ["private-method", "private-get-method", "private-set-method"],
           ],
         },
+      ],
+    },
+  },
+  {
+    files: ["packages/*/src/**/*.{ts,tsx}"],
+    ignores: ["**/*.test.{ts,tsx}", "**/*.test-helper.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              regex: "^(vitest|node:test)(/|$)",
+              message: "Name a test file <file>.test.ts, or it never runs, and a shared helper <name>.test-helper.ts.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ["packages/*/src/**/*.test-helper.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          name: "vitest",
+          importNames: ["describe", "it", "suite", "test"],
+          message: "Put the test in a file named <file>.test.ts, because one in a test helper never runs.",
+        },
+      ],
+    },
+  },
+  {
+    // The boundaries, the tests and the coverage mark know only .ts and .tsx, so no other kind of file may hold code.
+    files: ["**/*.{mts,cts}", "packages/*/src/**/*.{js,jsx,mjs,cjs}"],
+    languageOptions: { parser: typescript.parser },
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        { selector: "Program", message: "Name this file .ts or .tsx, because the other checks do not see it." },
       ],
     },
   },

@@ -1,0 +1,120 @@
+import { ESLint } from "eslint";
+import boundaries from "eslint-plugin-boundaries";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import typescript from "typescript-eslint";
+import { afterAll, beforeAll, expect, test } from "vitest";
+
+import { boundaryRules, boundarySettings } from "./eslint.boundaries.mjs";
+
+// The resolver looks for the files that are imported, so these exist while the tests run.
+const IMPORTED_FILES = [
+  "packages/server/src/start-server.ts",
+  "packages/server/src/database/index.ts",
+  "packages/server/src/database/open-database.ts",
+  "packages/server/src/pricing/index.ts",
+  "packages/server/src/pricing/catalog.ts",
+  "packages/server/src/sessions/index.ts",
+  "packages/server/src/sessions/session.ts",
+  "packages/server/src/sessions/session.test-helper.ts",
+  "packages/server/src/sessions/session-controller.ts",
+  "packages/server/src/sessions/session-repository.ts",
+  "packages/server/src/sessions/session-service.ts",
+  "packages/server/src/live/index.ts",
+  "packages/server/src/ingestion/index.ts",
+  "packages/web/src/api.ts",
+];
+
+let project;
+let linter;
+
+beforeAll(() => {
+  project = realpathSync(mkdtempSync(join(tmpdir(), "claude-lens-boundaries-")));
+  for (const file of IMPORTED_FILES) {
+    mkdirSync(dirname(join(project, file)), { recursive: true });
+    writeFileSync(join(project, file), "export {};\n");
+  }
+  linter = linterOf(project);
+});
+
+afterAll(() => {
+  rmSync(project, { recursive: true });
+});
+
+test.each([
+  // Packages
+  ["packages/web/src/page.ts", 'import { Session } from "@claude-lens/contract";'],
+  ["packages/web/src/page.ts", 'import { loadSessions } from "./api";'],
+  ["packages/web/src/page.ts", 'import { useState } from "react";'],
+  ["packages/cli/src/start.ts", 'import { startServer } from "@claude-lens/server";'],
+  ["packages/server/src/sessions/session.ts", 'import { Session } from "@claude-lens/contract";'],
+  // Topics
+  ["packages/server/src/sessions/session-service.ts", 'import { callCost } from "../pricing";'],
+  ["packages/server/src/ingestion/import-service.ts", 'import { announce } from "../live";'],
+  ["packages/server/src/start-server.ts", 'import { SessionRepository } from "./sessions/session-repository";'],
+  // Layers
+  ["packages/server/src/sessions/session-controller.ts", 'import { SessionService } from "./session-service";'],
+  ["packages/server/src/sessions/session-service.ts", 'import { SessionRepository } from "./session-repository";'],
+  ["packages/server/src/sessions/session-repository.ts", 'import { openDatabase } from "../database";'],
+  ["packages/server/src/sessions/session-repository.ts", 'import { DatabaseSync } from "node:sqlite";'],
+  ["packages/server/src/sessions/index.ts", 'export { SessionService } from "./session-service";'],
+  ["packages/server/src/ingestion/import-service.ts", 'import { SessionService } from "../sessions";'],
+  // Tests
+  ["packages/server/src/sessions/session.test.ts", 'import { SessionRepository } from "./session-repository";'],
+  ["packages/server/src/pricing/catalog.test.ts", 'import { aSession } from "../sessions/session.test-helper";'],
+])("%s may hold: %s", async (file, code) => {
+  const refusals = await refusalsOf(file, code);
+
+  expect(refusals).toEqual([]);
+});
+
+test.each([
+  // Packages
+  ["packages/web/src/page.ts", 'import { startServer } from "@claude-lens/server";'],
+  ["packages/web/src/page.ts", 'import type { Session } from "../../server/src/sessions/session";'],
+  ["packages/server/src/sessions/session.ts", 'import { Page } from "@claude-lens/web";'],
+  ["packages/contract/src/session.ts", 'import { z } from "zod";'],
+  // Topics
+  ["packages/server/src/sessions/session-service.ts", 'import { CATALOG } from "../pricing/catalog";'],
+  ["packages/server/src/pricing/catalog.ts", 'import { Session } from "../sessions";'],
+  ["packages/server/src/live/announce-service.ts", 'import { importAll } from "../ingestion";'],
+  ["packages/server/src/unlisted/anything.ts", 'import { callCost } from "../pricing";'],
+  ["packages/server/src/sessions/session.ts", 'import { startServer } from "../start-server";'],
+  // Layers
+  ["packages/server/src/sessions/session-controller.ts", 'import { SessionRepository } from "./session-repository";'],
+  ["packages/server/src/sessions/session-service.ts", 'import { SessionController } from "./session-controller";'],
+  ["packages/server/src/sessions/session-service.ts", 'import { openDatabase } from "../database";'],
+  ["packages/server/src/sessions/session-service.ts", 'import { DatabaseSync } from "node:sqlite";'],
+  ["packages/server/src/sessions/session-repository.ts", 'import { SessionService } from "./session-service";'],
+  ["packages/server/src/sessions/session.ts", 'import { SessionRepository } from "./session-repository";'],
+  ["packages/server/src/sessions/index.ts", 'export { SessionRepository } from "./session-repository";'],
+  ["packages/server/src/ingestion/facts-repository.ts", 'import { SessionService } from "../sessions";'],
+  // Tests
+  ["packages/server/src/sessions/session.ts", 'import { aSession } from "./session.test-helper";'],
+  ["packages/server/src/sessions/session.test.ts", 'import { CATALOG } from "../pricing/catalog";'],
+])("%s may not hold: %s", async (file, code) => {
+  const refusals = await refusalsOf(file, code);
+
+  expect(refusals).toEqual(["boundaries/dependencies"]);
+});
+
+function linterOf(folder) {
+  return new ESLint({
+    cwd: folder,
+    overrideConfigFile: true,
+    overrideConfig: {
+      files: ["**/*.ts"],
+      languageOptions: { parser: typescript.parser },
+      plugins: { boundaries },
+      settings: { ...boundarySettings, "boundaries/root-path": folder },
+      rules: boundaryRules,
+    },
+  });
+}
+
+async function refusalsOf(file, code) {
+  const [result] = await linter.lintText(code, { filePath: join(project, file) });
+
+  return result.messages.map((message) => message.ruleId);
+}

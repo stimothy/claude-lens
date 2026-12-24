@@ -3,7 +3,7 @@ id: "0004"
 title: Workspace and checks
 description: "How the monorepo is laid out and built, how its imports resolve, and how the type check, the linter, the formatter, the tests and the coverage mark hold the code to its conventions."
 createdAt: 2026-12-24T06:52:18Z
-updatedAt: 2026-12-24T06:52:18Z
+updatedAt: 2026-12-24T07:15:28Z
 ---
 
 # Workspace and checks
@@ -14,7 +14,7 @@ The code of the project is a TypeScript monorepo of npm workspaces. This documen
 
 Every folder in `packages/` is a package of its own, named `@claude-lens/<folder>`. A package is added when a change needs it, so `packages/server`, the backend, is the only one so far. The tools are installed once, at the root, and most of their configuration stands there too. A package adds only what differs for it: its scripts `build` and `typecheck`, and its two `tsconfig` files.
 
-The commands `npm run build` and `npm run typecheck` at the root run the script of that name in every package. npm reports an error for a package that lacks the script, so a new package cannot be left out by mistake.
+The commands `npm run build` and `npm run typecheck` at the root run the script of that name in every package. npm reports an error for a package that lacks the script, so a new package cannot be left out by mistake. How packages reach each other, and in which order they are built, is settled when a second package is added.
 
 The project needs Node.js 24.15 or later. The tool itself asks only for version 24, which has SQLite built in, but eslint-plugin-jsdoc needs at least 24.15 of it.
 
@@ -34,7 +34,11 @@ import { TokenCounts } from "./token-counts";
 
 Node.js finds such a file only in the CommonJS module system. In ES modules, every import has to name the file with its extension. The server is therefore compiled to CommonJS, which `"type": "commonjs"` in its `package.json` says. The source is still written with `import` and `export`, and the compiler turns these into `require` calls.
 
-This has two consequences. The code cannot use `import.meta` or an `await` outside a function, and the compiler reports both. A package that exists only as ES modules can be used all the same, because Node.js 24 can load one with `require`, unless it has an `await` outside a function itself.
+This has three consequences:
+
+- The code cannot use `import.meta` or an `await` outside a function. The compiler reports both.
+- The server does not import its own files with `import()`. Such an import stays an ES module import in the output, so the compiler asks for an extension, and the linter does not find the file under the name with that extension.
+- The tests do not run what ships, because Vitest runs the source as ES modules and only the build is CommonJS. The difference shows with an installed package that exists only as ES modules. Node.js 24 can load one with `require`, unless the package has an `await` outside a function. Such a package passes the type check and the tests, and fails only when the built server starts, with the error `ERR_REQUIRE_ASYNC_MODULE`. The server has no package to load yet. The change that gives it the first one also adds a check that loads the built server.
 
 The two alternatives were set aside. ES modules with an extension on every import would not look like the conventions. A bundler or a loader that adds the extensions would be another tool between the source and what runs.
 
@@ -48,20 +52,24 @@ ESLint checks what the conventions ask for and a tool can see. [eslint.config.mj
 
 | Convention | What the linter refuses |
 | --- | --- |
-| [Types](../../.claude/rules/code-conventions/general/types.md) | `any`, a parameter or a return value without a written type, and a variable or a property without one when its value does not show it |
-| [Docblocks](../../.claude/rules/code-conventions/general/docblocks.md) | Something exported or public without a docblock, an `export` that stands apart from what it exports, a docblock that only repeats the name, and an error thrown but not named in a `@throws` |
+| [Types](../../.claude/rules/code-conventions/general/types.md) | `any`, a parameter or a return value without a written type, and a variable or a property without one when its value does not show it. A function that returns a function needs its return type too |
+| [Docblocks](../../.claude/rules/code-conventions/general/docblocks.md) | Something exported or public without a docblock, an `export` that stands apart from what it exports, a docblock that only repeats the name, and a function that throws but whose docblock has no `@throws` |
 | [File layout](../../.claude/rules/code-conventions/general/file-layout.md) | Imports out of order, and constants, types, classes, functions or class members out of order, and a property declared in the parameters of a constructor |
-| [Error handling](../../.claude/rules/code-conventions/general/error-handling.md) | An empty `catch`, and one that only throws the same error again |
-| [Testing](../../.claude/rules/code-conventions/general/testing.md) | A comment that turns off the type checker or a rule of the linter |
+| [Error handling](../../.claude/rules/code-conventions/general/error-handling.md) | A `catch` that is empty or holds only a comment, and one that only throws the same error again |
+| [Testing](../../.claude/rules/code-conventions/general/testing.md) | A comment that turns a check off, a test that is left out with `skip`, `only` or `todo`, and an import of Vitest in a file whose name is not that of a test or a test helper |
 | [Architecture](../../.claude/rules/code-conventions/general/architecture.md) | An import across a boundary, as the next section explains |
 
 A value shows its own type when it is written out, as a number or a text is, when it is created with `new`, when it is a function, or when it is cast. Any other value needs a written type, also where a reader might guess it.
 
-Besides these, the linter applies ESLint's own recommended rules and the strict, type-aware set of typescript-eslint. A rule that is changed or turned off says why in a comment. No comment in the code can turn a rule off, so every exception stands in the configuration, where a review sees it.
+Besides these, the linter applies ESLint's own recommended rules, which come from the package `@eslint/js`, and the strict, type-aware set of typescript-eslint. A rule that is changed or turned off says why in a comment.
+
+No comment in the code turns off a check. This holds for the linter, the type checker, the coverage count and the formatter: a comment for the linter has no effect and is reported, and the linter refuses the ones for the other three, such as `@ts-expect-error`, `v8 ignore` and `prettier-ignore`. Every exception therefore stands in a configuration file, where a review sees it.
+
+TypeScript code stands only in `.ts` and `.tsx` files. The linter refuses `.mts` and `.cts` files everywhere, and JavaScript files in the `src/` of a package, because the import boundaries, the tests and the coverage mark do not look at them.
 
 ### Import boundaries
 
-Every import is refused unless a policy allows it. There are three levels, and a file's path and name decide where it belongs.
+Every import is refused unless a policy allows it. There are three levels, and a file's path and name decide where it belongs. [eslint.boundaries.test.mjs](../../eslint.boundaries.test.mjs) tests the policies: it lints made-up files in a temporary folder and holds imports that have to be allowed and imports that have to be refused for each group of policies. A change to a policy changes this table of imports first.
 
 **Packages.** A package imports another one only by its name, never by a path into its folder.
 
@@ -92,8 +100,15 @@ The files directly in `packages/server/src/` are the start-up code, which create
 - A file that acts as a layer but does not say so in its name. It is stopped only when it imports a layer.
 - The adapter of an outside service, which only start-up code and tests may import. No name marks it.
 - An entry file that hands out more than it should, or a service whose name does not end in `Service`.
+- Another topic's service that is reached through `import *` or `export *`, because these name nothing.
 - A name that says too little or is abbreviated, a file name that is not in kebab-case, and a test that does not follow the arrange, act, assert format.
-- An abstract member of a class without a docblock, and a docblock with different words that still say nothing.
+- An abstract member of a class or a default export of an object or another expression without a docblock, a docblock with different words that still say nothing, and an error that a `@throws` leaves out or names wrongly.
+- `new Map()` without type arguments, which accepts `any`, because a value created with `new` counts as showing its type.
+- A variable above a constant.
+- An error that is swallowed in another way than by an empty `catch`, such as by logging it or by an empty function given to `.catch()`.
+- A test that is left out in another way, such as with `test.skipIf` or `test.fails`.
+- A test whose name does not fit its kind. A `<file>.test.ts` that opens a real database runs with the unit tests. The change that brings the database adds a policy against it.
+- A comment for the coverage tool with more than one space in it, such as `v8` and `ignore` two spaces apart, and a `prettier-ignore` outside the code, as in a YAML file.
 
 These are left to the review.
 
@@ -111,11 +126,13 @@ Vitest runs the tests of all packages from one configuration, [vitest.config.mjs
 | `<file>.integration.test.ts` | Integration test, which uses a real edge such as a database | `test:coverage` |
 | `<name>.test-helper.ts` | Not a test, but a helper that several tests share | |
 
-Both kinds of test end in `.test.ts`, so one pattern finds every test. There is no integration test yet, and the first one brings a command and a check of its own. Until then the coverage run already runs any that is added, so none is left out without notice.
+Both kinds of test end in `.test.ts`, so one pattern finds every test. A test under another name, such as `<file>.spec.ts`, would never run. The linter therefore refuses to import Vitest, or the test runner built into Node.js, in any other file of a package, and refuses the functions that declare a test in a test helper. The tests of the configuration at the root end in `.test.mjs` and run with the unit tests.
+
+There is no integration test yet, and the first one brings a command and a check of its own. Until then the coverage run already runs any that is added.
 
 ### The coverage mark
 
-`npm run test:coverage` runs all the tests and fails when they run less than 80% of the lines of a package. Each package is held to the mark alone, so a well-tested one cannot hide another. The configuration finds the packages by itself, so a new one is held to the mark from its first line of code. Every source file counts, also one that no test loads. Only the tests and their helpers do not count.
+`npm run test:coverage` runs all the tests and fails when they run less than 80% of the lines of a package. Each package is held to the mark alone, so a well-tested one cannot hide another. The configuration finds the packages by itself, so a new one is held to the mark from its first line of code. Every source file counts, also one that no test loads. Only the tests and their helpers do not count, and neither does the configuration at the root, which belongs to no package.
 
 ## The checks in CI
 

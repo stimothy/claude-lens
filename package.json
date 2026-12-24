@@ -22,6 +22,7 @@
     "test:scripts": "scripts/wait-for-pr.test.sh"
   },
   "devDependencies": {
+    "@eslint/js": "10.0.1",
     "@vitest/coverage-v8": "5.1.2",
     "eslint": "10.17.0",
     "eslint-plugin-boundaries": "7.4.5",

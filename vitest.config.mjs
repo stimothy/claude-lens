@@ -4,6 +4,8 @@ import { defineConfig } from "vitest/config";
 
 const TESTS = "packages/*/src/**/*.test.{ts,tsx}";
 const INTEGRATION_TESTS = "packages/*/src/**/*.integration.test.{ts,tsx}";
+// The configuration at the root has logic of its own, such as the import boundaries, and so a test of its own.
+const CONFIGURATION_TESTS = "*.test.mjs";
 const TEST_HELPERS = "packages/*/src/**/*.test-helper.{ts,tsx}";
 
 const MINIMUM_LINE_COVERAGE = 80;
@@ -16,7 +18,7 @@ const packageFolders = globSync("packages/*/package.json", { cwd: import.meta.di
 export default defineConfig({
   test: {
     projects: [
-      { test: { name: "unit", include: [TESTS], exclude: [INTEGRATION_TESTS] } },
+      { test: { name: "unit", include: [TESTS, CONFIGURATION_TESTS], exclude: [INTEGRATION_TESTS] } },
       { test: { name: "integration", include: [INTEGRATION_TESTS] } },
     ],
     coverage: {

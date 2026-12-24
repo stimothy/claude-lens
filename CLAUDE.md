@@ -14,10 +14,10 @@ The project adds its own commands and rules below this line.
 - Install the dependencies with `npm ci --ignore-scripts`. They need Node.js 24.15 or later.
 - Build every package with `npm run build`.
 - Run `npm run typecheck`, `npm run lint`, `npm run format` and `npm run test:coverage` after changing code or a configuration file, and fix what they report. `npm run lint:fix` and `npm run format:fix` apply the automatic fixes. `npm run test:unit` runs only the unit tests.
-- Name a unit test `<file>.test.ts`, a test that reaches a real edge `<file>.integration.test.ts`, and a shared test helper `<name>.test-helper.ts`.
+- Name a unit test `<file>.test.ts`, a test that reaches a real edge `<file>.integration.test.ts`, and a shared test helper `<name>.test-helper.ts`. A test under any other name never runs, so the linter refuses to import Vitest elsewhere. Write TypeScript only in `.ts` and `.tsx` files.
 - Name a file of the server after its layer: `*-controller.ts`, `*-service.ts` or `*-repository.ts`. The linter knows the layers by these names, and a file without one may import none of them. Import another topic only through its `index.ts`.
-- Add a new topic of the server to `SERVER_TOPICS` in `eslint.boundaries.mjs`, below every topic it imports.
-- Read [docs/design/0004-workspace-and-checks.md](docs/design/0004-workspace-and-checks.md) before changing a `tsconfig` file, the configuration of ESLint, Prettier or Vitest, or the code workflow. A comment cannot turn a lint rule off.
+- Add a new topic of the server to `SERVER_TOPICS` in `eslint.boundaries.mjs`, below every topic it imports. Change a boundary policy test-first in `eslint.boundaries.test.mjs`.
+- Read [docs/design/0004-workspace-and-checks.md](docs/design/0004-workspace-and-checks.md) before changing a `tsconfig` file, the configuration of ESLint, Prettier or Vitest, or the code workflow. No comment in the code turns off a check: not the linter, the type checker, the coverage count or the formatter.
 - Run `npm run lint:md` after changing any Markdown file, and fix what it reports. `npm run lint:md:fix` applies the automatic fixes. Never change quoted words to satisfy the linter: before running the automatic fixes, put an HTML comment holding `markdownlint-disable` before a quote it reports and one holding `markdownlint-restore` after it. Do not end with `markdownlint-enable`, which also turns on the rules the project turned off.
 - Read [docs/design/0002-markdown-linting.md](docs/design/0002-markdown-linting.md) before changing `.markdownlint-cli2.jsonc` or the lint workflow.
 - Run `npm run test:scripts` after changing anything in `scripts/`. It needs bash and jq, and no install.

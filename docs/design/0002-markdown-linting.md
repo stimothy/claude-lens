@@ -3,7 +3,7 @@ id: "0002"
 title: Markdown linting
 description: "How the repository's Markdown is linted, what is left out and why, how local and CI runs give the same result, and how the linter is kept up to date."
 createdAt: 2026-12-22T23:27:42Z
-updatedAt: 2026-12-22T23:34:52Z
+updatedAt: 2026-12-24T07:15:28Z
 ---
 
 # Markdown linting
@@ -32,7 +32,7 @@ The [lint workflow](../../.github/workflows/lint.yml) runs on every pull request
 
 The workflow does not run on `master` itself. Every change reaches `master` through a pull request, and the check has already passed there on the same content, so a second run would tell nothing new.
 
-[Contributing](../../CONTRIBUTING.md#proposing-a-change) explains how to run the linter.
+[Contributing](../../CONTRIBUTING.md#checking-a-change) explains how to run the linter.
 
 ## Updates
 

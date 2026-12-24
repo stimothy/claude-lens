@@ -38,12 +38,12 @@ There is no tool to run yet.
 | `npm run typecheck` | The types of the code and its tests | |
 | `npm run lint` | The code against the project's conventions | `npm run lint:fix` |
 | `npm run format` | The layout of every file except Markdown | `npm run format:fix` |
-| `npm run test:unit` | The unit tests | |
+| `npm run test:unit` | The unit tests, and the import boundaries of the linter | |
 | `npm run test:coverage` | All the tests, and that they run at least 80% of the lines of each package | |
 | `npm run lint:md` | The Markdown files | `npm run lint:md:fix` |
 | `npm run test:scripts` | The script in `scripts/`; needs bash and [jq](https://jqlang.org/) | |
 
-A test sits beside the code it tests: a unit test in `<file>.test.ts`, and a test that uses something real outside the code, such as a database, in `<file>.integration.test.ts`. [Workspace and checks](docs/design/0004-workspace-and-checks.md) explains this and the rules of the linter, among them which file may import which.
+A test sits beside the code it tests: a unit test in `<file>.test.ts`, and a test that uses something real outside the code, such as a database, in `<file>.integration.test.ts`. A test under another name is never run, so the linter refuses it. [Workspace and checks](docs/design/0004-workspace-and-checks.md) explains this and the rules of the linter, among them which file may import which.
 
 ## Finding your way around
 
