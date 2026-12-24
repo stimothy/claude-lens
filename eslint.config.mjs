@@ -114,6 +114,25 @@ const exportedWhereDeclared = [
   },
 ];
 
+const typescriptSyntax = [
+  ...everyTestRuns,
+  ...explicitTypes,
+  ...noSwallowedErrors,
+  ...constantsFirst,
+  ...exportedWhereDeclared,
+];
+
+const NAME_THE_TEST_FILE =
+  "Name a test file <file>.test.ts, or it never runs, and a shared helper <name>.test-helper.ts.";
+const PUT_THE_TEST_AT_THE_ROOT =
+  "Name a test of the configuration <file>.test.mjs and put it at the root, or it never runs.";
+
+// no-restricted-imports sees only import and export, so import("vitest") needs selectors of its own.
+const noDynamicTestRunner = (message) => [
+  { selector: "ImportExpression[source.value=/^(vitest|node:test)$/]", message },
+  { selector: "ImportExpression[source.quasis.0.value.cooked=/^(vitest|node:test)$/]", message },
+];
+
 const documentedKinds = [
   "TSInterfaceDeclaration",
   "TSTypeAliasDeclaration",
@@ -155,14 +174,7 @@ export default defineConfig([
     rules: {
       ...boundaryRules,
 
-      "no-restricted-syntax": [
-        "error",
-        ...everyTestRuns,
-        ...explicitTypes,
-        ...noSwallowedErrors,
-        ...constantsFirst,
-        ...exportedWhereDeclared,
-      ],
+      "no-restricted-syntax": ["error", ...typescriptSyntax],
       "@typescript-eslint/explicit-function-return-type": [
         "error",
         {
@@ -249,15 +261,9 @@ export default defineConfig([
     rules: {
       "no-restricted-imports": [
         "error",
-        {
-          patterns: [
-            {
-              regex: "^(vitest|node:test)(/|$)",
-              message: "Name a test file <file>.test.ts, or it never runs, and a shared helper <name>.test-helper.ts.",
-            },
-          ],
-        },
+        { patterns: [{ regex: "^(vitest|node:test)(/|$)", message: NAME_THE_TEST_FILE }] },
       ],
+      "no-restricted-syntax": ["error", ...typescriptSyntax, ...noDynamicTestRunner(NAME_THE_TEST_FILE)],
     },
   },
   {
@@ -272,6 +278,11 @@ export default defineConfig([
         },
         { name: "node:test", message: "Use Vitest, because nothing runs a test of the runner built into Node.js." },
       ],
+      "no-restricted-syntax": [
+        "error",
+        ...typescriptSyntax,
+        ...noDynamicTestRunner("Import what a helper needs, such as expect or vi, at the top of the file."),
+      ],
     },
   },
   {
@@ -280,15 +291,9 @@ export default defineConfig([
     rules: {
       "no-restricted-imports": [
         "error",
-        {
-          patterns: [
-            {
-              regex: "^(vitest|node:test)$",
-              message: "Name a test of the configuration <file>.test.mjs and put it at the root, or it never runs.",
-            },
-          ],
-        },
+        { patterns: [{ regex: "^(vitest|node:test)$", message: PUT_THE_TEST_AT_THE_ROOT }] },
       ],
+      "no-restricted-syntax": ["error", ...everyTestRuns, ...noDynamicTestRunner(PUT_THE_TEST_AT_THE_ROOT)],
     },
   },
   {

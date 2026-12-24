@@ -3,7 +3,7 @@ id: "0004"
 title: Workspace and checks
 description: "How the monorepo is laid out and built, how its imports resolve, and how the type check, the linter, the formatter, the tests and the coverage mark hold the code to its conventions."
 createdAt: 2026-12-24T06:52:18Z
-updatedAt: 2026-12-24T07:34:42Z
+updatedAt: 2026-12-24T07:49:02Z
 ---
 
 # Workspace and checks
@@ -127,7 +127,7 @@ Vitest runs the tests of all packages from one configuration, [vitest.config.mjs
 | `<file>.integration.test.ts` | Integration test, which uses a real edge such as a database | Nothing yet, so the name is refused |
 | `<name>.test-helper.ts` | Not a test, but a helper that several tests share | |
 
-Both kinds of test end in `.test.ts`, so one pattern finds every test. A test under another name, such as `<file>.spec.ts`, would never run. The linter therefore refuses to import Vitest, or the test runner built into Node.js, in any other file, and refuses the functions that declare a test in a test helper. The tests of the configuration end in `.test.mjs`, stand at the root and run with the unit tests.
+Both kinds of test end in `.test.ts`, so one pattern finds every test. A test under another name, such as `<file>.spec.ts`, would never run. The linter therefore refuses to import Vitest, or the test runner built into Node.js, in any other file, also with `import()`, and refuses the functions that declare a test in a test helper. The tests of the configuration end in `.test.mjs`, stand at the root and run with the unit tests.
 
 There is no integration test yet, and no command would run one, so the linter refuses a file with such a name. The change that adds the first one lifts this, and adds the command that runs them and a check of their own. `test:unit` leaves them out from the start.
 
