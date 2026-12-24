@@ -3,7 +3,7 @@ id: "0008"
 title: Following transcripts
 description: "How the server finds Claude Code's transcripts, reads what is added to them without disturbing a session, tells a replaced file from a grown one, and hands each complete line on."
 createdAt: 2026-12-24T10:23:46Z
-updatedAt: 2026-12-24T12:56:34Z
+updatedAt: 2026-12-24T14:07:26Z
 ---
 
 # Following transcripts
@@ -73,7 +73,7 @@ A position says how far a transcript has been read. It consists of plain values,
 | `precedingHash` | The SHA-256 of the last 1,024 bytes before the offset, or of fewer near the start |
 | `insideSkippedLine` | Whether the offset lies inside a line that is passed over |
 
-The hash stands in for the text, which must not leave the transcript. The history has a place for these five values in the [progress of a file](0009-session-store.md#the-progress-of-a-file), beside two that only the reader of the rows needs.
+The hash stands in for the text, which must not leave the transcript. The history has a place for these five values in the [progress of a file](0009-session-store.md#the-progress-of-a-file), beside what only the reader of the rows needs.
 
 A file keeps its `fileId` when it is moved, so reading goes on where it was. If the number of a device changes, such as when a disk is attached in another way, its files count as new and are read again. That costs time and changes nothing else, because saving is idempotent.
 

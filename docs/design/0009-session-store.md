@@ -3,7 +3,7 @@ id: "0009"
 title: Session store
 description: "Which tables hold the history of the sessions and what each value means, how saving the same thing again changes nothing, and what the queries over the history have to watch for."
 createdAt: 2026-12-24T10:15:28Z
-updatedAt: 2026-12-24T14:04:32Z
+updatedAt: 2026-12-24T14:07:26Z
 ---
 
 # Session store
@@ -57,7 +57,7 @@ erDiagram
 - **`session_origin`** holds the sessions that Claude Code says a session derives from. Every one that was seen was the session itself.
 - **`cost_total`** and **`model_cost`** hold what a session has cost by Claude Code's own count, for a later comparison with the tool's own sum.
 - **`transcript_file`** holds whose transcript each file is and how far it was read.
-- **`reading_problem`** holds what the reader did not understand in a file: in how many rows it met each unknown kind of row, each kind that it could not read and each unknown part. `read_rows` of the file is the number of rows that the reader was given, so that a page can say how large a part of them it did not understand.
+- **`reading_problem`** holds what the reader did not understand in a file: in how many rows it met each unknown kind of row, each kind that it could not read and each unknown part. [The progress of a file](#the-progress-of-a-file) says what they are compared with.
 
 A message, a request, an error, the end of a turn, a compaction and a recap can belong to a turn as well, which the diagram leaves out. Like a call, each has no turn when it came before the first one.
 
@@ -202,7 +202,7 @@ Where a copy branched off is not kept either. If a later version of the reader l
 
 A file is known by an ID and not by its path, because Claude Code moves a transcript when its session enters a worktree. The ID is a text that the store does not interpret. Beside the path and the number of bytes read, the progress holds a hash of the bytes just before that point, whether the point lies inside a line that is too long to be read, the number of rows that the reader was given before it, and the turn that was running there with its conversation. With the turn, the reading can go on in the middle of one.
 
-It also holds the problems of the whole file up to that point, as totals and not only those of the last section. The code that reads the file gets them back with the progress and adds to them. A section that is saved twice, or a file that is read again from the start, therefore counts nothing twice.
+It also holds the problems of the whole file up to that point, as totals and not only those of the last section. The code that reads the file gets them back with the progress and adds to them. The number of rows, `read_rows`, is there for them: only with it can a page say how large a part of a file was not understood, and it cannot be found out any more once Claude Code has deleted the transcript. The store does not count. Whoever reads the file adds each row that the reader was given, also one that it could not read. A section that is saved twice, or a file that is read again from the start, therefore counts nothing twice.
 
 Saving a progress replaces the one of the same file, whatever its path was. It also removes the one of another file with the same path, which a replaced file leaves behind. When that other file was only moved and is seen at its new path later, it no longer has a progress and is read again from its start. This costs time and counts nothing twice. The problems of a file go with its progress, so they are written after it. The row of a file that Claude Code has deleted stays.
 
