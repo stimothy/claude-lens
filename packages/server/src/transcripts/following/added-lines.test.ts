@@ -67,7 +67,11 @@ test.each([
   const next: LineStep = stepThrough(`${firstLine}water\n`, position);
 
   expect(position.offset).toBe(length + 1);
-  expect(addedBy(next)).toMatchObject({ fromStart: false, lines: [{ text: "water", offset: length + 1 }] });
+  expect(addedBy(next)).toMatchObject({
+    startOffset: length + 1,
+    fromStart: false,
+    lines: [{ text: "water", offset: length + 1 }],
+  });
 });
 
 test.each([
@@ -128,7 +132,12 @@ test("a line beyond the greatest length is passed over without its text", (): vo
   expect(step).toMatchObject({
     outcome: "added",
     lineTooLong: true,
-    added: { fromStart: true, lines: [], position: { offset: LONGEST_LINE + 1, insideSkippedLine: true } },
+    added: {
+      startOffset: 0,
+      fromStart: true,
+      lines: [],
+      position: { offset: LONGEST_LINE + 1, insideSkippedLine: true },
+    },
   });
 });
 
@@ -158,6 +167,7 @@ test.each([
       ? { texts: textsOf(step.added), insideSkippedLine: step.added.position.insideSkippedLine }
       : null,
   ).toEqual(expected);
+  expect(step.outcome === "added" ? step.added.startOffset : before.length).toBe(before.length);
   expect(step).not.toMatchObject({ lineTooLong: true });
 });
 

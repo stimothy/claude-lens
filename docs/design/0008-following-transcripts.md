@@ -3,14 +3,14 @@ id: "0008"
 title: Following transcripts
 description: "How the server finds Claude Code's transcripts, reads what is added to them without disturbing a session, tells a replaced file from a grown one, and hands each complete line on."
 createdAt: 2026-12-24T10:23:46Z
-updatedAt: 2026-12-24T14:07:26Z
+updatedAt: 2026-12-24T16:01:57Z
 ---
 
 # Following transcripts
 
 Claude Code adds rows to its transcripts while a session runs. The server has to notice this, read only what is new and hand each complete line on. This is the work of the `TranscriptFollower` in `packages/server/src/transcripts/following/`. It does not look into a line: [Transcripts](0007-transcripts.md) describes what the rows say and how one is read.
 
-Nothing creates a follower yet outside the tests. The change that builds the ingestion connects it to the reader of the rows and to the [history](0009-session-store.md).
+Nothing creates a follower yet outside the tests. What is made of the lines that it hands on is described in [Ingestion](0011-ingestion.md).
 
 What this document says of Claude Code's files was seen in about 420 transcripts of the versions 2.1.351 to 2.1.358 on macOS. Every example is made up.
 
@@ -59,7 +59,7 @@ flowchart TD
 
 A step reads 256 KiB. When the next line is longer than that, the step is repeated with twice the length until the line fits. A line of more than 32 MiB is not held in memory: it is passed over up to its end and reported. The longest line that was seen had 188 KB.
 
-A line is handed on as text without its line break, with the byte at which it begins. The bytes are read as UTF-8, and nothing else about a line is checked. An empty or a broken line is handed on too, and it is for the reader of the rows to refuse it.
+A line is handed on as text without its line break, with the byte at which it begins. The bytes are read as UTF-8, and nothing else about a line is checked. An empty or a broken line is handed on too, and it is for the reader of the rows to refuse it. With the lines comes the byte at which the step began. The caller can compare it with the place it has kept, also for a step without a line and for one whose first line follows the rest of a line that is passed over.
 
 ### The position
 

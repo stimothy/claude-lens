@@ -1,0 +1,142 @@
+---
+id: "0011"
+title: Ingestion
+description: "How the lines of a transcript become what the history keeps: which row becomes what, how turns are counted, how a long step is cut, how a problem is counted, and when a file is read again."
+createdAt: 2026-12-24T16:01:57Z
+updatedAt: 2026-12-24T17:08:34Z
+---
+
+# Ingestion
+
+The topic `transcripts` [follows the files](0008-following-transcripts.md) of Claude Code and [reads single rows](0007-transcripts.md). The topic `sessions` [keeps the history](0009-session-store.md) and knows nothing of rows. The topic `ingestion` in `packages/server/src/ingestion/` stands between the two and is the only one that knows both.
+
+So far it holds one function, `sectionsFrom`, which turns the lines of one step of the follower into the sections that the history saves. It only calculates: it opens no file, saves nothing and starts nothing. Nothing outside the tests calls it yet.
+
+## From a step to a section
+
+The following diagram shows how a step of lines reaches the history. The caller asks for the stored progress and saves the sections, and `sectionsFrom` does what lies between.
+
+```mermaid
+flowchart TD
+    step["The follower hands a step of lines to the caller"] --> ask["The caller asks the history how far it has read the file"]
+    ask --> fits{"Do the lines begin there, or at the start of the file?"}
+    fits -->|no| refuse["sectionsFrom throws ProgressMismatchError"]
+    fits -->|yes| read["sectionsFrom reads the rows from top to bottom and collects their facts"]
+    read --> hand["sectionsFrom hands over the section with the new progress"]
+    hand --> save["The caller saves both in one transaction"]
+```
+
+**Nothing about a transcript is remembered between two steps.** What the next step has to know stands in the stored [progress](0009-session-store.md#the-progress-of-a-file): the turn that is running, the number of rows and what was not understood. Going on after a restart is therefore the same as going on after the last step, and a file can be cut at any line without a change in the history.
+
+There are two exceptions, and neither was seen: a result that stands before its tool call and belongs to another session, and two messages that ask for a tool under the same ID while the owner of one is in doubt. What the history then keeps of the tool call, and when it says that an agent was last active, depends on which of the rows were saved together. [Whose a row is](0009-session-store.md#whose-a-row-is) has the rules.
+
+**The lines have to fit the stored place.** Each step says at which byte it began, also when it holds no line. When this is not the byte that the history has reached, something else has saved the file meanwhile, such as a second server. The rows would then get a wrong turn and be counted wrongly, so nothing is made of the step.
+
+**The start of a file is an exception.** When a step says that it begins there, the file is new, was replaced or is read again. The stored turn, rows and problems no longer hold, and the section begins without them.
+
+## What each row becomes
+
+The reader gives each row as a [fact](0007-transcripts.md#the-facts). The table shows which lists of a section it goes into.
+
+| Fact of the reader | Goes into the section as |
+| --- | --- |
+| `call` | A call and one tool call for each tool it asks for. When the row names the type of its agent, also as that type |
+| `toolResults` | One result for each tool |
+| `prompt` | A message, which is a prompt or the summary after a compaction. When it [starts a turn](#turns), also as that turn |
+| `queuedMessage` | A message. It starts no turn |
+| `request`, `apiError`, `turnEnd`, `compaction`, `recap` | One entry of the same kind |
+| `worktree` | A worktree. A row that says that the session works in none becomes nothing |
+| `mainAgent` | The type of the main conversation |
+| `title` | A title |
+| `derivedFrom` | One origin for each session that the row names |
+| `costTotal` | A cost total. A model whose name was withheld is left out of its parts, because two of them would be taken for one |
+
+A type, a title and an origin come without a time. They get the byte at which their row begins as their position, so that the history can tell the newest.
+
+Two values of the facts are not kept: the block of the answer that a row of a call holds, and the row that a compaction follows. Of the context of a row, the ID of its prompt is not kept, the row that it follows is kept for messages only, and its own ID is not kept for a call or the result of a tool.
+
+Every row of the conversation, also one without a fact such as an attachment, can tell [how a conversation started](#how-a-conversation-started). The other rows without a fact become nothing. They count as read, and [Rows that wait for a later change](0007-transcripts.md#rows-that-wait-for-a-later-change) names those that hold something worth keeping.
+
+**Whose a row is** decides the [`FactOwner`](0009-session-store.md#whose-a-row-is) of the history. The ingestion hands over all that a row says about it, and also whether the agent is among the parts of the row that the reader did not understand.
+
+## Turns
+
+The history gives a fact the turn that was running where its row stands. The main conversation and an agent have [turns of different kinds](0009-session-store.md#turns).
+
+**In the transcript of a main conversation** every prompt carries Claude Code's own number of its turn, except for a prompt that belongs to the running one. Each prompt with a number is handed over as a turn, also a second one with the same number, because the history knows which of them is the earliest.
+
+**In the transcript of an agent** there are no numbers, so the turns are counted. The first prompt of the agent starts turn 1, whoever sent it. Each later prompt starts the next turn when its origin is `coordinator`, which is what Claude Code calls the parent. A prompt with any other origin, such as one that the user sent to the agent, belongs to the running turn. So does the summary after a compaction.
+
+No transcript that was read holds a row of somebody else. If one does, these rules hold:
+
+- **A prompt of somebody else in the transcript of an agent** leaves the count of the agent alone. If it carries a number of its main conversation, it starts that turn there.
+- **A prompt of an agent in the transcript of a main conversation** starts no turn, because nobody can say which one it would be.
+- **A prompt with a number whose agent is in doubt** ends the running turn in the transcript of a main conversation. The turn itself is not saved, and what follows has no turn until the next number, instead of a wrong one.
+
+## How a conversation started
+
+The folder, the branch and the version that a conversation started with come from the earliest of its rows, and of several with the same earliest time from the last one. It is not simply the first row of the file, because the times in a file do not only grow. The history applies the same rule to what it already has, so the result does not depend on where the file was cut. A row whose agent is in doubt says nothing about a start.
+
+When several rows share the earliest time and name different surroundings, the result depends on the reading in two cases:
+
+- The file is read again and the reading stops before the last of these rows. What an earlier one of them says then holds until the reading goes on.
+- Two files hold rows of the same conversation. The file that is read last then decides.
+
+## What was not understood
+
+A row that cannot be read never stops the others. It is counted under its kind, and so is a row of a kind that nobody knows. A part of a row that is not understood is counted under its path, once for each row, however often the row holds it. The counts of a file grow with each step and are stored with its progress, beside the number of all its rows.
+
+**A prompt that cannot be read** starts no turn. What follows it counts towards the turn before it, up to the next prompt that starts one. In the transcript of an agent, where the turns are counted, the numbers of later turns can be wrong too:
+
+- When the prompt came from the parent and was not the first of the agent, every later turn has a number that is one too low.
+- When it was the first of the agent, the next prompt starts turn 1, whoever sent it, and what stands before that one has no turn. If the next prompt came from the parent, its turn and every later one have a number that is one too low.
+- Any other prompt would have started no turn, so nothing changes.
+
+A reader that understands the row corrects this when the file is read again.
+
+An error of any other kind is a mistake in the code. It is passed on, so that a fault that may be in every row does not pass for an odd row.
+
+**A file keeps at most 250 different names.** Each saving writes all problems of the file again, so a file in which each row names something new would slow down every later one. The rows with any further name are counted together as `<others>`, once for each of the three sorts of problem. Since the names that come first are the ones that stay, the result does not depend on where the file was cut.
+
+**A line of more than 32 MiB** is [passed over by the follower](0008-following-transcripts.md#reading-what-was-added). It is counted as an unreadable row under the name `<tooLong>` in the step in which it begins, and among the rows of the file. It can have held a prompt, and then the same holds as for a prompt that cannot be read, but a better reader does not correct it.
+
+No kind of row and no field can have one of these two names. A name of the reader consists of [short names](0007-transcripts.md#what-leaves-a-row), the mark `[]` and the words `<withheld>` and `<synthetic>`, and no short name holds an angle bracket.
+
+## A step that is too long for one section
+
+A section should hold [at most 2,500 calls or 25,000 rows](0009-session-store.md#saving), because saving holds the write lock. A step of the follower usually has 256 KiB, and the largest that was seen in real transcripts had 279 rows and 41 rows of calls. After one very long line, however, a step can hold up to 32 MiB of ordinary rows.
+
+`sectionsFrom` cuts such a step into parts. It reads a part only when its caller asks for it, so the caller can save each one and let others work before the next is read. A single row is never cut.
+
+**Only the last part moves the progress on.** Every other part is saved with the progress from before the step. When the server stops between two parts, the whole step comes again. Saving the same facts twice changes nothing, apart from [the two exceptions](#from-a-step-to-a-section).
+
+When the step begins at the start of the file, the progress from before it is that start, with the current version of the reader. If the stored progress stayed, a stop between two parts would leave a new reader at the place where the old one had stopped, and the rows before it would never be read again.
+
+## When a file is read again
+
+[reader-version.ts](../../packages/server/src/ingestion/reader-version.ts) holds one number, which is stored with the progress of each file. When it is raised, every transcript that still exists is read again from its start.
+
+**Raise it whenever the same row would lead to something else in the history.** That can come from a change of the reader of the rows as well as from a change of this topic. A test holds what two made-up transcripts become, and says this when it fails: the whole section of a main conversation with every kind of row, and the turns of an agent. It notices only what their rows show, so a changed rule for a case that they do not hold passes it.
+
+A change after which an agent has fewer turns than before needs more than a new number: the old turns would stay. [What comes again](0009-session-store.md#what-comes-again) describes this.
+
+The number began at 2, because 1 stands for a reading from before the history kept the running turn and the number of rows.
+
+## Time
+
+These figures come from a trial with made-up data: a database on disk with 2 million calls and 854 MB, to which 40 transcripts of 600 calls each were added. They hold reading the rows of a step, asking for the progress and saving, all of which block the thread. The first run began with nothing of the database in memory, and the second followed it. The machine was very busy with other work.
+
+| Step | Median | 95% | 99% | Longest |
+| --- | --- | --- | --- | --- |
+| 256 KiB with about 37 calls, first run | 11 ms | 143 ms | 238 ms | 413 ms |
+| 256 KiB with about 37 calls, second run | 9 ms | 60 ms | 65 ms | 101 ms |
+| One row, as in a live session, first run | 0.6 ms | 0.9 ms | 1.1 ms | 32 ms |
+| One row, as in a live session, second run | 0.6 ms | 0.8 ms | 1.1 ms | 31 ms |
+
+The longest steps are those after which SQLite moves its log into the database file.
+
+## How it is tested
+
+The unit tests hold a table of cases for the turns, the edges of each limit, the place that a step has to fit and what a transcript of each kind becomes.
+
+An integration test reads three made-up transcripts, of a main conversation, an agent and a copy with rows in doubt, into a real database. It compares every table after reading each file whole with the same tables after a stop at every line, after another order of the files, after taking the files in turns, after reading everything twice and after a stop between two parts of a step.

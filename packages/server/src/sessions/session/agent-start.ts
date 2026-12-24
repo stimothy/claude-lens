@@ -1,7 +1,7 @@
 import { FactOwner } from "../fact-owner";
 import { PositionedFact } from "./file-position";
 
-/** The surroundings that an agent started in, from the first row of its transcript that names them. */
+/** The surroundings that an agent started in, from the earliest of its rows that was read. */
 export interface AgentStart {
   /** The conversation that started. */
   owner: FactOwner;

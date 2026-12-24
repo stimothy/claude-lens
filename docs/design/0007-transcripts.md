@@ -3,7 +3,7 @@ id: "0007"
 title: Transcripts
 description: "What the rows of Claude Code's transcripts look like, which typed facts the server reads from them, and what happens to a row or a field that it does not know or cannot read."
 createdAt: 2026-12-24T08:07:27Z
-updatedAt: 2026-12-24T15:18:20Z
+updatedAt: 2026-12-24T16:49:27Z
 ---
 
 # Transcripts
@@ -82,7 +82,7 @@ The branch is what Claude Code writes, and that is often `HEAD`, which names no 
 
 This context is handed out beside the fact, and for a known row without a fact too. In the transcript of a main conversation, the first row with a folder is one without a fact, and the folder in which a session started is what its project is worked out from.
 
-Requests and the rows about the session as a whole, such as those of titles and worktrees, are not part of the conversation. They have no context, and their facts name the session themselves.
+Requests and the rows about the session as a whole, such as those of titles and worktrees, are not part of the conversation. They have no context, and their facts name the session themselves. The types say so too: a `ConversationFactReading` always has a context, and a `StandaloneFactReading` has `null` in its place.
 
 ## The facts
 
@@ -202,7 +202,7 @@ Several prompts can have the same position. This was seen once, with two prompts
 
 - It knows a turn by its `turnIndex`, and never counts the facts that have a position.
 - It lets the earliest prompt of a turn start that turn, and of two with the same time the one that is saved first.
-- It keeps one `initialText` at a time for a session, that of the earliest prompt of turn 1 that was read so far. The fact carries this text for every prompt of turn 1 whose row says that it belongs to the main conversation. When a later one is read first, its text is stored until the earlier prompt replaces it. SQLite can leave the bytes of a replaced text in its files until it uses their place again.
+- It keeps one `initialText` at a time for a session, that of the earliest prompt of turn 1 that was read so far. The fact carries this text for every prompt of turn 1 whose row says that it belongs to the main conversation. When a later one is read first, its text is stored until the earlier prompt replaces it. The bytes of the replaced text are then overwritten, as [Session store](0009-session-store.md#texts) explains.
 
 ### Compactions and recaps
 
@@ -234,7 +234,7 @@ A session can have a generated title and one that the user chose, and the fact s
 
 Claude Code keeps its own count of what a session has cost, for all models together and for each, with its agents and the requests that the transcript does not list as calls. The tool can compare its own figures with it. Each row holds the whole total again, so totals are never added up, and the last one in the order of the file is the newest. `countedSince` is the time at which Claude Code began to count. It stayed the same through every session that was seen, so another start would show that the count began anew.
 
-Like a call, a total is refused when a cost or a token count is missing, or when the cache writes of a model do not add up. The start, the thinking tokens, the web searches and the mark for a model without a known price are `null` and reported when they are missing. A model whose name does not pass the guard keeps its figures under the name `<withheld>`, and that is reported. A path in a total holds the name of the model through the same guard, as in `modelUsage.claude-example-1.costUSD`.
+Like a call, a total is refused when a cost or a token count is missing, or when the cache writes of a model do not add up. The start, the thinking tokens, the web searches and the mark for a model without a known price are `null` and reported when they are missing. A model whose name does not pass the guard keeps its figures, with `null` in place of its name, and that is reported. Nobody can then take two such models for one by their name. A path in a total holds the name of the model through the same guard, as in `modelUsage.claude-example-1.costUSD`.
 
 ## Rows that wait for a later change
 

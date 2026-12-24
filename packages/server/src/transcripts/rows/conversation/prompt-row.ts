@@ -5,7 +5,7 @@ import { isTextMissing, MESSAGE_CONTENT, MessageContent, otherTypes, textParts }
 import { checkedRow, COUNT, OPTIONAL_TEXT, RawRow } from "../raw-row";
 import { ContextReading, CONVERSATION_FIELDS, readContext } from "../row-context";
 import { isWithheld, shortNameOrWithheld } from "../row-name";
-import { FactReading } from "../row-reading";
+import { ConversationFactReading } from "../row-reading";
 import { TurnPosition } from "./conversation-facts";
 
 const PROMPT_FIELDS: KnownFields = {
@@ -81,7 +81,7 @@ interface PromptRow {
  * @throws {@link UnreadableRowError} if the row does not say where it belongs, if it has no message with a content, or if a
  * field that the fact is read from is malformed.
  */
-export function readPromptRow(row: RawRow): FactReading {
+export function readPromptRow(row: RawRow): ConversationFactReading {
   const { context, isMainConversation, missingParts }: ContextReading = readContext(row);
   const prompt: PromptRow = checkedRow(row, PROMPT_ROW);
   // The row of a summary repeats the position of an earlier turn and the origin of the one that is running.

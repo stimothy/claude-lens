@@ -14,7 +14,7 @@ import {
 } from "../raw-row";
 import { ContextReading, CONVERSATION_FIELDS, readContext } from "../row-context";
 import { isWithheld, qualifiedNameOrWithheld } from "../row-name";
-import { FactReading } from "../row-reading";
+import { ConversationFactReading } from "../row-reading";
 import { readToolCalls, ToolCallsReading } from "./tool-call";
 
 const CACHE_WRITE_FIELDS: KnownFields = knownByName("ephemeral_1h_input_tokens", "ephemeral_5m_input_tokens");
@@ -169,7 +169,7 @@ interface CallRow {
  * @throws {@link UnreadableRowError} if the row does not say where it belongs, which call it is of, which model answered
  * or what the call used, if the token counts do not add up, or if a field that the price depends on is malformed.
  */
-export function readCallRow(row: RawRow): FactReading {
+export function readCallRow(row: RawRow): ConversationFactReading {
   const { context, missingParts }: ContextReading = readContext(row);
   const { checked, lostParts }: TolerantCheck<CallRow> = tolerantlyCheckedRow(row, CALL_ROW);
   const { apiBlockIndex, attributionAgent, attributionSkill, effort, message, requestRef }: CallRow = checked;

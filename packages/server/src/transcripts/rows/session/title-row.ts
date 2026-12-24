@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { KnownFields, knownByName, unknownFields } from "../known-fields";
 import { checkedRow, RawRow } from "../raw-row";
-import { FactReading } from "../row-reading";
+import { StandaloneFactReading } from "../row-reading";
 
 const GENERATED_TITLE_FIELDS: KnownFields = knownByName("aiTitle", "sessionId", "type");
 const CUSTOM_TITLE_FIELDS: KnownFields = knownByName("customTitle", "sessionId", "type");
@@ -25,7 +25,7 @@ interface CustomTitleRow {
  *
  * @throws {@link UnreadableRowError} if the session or the title is missing or malformed.
  */
-export function readGeneratedTitleRow(row: RawRow): FactReading {
+export function readGeneratedTitleRow(row: RawRow): StandaloneFactReading {
   const { aiTitle, sessionId }: GeneratedTitleRow = checkedRow(row, GENERATED_TITLE_ROW);
 
   return {
@@ -41,7 +41,7 @@ export function readGeneratedTitleRow(row: RawRow): FactReading {
  *
  * @throws {@link UnreadableRowError} if the session or the title is missing or malformed.
  */
-export function readCustomTitleRow(row: RawRow): FactReading {
+export function readCustomTitleRow(row: RawRow): StandaloneFactReading {
   const { customTitle, sessionId }: CustomTitleRow = checkedRow(row, CUSTOM_TITLE_ROW);
 
   return {

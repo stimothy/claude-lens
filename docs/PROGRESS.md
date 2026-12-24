@@ -9,7 +9,7 @@ It is not a changelog or a history.
 
 This section lists work being done now.
 
-- The first series of the product is being built: a thin slice from a transcript on disk to a chart on the screen, in the fifteen changes that study [S0001](study/S0001-product-architecture-and-roadmap.md) lists. The workspace with its checks, the model catalog, the database, the reading of transcript rows, the session store with its second migration, the following of transcript files and the frame of the web app have landed. The ingestion, which connects the reader of the transcripts and the store, is next.
+- The first series of the product is being built: a thin slice from a transcript on disk to a chart on the screen, in the fifteen changes that study [S0001](study/S0001-product-architecture-and-roadmap.md) lists. The workspace with its checks, the model catalog, the database, the reading of transcript rows, the session store with its second migration, the following of transcript files, the frame of the web app and the turning of transcript rows into what the history keeps have landed. The service of the ingestion, which follows the files and saves what they hold, is next.
 
 ## Waiting on the Commander
 

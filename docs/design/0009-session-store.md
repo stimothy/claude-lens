@@ -3,12 +3,12 @@ id: "0009"
 title: Session store
 description: "Which tables hold the history of the sessions and what each value means, how saving the same thing again changes nothing, and what the queries over the history have to watch for."
 createdAt: 2026-12-24T10:15:28Z
-updatedAt: 2026-12-24T15:18:20Z
+updatedAt: 2026-12-24T16:49:27Z
 ---
 
 # Session store
 
-Claude Code deletes its transcripts after 30 days. The topic `sessions` in `packages/server/src/sessions/` keeps what the tool needs of them in the SQLite database, which [Database and configuration](0006-database-and-configuration.md) describes. It can save what was read of a transcript and of the small files beside the transcripts of agents, and tell how far a file was read. It has no query that shows a session yet, and nothing outside the tests uses it.
+Claude Code deletes its transcripts after 30 days. The topic `sessions` in `packages/server/src/sessions/` keeps what the tool needs of them in the SQLite database, which [Database and configuration](0006-database-and-configuration.md) describes. It can save what was read of a transcript and of the small files beside the transcripts of agents, and tell how far a file was read. It has no query that shows a session yet, and nothing outside the tests saves with it.
 
 The history holds figures, names and paths, and four kinds of [text](#texts): the initial prompt of a session, its titles, its recaps and the descriptions of its agents. Nothing that is derived from these is stored yet, neither the BITE and the cost of a call nor the project of a session. The only money in it is what Claude Code itself says that a session has cost.
 
@@ -95,7 +95,7 @@ What the reader did not understand of a small file is not kept.
 
 ### Turns
 
-A turn is known by its agent and its index. In the main conversation the index is Claude Code's own. The transcript of another agent has none, so the code that reads it counts: the first prompt starts a turn, and so does each later `user` row from the parent. A message that arrives while the agent works is not such a row. Claude Code hands it over as a [queued message](0007-transcripts.md#prompts-and-turns), which starts no turn, neither here nor in the main conversation. The store only keeps the number.
+A turn is known by its agent and its index. In the main conversation the index is Claude Code's own. The transcript of another agent has none, so [the ingestion counts](0011-ingestion.md#turns): the first prompt starts a turn, and so does each later `user` row from the parent. A message that arrives while the agent works is not such a row. Claude Code hands it over as a [queued message](0007-transcripts.md#prompts-and-turns), which starts no turn, neither here nor in the main conversation. The store only keeps the number.
 
 **The running turn belongs to one conversation.** A file can hold rows of several, as [Whose a row is](#whose-a-row-is) explains. The caller hands over the turn that was running at the place of a fact together with the conversation that started it. The store gives the fact this turn only when both belong to the same conversation. Otherwise it would name a turn that does not exist, the section could not be saved, and its file would never be read any further.
 
@@ -126,11 +126,11 @@ A changed rule therefore also holds for old sessions. If a query over all sessio
 
 ## Saving
 
-Code that reads a transcript hands a `TranscriptSection` to the `SessionService`. It holds what was read of one file in one go, and where the reading stands after it. The topic knows nothing of the rows of a transcript. The code that reads them turns their [facts](0007-transcripts.md#the-facts) into the types of this topic.
+Code that reads a transcript hands a `TranscriptSection` to the `SessionService`. It holds what was read of one file in one go, and where the reading stands after it. The topic knows nothing of the rows of a transcript. The topic `ingestion` turns their [facts](0007-transcripts.md#the-facts) into the types of this topic, as [Ingestion](0011-ingestion.md#what-each-row-becomes) describes.
 
 The service passes the section to the port `SessionRepository`. Its adapter, `DatabaseSessionRepository`, gets its connection from the start-up code. It saves the section and the progress in one [transaction](0006-database-and-configuration.md#writing-to-the-database), so after a crash the two never disagree. The small files of agents have no progress. `saveAgentFiles` takes a list of what they say and saves it in one transaction, before or after the transcripts of the agents.
 
-**A section should hold at most 2,500 calls or 25,000 rows of a transcript.** Nothing checks this. [Size and time](#size-and-time) says how long saving takes.
+**A section should hold at most 2,500 calls or 25,000 rows of a transcript.** Nothing checks this here, and the ingestion [keeps to it](0011-ingestion.md#a-step-that-is-too-long-for-one-section). [Size and time](#size-and-time) says how long saving takes.
 
 ### Whose a row is
 
@@ -198,6 +198,8 @@ When a transcript was rewritten, such as to take a secret out of its first promp
 
 **Titles in a copy.** The positions of a title in two files are compared as if they were places in one. When a [copy](#copies-of-a-transcript) still names the original session in its rows, an old title in the copy can stand further down than the newest one in the original. The old title then holds, in whichever order the two are read, until the original writes one past that position. Types and origins can be held back in the same way. No such copy was seen.
 
+**A worktree in two files.** The rows about a worktree have no time either, and their position is not kept. When two files name the same worktree of a session with different values, such as another branch or another folder before entering it, the file that is read last decides.
+
 **Cost totals.** Claude Code writes the whole total again each time, and a count only grows, so the greatest figure is the newest, whichever total is read first. A total with another start is a count of its own. One that does not say when its count began is stored with the start -1, so that it is one total and not another one each time. A reader that corrects a figure downwards does not get through. Whoever saves a total has to leave out a model whose name the reader withheld: two such models would be taken for one. Their cost is still in the total of the session, so it shows there as a rest that no model explains.
 
 ### Copies of a transcript
@@ -210,15 +212,15 @@ Where a copy branched off is not kept either. If a later version of the reader l
 
 ### The progress of a file
 
-A file is known by an ID and not by its path, because Claude Code moves a transcript when its session enters a worktree. The ID is a text that the store does not interpret. Beside the path and the number of bytes read, the progress holds a hash of the bytes just before that point, whether the point lies inside a line that is too long to be read, the number of rows that the reader was given before it, and the turn that was running there with its conversation. With the turn, the reading can go on in the middle of one.
+A file is known by an ID and not by its path, because Claude Code moves a transcript when its session enters a worktree. The ID is a text that the store does not interpret. Beside the path and the number of bytes read, the progress holds a hash of the bytes just before that point, whether the point lies inside a line that is too long to be read, the number of rows before it, and the turn that was running there with its conversation. With the turn, the reading can go on in the middle of one.
 
-It also holds the problems of the whole file up to that point, as totals and not only those of the last section. The code that reads the file gets them back with the progress and adds to them. The number of rows, `read_rows`, is there for them: only with it can a page say how large a part of a file was not understood, and it cannot be found out any more once Claude Code has deleted the transcript. The store does not count. Whoever reads the file adds each row that the reader was given, also one that it could not read. A section that is saved twice, or a file that is read again from the start, therefore counts nothing twice.
+It also holds the problems of the whole file up to that point, as totals and not only those of the last section. The code that reads the file gets them back with the progress and adds to them. The number of rows, `read_rows`, is there for them: only with it can a page say how large a part of a file was not understood, and it cannot be found out any more once Claude Code has deleted the transcript. The store does not count. The ingestion adds each row, also one that the reader could not read and one that was too long to be given to it. A section that is saved twice, or a file that is read again from the start, therefore counts nothing twice.
 
 Saving a progress replaces the one of the same file, whatever its path was. It also removes the one of another file with the same path, which a replaced file leaves behind. When that other file was only moved and is seen at its new path later, it no longer has a progress and is read again from its start. This costs time and counts nothing twice. The problems of a file go with its progress, so they are written after it. The row of a file that Claude Code has deleted stays.
 
 **A file that is read from its start has no running turn yet.** The follower [says so](0008-following-transcripts.md#what-the-caller-has-to-do) with `fromStart`, also when a progress of the file is stored, because its content was replaced. The store does not notice this. Whoever reads the file must then begin without the stored running turn, number of rows and problems. Otherwise its first rows would count towards a turn of the old content, and the counts would hold the old rows as well.
 
-`resumeFrom` tells where to go on. It answers with `null`, which means from the start, when nothing of the file was read or when an older version of the reader read it. A newer reader may read more from the same rows. A progress that was saved before the second migration comes back without a running turn and with no rows read. The code that first saves real transcripts must therefore begin with a reader version above any that could have saved a progress before. A file that was read by a newer reader than the current one is not started over: the reading goes on where the newer reader stopped, so what was added since is still read.
+`resumeFrom` tells where to go on. It answers with `null`, which means from the start, when nothing of the file was read or when an older version of the reader read it. A newer reader may read more from the same rows. A progress that was saved before the second migration comes back without a running turn and with no rows read. The [reader version](0011-ingestion.md#when-a-file-is-read-again) therefore began above any that could have saved a progress before. A file that was read by a newer reader than the current one is not started over: the reading goes on where the newer reader stopped, so what was added since is still read.
 
 ## Querying
 

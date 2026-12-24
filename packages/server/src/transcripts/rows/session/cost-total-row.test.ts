@@ -88,8 +88,8 @@ test("models whose names look like none are withheld and reported, and their fig
   expect(reading).toMatchObject({
     fact: {
       models: [
-        { model: "<withheld>", costInDollars: 1.25 },
-        { model: "<withheld>", costInDollars: 1.25 },
+        { model: null, costInDollars: 1.25 },
+        { model: null, costInDollars: 1.25 },
       ],
     },
     unknownParts: ["modelUsage.<withheld>"],

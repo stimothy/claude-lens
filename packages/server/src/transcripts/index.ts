@@ -5,14 +5,24 @@ export type { AddedLines, TranscriptLine } from "./following/added-lines";
 export type { FollowingProblem, ProblemReason } from "./following/files/following-problem";
 export type { TranscriptFile } from "./following/files/transcript-path";
 export type { ReadPosition } from "./following/read-position";
+export { startOfFile } from "./following/read-position";
 export { TranscriptFollower } from "./following/transcript-follower";
 export type { AgentFile, FollowerConnections, FollowingPace } from "./following/transcript-follower";
 export { readRow } from "./rows/read-row";
-export type { FactReading, NoFactReading, RowContext, RowReading, UnknownRowReading } from "./rows/row-reading";
+export type {
+  ConversationFactReading,
+  FactReading,
+  NoFactReading,
+  RowContext,
+  RowReading,
+  StandaloneFactReading,
+  UnknownRowReading,
+} from "./rows/row-reading";
 export type {
   ApiErrorFact,
   CallFact,
   CompactionFact,
+  ConversationRowFact,
   CostTotalFact,
   DerivedFromFact,
   MainAgentFact,
@@ -23,6 +33,7 @@ export type {
   QueuedMessageFact,
   RecapFact,
   RequestFact,
+  StandaloneRowFact,
   TitleFact,
   ToolCall,
   ToolResult,

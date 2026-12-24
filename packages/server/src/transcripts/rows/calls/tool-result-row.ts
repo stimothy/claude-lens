@@ -5,7 +5,7 @@ import { isTextMissing, MESSAGE_CONTENT, MessageContent, otherTypes, textParts }
 import { checkedRow, RawRow } from "../raw-row";
 import { ContextReading, CONVERSATION_FIELDS, readContext } from "../row-context";
 import { isShortName, isWithheld, shortNameOrWithheld } from "../row-name";
-import { FactReading } from "../row-reading";
+import { ConversationFactReading } from "../row-reading";
 import { PartCount, ToolResult } from "./call-facts";
 
 const TOOL_RESULT_FIELDS: KnownFields = {
@@ -78,7 +78,7 @@ export function isToolResultRow(row: RawRow): boolean {
  * @throws {@link UnreadableRowError} if the row does not say where it belongs, if a result does not say which
  * tool call it answers, or if a field of a result is malformed.
  */
-export function readToolResultRow(row: RawRow): FactReading {
+export function readToolResultRow(row: RawRow): ConversationFactReading {
   const { context, missingParts }: ContextReading = readContext(row);
   const { message, toolUseResult }: ToolResultRow = checkedRow(row, TOOL_RESULT_ROW);
   const blocks: ResultBlock[] = message.content;

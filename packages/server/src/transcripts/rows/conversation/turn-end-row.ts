@@ -3,7 +3,7 @@ import { z } from "zod";
 import { KnownFields, knownByName, unknownFields } from "../known-fields";
 import { checkedRow, OPTIONAL_COUNT, RawRow } from "../raw-row";
 import { ContextReading, CONVERSATION_FIELDS, readContext } from "../row-context";
-import { FactReading } from "../row-reading";
+import { ConversationFactReading } from "../row-reading";
 
 const TURN_END_FIELDS: KnownFields = {
   ...CONVERSATION_FIELDS,
@@ -17,7 +17,7 @@ const TURN_END_ROW: z.ZodType<{ durationMs: number | null }> = z.object({ durati
  *
  * @throws {@link UnreadableRowError} if the row does not say where it belongs, or if the duration is malformed.
  */
-export function readTurnEndRow(row: RawRow): FactReading {
+export function readTurnEndRow(row: RawRow): ConversationFactReading {
   const { context, missingParts }: ContextReading = readContext(row);
   const { durationMs }: { durationMs: number | null } = checkedRow(row, TURN_END_ROW);
 
