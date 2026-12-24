@@ -3,7 +3,7 @@ id: "S0001"
 title: Product architecture and roadmap
 description: "The architecture of claude-lens as a local tool that visualizes Claude Code sessions, the milestones it is built in, and the split of the first series into small changes."
 createdAt: 2026-12-24T05:43:10Z
-updatedAt: 2026-12-24T06:35:28Z
+updatedAt: 2026-12-24T07:36:43Z
 ---
 
 # Product architecture and roadmap
@@ -29,7 +29,7 @@ The decisions that settle the questions of this study are listed under [Question
 
 ### The repository
 
-The repository holds documentation, the War Table, the code conventions, the Markdown linter and one shell script with its tests, which waits for the checks and reviews of a pull request. There is no code of the tool itself, so nothing has to be migrated. The first series makes these documents untrue, and each change updates the ones it affects:
+This section describes the repository as it was before the first series began. The repository holds documentation, the War Table, the code conventions, the Markdown linter and one shell script with its tests, which waits for the checks and reviews of a pull request. There is no code of the tool itself, so nothing has to be migrated. The first series makes these documents untrue, and each change updates the ones it affects:
 
 - [0001 Architecture](../design/0001-architecture.md) is a stub that this work fills.
 - [README.md](../../README.md) and [CONTRIBUTING.md](../../CONTRIBUTING.md) say that there is nothing to install, build or run.
@@ -121,6 +121,7 @@ The [directories convention](../../.claude/rules/code-conventions/general/direct
 - `sessions` holds sessions, agents, turns, calls, tool calls and compactions, with their repositories, their services and their part of the API.
 - `ingestion` takes facts from `transcripts`, prices them with `pricing` and saves them through the services of `sessions`. No other topic imports it.
 - `live` tells connected pages what changed.
+- `http-server` holds the shared parts of the HTTP server: the checks on where a request comes from, health, stop and serving the built web app. Start-up code mounts each topic's controllers on it.
 - `database` opens SQLite and migrates it. `configuration` reads the tool's settings in one place.
 - Later milestones add `statistics`, `usage-limits` and `claude-settings`.
 
@@ -196,7 +197,7 @@ A `.venv` would live at `scripts/.venv`, ignored by Git, and hold only the tools
 
 Vitest runs the unit and integration tests of all packages, and also the stories in a real browser through Storybook's addon. Integration tests use a real SQLite file and a real folder of made-up transcripts. Playwright covers the few whole flows. The coverage mark of 80% is set for each package, so that a well-tested one cannot hide another. No session data of the Commander's is ever used in a test.
 
-CI runs each kind of check as a check of its own, and the ruleset requires each of them: `Type check`, `Lint`, `Format`, `Unit tests`, `Integration tests`, `Component tests`, `Coverage` and `End-to-end tests`, beside the existing `Markdown lint` and `Script tests`. `Coverage` is a check of its own because its mark holds only for a run of all the tests. A check becomes required once its job is on the default branch. A flaky test counts as a failure and is fixed when it shows.
+CI runs each kind of check as a check of its own, and the ruleset requires each of them: `Type check`, `Lint`, `Format`, `Unit tests`, `Integration tests`, `Component tests`, `Coverage` and `End-to-end tests`, beside the existing `Markdown lint` and `Script tests`. No test runs twice: each test check records its own coverage, and `Coverage` adds the reports up and holds the mark without running a test. While unit tests are the only tests, `Unit tests` holds the mark and there is no `Coverage` check. A check becomes required once its job is on the default branch. A flaky test counts as a failure and is fixed when it shows.
 
 ### Alternatives set aside
 
@@ -255,23 +256,23 @@ The following table shows where each part of the request lands. "First" stands f
 
 ### The first series
 
-The changes are numbered in the order they would merge.
+The changes are numbered in the order they would merge. Every change updates the documents it makes untrue in its own pull request, the [architecture document](../design/0001-architecture.md) first.
 
-1. **Workspace and checks.** The npm workspaces, the build, the TypeScript, lint, format, test and coverage setup, and the checks `Type check`, `Lint`, `Format`, `Unit tests` and `Coverage` in CI. The `server` package starts with the BITE calculation, so that the checks have real code to run on. Updates README, CONTRIBUTING and CLAUDE.md, and adds a design document for the checks. Depends on nothing.
+1. **Workspace and checks.** The npm workspaces, the build, the TypeScript, lint, format, test and coverage setup, and the checks `Type check`, `Lint`, `Format` and `Unit tests` in CI, where `Unit tests` holds the coverage mark. The `server` package starts with the BITE calculation, so that the checks have real code to run on. Updates README, CONTRIBUTING and CLAUDE.md, adds a design document for the checks, and writes the architecture document for what it builds. Depends on nothing.
 2. **Model catalog.** The file of models with their prices, the dates they apply from and their context windows, and the lookup that gives a call its ratios and base price. A model that is not in the catalog is reported and not guessed. Depends on 1.
-3. **Database.** The configuration, the data folder, opening SQLite and the migrations. The server refuses a database that is newer than its code. Adds the check `Integration tests` with the first test that uses a real database. Depends on 1.
+3. **Database.** The configuration, the data folder, opening SQLite and the migrations. The server refuses a database that is newer than its code. Adds the check `Integration tests` with the first test that uses a real database, and the check `Coverage`, which adds up the coverage that each test check recorded. Lifts the linter's refusal of integration test files, and adds a rule that only an integration test opens a real database. Needs the package `@types/node`. Depends on 1.
 4. **Transcript rows.** The function that turns one row into a typed fact, for sessions, calls, failed calls and prompts, with builders for made-up rows for all later tests. Depends on 1.
 5. **More transcript rows.** The same for agents and their link to a parent, tool and skill calls, compactions, recaps, titles and Claude Code's own cost totals. Depends on 4.
 6. **Following files.** Finding the files, reading what was added, unfinished lines, replaced files, events and the sweep. Depends on 1.
 7. **Session store.** The tables, repositories and services of the `sessions` topic. Depends on 3.
 8. **Ingestion.** Connects 2, 5, 6 and 7, saves facts so that a repeat changes nothing, and reports what changed. Depends on those four.
-9. **Server.** The HTTP server with the checks on where a request comes from, health, stop, and serving the built web app. Depends on 3.
-10. **Session API and live events.** The session list, one session, its series in buckets, and the event stream. The API works out which sessions are running when it is asked. Fills the `contract` package. Depends on 8 and 9.
+9. **Server.** The HTTP server with the checks on where a request comes from, health, stop, and serving the built web app, as the topic `http-server`. A step of an existing check loads the built server, because the tests do not run what is built. Depends on 3.
+10. **Session API and live events.** The session list, one session, its series in buckets, and the event stream. The API works out which sessions are running when it is asked. Fills the `contract` package, and settles how packages reach each other's source for the checks and in which order they build. Depends on 8 and 9.
 11. **Command line.** `start`, `start --detached`, `stop`, `status`, `open` and the setup with `npm link`. The command makes a stale or missing build visible. Depends on 9.
 12. **Web app frame.** The React app with its eight theme sets and a switch, a plain header and footer, Storybook, and the check `Component tests`, which runs the stories as tests in CI. Depends on 1.
 13. **Session list page.** The list with its live updates and the running mark, and the stop button. Depends on 10 and 12.
 14. **Session page with one chart.** The facts of a session and a chart of BITE and cost as they grow. Depends on 13.
-15. **Whole flow and documentation.** One Playwright test that starts the command of its own worktree by its path, writes made-up rows and sees them appear. Adds the check `End-to-end tests`. Completes [0001 Architecture](../design/0001-architecture.md), moves the roadmap into a design document so that it outlives this study, and removes the study. Depends on 11 and 14.
+15. **Whole flow and documentation.** One Playwright test that starts the command of its own worktree by its path, writes made-up rows and sees them appear. Adds the check `End-to-end tests`. Moves the roadmap into a design document so that it outlives this study, and removes the study. Depends on 11 and 14.
 
 The following diagram shows which changes wait for which.
 
@@ -319,6 +320,8 @@ The study raised 27 questions, numbered here as they were when it was written. A
 | 24 | Where the usage limits come from | [D0027](../decisions/2026-12-24.md#d0027-usage-limits-come-from-the-status-line) |
 | 25 | What the tool looks like, and its logo | [D0030](../decisions/2026-12-24.md#d0030-the-commander-picks-the-look-from-drafts) |
 | 27 | When the tool opens the browser, and when the server stops | [D0028](../decisions/2026-12-24.md#d0028-the-browser-opens-when-no-page-is-open) |
+
+The first change needed further decisions, which the [ledger of 2026-12-24](../decisions/2026-12-24.md) records as D0033 to D0044.
 
 Two questions are open. Neither blocks the first series.
 

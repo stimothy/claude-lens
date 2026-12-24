@@ -30,6 +30,8 @@ The project adds its own commands and rules below this line.
 - Report security issues through private vulnerability reporting ([SECURITY.md](SECURITY.md)), never in public issues, pull requests or discussions.
 - The repo is public: never commit secrets, credentials or tokens.
 - Put temp files outside the repo.
+- The Quartermaster makes the decisions. A Forgemaster, or any other agent that the Quartermaster starts, settles no choice above R6 alone: it brings the choice to the Quartermaster with its options and a recommendation.
+- Change a document in the pull request that makes the change necessary, never at the end of a series. Every change keeps [docs/design/0001-architecture.md](docs/design/0001-architecture.md) true to what is built.
 - A flaky test is a failure. Fix it when it shows, in a change of its own first when the pull request that met it did not cause it. Never run a check again to get a pass. This rule governs where the War Table's own instructions allow one more run of a flaky check.
 
 ## Git and pull requests
