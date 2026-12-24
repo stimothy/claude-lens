@@ -6,17 +6,18 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import process from "node:process";
 import { promisify } from "node:util";
-import { beforeAll, expect, test } from "vitest";
+import { expect, test } from "vitest";
 
 const WEB_APP = join(import.meta.dirname, "packages/web");
-const COMPILER = join(import.meta.dirname, "node_modules/typescript/bin/tsc");
+const PROGRAM = join(import.meta.dirname, "check-made-up-file.mjs");
 const PROJECT = "tsconfig.build.json";
 
-let files;
-
-beforeAll(async () => {
-  files = await filesOf(PROJECT);
-});
+// The compiler runs here and not in a test or a hook, because these have a time limit that a busy machine can exceed. It
+// is a program of its own, because measuring the coverage of the tests would slow it down many times.
+const { messages, files } = await resultOf(
+  "src/made-up.ts",
+  "document.title; process.cwd(); Buffer.from([]); __dirname;",
+);
 
 test("the type check covers the web app's own code without its stories and tests", () => {
   const { scripts } = JSON.parse(readFileSync(join(WEB_APP, "package.json"), "utf8"));
@@ -24,16 +25,21 @@ test("the type check covers the web app's own code without its stories and tests
   expect(scripts.typecheck).toBe(`tsc --project tsconfig.json && tsc --project ${PROJECT}`);
 });
 
+test("the web app's own code knows the types of the browser and not those of Node.js", () => {
+  expect(messages).toEqual([
+    expect.stringContaining("'process'"),
+    expect.stringContaining("'Buffer'"),
+    expect.stringContaining("'__dirname'"),
+  ]);
+});
+
 test("nothing that the web app's own code loads brings in the types of Node.js", () => {
   expect(files).toContainEqual(expect.stringContaining("/packages/web/src/main.tsx"));
   expect(files.filter((file) => file.includes("/@types/node/"))).toEqual([]);
 });
 
-// The compiler runs as a program of its own, because measuring the coverage of the tests would slow it down many times.
-// It leaves out the types of the browser and of JavaScript itself, which are most of its work and not asked for here.
-async function filesOf(project) {
-  const options = ["--project", project, "--listFilesOnly", "--noLib", "--lib", "null"];
-  const { stdout } = await promisify(execFile)(process.execPath, [COMPILER, ...options], { cwd: WEB_APP });
+async function resultOf(file, code) {
+  const { stdout } = await promisify(execFile)(process.execPath, [PROGRAM, join(WEB_APP, PROJECT), file, code]);
 
-  return stdout.trim().split("\n");
+  return JSON.parse(stdout);
 }

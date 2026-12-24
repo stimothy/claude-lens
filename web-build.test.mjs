@@ -5,37 +5,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { runInNewContext } from "node:vm";
 import { build } from "vite";
-import { afterAll, beforeAll, expect, test } from "vitest";
+import { expect, test } from "vitest";
 
 const SMALL_IMAGE = '<svg xmlns="http://www.w3.org/2000/svg"/>';
 
-let page;
-
-beforeAll(async () => {
-  page = mkdtempSync(join(tmpdir(), "claude-lens-web-build-"));
-  mkdirSync(join(page, "src"));
-  writeFileSync(
-    join(page, "index.html"),
-    '<html><head></head><script type="module" src="/src/app.js"></script></html>',
-  );
-  writeFileSync(join(page, "src/app.js"), 'import "./app.css"; import image from "./image.svg"; console.log(image);');
-  writeFileSync(join(page, "src/app.css"), "a { color: light-dark(#000001, #000002); background: url(./image.svg); }");
-  writeFileSync(join(page, "src/image.svg"), SMALL_IMAGE);
-  await build({
-    root: page,
-    configFile: join(import.meta.dirname, "packages/web/vite.config.mjs"),
-    logLevel: "error",
-  });
-});
-
-afterAll(() => {
-  rmSync(page, { recursive: true });
-});
+// The build runs here and not in a hook, because a hook has a time limit that a busy machine can exceed.
+const built = await buildSmallPage();
 
 test("the head starts with the policy, then the first script, before anything of the app", () => {
-  const html = readFileSync(join(page, "dist/index.html"), "utf8");
-
-  const tags = html.match(/<(?:meta|script|link)[^>]*>/g);
+  const tags = built.html.match(/<(?:meta|script|link)[^>]*>/g);
 
   expect(tags).toEqual([
     `<meta http-equiv="Content-Security-Policy" content="default-src &#39;none&#39;; script-src &#39;self&#39;; style-src &#39;self&#39;; img-src &#39;self&#39;; font-src &#39;self&#39;; connect-src &#39;self&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;">`,
@@ -79,7 +57,40 @@ function shownByFirstScript(stored) {
 }
 
 function asset(name) {
-  const file = readdirSync(join(page, "dist/assets")).find((candidate) => name.test(candidate));
+  const [, content] = built.assets.find(([file]) => name.test(file));
 
-  return readFileSync(join(page, "dist/assets", file), "utf8");
+  return content;
+}
+
+async function buildSmallPage() {
+  const page = mkdtempSync(join(tmpdir(), "claude-lens-web-build-"));
+
+  try {
+    mkdirSync(join(page, "src"));
+    writeFileSync(
+      join(page, "index.html"),
+      '<html><head></head><script type="module" src="/src/app.js"></script></html>',
+    );
+    writeFileSync(join(page, "src/app.js"), 'import "./app.css"; import image from "./image.svg"; console.log(image);');
+    writeFileSync(
+      join(page, "src/app.css"),
+      "a { color: light-dark(#000001, #000002); background: url(./image.svg); }",
+    );
+    writeFileSync(join(page, "src/image.svg"), SMALL_IMAGE);
+    await build({
+      root: page,
+      configFile: join(import.meta.dirname, "packages/web/vite.config.mjs"),
+      logLevel: "error",
+    });
+
+    return {
+      html: readFileSync(join(page, "dist/index.html"), "utf8"),
+      assets: readdirSync(join(page, "dist/assets")).map((file) => [
+        file,
+        readFileSync(join(page, "dist/assets", file), "utf8"),
+      ]),
+    };
+  } finally {
+    rmSync(page, { recursive: true });
+  }
 }

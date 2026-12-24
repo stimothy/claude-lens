@@ -4,6 +4,10 @@ import { expect, test } from "vitest";
 
 import { everyStoryIsATest } from "./eslint.stories.mjs";
 
+// The first run loads the parser and prepares the rules. It happens here and not in a test, because a test has a time
+// limit that a busy machine can exceed.
+messagesOf("export const Default = {};");
+
 test.each([
   'export const Default = { tags: ["!test"] };',
   "export default { tags: [`!test`] };",

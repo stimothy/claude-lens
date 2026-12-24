@@ -24,6 +24,10 @@ const BODY = '<body>\n    <div id="root"></div>\n  </body>';
 const PAGE = pageOf(POLICY + FIRST_SCRIPT + APP, BODY);
 const THEME = ":root{--color-page:light-dark(#fff,#000)}";
 
+// The program starts three times, which happens here and not in a test, because a test has a time limit that a busy
+// machine can exceed.
+const outputs = await outputsOfProgram();
+
 test("a page that loads only files of the build passes", () => {
   const styles = `${THEME} /* See https://example.com/ and url(https://example.com/). */
     @import "/assets/theme.css"; @import url("/assets/theme.css"); a::before { content: "1.5"; }
@@ -133,20 +137,10 @@ test("styles whose pairs of colors were rewritten for older browsers are refused
   expect(() => check({ styles })).toThrow("light-dark()");
 });
 
-test("the program reads the page, its styles and the names of the files from the build", async () => {
-  const project = mkdtempSync(join(tmpdir(), "claude-lens-built-page-"));
-
-  try {
-    await expect(runIn(project)).rejects.toThrow("Run npm run build first");
-    FILES.forEach((file) => write(project, file, ""));
-    write(project, "/index.html", PAGE);
-    write(project, "/assets/theme.css", THEME);
-    await expect(runIn(project)).resolves.toContain("loads only its own files");
-    write(project, "/assets/other.css", 'a { src: url("https://example.com/a.woff2"); }');
-    await expect(runIn(project)).rejects.toThrow("/assets/other.css");
-  } finally {
-    rmSync(project, { recursive: true });
-  }
+test("the program reads the page, its styles and the names of the files from the build", () => {
+  expect(outputs.withoutBuild).toContain("Run npm run build first");
+  expect(outputs.withOwnFiles).toBe("The built page loads only its own files.\n");
+  expect(outputs.withForeignFont).toContain("/assets/other.css of the built web app names https://example.com/a.woff2");
 });
 
 function pageOf(head, body = BODY) {
@@ -163,8 +157,28 @@ function write(project, file, content) {
   writeFileSync(path, content);
 }
 
-async function runIn(project) {
-  const { stdout } = await promisify(execFile)(process.execPath, [PROGRAM], { cwd: project });
+async function outputsOfProgram() {
+  const project = mkdtempSync(join(tmpdir(), "claude-lens-built-page-"));
 
-  return stdout;
+  try {
+    const withoutBuild = await outputIn(project);
+    FILES.forEach((file) => write(project, file, ""));
+    write(project, "/index.html", PAGE);
+    write(project, "/assets/theme.css", THEME);
+    const withOwnFiles = await outputIn(project);
+    write(project, "/assets/other.css", 'a { src: url("https://example.com/a.woff2"); }');
+    const withForeignFont = await outputIn(project);
+
+    return { withoutBuild, withOwnFiles, withForeignFont };
+  } finally {
+    rmSync(project, { recursive: true });
+  }
+}
+
+// What the program prints when it passes, or the error with which it ends.
+async function outputIn(project) {
+  return promisify(execFile)(process.execPath, [PROGRAM], { cwd: project }).then(
+    ({ stdout }) => stdout,
+    (error) => error.message,
+  );
 }
