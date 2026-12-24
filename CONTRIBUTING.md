@@ -37,7 +37,13 @@ npm run browser:install
 
 It fetches Chromium without its window, about 230 MB on disk, and puts it where Playwright keeps its browsers, by default in your home folder. The variable `PLAYWRIGHT_BROWSERS_PATH` names another folder, for this command and for the tests.
 
-There is no tool to run yet.
+There is no tool to run yet. To look at the parts of the web app and try them by hand, start Storybook, which shows each of them in every state that has a story:
+
+```sh
+npm run storybook
+```
+
+Then open `http://localhost:6006` in your browser. Only your own computer can reach this page. Storybook itself fetches news from its makers when the page is opened, and keeps its settings in the folder `.storybook` in your home folder, as [Web app](docs/design/0010-web-app.md#what-storybook-sends-and-loads) explains.
 
 ### Checking a change
 

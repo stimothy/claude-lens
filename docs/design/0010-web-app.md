@@ -1,9 +1,9 @@
 ---
 id: "0010"
 title: Web app
-description: "How the web app is laid out and built, what its frame gives every page, how its theme works, how it is kept from loading anything from outside, and how its stories are run as component tests."
+description: "How the web app is laid out and built, what its frame gives every page, how it fits a narrow screen, how its theme works, how it is kept from loading anything from outside, and how its stories are run as component tests."
 createdAt: 2026-12-24T11:24:00Z
-updatedAt: 2026-12-24T15:00:00Z
+updatedAt: 2026-12-24T16:42:35Z
 ---
 
 # Web app
@@ -23,7 +23,8 @@ Each folder in `src/` is a topic, as in the server, and other topics reach it on
 | `src/sessions/` | The first page |
 | `src/main.tsx`, `app.tsx`, `routes.tsx` | The start of the app and the list of its addresses |
 | `src/first-script.ts` | What runs before the app, as [The first script](#the-first-script) explains |
-| `.storybook/` | The configuration of Storybook |
+| `.storybook/` | The configuration of Storybook, and the check that everything [fits into the window](#both-widths) |
+| `src/window-fit.stories.tsx` | The stories that test this check |
 | `vite.config.mjs`, `page-head.mjs`, `content-security-policy.mjs` | The build |
 
 A topic may import only the topics above it in the list `WEB_TOPICS`: the pages stand in the frame, and the frame knows no page. The web app imports nothing from the server and no module of Node.js. [Import boundaries](0004-workspace-and-checks.md#import-boundaries) describes how this is checked.
@@ -37,6 +38,16 @@ React Router decides by the address which page is shown. The addresses are real 
 `framedRoutes` in the topic `frame` takes the pages and puts them into the frame. The frame stays when a page fails: an error page takes the place of the page, and the browser's console holds the error. An address that belongs to no page gets a page that says so.
 
 To add a page, write a component in the folder of its topic and give it an address in `routes.tsx`. The component renders exactly one `Page`, which takes the title and sets both the main heading and the title of the browser's tab. The file `index.html` holds no title, because the browser would show that one instead.
+
+## Narrow screens
+
+Every page works in a window that is 320 CSS pixels wide, on a phone as well as beside other windows on a monitor. Nothing scrolls sideways and nothing is cut off, neither at that width nor at any above it. A box inside a page does not scroll sideways either.
+
+The styles are written for the narrow window first. What stands side by side moves onto more lines when it lacks the room, so the frame needs no break point. `index.html` tells a phone to show the page as wide as its screen.
+
+The frame breaks a word or an address in a running text when it is longer than its line. A table cell, an item of a flex or grid row, an item that is centered in a flex column, an `inline-block`, a `fieldset` and a button are different: they never get narrower than their longest word, so that a number in a table is not cut in two. Where such an element holds a long address, the check fails until its own style lets the address break. An item of a row needs `min-width: 0`, and each of the others needs `overflow-wrap: anywhere`.
+
+Every story is held to this, as [Both widths](#both-widths) explains, so a new page needs no test of its own for it. It needs a story that shows it.
 
 ## The theme
 
@@ -96,7 +107,8 @@ The app loads nothing from another address: no font, script, style or image. Thr
 The check knows the few things that the page needs and refuses everything else, so nobody has to foresee what could go wrong. [built-page.mjs](../../built-page.mjs) holds the list. A page passes when all of these hold:
 
 - **It starts as the build writes it:** with the opening of the document, the whole policy as the project wrote it, and the first script in the form for which the browser waits. Nothing but white space stands above or between them, and only the characters that HTML counts as such. A browser would ignore a policy in a comment or in the body, and one further down would not hold for what stands above it.
-- **Below that, it holds only known elements with known attributes,** and every script has a `src`. A script or a style written into the page fails, and so do a `style` attribute, an attribute that runs code, such as `onclick`, and a `<meta>` that sends the browser to another address, which the policy would not stop. An element or an attribute that the page newly needs is added to the list knowingly.
+- **Below that, it holds only known elements with known attributes,** and every script has a `src` and nothing but white space between its tags. A browser reads no element there, so an element that the page needs could otherwise be missing without being noticed. A script or a style written into the page fails, and so do a `style` attribute, an attribute that runs code, such as `onclick`, and a `<meta>` that sends the browser to another address, which the policy would not stop. An element or an attribute that the page newly needs is added to the list knowingly.
+- **It tells a phone how wide it is,** with the one `<meta name="viewport">` that the check knows. Without it, a phone lays the page out for a wide screen and shows it small. Any other `<meta>` with a name fails, also one that would keep the user from zooming.
 - **Every address names a file of the build.** In the page, these are the attributes `src` and `href`. In the styles, they are every `url()` and every quoted text that holds `/`, `\` or `:`, wherever it stands, such as in `@import` or `image-set()`. No address of another server can be written without one of these three characters. A file that is named without them in `image-set()`, and is missing, is not noticed. There, an address that starts with `#` may stand too, because it points into the page itself.
 - **The styles hold nothing that the check cannot read.** It refuses a backslash outside a quoted text, because CSS reads `u\72l(` as `url(` and an escape could so hide an address. It refuses a quote without its partner and a `url()` whose bare address holds a quote, a space or a parenthesis, because what follows would be read wrongly. A comment may hold all of these. The check does not learn the spellings but refuses them all, and the build writes none today.
 - **The pairs of the theme were not rewritten.**
@@ -124,7 +136,8 @@ A story shows one state of a component. It stands beside the component, in `<fil
 A story passes when all of these hold:
 
 - The component renders without an error.
-- The accessibility check finds no problem. The addon alone would only warn, so `.storybook/preview.ts` makes a problem a failure.
+- The accessibility check finds no problem. The addon alone would only warn, so `.storybook/preview.ts` makes a problem a failure. It also turns on the rule on the least size of what is pressed, which the check leaves out by itself.
+- Everything fits into the window, as [Both widths](#both-widths) explains.
 - Its `play` function passes, if it has one. This function uses the component as a user would and checks what happens. A component that does something needs such a story, which is left to the review.
 
 The linter refuses what would weaken a story: the tag `!test`, any setting of the accessibility check, and the lists that hide a story from Storybook.
@@ -132,6 +145,35 @@ The linter refuses what would weaken a story: the tag `!test`, any setting of th
 The stories of one file share a page. The preview takes back what a story changed on the root element, and a story keeps a choice of theme in memory. A play function makes what it changes itself, such as a router or a store of choices, and hands it to `mount`, so that a story can run again on the same page. Only two stories use the real `localStorage`, and they empty it before and after.
 
 Every story runs twice on one page, and both runs have to pass. State that is made once, when the file loads, is as the first run left it when the second one starts, so a story that depends on it fails. This is no second chance: it can only add a failure, and one in the first run stays a failure.
+
+### Both widths
+
+In the first run of a story the window is 1200 pixels wide, and in the second one 320. The whole story runs at both widths, with its `play` function and the accessibility check, so **a `play` function has to work at both.** The message of a failure names the width of the window. An error that both runs share is printed once, with the width of the first, and is marked `(initial run, 1st repeat)`. A failure in the second run alone comes either from the narrow window or from something that the first run left behind.
+
+At the end of each run, the check first makes sure that the window has the width of that run. Then it looks at every element of the page and refuses three things:
+
+- an element whose content is wider than itself, such as a text that does not break or a box that scrolls sideways;
+- an element that reaches past the left or the right edge of the window;
+- an element that hides the lower part of its content because it is too low.
+
+A field in which the user writes may hold more than it shows, because what the user writes scrolls inside it. This is the only exception. The list in [window-fit.ts](../../packages/web/.storybook/window-fit.ts) holds it. A change that needs another one, such as for a wide table, brings that to the Quartermaster first and then adds it there with its reason. To hide something until it has the focus, use `clip-path`, as the first button of the frame does. An element of one pixel or one outside the window fails.
+
+The check does not notice these, which are left to the review:
+
+- a `select` that is narrower than the choice it shows, or a date field or a placeholder that is cut off;
+- a shape that is cut off at the edge of its SVG;
+- a text that runs out of a box that is too low, onto what follows;
+- what is cut off at the left or at the top of its box, or lies above the window;
+- something fixed that is higher than the window, or a `body` that does not scroll although its content is higher;
+- a width of `100vw`, which is too wide where the scroll bar takes room, as it does not in the tests;
+- one thing that lies over another;
+- what fits at 320 and at 1200 pixels but not at a width between them, which takes a break point;
+- what a story shows only for a while, such as a menu that its `play` function closes again. A story that ends with the menu open shows it to the check;
+- what appears only after the story has ended, so the `play` function of a story that loads something has to wait for it.
+
+[both-widths.ts](../../packages/web/.storybook/both-widths.ts) does this for the component tests, which load it before the stories. Storybook sets a width of its own when a test starts, so the preview has to set that of the run afterwards. It does so only when `both-widths.ts` has asked for it. In Storybook's interface nobody does, and there the user sets the width. The stories in [window-fit.stories.tsx](../../packages/web/src/window-fit.stories.tsx) test with made-up elements what the check finds, and are left out of the interface. [both-widths.test.mjs](../../both-widths.test.mjs) holds that every run of a story is held to it.
+
+### The packages that the browser loads
 
 The configuration lists the installed packages that the browser loads, in `LOADED_PACKAGES`. Vite would otherwise find them during the first run and load the page anew, which breaks the tests that are running. The option `noDiscovery` keeps it from doing so. A package that is missing in the list therefore never breaks only some runs: either the stories fail in every run, or they pass without it.
 
@@ -147,13 +189,22 @@ The packages `playwright` and `@playwright/test`, which tests of whole flows are
 
 Storybook reports each run of the component tests to its makers unless `disableTelemetry` is set in `.storybook/main.ts`. It is set, and [storybook.test.mjs](../../storybook.test.mjs) fails when it is not. A run of the component tests then contacts no address but its own.
 
-The user interface of Storybook is another matter. The command `storybook dev` fetches news from `storybook.js.org` whenever that interface is opened, and no setting stops it: `disableWhatsNewNotifications` only hides the notice. It also asks for newer versions unless it is started with `--no-version-updates`, and it writes files to the folder `.storybook` in the home folder. The project therefore has no script that starts it.
+The user interface of Storybook is another matter. It is a page that shows every story, in which a person can look at a component and try it by hand. `npm run storybook` starts it at `http://localhost:6006`. The script is for people only, and an agent never runs it, because the interface reaches outside the project:
+
+- **It fetches news** from `storybook.js.org` whenever it is opened. No setting stops this: `disableWhatsNewNotifications` only hides the notice.
+- **It writes to the home folder.** Its settings, and a note of each interface that is running, go to the folder `.storybook` there.
+
+The script turns off what can be turned off. With `--no-version-updates`, Storybook does not ask for newer versions, and `disableTelemetry` holds for the interface as well. With `--host 127.0.0.1`, no other machine can reach it. Storybook would choose this address by itself too, but the script does not depend on that. A variable `SBCONFIG_HOSTNAME` in the environment would win over it. The same test holds the text of the script. No test starts the interface.
+
+The button in the interface that runs the tests does not work in this project. The addon looks for a configuration of Vitest under another name than `vitest.component.config.mjs`, so the tests run only from the command line.
 
 ## Accessibility
 
 The frame gives every page a language, a header, a main part and a footer that a screen reader can jump to, and one main heading. The first button on every page takes the keyboard past the header, and it shows only while it has the focus. What the keyboard has put the focus on is outlined.
 
 When the user goes to another page of the app, the focus moves to the main part. The link that led there is often gone with the old page, and the keyboard would otherwise have to start from nothing. The first page that is loaded leaves the focus where the browser puts it. The Tab key never stops at the main part itself, and after a click with the mouse the browser shows no outline around it. A simulated click cannot show this last point, so no story checks it.
+
+Everything in the frame that is pressed is at least 24 by 24 CSS pixels large, which a story measures, so that a finger can hit it. For every story, the accessibility check asks the same of what is pressed, or enough room around it, as WCAG 2.2 does. It does not ask it of a link inside a text or of a field inside its label, so the size of such a field is left to its own story.
 
 The switch is made of two native `select` elements with labels, so the browser makes them work with the keyboard. A story checks that the Tab key reaches the button, the link and both fields in this order. How a native field answers the other keys is the browser's to test, and the simulated keys of a story do not reach it.
 

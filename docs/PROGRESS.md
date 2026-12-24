@@ -15,9 +15,9 @@ This section lists work being done now.
 
 This section lists work that needs a decision or input from the Commander.
 
-- Question [Q0007](questions/Q0007-interface-of-storybook.md) asks whether Storybook's own interface may be used, although it fetches news from its makers and writes to the home folder. The second milestone needs the answer, because its drafts are to be shown there.
 - Question [Q0008](questions/Q0008-left-over-copies-of-removed-text.md) asks whether the history also removes the rare copies of a removed text that stay in the database file. Nothing waits for the answer.
 - The history has never read a copied transcript, a rewind or an agent that started an agent. Before the tool first saves real sessions, the Commander is asked to make one of each in a throwaway session: branch a session, rewind one, and have an agent start an agent. Gaps [G0005](backlog/G0005-turn-index-after-a-rewind.md) and [G0010](backlog/G0010-copies-of-a-transcript.md) wait for what these show.
+- The script `npm run storybook` has never been started, because an agent may not start it. The Commander is asked to run it once and to say whether Storybook's interface opens at `http://localhost:6006` and shows the stories. The button in it that runs the tests is known not to work, as [Web app](design/0010-web-app.md) says.
 
 ## Up next
 

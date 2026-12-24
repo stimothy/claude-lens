@@ -12,9 +12,12 @@ import { CONTENT_SECURITY_POLICY } from "./packages/web/content-security-policy.
 const START =
   /^<!doctype html>[\t\n\f\r ]*<html lang="en">[\t\n\f\r ]*<head>[\t\n\f\r ]*<meta http-equiv="Content-Security-Policy" content="([^"]*)">[\t\n\f\r ]*<script src="(\/assets\/first-[\w-]+\.js)"><\/script>/;
 
-// What may stand below the start.
+// Without it, a phone lays the page out for a wide screen and shows it small. No other <meta> with a name may stand in the
+// page, and none that keeps the user from zooming.
+const VIEWPORT = '<meta name="viewport" content="width=device-width, initial-scale=1" />';
+// What else may stand below the start.
 const ATTRIBUTES_OF_ELEMENT = new Map([
-  ["meta", ["charset", "name", "content"]],
+  ["meta", ["charset"]],
   ["script", ["type", "crossorigin", "src"]],
   ["link", ["rel", "crossorigin", "href"]],
   ["body", []],
@@ -27,6 +30,10 @@ const COMMENT_OR_TAG = /<!--(?:[^<>-]|-(?!-))*-->|<[^>]*>?/g;
 const COMMENT_OR_CLOSING_TAG = /^<(?:!--.*--|\/[a-z]+)>$/s;
 const OPENING_TAG = /^<([a-z]+)((?:[\t\n\f\r ]+[a-z-]+(?:="[^"<]*")?)*)[\t\n\f\r ]*\/?>$/;
 const ATTRIBUTE = /([a-z-]+)(?:="([^"]*)")?/g;
+
+// A browser reads no element in what stands between the tags of a script, but the check would. No other element that may
+// stand in the page has a content of this kind.
+const SCRIPT_WITH_CONTENT = /<script[^>]*>(?![\t\n\f\r ]*<\/script>)/;
 
 // A comment, a url() with or without quotes, or a quoted string anywhere else, such as in @import or image-set(). The
 // last group takes what is left of a backslash, a quote or a url( that is none of these.
@@ -55,17 +62,24 @@ export function checkBuiltPage({ html, styles, files }) {
     throw new Error("The built styles have to keep light-dark(), because the stories test the theme as it is written.");
   }
 
-  checkAddresses("The page", [firstScript, ...addressesInHtml(html.slice(start.length))], files);
+  const tags = tagsOf(html.slice(start.length));
+  if (!tags.includes(VIEWPORT)) {
+    throw new Error(`The built page has to hold ${VIEWPORT}, so that a phone shows it as wide as its screen.`);
+  }
+
+  // Only one is taken out, so a second one is refused like any other <meta> with a name.
+  const addresses = tags.toSpliced(tags.indexOf(VIEWPORT), 1).flatMap(addressesInTag);
+  checkAddresses("The page", [firstScript, ...addresses], files);
+  if (SCRIPT_WITH_CONTENT.test(html)) {
+    throw new Error("The built page holds a script with content, in which the check would take a text for an element.");
+  }
   for (const [file, content] of styles) {
     checkAddresses(file, addressesInStyles(file, content), files);
   }
 }
 
-function addressesInHtml(html) {
-  return [...html.matchAll(COMMENT_OR_TAG)]
-    .map(([part]) => part)
-    .filter((part) => !COMMENT_OR_CLOSING_TAG.test(part))
-    .flatMap(addressesInTag);
+function tagsOf(html) {
+  return [...html.matchAll(COMMENT_OR_TAG)].map(([part]) => part).filter((part) => !COMMENT_OR_CLOSING_TAG.test(part));
 }
 
 function addressesInTag(tag) {

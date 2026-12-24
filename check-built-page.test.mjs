@@ -15,8 +15,9 @@ const POLICY_TEXT =
   "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'";
 const POLICY = `<meta http-equiv="Content-Security-Policy" content="${POLICY_TEXT.replaceAll("'", "&#39;")}">`;
 const FIRST_SCRIPT = '<script src="/assets/first-a_1-.js"></script>';
+const VIEWPORT = '<meta name="viewport" content="width=device-width, initial-scale=1" />';
 const APP = `<meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    ${VIEWPORT}
     <!-- A comment, which loads nothing. -->
     <script type="module" crossorigin src="/assets/app.js?v=1"></script>
     <link rel="stylesheet" crossorigin href="/assets/theme.css">`;
@@ -64,6 +65,22 @@ test("a page whose first script is no file of the build is refused", () => {
   expect(() => check({ files })).toThrow("/assets/first-a_1-.js, which is no file of the build");
 });
 
+test("a script may have white space between its tags", () => {
+  expect(() => check({ html: PAGE.replace(`v=1"></script>`, `v=1">\n    </script>`) })).not.toThrow();
+});
+
+test.each([
+  ["its only element for the width inside a script", PAGE.replace(VIEWPORT, "").replace('v=1">', `v=1">${VIEWPORT}`)],
+  ["a text inside a script", PAGE.replace('v=1">', 'v=1">start()')],
+  ["a script that is not closed", PAGE.replace('v=1"></script>', 'v=1">')],
+])("a page with %s is refused", (_name, html) => {
+  expect(() => check({ html })).toThrow("a script with content");
+});
+
+test("a page that does not tell a phone how wide it is is refused", () => {
+  expect(() => check({ html: PAGE.replace(VIEWPORT, "") })).toThrow(`has to hold ${VIEWPORT}`);
+});
+
 test.each([
   ["code", '<script>console.log("inline")</script>', "a script without a src"],
   ["a module of code", '<script type="module">import "/assets/app.js"</script>', "a script without a src"],
@@ -74,6 +91,9 @@ test.each([
   ["another base", '<base href="https://example.com/">', "<base"],
   ["a refresh", '<meta http-equiv="refresh" content="0; url=https://example.com/">', "<meta http-equiv"],
   ["a second policy", POLICY, "<meta http-equiv"],
+  ["a width that keeps the user from zooming", VIEWPORT.replace("=1", "=1, user-scalable=no"), "<meta name"],
+  ["a second element for the width", VIEWPORT, "<meta name"],
+  ["a name that the page does not need", '<meta name="referrer" content="unsafe-url" />', "<meta name"],
   ["an image", '<img src="/assets/a.svg">', "<img"],
   ["a set of images", '<img srcset="https://example.com/a.png 2x">', "<img"],
   ["a video", '<video poster="https://example.com/a.png"></video>', "<video"],
