@@ -3,7 +3,7 @@ id: "0008"
 title: Following transcripts
 description: "How the server finds Claude Code's transcripts, reads what is added to them without disturbing a session, tells a replaced file from a grown one, and hands each complete line on."
 createdAt: 2026-12-24T10:23:46Z
-updatedAt: 2026-12-24T17:56:22Z
+updatedAt: 2026-12-24T18:55:13Z
 ---
 
 # Following transcripts
@@ -123,7 +123,7 @@ At the first start there can be hundreds of megabytes to read. Two things keep t
 
 The file that changed last is read first, so that the sessions of the day appear before the old ones. A file that an event names goes ahead of the waiting ones, and one that is only partly read takes turns with it. This order serves the user and is no promise.
 
-The caller can hear when the follower has caught up, through `onCaughtUp`. It is called each time that all that was found so far is read: once after the first import, and again after each later look.
+The caller can hear when the follower has caught up, through `onCaughtUp`. It is called each time that nothing that was found is waiting to be read any more: once after the first import, and again after each later look. This does not mean that every file was read. One that could not be read was [reported](#problems) and comes again with a later look.
 
 ## What the caller has to do
 

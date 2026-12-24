@@ -3,7 +3,7 @@ id: "0011"
 title: Ingestion
 description: "How the server reads the transcripts into its history: which row becomes what, how turns and problems are counted, what happens when something fails, what the status tells, and when a file is read again."
 createdAt: 2026-12-24T16:01:57Z
-updatedAt: 2026-12-24T18:35:20Z
+updatedAt: 2026-12-24T18:55:13Z
 ---
 
 # Ingestion
@@ -151,7 +151,7 @@ A failure stops as little as it can. There are three circles.
 - **A file.** When the history refuses a section for what it says, or when a mistake in the code keeps the section from being made, the transcript is set aside. The other files are read on.
 - **The run.** When the database cannot be used, when the lines do not fit the stored place, or when the follower itself fails, the follower ends. The service waits and then starts another one, which goes on from what the history holds.
 
-No line is lost in any of them as long as the transcript exists, because the stored progress moves only together with what was saved.
+In the second and the third circle no line is lost as long as the transcript exists, because the stored progress moves only together with what was saved. In the first, the progress moves past the row that could not be read, and a new start does not read it again. Only a raised [reader version](#when-a-file-is-read-again) does, or a file that comes from its start.
 
 ### A file that is set aside
 
@@ -198,7 +198,7 @@ When `onSaved` or `onProblem` throws an error, the service notes it in the statu
 
 | Value | What it tells |
 | --- | --- |
-| `activity` | `reading` until the follower has caught up, then `following`. `paused` with the failure and its time. `stopped` before the run and after it |
+| `activity` | `reading` until nothing that the follower found is waiting to be read any more, then `following`. A file that could not be read was reported to `onProblem` and does not hold this up. `paused` with the failure and its time. `stopped` before the run and after it |
 | `filesSetAside` | Each transcript that is set aside, with its path, its session, its agent and the failure |
 | `smallFileProblems` | What was not understood in the small files of agents, and the class of an error that kept one from being saved, each with the number of files |
 | `listenerFailure` | The last error of a listener, and how many there were |

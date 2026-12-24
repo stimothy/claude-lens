@@ -69,7 +69,10 @@ export interface FollowerConnections {
   onAgentFile: (agentFile: AgentFile) => Promise<void>;
   /** Hears of a problem when it begins, and not again while it lasts. */
   onProblem: (problem: FollowingProblem) => void;
-  /** Hears each time that all that was found so far is read, first when the files that were there at the start are. */
+  /**
+   * Hears each time that nothing that was found is waiting to be read any more, first after the files that were there at
+   * the start. A file that could not be read was reported, and comes again with a later look.
+   */
   onCaughtUp?: () => void;
 }
 
