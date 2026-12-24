@@ -15,7 +15,7 @@ A migration that fails is undone as a whole. A migration that succeeds but is wr
 
 ## Details
 
-The server brings the database up to date when it opens it, in one transaction, and keeps no copy of the file from before. The gap has to be closed before the first migration that can run on a database that holds history, which is the first one that changes or removes existing tables or rows. `node:sqlite` has a `backup` function, and SQLite has `VACUUM INTO`.
+The server brings the database up to date when it opens it, in one transaction, and keeps no copy of the file from before. The gap has to be closed before the first migration that can run on a database that holds history, whatever that migration changes: one that only adds a table can damage what is there too, if its SQL is wrong. `node:sqlite` has a `backup` function, and SQLite has `VACUUM INTO`.
 
 ## Proposed fix
 
