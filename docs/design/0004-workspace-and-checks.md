@@ -3,7 +3,7 @@ id: "0004"
 title: Workspace and checks
 description: "How the monorepo is laid out and built, how its imports resolve, and how the type check, the linter, the formatter, the tests and the coverage mark hold the code to its conventions."
 createdAt: 2026-12-24T06:52:18Z
-updatedAt: 2026-12-24T21:09:31Z
+updatedAt: 2026-12-24T21:26:44Z
 ---
 
 # Workspace and checks
@@ -48,14 +48,14 @@ The two alternatives were set aside. ES modules with an extension on every impor
 
 ### How packages reach each other
 
-A package imports another one by its name, such as `@claude-lens/contract`. It lists that package among the `dependencies` in its `package.json`, and npm links the name to the folder in `packages/`. Where the name leads then depends on who asks. The `exports` in the `package.json` of the imported package name two places:
+A package imports another one by its name, such as `@claude-lens/contract`. It lists that package among the `dependencies` in its `package.json`, and npm links the name to the folder in `packages/`. For this, the imported package has a `version`, and the importing one lists exactly that version. When the two do not fit, npm asks the public registry for a package of that name, which nobody of this project has published. Where the name leads then depends on who asks. The `exports` in the `package.json` of the imported package name two places:
 
 - **Its source**, `src/index.ts`, under the condition `@claude-lens/source`. [tsconfig.base.json](../../tsconfig.base.json) names this condition in `customConditions`, so the type check, the linter and an editor read the source. They need no build, and they notice a change at once.
 - **Its build**, in `dist/`, for everyone else. The `tsconfig.build.json` of the server empties `customConditions`, so its build reads the type declarations that the build of `contract` has written before. The server is then compiled against what `contract` ships, and the source of `contract` is not checked a second time.
 
-[package-sources.test.mjs](../../package-sources.test.mjs) holds which of the two each configuration of the compiler reads. The build itself would not show it, because it also passes from the source. The order of the packages is held by the job `Type check` in CI, which starts without any build: there, the build of the server fails when `contract` is not built before it. On a computer where an earlier build of `contract` is left, a wrong order is not noticed.
+[package-sources.test.mjs](../../package-sources.test.mjs) holds the matching versions, and which of the two places each configuration of the compiler reads. The build itself would not show the place, because it also passes from the source. The order of the packages is held by the job `Type check` in CI, which starts without any build: there, the build of the server fails when `contract` is not built before it. On a computer where an earlier build of `contract` is left, a wrong order is not noticed.
 
-An import of a type is gone once the code is compiled, so neither Vitest nor Vite ever looks for `contract`. That changes with the first package that imports a **value** of another one, which is going to be the command line. Without a build, Vitest then fails with "Failed to resolve entry for package". The change that adds such an import therefore also names the condition in `resolve.conditions` of the configuration of Vitest.
+An import of a type is gone once the code is compiled, so neither Vitest nor Vite ever looks for `contract`. That changes with the first package that imports a **value** of another one, which is going to be the command line. Without a build, the unit and integration tests then fail with "Failed to resolve entry for package". With an old build left behind they do not fail for that reason, but run the old build. The change that adds such an import therefore also names the condition in `ssr.resolve.conditions` of [vitest.config.mjs](../../vitest.config.mjs). The list there replaces the one of Vite, so it also has to hold Vite's `defaultServerConditions`. The setting `resolve.conditions` has no effect on these tests. It is the one that the component tests would need, in [vitest.component.config.mjs](../../vitest.component.config.mjs) and with `defaultClientConditions`, should the web app ever import a value of another package.
 
 ## The type check
 

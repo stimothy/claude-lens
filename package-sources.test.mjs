@@ -1,12 +1,14 @@
 // Holds where an import of another package leads, as docs/design/0004-workspace-and-checks.md describes. The build would
-// not show it: it passes from the source too, and the type check passes from an old build that was left behind.
+// not show a wrong place: it passes from the source too, and the type check passes from an old build that was left.
 
+import { globSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import typescript from "typescript";
 import { expect, test } from "vitest";
 
 const SOURCE = join(import.meta.dirname, "packages/contract/src/index.ts");
 const BUILD = join(import.meta.dirname, "packages/contract/dist/index.d.ts");
+const DEPENDENCIES = ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"];
 
 test.each(["packages/server/tsconfig.json", "packages/web/tsconfig.json", "packages/web/tsconfig.build.json"])(
   "with %s, an import of the contract leads to its source",
@@ -21,6 +23,21 @@ test("the build of the server reads what the contract has built, and not its sou
   const file = fileOfContract("packages/server/tsconfig.build.json");
 
   expect(file).toBe(BUILD);
+});
+
+// npm links the folder only when both fit, and otherwise asks the public registry for the package.
+test("a package lists another one of the project by its name and exactly its version", () => {
+  const packages = globSync("packages/*/package.json", { cwd: import.meta.dirname }).map((file) =>
+    JSON.parse(readFileSync(join(import.meta.dirname, file), "utf8")),
+  );
+  const versions = Object.fromEntries(packages.map(({ name, version }) => [name, version]));
+
+  const listed = packages
+    .flatMap((manifest) => DEPENDENCIES.flatMap((kind) => Object.entries(manifest[kind] ?? {})))
+    .filter(([name]) => name.startsWith("@claude-lens/"));
+
+  expect(listed).toContainEqual(["@claude-lens/contract", expect.any(String)]);
+  expect(listed).toEqual(listed.map(([name]) => [name, versions[name]]));
 });
 
 function fileOfContract(project) {
