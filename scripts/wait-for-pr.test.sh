@@ -772,8 +772,9 @@ case $command in
       *" -f owner=example-owner -f repo=example-repo -F pr=7 "*) ;;
       *) refuse ;;
     esac
-    require_in_query reviewDecision mergeStateStatus isResolved 'author{login} body}' 'body state' \
-      'opener:comments(first:1)' 'latest:comments(last:1)' 'nodes{user{login}}'
+    require_in_query reviewDecision mergeStateStatus isResolved 'author{login} body}' 'author{login} body state' \
+      'opener:comments(first:1){nodes{author{login}' 'latest:comments(last:1){nodes{author{login}' \
+      'nodes{user{login}}'
     answer=$(next_answer pull-request)
     if [ "$answer" = "failure" ]; then
       echo "HTTP 502" >&2
