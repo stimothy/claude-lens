@@ -1,16 +1,20 @@
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 import { connect, Socket } from "node:net";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { text } from "node:stream/consumers";
-import { afterEach, expect, Mock, onTestFinished, test, vi } from "vitest";
+import { afterEach, expect, Mock, MockInstance, onTestFinished, test, vi } from "vitest";
 
 import { Configuration, readConfiguration } from "./configuration";
 import { temporaryFolder } from "./configuration/temporary-folder.test-helper";
 import { ServerLock } from "./database";
-import { NodeHttpServer } from "./http-server";
+import { NodeHttpServer, readWebApp } from "./http-server";
+import { buildIdOf } from "./http-server/build/build-id";
 import { builtWebApp, PAGE } from "./http-server/web-app/built-web-app.test-helper";
 import { RunningServer, StartOptions, startServer } from "./start-server";
+
+// The tests run the source, which has no ID, so they can only see what the ID is made from.
+vi.mock("./http-server/build/build-id", { spy: true });
 
 const NEWER_VERSION = 1_000_000;
 
@@ -46,6 +50,25 @@ test("a server that starts for the first time makes its files, shows the web app
   expect(Date.parse(String(health.startedAt))).toBeGreaterThanOrEqual(beforeTheStart);
   expect(server.warnings).toEqual([]);
   expect(readdirSync(configuration.dataFolder)).toEqual(expect.arrayContaining(["history.db", "server.lock"]));
+});
+
+test("the ID of the build covers the web app that the server shows", async (): Promise<void> => {
+  const webAppFolder: string = builtWebApp();
+  vi.mocked(buildIdOf).mockReturnValueOnce("0123456789ab");
+
+  const server: RunningServer = await startUntilTheTestEnds(configurationOfTheTest(), { webAppFolder });
+
+  expect(buildIdOf).toHaveBeenCalledExactlyOnceWith(__dirname, readWebApp(webAppFolder).files);
+  expect(await (await fetch(`${server.address}/api/health`)).json()).toMatchObject({ build: "0123456789ab" });
+});
+
+test("the web app is shown from memory, so a build that is made meanwhile does not mix with it", async (): Promise<void> => {
+  const webAppFolder: string = builtWebApp();
+  const server: RunningServer = await startUntilTheTestEnds(configurationOfTheTest(), { webAppFolder });
+
+  rmSync(webAppFolder, { recursive: true });
+
+  expect(await (await fetch(server.address)).text()).toBe(PAGE);
 });
 
 test("the wish to stop reaches the owner of the server, also from a request that tells no length", async (): Promise<void> => {
@@ -97,6 +120,21 @@ test("a second server with the same data folder is refused, whatever its port", 
   });
 
   expect((await fetch(first.address)).status).toBe(200);
+});
+
+test("a server that does not get the lock takes no port and makes no database", async (): Promise<void> => {
+  const configuration: Configuration = configurationOfTheTest();
+  mkdirSync(configuration.dataFolder);
+  const lock: ServerLock = await ServerLock.take(configuration.lockFile);
+  onTestFinished((): void => lock.release());
+  const servers: NodeHttpServer[] = serversThatListen();
+
+  await expect(startServer(configuration, optionsOfTheTest())).rejects.toMatchObject({
+    name: "ServerAlreadyRunningError",
+  });
+
+  expect(servers).toEqual([]);
+  expect(existsSync(configuration.databaseFile)).toBe(false);
 });
 
 test("a server whose port is taken gives its lock back and makes no database", async (): Promise<void> => {
@@ -151,6 +189,15 @@ test("a stop ends the requests, then the database and the lock last", async (): 
 
   expect(ended).toEqual(["requests", expect.stringMatching(/history\.db$/), expect.stringMatching(/server\.lock$/)]);
   await expect(fetch(server.address)).rejects.toThrow("fetch failed");
+});
+
+test("open requests have two seconds to finish unless a stop says otherwise", async (): Promise<void> => {
+  const server: RunningServer = await startServer(configurationOfTheTest(), optionsOfTheTest());
+  const stop: MockInstance<NodeHttpServer["stop"]> = vi.spyOn(NodeHttpServer.prototype, "stop");
+
+  await server.stop();
+
+  expect(stop).toHaveBeenCalledExactlyOnceWith(2000);
 });
 
 test("a stop while a start waits for the lock ends it before it takes the port", async (): Promise<void> => {

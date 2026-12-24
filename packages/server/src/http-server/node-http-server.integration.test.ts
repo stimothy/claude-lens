@@ -1,7 +1,7 @@
 import { Context, Hono } from "hono";
 import { subscribe, unsubscribe } from "node:diagnostics_channel";
 import { once } from "node:events";
-import { Agent, get, IncomingMessage } from "node:http";
+import { Agent, get, IncomingMessage, Server } from "node:http";
 import { connect, Socket } from "node:net";
 import { text } from "node:stream/consumers";
 import { expect, onTestFinished, test } from "vitest";
@@ -31,7 +31,7 @@ test("a port that another program has is refused and left to it", async (): Prom
 
 test("a request that comes before the routes are ready is answered once they are", async (): Promise<void> => {
   const server: NodeHttpServer = await listenUntilTheTestEnds();
-  const arrived: Promise<void> = nextRequestThatArrives();
+  const arrived: Promise<unknown> = nextRequestThatArrives();
   const socket: Socket = await send(server, "GET / HTTP/1.1\r\nHost: a\r\nConnection: close\r\n\r\n");
   await arrived;
 
@@ -51,6 +51,30 @@ test("a sender that does not finish its request in time is cut off", async (): P
   const socket: Socket = await send(server, "GET / HTTP/1.1\r\nHost: a\r\n");
 
   expect(await text(socket)).toContain("408 Request Timeout");
+});
+
+test("a request has 5 seconds for its headers and 10 in all", async (): Promise<void> => {
+  const server: NodeHttpServer = await listenUntilTheTestEnds();
+  const arrived: Promise<{ server: Server }> = nextRequestThatArrives();
+
+  await send(server, "GET / HTTP/1.1\r\nHost: a\r\n\r\n");
+
+  expect((await arrived).server).toMatchObject({ headersTimeout: 5000, requestTimeout: 10_000 });
+});
+
+test.each<[string, number, string]>([
+  ["nearly 16 KB are read", 16_000, "200 OK"],
+  ["more than 16 KB are refused", 16_385, "431 Request Header Fields Too Large"],
+])("headers of %s", async (_name: string, length: number, status: string): Promise<void> => {
+  const server: NodeHttpServer = await listenUntilTheTestEnds();
+  server.answerWith(applicationThatSays("read"));
+
+  const socket: Socket = await send(
+    server,
+    `GET / HTTP/1.1\r\nHost: a\r\nConnection: close\r\nA: ${"a".repeat(length)}\r\n\r\n`,
+  );
+
+  expect(await text(socket)).toContain(status);
 });
 
 test("an address that cannot be read is refused with the headers of every answer", async (): Promise<void> => {
@@ -88,7 +112,7 @@ test("a stop lets a request finish, and then does not wait for a connection that
 
 test("a stop cuts a request that does not finish in the time it is given", async (): Promise<void> => {
   const server: NodeHttpServer = await NodeHttpServer.listen(0);
-  const arrived: Promise<void> = nextRequestThatArrives();
+  const arrived: Promise<unknown> = nextRequestThatArrives();
   const socket: Socket = await send(server, "GET / HTTP/1.1\r\nHost: a\r\n\r\n");
   await arrived;
   const cut: Promise<unknown> = once(socket, "close");
@@ -113,11 +137,12 @@ function applicationThatSays(answer: string): Hono {
 }
 
 /** Node.js announces every request here before the server handles it. */
-function nextRequestThatArrives(): Promise<void> {
-  return new Promise((resolve: () => void): void => {
-    subscribe("http.server.request.start", resolve);
+function nextRequestThatArrives(): Promise<{ server: Server }> {
+  return new Promise((resolve: (request: { server: Server }) => void): void => {
+    const hear = (message: unknown): void => resolve(message as { server: Server });
+    subscribe("http.server.request.start", hear);
     onTestFinished((): void => {
-      unsubscribe("http.server.request.start", resolve);
+      unsubscribe("http.server.request.start", hear);
     });
   });
 }

@@ -82,7 +82,7 @@ test.each<[string, (databaseFile: string) => void]>([
   },
 );
 
-test("the start waits for another server that is migrating the database", (): void => {
+test("the opening waits for another connection that writes to the database", (): void => {
   const databaseFile: string = join(temporaryFolder(), "history.db");
   const waits: unknown[] = [];
   interceptStatement(
@@ -99,9 +99,9 @@ test("the start waits for another server that is migrating the database", (): vo
   expect(waits).toEqual([5000]);
 });
 
-test("the switch to write-ahead logging waits for another server's lock for the time that is left", (): void => {
+test("the switch to write-ahead logging waits for another connection's lock for the time that is left", (): void => {
   const databaseFile: string = join(temporaryFolder(), "history.db");
-  const otherServer: DatabaseSync = connectUntilTheTestEnds(databaseFile);
+  const otherConnection: DatabaseSync = connectUntilTheTestEnds(databaseFile);
   const waits: unknown[] = [];
   stopTheClockUntilTheTestEnds();
   interceptStatement(
@@ -111,19 +111,19 @@ test("the switch to write-ahead logging waits for another server's lock for the 
       waits.push(lockWaitOf(connection));
       vi.advanceTimersByTime(1000);
       if (attempt === 1) {
-        otherServer.exec("BEGIN IMMEDIATE");
+        otherConnection.exec("BEGIN IMMEDIATE");
       }
       runStatement();
     },
   );
-  // The other server is done only once the start waits for it, so a start that only tries again finds it locked.
+  // The other connection is done only once the opening waits, so an opening that only tries again finds it locked.
   interceptStatement(
     DatabaseSync.prototype,
     "BEGIN EXCLUSIVE",
     (runStatement: () => void, _attempt: number, connection: DatabaseSync): void => {
       waits.push(lockWaitOf(connection));
       vi.advanceTimersByTime(1000);
-      otherServer.exec("COMMIT");
+      otherConnection.exec("COMMIT");
       runStatement();
     },
   );
@@ -137,7 +137,7 @@ test("the switch to write-ahead logging waits for another server's lock for the 
 
 test("a database that stays locked is given up after 5 seconds", (): void => {
   const databaseFile: string = join(temporaryFolder(), "history.db");
-  const otherServer: DatabaseSync = connectUntilTheTestEnds(databaseFile);
+  const otherConnection: DatabaseSync = connectUntilTheTestEnds(databaseFile);
   let secondsPassed = 0;
   stopTheClockUntilTheTestEnds();
   interceptStatement(
@@ -148,7 +148,7 @@ test("a database that stays locked is given up after 5 seconds", (): void => {
       secondsPassed = attempt;
       // Lets go of the lock long after the limit, so that code without one fails the test and does not run without end.
       if (attempt <= 20) {
-        runWhileWriting(otherServer, runStatement);
+        runWhileWriting(otherConnection, runStatement);
       }
     },
   );
@@ -198,12 +198,12 @@ test("a database that is newer than the code is refused without a change to it o
   expect(readFileSync(`${databaseFile}-wal`).equals(logBefore)).toBe(true);
 });
 
-test("a newer database is refused as such while the newer server writes to it", (): void => {
+test("a newer database is refused as such while another connection writes to it", (): void => {
   const databaseFile: string = join(temporaryFolder(), "history.db");
   leaveNewerDatabaseWithLog(databaseFile);
-  const newerServer: DatabaseSync = connectUntilTheTestEnds(databaseFile);
+  const otherConnection: DatabaseSync = connectUntilTheTestEnds(databaseFile);
 
-  newerServer.exec("BEGIN IMMEDIATE");
+  otherConnection.exec("BEGIN IMMEDIATE");
 
   expect((): DatabaseSync => openDatabase(databaseFile)).toThrow(DatabaseNewerThanCodeError);
 });
@@ -229,7 +229,7 @@ test("a database that is refused is closed", (): void => {
   expect(filesAfterTheLastConnection(folder)).toEqual(["history.db"]);
 });
 
-test("a database that a newer server migrates during the start is refused and closed", (): void => {
+test("a database that another connection makes newer during the opening is refused and closed", (): void => {
   const folder: string = temporaryFolder();
   const databaseFile: string = join(folder, "history.db");
   openDatabase(databaseFile).close();
@@ -240,7 +240,7 @@ test("a database that a newer server migrates during the start is refused and cl
   expect(filesAfterTheLastConnection(folder)).toEqual(["history.db"]);
 });
 
-test("a database that is refused during the start keeps its settings", (): void => {
+test("a database that is refused during the opening keeps its settings", (): void => {
   const databaseFile: string = join(temporaryFolder(), "history.db");
   migrateToNewerVersionDuringTheStart(databaseFile);
 
@@ -298,9 +298,9 @@ function failTheFirstSwitchWith(error: Error): void {
 
 function migrateToNewerVersionDuringTheStart(databaseFile: string): void {
   interceptStatement(DatabaseSync.prototype, "BEGIN IMMEDIATE", (runStatement: () => void): void => {
-    const newerServer = new DatabaseSync(databaseFile);
-    newerServer.exec(`PRAGMA user_version = ${NEWER_VERSION}`);
-    newerServer.close();
+    const otherConnection = new DatabaseSync(databaseFile);
+    otherConnection.exec(`PRAGMA user_version = ${NEWER_VERSION}`);
+    otherConnection.close();
     runStatement();
   });
 }
@@ -313,12 +313,12 @@ function stopTheClockUntilTheTestEnds(): void {
   });
 }
 
-function runWhileWriting(otherServer: DatabaseSync, action: () => void): void {
-  otherServer.exec("BEGIN IMMEDIATE");
+function runWhileWriting(otherConnection: DatabaseSync, action: () => void): void {
+  otherConnection.exec("BEGIN IMMEDIATE");
   try {
     action();
   } finally {
-    otherServer.exec("COMMIT");
+    otherConnection.exec("COMMIT");
   }
 }
 

@@ -1,8 +1,9 @@
 import { DatabaseSync } from "node:sqlite";
 import { setTimeout as pause } from "node:timers/promises";
 
-import { isLocked } from "./is-locked";
+import { LockFileReadOnlyError } from "./lock-file-read-only-error";
 import { ServerAlreadyRunningError } from "./server-already-running-error";
+import { isLocked, isReadOnly } from "./sqlite-failure";
 
 // Longer than a server that stops gives its open requests, so that a server can be started while another one stops.
 const LONGEST_WAIT_IN_MILLISECONDS = 3000;
@@ -35,8 +36,8 @@ export class ServerLock {
   /**
    * Takes the lock, and creates the file if it is missing. Waits for a while when another server holds it.
    *
-   * @throws {@link ServerAlreadyRunningError} if the other server still holds it after that. Any other error of SQLite
-   * is thrown as it is.
+   * @throws {@link ServerAlreadyRunningError} if the other server still holds it after that.
+   * @throws {@link LockFileReadOnlyError} if the file cannot be written to. Any other error of SQLite is thrown as it is.
    */
   static async take(lockFile: string, patience: Partial<LockPatience> = {}): Promise<ServerLock> {
     const { longestWait, pause: wait }: LockPatience = {
@@ -68,13 +69,19 @@ export class ServerLock {
  * Tries once to take the lock.
  *
  * @throws {@link ServerAlreadyRunningError} if another server holds it at the last try.
+ * @throws {@link LockFileReadOnlyError} if the file cannot be written to.
  */
 function locks(holder: DatabaseSync, isLastTry: boolean): boolean {
   try {
-    holder.exec("BEGIN EXCLUSIVE");
+    // SQLite opens a file that it may not write to for reading only, and then begins without locking anything and without
+    // an error. The write that follows fails there. It is never committed, so the file stays empty.
+    holder.exec("BEGIN EXCLUSIVE; PRAGMA user_version = 1");
 
     return true;
   } catch (error: unknown) {
+    if (isReadOnly(error)) {
+      throw new LockFileReadOnlyError(error);
+    }
     if (!isLocked(error)) {
       throw error;
     }

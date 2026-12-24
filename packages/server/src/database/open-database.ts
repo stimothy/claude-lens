@@ -1,9 +1,9 @@
 import { DatabaseSync } from "node:sqlite";
 
 import { DatabaseNewerThanCodeError } from "./database-newer-than-code-error";
-import { isLocked } from "./is-locked";
 import { knownVersionOf, migrate } from "./migrate";
 import { MIGRATIONS } from "./migrations";
+import { isLocked } from "./sqlite-failure";
 
 const LOCK_WAIT_IN_MILLISECONDS = 5000;
 
@@ -13,8 +13,8 @@ const LOCK_WAIT_IN_MILLISECONDS = 5000;
  *
  * @throws {@link DatabaseNewerThanCodeError} if a newer version of the tool has changed the database. The database file
  * and its log then stay as they were, but SQLite may create or rewrite the `-shm` file beside them and leave an empty
- * `-wal` file. There are two exceptions. If the newer version changes the database only during this call, or a lock hides
- * the version at first, SQLite may also move the log into the database file. If a write was cut off before write-ahead
+ * `-wal` file. There are two exceptions. If another connection changes the version only during this call, or a lock hides
+ * it at first, SQLite may also move the log into the database file. If a write was cut off before write-ahead
  * logging was on, SQLite first undoes that write, so the database is as it was before it.
  * @throws {@link MigrationError} if the tables cannot be brought up to date.
  */
@@ -63,8 +63,8 @@ function refuseNewerDatabase(databaseFile: string): void {
 }
 
 /**
- * Unlike every other statement, the switch does not wait while another server that opens the same new database writes to
- * it. This waits for the lock in its place, and then tries again.
+ * Unlike every other statement, the switch does not wait while another connection writes to the database. This waits for
+ * the lock in its place, and then tries again.
  */
 function turnOnWriteAheadLogging(database: DatabaseSync): void {
   const giveUpAt: number = performance.now() + LOCK_WAIT_IN_MILLISECONDS;

@@ -8,6 +8,7 @@ test.each<[string, string, number]>([
   ["without a port gives the default one", "{}", 25367],
   ["with the lowest port", '{ "port": 1024 }', 1024],
   ["with the highest port", '{ "port": 65535 }', 65535],
+  ["that starts with a byte order mark", '\uFEFF{ "port": 4000 }', 4000],
 ])("a file %s", (_name: string, text: string, port: number): void => {
   const reading: SettingsReading = readSettings(text, FILE);
 
@@ -44,6 +45,7 @@ test.each<[string, string]>([
 
 test.each<[string, string]>([
   ["is empty", ""],
+  ["starts with two byte order marks", "\uFEFF\uFEFF{}"],
   ["is cut off", '{ "port": 40'],
   ["holds a list", "[]"],
   ["holds null", "null"],

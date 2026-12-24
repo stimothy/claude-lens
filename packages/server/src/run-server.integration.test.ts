@@ -1,10 +1,10 @@
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { connect, Socket } from "node:net";
 import { join } from "node:path";
-import { afterEach, beforeEach, expect, onTestFinished, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, MockInstance, onTestFinished, test, vi } from "vitest";
 
 import { temporaryFolder } from "./configuration/temporary-folder.test-helper";
-import { ServerLock } from "./database";
+import { DatabaseNewerThanCodeError, LockFileReadOnlyError, ServerAlreadyRunningError, ServerLock } from "./database";
 import { NodeHttpServer } from "./http-server";
 import { builtWebApp } from "./http-server/web-app/built-web-app.test-helper";
 import { Program } from "./node-program";
@@ -19,6 +19,8 @@ class MadeUpProgram implements Program {
   readonly exits: number[] = [];
   readonly said: string[] = [];
   readonly warned: string[] = [];
+  /** What its clock shows, in milliseconds. It stands still unless a test moves it. */
+  time = 7000;
   private readonly firstWords: PromiseWithResolvers<string> = Promise.withResolvers<string>();
   private signalListener: () => void = (): void => undefined;
 
@@ -29,6 +31,10 @@ class MadeUpProgram implements Program {
 
   exit(code: number): void {
     this.exits.push(code);
+  }
+
+  now(): number {
+    return this.time;
   }
 
   onSignal(listener: () => void): void {
@@ -135,6 +141,20 @@ test("a setting with a wrong value ends the start in one line and makes nothing"
   expect(existsSync(join(homeFolder, ".claude-lens", "server.lock"))).toBe(false);
 });
 
+test.each<[Error]>([
+  [new ServerAlreadyRunningError("the cause")],
+  [new LockFileReadOnlyError("the cause")],
+  [new DatabaseNewerThanCodeError(3, 2)],
+])("a start that ends with %s tells it in one line", async (error: Error): Promise<void> => {
+  vi.spyOn(ServerLock, "take").mockRejectedValue(error);
+  const program = new MadeUpProgram();
+
+  await runServer(temporaryFolder(), optionsWith(program));
+
+  expect(program.warned).toEqual([`claude-lens cannot start. ${error.message}`]);
+  expect(program.exits).toEqual([1]);
+});
+
 test("a failure that nobody foresaw is told with all that is known of it", async (): Promise<void> => {
   vi.spyOn(NodeHttpServer, "listen").mockRejectedValue(new Error("The network is down."));
   const program = new MadeUpProgram();
@@ -175,7 +195,30 @@ test("a signal while the server starts ends the start, which is a success", asyn
   await expectLockToBeFree(homeFolder);
 });
 
-test("a second signal ends the program at once", async (): Promise<void> => {
+test.each<[string, number]>([
+  ["at the same moment", 0],
+  ["a millisecond later", 1],
+  ["half a second later", 500],
+])(
+  "a signal that comes again %s is the same wish, and the stop goes on in order",
+  async (_name: string, later: number): Promise<void> => {
+    const homeFolder: string = temporaryFolder();
+    const program = new MadeUpProgram();
+    const run: Promise<void> = runServer(homeFolder, { ...optionsWith(program), grace: 20 });
+    // Holds the stop up, so that the second signal comes while it is under way.
+    await hangingRequest(await program.address());
+
+    program.signal();
+    program.time += later;
+    program.signal();
+    await run;
+
+    expect(program.exits).toEqual([0]);
+    await expectLockToBeFree(homeFolder);
+  },
+);
+
+test("a second wish to stop ends the program at once", async (): Promise<void> => {
   const program = new MadeUpProgram();
   const run: Promise<void> = runServer(temporaryFolder(), {
     ...optionsWith(program),
@@ -185,12 +228,36 @@ test("a second signal ends the program at once", async (): Promise<void> => {
   program.signal();
   const afterTheFirst: number[] = [...program.exits];
 
+  program.time += 501;
   program.signal();
 
   expect(afterTheFirst).toEqual([]);
   expect(program.exits).toEqual([1]);
   socket.destroy();
   await run;
+});
+
+test("a stop may take ten seconds unless a run says otherwise", async (): Promise<void> => {
+  const program = new MadeUpProgram();
+  const run: Promise<void> = runServer(temporaryFolder(), optionsWith(program));
+  await program.address();
+  const timers: MockInstance<typeof setTimeout> = vi.spyOn(globalThis, "setTimeout");
+
+  program.signal();
+
+  expect(timers.mock.calls[0]?.[1]).toBe(10_000);
+  await run;
+});
+
+test("a signal at the moment when the server is ready stops it", async (): Promise<void> => {
+  const homeFolder: string = temporaryFolder();
+  const program = new MadeUpProgram();
+  vi.spyOn(program, "say").mockImplementation((): void => program.signal());
+
+  await runServer(homeFolder, optionsWith(program));
+
+  expect(program.exits).toEqual([0]);
+  await expectLockToBeFree(homeFolder);
 });
 
 test("a stop that takes too long is given up", async (): Promise<void> => {

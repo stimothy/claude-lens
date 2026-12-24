@@ -1,6 +1,9 @@
 import { Program } from "./node-program";
 
 const FAILURE = 1;
+// One wish of a person can arrive as two signals, a millisecond apart: npm passes on the signal of Ctrl and C that its
+// program has already got from the terminal, and closing a terminal that runs zsh sends its signal twice.
+const SAME_WISH_IN_MILLISECONDS = 500;
 
 /**
  * The wish that the server stops, which comes from a signal or from a request, also while the server still starts.
@@ -9,12 +12,12 @@ const FAILURE = 1;
  * a write that waits for the database, so the program can take as long as that step.
  */
 export class StopRequest {
+  private firstSignalAt: number | undefined;
   private readonly longestStop: number;
   private readonly program: Program;
-  private signals = 0;
   private readonly stop = new AbortController();
 
-  /** Listens for the signals of the program. The second one ends it at once. */
+  /** Listens for the signals of the program. One that comes a while after the first ends the program at once. */
   constructor(program: Program, longestStop: number) {
     this.program = program;
     this.longestStop = longestStop;
@@ -38,10 +41,12 @@ export class StopRequest {
   }
 
   private hearSignal(): void {
-    this.signals += 1;
-    if (this.signals > 1) {
+    const now: number = this.program.now();
+    if (this.firstSignalAt === undefined) {
+      this.firstSignalAt = now;
+      this.make();
+    } else if (now - this.firstSignalAt > SAME_WISH_IN_MILLISECONDS) {
       this.program.exit(FAILURE);
     }
-    this.make();
   }
 }

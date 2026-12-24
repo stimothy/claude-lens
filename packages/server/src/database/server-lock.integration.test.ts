@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, statSync } from "node:fs";
+import { chmodSync, existsSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, onTestFinished, test } from "vitest";
 
@@ -52,11 +52,27 @@ test("the lock file stays empty and is left behind for the next server", async (
   expect(existsSync(`${lockFile}-journal`)).toBe(false);
 });
 
-test("a lock that fails for another reason is not taken for a server that runs", async (): Promise<void> => {
+test("a damaged lock file is told as what it is, and not taken for a server that runs", async (): Promise<void> => {
   const lockFile: string = join(temporaryFolder(), "server.lock");
-  mkdirSync(lockFile);
+  writeFileSync(lockFile, "This is no database. ".repeat(100));
 
-  await expect(ServerLock.take(lockFile)).rejects.toMatchObject({ code: "ERR_SQLITE_ERROR", errcode: 14 });
+  await expect(ServerLock.take(lockFile)).rejects.toMatchObject({
+    code: "ERR_SQLITE_ERROR",
+    message: "file is not a database",
+  });
+});
+
+test("a lock file that can only be read is refused, because it would lock nothing", async (): Promise<void> => {
+  const lockFile: string = join(temporaryFolder(), "server.lock");
+  writeFileSync(lockFile, "");
+  chmodSync(lockFile, 0o400);
+
+  await expect(ServerLock.take(lockFile)).rejects.toMatchObject({
+    name: "LockFileReadOnlyError",
+    message:
+      "The file server.lock beside the history cannot be written to, so it would not keep a second server away. " +
+      "Allow your user to write to it.",
+  });
 });
 
 async function takeUntilTheTestEnds(lockFile: string): Promise<void> {

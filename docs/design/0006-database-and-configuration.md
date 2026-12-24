@@ -3,7 +3,7 @@ id: "0006"
 title: Database and configuration
 description: "Where the tool keeps its files and who may read them, what the user can set, how only one server at a time uses the history, how the server opens its SQLite database, and how migrations bring the tables up to date."
 createdAt: 2026-12-24T08:04:10Z
-updatedAt: 2026-12-24T19:32:05Z
+updatedAt: 2026-12-24T19:57:17Z
 ---
 
 # Database and configuration
@@ -24,7 +24,7 @@ The user can write a file `settings.json` into the folder. It holds a JSON objec
 | --- | --- | --- | --- |
 | `port` | The port that the server listens on | A whole number from 1024 to 65535 | 25367 |
 
-The tool never writes this file, and works without it. A file that cannot be read, holds no JSON object or gives a known setting a wrong value stops the start with a message that names the file, because the server would otherwise do something else than the user asked for. A setting that is not known is only a warning, because a newer version of the tool may have added it, and an older one that refused to start would lose history.
+The tool never writes this file, and works without it. A byte order mark at its start, which some editors write, is passed over. A file that cannot be read, holds no JSON object or gives a known setting a wrong value stops the start with a message that names the file, because the server would otherwise do something else than the user asked for. A setting that is not known is only a warning, because a newer version of the tool may have added it, and an older one that refused to start would lose history.
 
 ### Who may read it
 
@@ -36,7 +36,9 @@ It sets the mode every time it runs, and not only when it creates the folder. A 
 
 Two servers that use one database would do all work twice, and an older one would go on writing after a newer one has changed the tables. The start-up code therefore takes a lock before it opens the database, and holds it until the database is closed. `ServerLock` does this with an exclusive lock of SQLite on the file `server.lock`, which stays empty. The operating system frees the lock when the process ends, also when it crashes or is killed, so no lock is left behind for a person to remove.
 
-A start waits up to 3 seconds for the lock. This is longer than a server that stops gives its open requests, so a server can be started while the last one ends. After that, the start is refused with a message that another server already runs. Only a lock that is held means this. Any other error, such as a folder that cannot be written to, is reported as itself.
+A start waits up to 3 seconds for the lock. This is longer than a server that stops gives its open requests, so a server can be started while the last one ends. After that, the start is refused with a message that another server already runs. Only a lock that is held means this. Any other error of SQLite, such as a damaged file, is reported as itself.
+
+A lock file that can only be read stops the start with a message of its own. SQLite opens such a file for reading only, and would then lock nothing without an error. `ServerLock` therefore also writes to the file after it has begun the lock, which fails there. The write is never committed, so the file stays empty.
 
 Four rules keep the lock whole:
 
@@ -92,12 +94,12 @@ Use it for every write. The linter refuses SQL text that begins or ends a transa
 
 The installed tool is a checkout of this repository, so an older version can meet a database that a newer one has already changed. `openDatabase` then throws a `DatabaseNewerThanCodeError`, which names both versions and asks the user to update the tool and build it again.
 
-A refused database keeps every table, row and setting. Neither `history.db` nor its log changes by a single byte, except in the two rare cases at the end of this section. The bytes stay the same also when the newer server was killed and its last changes are only in the log. A connection that can write would move them into `history.db` when it closes. The version is therefore read first through a connection that cannot write. Such a connection does not wait for a server that is writing, so the user gets this error and not one about a lock. SQLite may still create or rewrite `history.db-shm`, which holds no data, and leave an empty `history.db-wal`. The next server that uses the database and stops normally removes both.
+A refused database keeps every table, row and setting. Neither `history.db` nor its log changes by a single byte, except in the two rare cases at the end of this section. The bytes stay the same also when a newer server was killed and its last changes are only in the log. A connection that can write would move them into `history.db` when it closes. The version is therefore read first through a connection that cannot write. Such a connection does not wait for one that is writing, so the user gets this error and not one about a lock. SQLite may still create or rewrite `history.db-shm`, which holds no data, and leave an empty `history.db-wal`. The next server that uses the database and stops normally removes both.
 
 The first look never stops a start by failing. It cannot open a file that does not exist yet, and it cannot recover a database when a write was cut off before write-ahead logging was on, such as its first migration. The normal opening does both, and then checks the version again inside its transaction. This second check refuses a newer database that the first look let pass, and the bytes of the files can then change:
 
-- **A newer server migrates the database between the two looks, or a lock keeps the first look from reading it.** The database is closed by a connection that can write, so SQLite may move the log into `history.db`. No table, row or setting changes.
-- **A write of the newer server was cut off before write-ahead logging was on.** SQLite first recovers the database, as any opening that can write does, and then it is refused. The tables, rows, settings and version are those from before the write that was cut off.
+- **Another connection makes the database newer between the two looks, or a lock keeps the first look from reading it.** No server can do this, because [only one at a time](#one-server-at-a-time) gets as far as opening the database. A program that does not keep to the lock can. The database is closed by a connection that can write, so SQLite may move the log into `history.db`. No table, row or setting changes.
+- **A write of a newer server was cut off before write-ahead logging was on.** SQLite first recovers the database, as any opening that can write does, and then it is refused. The tables, rows, settings and version are those from before the write that was cut off.
 
 ## Migrations
 
@@ -113,7 +115,7 @@ A migration contains no `BEGIN`, `COMMIT` or `ROLLBACK`, because it shares its t
 
 ### All or nothing
 
-All missing migrations run in a single transaction. If one fails, SQLite undoes them all and `migrate` throws a `MigrationError`, which names the migration and carries the error of SQLite as its cause. The older version of the tool can still use the database then. The transaction takes the write lock before it reads the version, so when two servers start at once, the second one waits and finds the migrations done.
+All missing migrations run in a single transaction. If one fails, SQLite undoes them all and `migrate` throws a `MigrationError`, which names the migration and carries the error of SQLite as its cause. The older version of the tool can still use the database then. The transaction takes the write lock before it reads the version, so a second connection that migrates at the same time waits and finds the migrations done. Two servers never do so, because of [the lock on the folder](#one-server-at-a-time). The transaction still guards the database, because nothing makes every other program take that lock.
 
 ### Foreign keys
 

@@ -1,4 +1,3 @@
-export type { Mount } from "./application";
 export { createApplication } from "./application";
 export { buildIdOf } from "./build/build-id";
 export { NodeHttpServer } from "./node-http-server";

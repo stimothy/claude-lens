@@ -19,7 +19,7 @@ export function migrate(database: DatabaseSync, migrations: readonly Migration[]
   // SQLite ignores this setting inside a transaction.
   database.exec("PRAGMA foreign_keys = OFF");
   try {
-    // Another server that starts at the same time waits here, and then finds the database up to date.
+    // Waits for a connection that writes. No other server does, because of the lock on the folder, but a program can.
     inWriteTransaction(database, (): void => runMissingMigrations(database, migrations));
   } finally {
     database.exec("PRAGMA foreign_keys = ON");
@@ -41,7 +41,7 @@ export function knownVersionOf(database: DatabaseSync, migrations: readonly Migr
 }
 
 function runMissingMigrations(database: DatabaseSync, migrations: readonly Migration[]): void {
-  // Read under the lock, because another server may have migrated the database while this one waited.
+  // Read under the lock, because another connection may have changed the database while this one waited.
   const version: number = knownVersionOf(database, migrations);
   if (version < migrations.length) {
     runMigrationsAfter(version, database, migrations);

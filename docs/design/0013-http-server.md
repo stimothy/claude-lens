@@ -3,7 +3,7 @@ id: "0013"
 title: HTTP server
 description: "How the local server starts and stops, which requests it answers and which it refuses, how it serves the web app, and where the later parts of the tool plug in."
 createdAt: 2026-12-24T19:31:29Z
-updatedAt: 2026-12-24T19:31:29Z
+updatedAt: 2026-12-24T19:57:17Z
 ---
 
 # HTTP server
@@ -44,11 +44,13 @@ The port is 25367 unless the [settings](0006-database-and-configuration.md#the-s
 
 A missing web app does not stop a start, because the server is going to keep the history also when nobody looks at it. The start then warns, every page answers with the status 503 and says what to do, and the health tells it too.
 
-An error that the user can do something about, such as a taken port, is told in one line. Any other error is told in full.
+On macOS, a start was seen to succeed although another program held the same port on all addresses of the computer. Requests to `127.0.0.1` then reached this server.
+
+What the server tells goes to the terminal: the address that it listens on, warnings, and why it cannot start. An error that the user can do something about, such as a taken port, is told in one line. Any other error is told in full.
 
 ## Which requests are answered
 
-The server listens on `127.0.0.1`, so no other computer reaches it. A page of any website that the user visits can still send requests to this address, and a website can let its own name lead to it. Before anything else, for every method and path, the server therefore looks at where a request comes from. It refuses with the status 403 and a fixed text.
+The server listens on `127.0.0.1`, so no other computer reaches it. A page of any website that the user visits can still send requests to this address, and a website can let its own name lead to it. Before anything else, for every method and path, the server therefore looks at where a request comes from. It refuses with the status 403 and a [fixed text](#the-answers).
 
 ```mermaid
 flowchart TD
@@ -88,11 +90,41 @@ Every request with another method than `GET` and `HEAD` has to say that its cont
 
 ### Limits and errors
 
-All headers of a request have to arrive within 5 seconds and the whole request within 10, and the headers may hold 16 KB, which is the default of Node.js. An answer may take as long as it needs. A body may hold 64 KB, and a larger one is refused with the status 413.
+All headers of a request have to arrive within 5 seconds and the whole request within 10, and the headers may hold 16 KB, which is the default of Node.js. An answer may take as long as it needs. A body may hold 64 KB.
 
 When a route fails, the answer says only that something went wrong, because the message of an error can name a path of the user. The error itself goes to the terminal in which the server runs.
 
-Every answer of the application forbids the browser to guess the type of the content and to tell another site the address of the page, and is not kept by the browser unless the route says otherwise. An answer that is no page also has a policy that allows nothing. The answers that Node.js gives by itself to a request that it cannot read, or that takes too long, have no such headers. They have no body either.
+### The answers
+
+Besides the page, the files of the web app and the data of a route, the server answers with the following. A route under `/api` answers in JSON.
+
+| Status | When | What it says |
+| --- | --- | --- |
+| 202 | The server agrees to stop | `{"stopping":true}` |
+| 302 | A page is opened under `localhost` | Nothing. The header `Location` holds the same address under `127.0.0.1` |
+| 400 | The address of the request cannot be read | Nothing |
+| 403 | The request comes from elsewhere | `This address answers only its own pages.` |
+| 403 | A request under `localhost` that opens no page | `Use http://127.0.0.1:<port> instead of localhost.` |
+| 404 | An unknown path under `/api` or `/assets/`, or a method that a path does not have | `{"error":"not-found"}` |
+| 413 | The body is larger than 64 KB | `{"error":"too-large"}` |
+| 415 | A change does not say that it is JSON | `{"error":"json-only"}` |
+| 500 | A route failed | `{"error":"internal-error"}` |
+| 503 | A page or a file is asked for, and the web app is not built | `The web app is not built. Run npm run build, and start claude-lens again.` |
+
+Node.js itself answers some requests before the server sees them: with 400 one that it cannot read or that names no host, with 408 one that takes too long, with 417 one that expects something unknown of the server, and with 431 one with too large headers. A request to pass a connection on, with the method `CONNECT`, gets no answer at all. These answers have neither a body nor the headers below.
+
+Every other answer carries these headers:
+
+| Header | Value | Why |
+| --- | --- | --- |
+| `Content-Security-Policy` | For the page [its own policy](#the-web-app), and for everything else `default-src 'none'; frame-ancestors 'none'` | The page loads nothing from outside, any other answer loads nothing at all if it is opened as a page, and no page shows either in a frame |
+| `Cache-Control` | `no-store`, and for a file in `/assets/` `public, max-age=31536000, immutable` | The history does not end up in the files that the browser keeps, and a new build shows at once |
+| `X-Content-Type-Options` | `nosniff` | The browser takes the type of the content as it is told and does not guess |
+| `Referrer-Policy` | `same-origin` | A link to another site does not tell it the address of the page, which can name a session |
+| `Cross-Origin-Resource-Policy` | `same-origin` | The browser hands the answer to no page of another site, even if a request of such a page were answered |
+| `Cross-Origin-Opener-Policy` | `same-origin` | A page of another site that opened this one, or was opened by it, keeps no hold on its window |
+
+An answer with a body also has a `Content-Type`, and Node.js adds what the connection needs, such as `Date` and `Content-Length`. The server never sends a header that lets another site read an answer, such as `Access-Control-Allow-Origin`.
 
 ## The web app
 
@@ -100,7 +132,7 @@ At the start, the server reads the whole build of the web app into memory, about
 
 - **The policy.** The page holds its [content security policy](0010-web-app.md#nothing-from-outside). The server reads it from there, adds `frame-ancestors 'none'` and sends it as a header.
 - **The paths.** A file of the build is sent as it is. An unknown path under `/api` or `/assets/` answers with the status 404. Every other path answers with the page, because the web app itself knows its pages and shows one for an address that it does not know.
-- **What the browser keeps.** The name of a file in `/assets/` changes with its content, so the browser may keep it for a year. It keeps nothing else.
+- **What the browser keeps.** The name of a file in `/assets/` changes with its content, so the browser may keep it for a year. It keeps nothing else, as [the headers](#the-answers) say.
 
 ## Health and stop
 
@@ -114,7 +146,7 @@ At the start, the server reads the whole build of the web app into memory, about
 | `processId` | The ID of its process |
 | `webApp` | `ready`, or `missing` when there is no whole build of the web app |
 
-`POST /api/stop` asks the server to stop. It answers with the status 202 before the stop begins. The signals `SIGINT`, `SIGTERM` and `SIGHUP` do the same. The first is what Ctrl and C sends, and the last comes when the terminal is closed. The following diagram shows a stop.
+`POST /api/stop` asks the server to stop. It answers with the status 202 before the stop begins. The signals `SIGINT`, `SIGTERM` and `SIGHUP` do the same. The first is what Ctrl and C sends, and the last comes when the terminal is closed. No other signal is handled. The following diagram shows a stop.
 
 ```mermaid
 sequenceDiagram
@@ -135,8 +167,8 @@ sequenceDiagram
 ```
 
 - **The limit.** A stop that takes longer than 10 seconds is given up, and the process ends with code 1. The limit is a timer, which cannot interrupt a step that holds the only thread of the process, such as a wait for the database. The stop then takes as long as that step.
-- **A second signal** ends the process at once, with code 1.
-- **A stop during the start** lets the step end that is running. What was taken is then given back in the same order, and the process ends with code 0.
+- **A second wish to stop.** A signal that comes more than 500 milliseconds after the first one ends the process at once, with code 1. One that comes sooner counts as the same wish and changes nothing, because one action of a person can arrive as two signals about a millisecond apart. Pressing Ctrl and C once does so when the server runs through `npx`, and so does closing a terminal that runs zsh. Only signals count here: the first signal after a stop that was asked for by request changes nothing.
+- **A stop during the start** lets the step end that is running. What was taken is then given back in the same order, and the process ends with code 0. When that step fails by itself, such as the wait for a lock that another server keeps, the error is told as at any other start, and the code is 1.
 - **An error that nothing catches** ends the process with code 1, as Node.js does by itself.
 
 However the process ends, the system frees the lock and the port, and SQLite recovers the database at the next start.
@@ -152,6 +184,6 @@ However the process ends, the system frees the lock and the port, and SQLite rec
 
 The checks on a request are a function of their own, `verdictOn`, whose unit tests go through every header and every way in. The tests of the application send requests through the routes without a network. The integration tests use real servers. Each one takes a port that the system gives and has a home folder of its own, and a test that would take the port of the tool fails.
 
-The 2 seconds, the 10 seconds and the wait for the lock are parameters, so that no test waits for them. [The check of the build](0004-workspace-and-checks.md#the-check-of-the-build) starts the built server as a process of its own.
+The 2 seconds, the 10 seconds and the wait for the lock are parameters, and the time between two signals comes from a clock that a test sets, so that no test waits for them. Other tests hold the figures that the server uses. [The check of the build](0004-workspace-and-checks.md#the-check-of-the-build) starts the built server as a process of its own.
 
 Not tested are Windows, browsers other than Chromium, and a second user of the same computer. The rules above were compared with what Chromium sends, but no test opens the served web app in a browser.

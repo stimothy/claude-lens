@@ -82,7 +82,7 @@ test.each([
   // The HTTP library
   ["packages/server/src/sessions/session-controller.ts", 'import { Hono } from "hono";'],
   ["packages/server/src/sessions/session-controller.ts", 'import { streamSSE } from "hono/streaming";'],
-  ["packages/server/src/sessions/session-controller.ts", 'import { Mount } from "../http-server";'],
+  ["packages/server/src/sessions/session-controller.ts", 'import { createApplication } from "../http-server";'],
   ["packages/server/src/http-server/application.ts", 'import { bodyLimit } from "hono/body-limit";'],
   ["packages/server/src/http-server/node-http-server.ts", 'import { serve } from "@hono/node-server";'],
   // Tests

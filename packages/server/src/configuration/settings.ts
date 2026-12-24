@@ -52,7 +52,8 @@ export function readSettings(text: string, file: string): SettingsReading {
 
 function jsonObject(text: string, file: string): Record<string, unknown> {
   try {
-    return JSON_OBJECT.parse(JSON.parse(text));
+    // Some editors begin a file with a byte order mark, which a person does not see and JSON does not allow.
+    return JSON_OBJECT.parse(JSON.parse(text.replace(/^\uFEFF/, "")));
   } catch (error: unknown) {
     throw new ConfigurationError(`${file} has to hold a JSON object, such as {"port": ${DEFAULT_PORT}}.`, {
       cause: error,

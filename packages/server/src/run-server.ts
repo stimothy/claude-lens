@@ -2,7 +2,7 @@ import { once } from "node:events";
 import { inspect } from "node:util";
 
 import { Configuration, ConfigurationError, readConfiguration } from "./configuration";
-import { DatabaseNewerThanCodeError, ServerAlreadyRunningError } from "./database";
+import { DatabaseNewerThanCodeError, LockFileReadOnlyError, ServerAlreadyRunningError } from "./database";
 import { PortTakenError } from "./http-server";
 import { NodeProgram, Program } from "./node-program";
 import { RunningServer, startServer } from "./start-server";
@@ -15,6 +15,7 @@ const FAILURE = 1;
 const FORESEEN_ERRORS: (abstract new (...values: never[]) => Error)[] = [
   ConfigurationError,
   DatabaseNewerThanCodeError,
+  LockFileReadOnlyError,
   PortTakenError,
   ServerAlreadyRunningError,
 ];
@@ -35,7 +36,7 @@ export interface RunOptions {
 
 /**
  * Runs the server until a signal or a request stops it, and then ends the program: with code 0 after a stop in order,
- * and with code 1 if the server cannot start or stop, if a stop takes too long, or at the second signal.
+ * and with code 1 if the server cannot start or stop, if a stop takes too long, or at a second wish to stop.
  *
  * Says where the server listens once it does, and warns about what the user should know. An error that nothing catches
  * also ends the program with code 1, as Node.js does by itself.

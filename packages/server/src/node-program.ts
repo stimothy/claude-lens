@@ -5,6 +5,8 @@ const SIGNALS_TO_END: NodeJS.Signals[] = ["SIGINT", "SIGTERM", "SIGHUP"];
 export interface Program {
   /** Ends the program at once. */
   exit(code: number): void;
+  /** Tells the time in milliseconds since some moment, on a clock that is never set back. */
+  now(): number;
   /** Calls the listener for every signal that asks the program to end, which then no longer ends by itself. */
   onSignal(listener: () => void): void;
   /** Tells the person who started the program something. */
@@ -31,6 +33,11 @@ export class NodeProgram implements Program {
   /** Ends the process at once, whatever still runs in it. */
   exit(code: number): void {
     process.exit(code);
+  }
+
+  /** Tells how long the process has run. */
+  now(): number {
+    return performance.now();
   }
 
   /** Listens for the three signals that end a program unless it listens for them. */

@@ -3,7 +3,7 @@ id: "0011"
 title: Ingestion
 description: "How the server reads the transcripts into its history: which row becomes what, how turns and problems are counted, what happens when something fails, what the status tells, and when a file is read again."
 createdAt: 2026-12-24T16:01:57Z
-updatedAt: 2026-12-24T18:55:13Z
+updatedAt: 2026-12-24T19:57:17Z
 ---
 
 # Ingestion
@@ -45,7 +45,7 @@ flowchart TD
 
 A cut makes a difference in two cases, and neither was seen: a result that stands before its tool call and belongs to another session, and two messages that ask for a tool under the same ID while the owner of one is in doubt. What the history then keeps of the tool call, and when it says that an agent was last active, depends on which of the rows were saved together. [Whose a row is](0009-session-store.md#whose-a-row-is) has the rules.
 
-**The lines have to fit the stored place.** Each step says at which byte it began, also when it holds no line. When this is not the byte that the history has reached, something else has saved the file meanwhile, such as a second server. The rows would then get a wrong turn and be counted wrongly, so nothing is made of the step. The service asks for the stored place right before it makes the first section of the step and does not wait in between, so nothing else in the process can come between the two.
+**The lines have to fit the stored place.** Each step says at which byte it began, also when it holds no line. When this is not the byte that the history has reached, something else has saved the file meanwhile. No second server can, because [only one at a time](0006-database-and-configuration.md#one-server-at-a-time) uses the history, but a program that does not keep to that lock can. The rows would then get a wrong turn and be counted wrongly, so nothing is made of the step. The service asks for the stored place right before it makes the first section of the step and does not wait in between, so nothing else in the process can come between the two.
 
 **The start of a file is an exception.** When a step says that it begins there, the file is new, was replaced or is read again. The stored turn, rows and problems no longer hold, and the section begins without them.
 
@@ -205,7 +205,7 @@ When `onSaved` or `onProblem` throws an error, the service notes it in the statu
 
 While the status is `reading`, a session can be in the history by half, and its sums can still grow. This is also so after a pause.
 
-One file that is set aside points to that file. Many with the same class of error point to a fault that they share, such as tables that a newer server has changed.
+One file that is set aside points to that file. Many with the same class of error point to a fault that they share, such as tables that do not fit the code.
 
 **A failure shows the class and the code of its error, and its message only when that is known to quote nothing.** The status will end on a page and perhaps in a log, and the message of an unforeseen error can quote what a session says. Three messages are shown: that the history is unavailable, that it refuses a section, and that lines do not fit the stored place. One list in `status/ingestion-failure.ts` names their classes.
 
@@ -217,9 +217,9 @@ The service works on the main thread of the server. While it reads the rows of a
 
 **A locked database blocks the whole server.** SQLite waits [up to 5 seconds](0006-database-and-configuration.md#opening-the-database) for the write lock, and `node:sqlite` waits on the thread that asks. The wait belongs to the connection, so it is the same for everything that uses it. In a trial, the server stood still for 5.4 seconds at each attempt. The growing pause makes these attempts rare.
 
-A second program that writes to the history has to do as the service does. When it does not get the lock, it undoes its attempt, waits and repeats the whole transaction. It never writes without the lock.
+A second program that writes to the history has to hold [the lock on the data folder](0006-database-and-configuration.md#one-server-at-a-time), so it can do so only while no server runs. Within the server, whatever else writes over a connection of its own has to do as the service does. When it does not get the write lock, it undoes its attempt, waits and repeats the whole transaction. It never writes without the lock.
 
-Two changes could shorten the time for which the server stands still. Neither is made, because no wait was felt so far, and they are for the change that builds the server to weigh:
+Two changes could shorten the time for which the server stands still. Neither is made, because no wait was felt so far, and they are for the change that starts the service with the server to weigh:
 
 - **A shorter wait for the lock**, as a parameter of `openDatabase`. The service pauses and tries again anyway.
 - **Moving the log more often**, with the setting `wal_autocheckpoint`. In a trial, 200 pages instead of the usual 1,000 cut the longest step to between a third and three quarters, and the whole run took no longer.

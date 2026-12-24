@@ -40,13 +40,13 @@ test.each([
 test("nobody else can write from the start of a transaction, before it has written anything", (): void => {
   const databaseFile: string = join(temporaryFolder(), "history.db");
   const database: DatabaseSync = connectUntilTheTestEnds(databaseFile);
-  const otherServer: DatabaseSync = connectUntilTheTestEnds(databaseFile);
+  const otherConnection: DatabaseSync = connectUntilTheTestEnds(databaseFile);
 
   inWriteTransaction(database, (): void => {
-    expect((): void => otherServer.exec("BEGIN IMMEDIATE")).toThrow("database is locked");
+    expect((): void => otherConnection.exec("BEGIN IMMEDIATE")).toThrow("database is locked");
   });
 
-  expect((): void => otherServer.exec("BEGIN IMMEDIATE")).not.toThrow();
+  expect((): void => otherConnection.exec("BEGIN IMMEDIATE")).not.toThrow();
 });
 
 test("a transaction inside another one is refused and leaves the outer one to go on", (): void => {
