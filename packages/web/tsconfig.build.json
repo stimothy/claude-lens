@@ -1,0 +1,13 @@
+{
+  // Checks the types of what is built once more, without the tests, the stories and their helpers. These load packages
+  // that bring in the types of Node.js, which the browser does not have.
+  "extends": "./tsconfig.json",
+  "include": ["src"],
+  "exclude": [
+    "src/**/*.test.ts",
+    "src/**/*.test.tsx",
+    "src/**/*.stories.tsx",
+    "src/**/*.test-helper.ts",
+    "src/**/*.test-helper.tsx"
+  ]
+}

@@ -1,4 +1,4 @@
-// Holds the two lines of Storybook's configuration that every story depends on and that no story would miss.
+// Holds what every story depends on in Storybook's configuration, and what no story would miss.
 
 import { expect, test } from "vitest";
 
@@ -9,6 +9,12 @@ test("a run of the stories reports nothing to Storybook's makers", () => {
   expect(main.core.disableTelemetry).toBe(true);
 });
 
+test("every file that is named as a story is run", () => {
+  expect(main.stories).toEqual(["../src/**/*.stories.tsx"]);
+});
+
 test("a problem that the accessibility check finds fails the story", () => {
-  expect(preview.parameters.a11y.test).toBe("error");
+  expect(main.addons).toContain("@storybook/addon-a11y");
+  // Nothing beside it, because other settings turn the whole check or one of its rules off.
+  expect(preview.parameters.a11y).toEqual({ test: "error" });
 });

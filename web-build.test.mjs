@@ -46,13 +46,19 @@ test("the head starts with the policy, then the first script, before anything of
 });
 
 test("the first script shows the stored theme and color set without waiting for the app", () => {
-  const document = { documentElement: { dataset: {} } };
-  const stored = { "claude-lens.theme": "dark", "claude-lens.color-vision": "tritan" };
+  const shown = shownByFirstScript({ "claude-lens.theme": "dark", "claude-lens.color-vision": "tritan" });
 
-  runInNewContext(asset(/^first-.*\.js$/), { document, localStorage: { getItem: (key) => stored[key] ?? null } });
-
-  expect(document.documentElement.dataset).toEqual({ theme: "dark", colorVision: "tritan" });
+  expect(shown).toEqual({ theme: "dark", colorVision: "tritan" });
 });
+
+test.each([{}, { "claude-lens.theme": "sepia", "claude-lens.color-vision": "" }])(
+  "the first script takes the stored values %o as no choice",
+  (stored) => {
+    const shown = shownByFirstScript(stored);
+
+    expect(shown).toEqual({});
+  },
+);
 
 test("a small image stays a file, because the policy refuses one that is written into the code", () => {
   expect(asset(/^image-.*\.svg$/)).toBe(SMALL_IMAGE);
@@ -63,6 +69,14 @@ test("a small image stays a file, because the policy refuses one that is written
 test("the pairs of the theme ship as they are written, and not rewritten for older browsers", () => {
   expect(asset(/^index-.*\.css$/)).toContain("light-dark(#000001,#000002)");
 });
+
+function shownByFirstScript(stored) {
+  const document = { documentElement: { dataset: {} } };
+
+  runInNewContext(asset(/^first-.*\.js$/), { document, localStorage: { getItem: (key) => stored[key] ?? null } });
+
+  return document.documentElement.dataset;
+}
 
 function asset(name) {
   const file = readdirSync(join(page, "dist/assets")).find((candidate) => name.test(candidate));

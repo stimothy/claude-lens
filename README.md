@@ -15,7 +15,7 @@ npm ci --ignore-scripts
 npm run build
 ```
 
-[Contributing](CONTRIBUTING.md#checking-a-change) lists the commands that check a change. The main one, `npm test`, also needs a browser of its own, which `npm run browser:install` downloads. The tests of one part of the web app run with `npx vitest run --config vitest.component.config.mjs <file>`, where the file is one that ends in `.stories.tsx`. [Workspace and checks](docs/design/0004-workspace-and-checks.md) explains how the build and the checks work, and [Web app](docs/design/0010-web-app.md) how the web app does. The repository also holds a script, [wait-for-pr.sh](scripts/wait-for-pr.sh), which waits for the checks and reviews of a pull request and is explained in [Waiting for pull requests](docs/design/0003-waiting-for-pull-requests.md).
+[Contributing](CONTRIBUTING.md#checking-a-change) lists the commands that check a change. The main one, `npm test`, also needs a browser of its own, which `npm run browser:install` downloads. [Workspace and checks](docs/design/0004-workspace-and-checks.md) explains how the build and the checks work, and [Web app](docs/design/0010-web-app.md) how the web app does. The repository also holds a script, [wait-for-pr.sh](scripts/wait-for-pr.sh), which waits for the checks and reviews of a pull request and is explained in [Waiting for pull requests](docs/design/0003-waiting-for-pull-requests.md).
 
 ## Finding your way around
 

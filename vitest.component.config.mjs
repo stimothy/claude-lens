@@ -6,7 +6,8 @@ import { defineConfig } from "vitest/config";
 import configuration from "./vitest.config.mjs";
 
 // What the browser loads of the installed packages. Left to itself, Vite finds these while the tests run and then loads
-// the page anew, which breaks the tests of a first run only. A package that is missing here fails in every run instead.
+// the page anew, which breaks the tests of a first run only. noDiscovery stops that, so a package that is missing here
+// either fails in every run or is not needed.
 const LOADED_PACKAGES = [
   "react",
   "react-dom",

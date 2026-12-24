@@ -22,7 +22,7 @@ The project needs Node.js 24.15 or later. The tool itself asks only for version 
 
 Each package is built into its folder `dist/`, which Git ignores. The build first removes the old `dist/`, so that no file outlives its source. Vite builds the web app, as [Web app](0010-web-app.md) describes. The TypeScript compiler builds the server: it turns `src/` into JavaScript, leaves out the tests and their helpers, and copies a JSON file that the code imports.
 
-The configurations of the compiler build on [tsconfig.base.json](../../tsconfig.base.json). The `tsconfig.json` of each package covers all its code, the tests included, and it is what the type check, the linter and an editor read. That of the web app also covers the configuration of Storybook in `.storybook/`. The `tsconfig.build.json` of the server covers what is built.
+The configurations of the compiler build on [tsconfig.base.json](../../tsconfig.base.json). The `tsconfig.json` of each package covers all its code, the tests included, and it is what the type check, the linter and an editor read. That of the web app also covers the configuration of Storybook in `.storybook/`. The `tsconfig.build.json` of each package covers only what is built, without the tests, the stories and their helpers. The server is compiled with it. For the web app, which Vite builds, it serves only the type check.
 
 ### How imports resolve
 
@@ -44,7 +44,7 @@ The two alternatives were set aside. ES modules with an extension on every impor
 
 ## The type check
 
-`npm run typecheck` runs the compiler over all the code without writing anything. It is strict, and it also treats an entry read from an array as possibly missing. The type declarations of installed packages are not checked, because the project cannot fix an error there. Only the server knows the types of Node.js, from the package `@types/node`, because its `tsconfig.json` asks for them. The major version of that package is that of the oldest Node.js that the project supports, so that the code cannot use what only a newer major version has.
+`npm run typecheck` runs the compiler over all the code without writing anything. It is strict, and it also treats an entry read from an array as possibly missing. The type declarations of installed packages are not checked, because the project cannot fix an error there. Only the server knows the types of Node.js, from the package `@types/node`, because its `tsconfig.json` asks for them. The stories and the tests of the web app load packages that bring these types in as well, so its script `typecheck` runs the compiler twice: over all the code, and with `tsconfig.build.json` over the app's own code, where these types are then unknown. [web-types.test.mjs](../../web-types.test.mjs) holds this. The major version of that package is that of the oldest Node.js that the project supports, so that the code cannot use what only a newer major version has.
 
 ## The linter
 
@@ -127,7 +127,7 @@ Prettier lays out every file it knows, such as code, JSON and YAML, with its own
 
 ## The tests
 
-Vitest runs the tests of all packages from one configuration, [vitest.config.mjs](../../vitest.config.mjs). A test sits beside the code it tests, and its name tells its kind:
+Vitest runs the unit and integration tests of all packages from one configuration, [vitest.config.mjs](../../vitest.config.mjs). A test sits beside the code it tests, and its name tells its kind:
 
 | Name | Kind | Run by |
 | --- | --- | --- |
@@ -178,7 +178,7 @@ Each package is held to the mark alone, so a well-tested one cannot hide another
 
 This check runs none of the functions in these files, and it does not see a file that no entry file leads to. The program is [load-built-entries.mjs](../../load-built-entries.mjs).
 
-For the web app, [check-built-page.mjs](../../check-built-page.mjs) reads the built page and its styles, as [Web app](0010-web-app.md#nothing-from-outside) explains. The tests of both programs run with the unit tests.
+For the web app, [check-built-page.mjs](../../check-built-page.mjs) reads the built page and its styles, as [Web app](0010-web-app.md#what-the-check-of-the-built-page-refuses) explains. The tests of both programs run with the unit tests.
 
 ## The checks in CI
 

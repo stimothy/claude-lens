@@ -12,6 +12,8 @@ const BACKGROUNDS: string[] = ["page", "surface"];
 const TEXT_COLORS: string[] = ["text", "text-muted", "action", "success", "warning", "error"];
 const SHAPE_COLORS: string[] = ["border", "focus", "series-1", "series-2", "series-3", "series-4"];
 
+const EVERY_COLOR: string[] = [...BACKGROUNDS, "action-text", ...TEXT_COLORS, ...SHAPE_COLORS];
+
 /** Every color of the theme. Each of the eight sets has enough contrast to its backgrounds to be read or seen. */
 export const EverySet: StoryObj = { render: renderSamples, play: expectContrastInEverySet };
 
@@ -20,7 +22,7 @@ export default {} satisfies Meta;
 function renderSamples(): React.ReactElement {
   return (
     <ul>
-      {[...BACKGROUNDS, "action-text", ...TEXT_COLORS, ...SHAPE_COLORS].map((name: string): React.ReactElement => (
+      {EVERY_COLOR.map((name: string): React.ReactElement => (
         <li key={name}>
           <span data-color={name} style={{ backgroundColor: `var(--color-${name})`, paddingInline: "1rem" }} /> {name}
         </li>
@@ -31,11 +33,14 @@ function renderSamples(): React.ReactElement {
 
 async function expectContrastInEverySet({ canvasElement }: StoryContext): Promise<void> {
   const sets = new Set<string>();
+  await expect(EVERY_COLOR.toSorted()).toEqual(colorsInTheme());
+  await expect(document.documentElement).toHaveStyle({ colorScheme: "light dark" });
 
   for (const theme of SHOWN_THEMES) {
     for (const colorVision of COLOR_VISIONS) {
       showChoice(document.documentElement, { theme, colorVision });
 
+      await expect(document.documentElement).toHaveStyle({ colorScheme: theme });
       await expect(tooWeakColors(canvasElement), `${theme}, ${colorVision}`).toEqual([]);
       sets.add([...TEXT_COLORS, ...SHAPE_COLORS].map((name: string): string => colorOf(name, canvasElement)).join());
     }
@@ -43,6 +48,18 @@ async function expectContrastInEverySet({ canvasElement }: StoryContext): Promis
 
   // Two equal sets would mean that one of the attributes changes nothing.
   await expect(sets.size).toBe(SHOWN_THEMES.length * COLOR_VISIONS.length);
+}
+
+// Reads the names from the style sheets, so that a color which the story does not know is noticed.
+function colorsInTheme(): string[] {
+  const names: string[] = Array.from(document.styleSheets)
+    .flatMap((sheet: CSSStyleSheet): CSSRule[] => Array.from(sheet.cssRules))
+    .filter((rule: CSSRule): rule is CSSStyleRule => rule instanceof CSSStyleRule)
+    .flatMap((rule: CSSStyleRule): string[] => Array.from(rule.style))
+    .filter((property: string): boolean => property.startsWith("--color-"))
+    .map((property: string): string => property.replace("--color-", ""));
+
+  return [...new Set(names)].toSorted();
 }
 
 function tooWeakColors(canvas: HTMLElement): string[] {

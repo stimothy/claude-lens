@@ -3,7 +3,7 @@ id: "0010"
 title: Web app
 description: "How the web app is laid out and built, what its frame gives every page, how its theme works, how it is kept from loading anything from outside, and how its stories are run as component tests."
 createdAt: 2026-12-24T11:24:00Z
-updatedAt: 2026-12-24T11:24:00Z
+updatedAt: 2026-12-24T12:17:00Z
 ---
 
 # Web app
@@ -28,7 +28,7 @@ Each folder in `src/` is a topic, as in the server, and other topics reach it on
 
 A topic may import only the topics above it in the list `WEB_TOPICS`: the pages stand in the frame, and the frame knows no page. The web app imports nothing from the server and no module of Node.js. [Import boundaries](0004-workspace-and-checks.md#import-boundaries) describes how this is checked.
 
-The compiler options differ from those of the server in three points. The code runs in a browser, so it knows the types of the browser and not those of Node.js. Vite resolves the imports, so the compiler follows the rules of a bundler. And JSX is allowed. The type check, the linter and the formatter cover the configuration of Storybook too. The files of the build are JavaScript, which only the linter and the formatter check.
+The compiler options differ from those of the server in three points. The code runs in a browser, so it knows the types of the browser and not those of Node.js. Vite resolves the imports, so the compiler follows the rules of a bundler. And JSX is allowed. The stories and the tests load packages that bring in the types of Node.js for every file that is checked with them. The type check therefore runs a second time without them, with `tsconfig.build.json`, and this run refuses `process` or `Buffer` in the app's own code. The type check, the linter and the formatter cover the configuration of Storybook too. The files of the build are JavaScript, which only the linter and the formatter check.
 
 ## The frame
 
@@ -49,15 +49,15 @@ There are eight sets of colors. Each is a theme, light or dark, combined with th
 | `data-theme` | `light`, `dark` | The setting of the operating system |
 | `data-color-vision` | `protan`, `deutan`, `tritan` | The default colors |
 
-The sets cannot drift apart. Every color is written as a pair, `light-dark(light, dark)`, so no color can lack one of its two halves. A set for color blindness replaces only the colors that differ, and every other one comes from the default.
+Every color is written as a pair, `light-dark(light, dark)`, so none can lack one of its two halves. A set for color blindness replaces only the colors that differ, and every other one comes from the default.
 
-No other style sheet may name a color. The test [theme-colors.test.mjs](../../theme-colors.test.mjs) refuses a color in any of them, whether it is written as a number, with a function or by its name, such as `red`. It reads only style sheets. A color that is given to a component in a `.tsx` file, as a chart library takes it, is not covered yet.
+No other style sheet may name a color. The test [theme-colors.test.mjs](../../theme-colors.test.mjs) refuses a color in the theme that is not a pair, and any color in the other style sheets, whether it is written as a number, with a function or by its name, such as `red`. It reads only style sheets. A color that is given to a component in a `.tsx` file, as a chart library takes it, is not covered yet.
 
 The function `light-dark()` needs Chrome 123, Firefox 120 or Safari 17.5. These versions are therefore the oldest that the app supports, which is a choice of the product and the Commander's to change. The build is told so in `cssTarget`. Without it, Vite would rewrite the pairs for older browsers, and the page would ship other styles than the ones that the stories test.
 
 ### How the choice is kept
 
-The switch in the header changes the two attributes at once and keeps the choice for the next visit. It keeps it through the port `ThemeChoices`, for which the start-up code picks the adapter `LocalStorageThemeChoices`. That one uses the browser's `localStorage`, under the names `claude-lens.theme` and `claude-lens.color-vision`. A stored value that the app does not know counts as no choice.
+The switch in the header changes the two attributes at once and keeps the choice for the next visit. It keeps it through the port `ThemeChoices`, for which the start-up code picks the adapter `LocalStorageThemeChoices`. That one uses the browser's `localStorage`, under the names `claude-lens.theme` and `claude-lens.color-vision`. A stored value that the app does not know counts as no choice. The switch adds only what changed to what is stored, so a choice in one tab of the browser does not take back one that was made in another. A tab that is open already shows the other choice after it is loaded anew.
 
 The browser keeps such a choice for one address. When the tool runs on another port, the choice starts anew. The settings of a later version may keep it on the server instead.
 
@@ -87,11 +87,24 @@ The app loads nothing from another address: no font, script, style or image. Thr
 
 - **The page forbids it.** The build writes a content security policy into the head of `index.html`, above everything that the page loads. It allows only files from the address of the page itself.
 - **The build leaves nothing written into the code.** Vite would turn a small image into text inside a style or a script, which the policy refuses. `assetsInlineLimit` turns this off.
-- **The built page is checked.** `npm run test:build` runs [check-built-page.mjs](../../check-built-page.mjs), which compares the whole policy with the one that the project wrote. It also checks that every address in the page and its styles names a file of the build, that the first script stands where the browser waits for it, and that the pairs of the theme were not rewritten. It does not look for addresses in the scripts, because the texts of React's error messages hold some that nothing loads. There, the policy alone is the guard.
+- **The built page is checked.** `npm run test:build` runs [check-built-page.mjs](../../check-built-page.mjs) on the page and its styles, as the next section explains.
 
-The policy also refuses styles written into the page, which are a `<style>` element and a `style` attribute in HTML. The `style` property of a React component still works, because React sets it through a script. A chart library that adds a `<style>` element would be refused, so a change that brings one has to respect the policy or change it knowingly.
+### What the check of the built page refuses
 
-The component tests and Vite's development server do not run under the policy, so neither shows a violation of it. Only a test that opens the built app in a browser can do that, and there is none yet.
+The check knows the few things that the page needs and refuses everything else, so nobody has to foresee what could go wrong. [built-page.mjs](../../built-page.mjs) holds the list. A page passes when all of these hold:
+
+- **It starts as the build writes it:** with the opening of the document, the whole policy as the project wrote it, and the first script in the form for which the browser waits. Nothing stands above or between them. A browser would ignore a policy in a comment or in the body, and one further down would not hold for what stands above it.
+- **Below that, it holds only known elements with known attributes,** and every script has a `src`. A script or a style written into the page fails, and so do a `style` attribute, an attribute that runs code, such as `onclick`, and a `<meta>` that sends the browser to another address, which the policy would not stop. An element or an attribute that the page newly needs is added to the list knowingly.
+- **Every address names a file of the build.** In the page, these are the attributes `src` and `href`. In the styles, they are every `url()` and every quoted text that looks like an address, wherever it stands, such as in `@import` or `image-set()`. There, an address that starts with `#` may stand too, because it points into the page itself.
+- **The pairs of the theme were not rewritten.**
+
+The check does not look for addresses in the scripts, because the texts of React's error messages hold some that nothing loads. There, the policy alone is the guard.
+
+### What the policy means for the code
+
+The policy refuses styles written into the page, which are a `<style>` element and a `style` attribute in HTML. The `style` property of a React component still works, because React sets it through a script. A chart library that adds a `<style>` element would be refused, so a change that brings one has to respect the policy or change it knowingly.
+
+The component tests and Vite's development server do not run under the policy, so neither shows a violation of it. Only a test that opens the built app in a browser can do that, and there is none yet. Until then, no test runs `main.tsx` either, which picks the kind of addresses and the place where the choice of theme is kept.
 
 ### What the app needs from the server
 
@@ -115,7 +128,7 @@ The linter refuses what would weaken a story: the tag `!test`, any setting of th
 
 The stories of one file share a page. The preview takes back what a story changed on the root element, and a story keeps a choice of theme in memory. Only one story uses the real `localStorage`, and it empties it before and after.
 
-The configuration lists the installed packages that the browser loads, in `LOADED_PACKAGES`. Vite would otherwise find them during the first run and load the page anew, which breaks the tests that are running. A package that is missing in the list makes the stories fail in every run, so it is noticed at once.
+The configuration lists the installed packages that the browser loads, in `LOADED_PACKAGES`. Vite would otherwise find them during the first run and load the page anew, which breaks the tests that are running. The option `noDiscovery` keeps it from doing so. A package that is missing in the list therefore never breaks only some runs: either the stories fail in every run, or they pass without it.
 
 `storybook.lock` in `.storybook/` is written by Storybook when it first runs, and asks to be committed. It holds the version and the time of that run.
 
@@ -133,10 +146,12 @@ The user interface of Storybook is another matter. The command `storybook dev` f
 
 ## Accessibility
 
-The frame gives every page a language, a header, a main part and a footer that a screen reader can jump to, and one main heading. The first button on every page takes the keyboard past the header. What has the focus is outlined.
+The frame gives every page a language, a header, a main part and a footer that a screen reader can jump to, and one main heading. The first button on every page takes the keyboard past the header, and it shows only while it has the focus. What the keyboard has put the focus on is outlined.
+
+When the user goes to another page of the app, the focus moves to the main part. The link that led there is often gone with the old page, and the keyboard would otherwise have to start from nothing. The first page that is loaded leaves the focus where the browser puts it. The Tab key never stops at the main part itself, and after a click with the mouse the browser shows no outline around it. A simulated click cannot show this last point, so no story checks it.
 
 The switch is made of two native `select` elements with labels, so the browser makes them work with the keyboard. A story checks that the Tab key reaches the button, the link and both fields in this order. How a native field answers the other keys is the browser's to test, and the simulated keys of a story do not reach it.
 
-A story shows every color of the theme in all eight sets and measures the contrast from what the browser shows. Text needs 4.5 to 1, and the border, the outline of the focus and the series of a chart need 3 to 1, each on both backgrounds. The story also fails when two sets are the same.
+A story shows every color of the theme in all eight sets and measures the contrast from what the browser shows. It fails when `theme.css` holds a color that it does not know, and when a choice does not show the light or the dark half that it should. Text needs 4.5 to 1, and the border, the outline of the focus and the series of a chart need 3 to 1, each on both backgrounds. The story also fails when two sets are the same.
 
 No test checks that the colors of a set can be told apart by the people it is made for. The provisional values were chosen with a simulation of each type of color blindness.

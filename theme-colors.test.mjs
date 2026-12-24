@@ -7,6 +7,8 @@ import { expect, test } from "vitest";
 
 const THEME = "packages/web/src/theme/theme.css";
 
+// Light first and dark second.
+const PAIR = /^light-dark\(#[\da-f]{6}, #[\da-f]{6}\)$/;
 const COLOR_FUNCTION = /\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-mix|light-dark)\(/i;
 const HEX_COLOR = /#(?:[\da-f]{8}|[\da-f]{6}|[\da-f]{3,4})\b/i;
 // The names that CSS gives to colors.
@@ -36,6 +38,16 @@ test("no style sheet beside the theme names a color", () => {
   const withColors = styleSheets.filter((file) => valuesWithColors(contentOf(file)).length > 0);
 
   expect(withColors).toEqual([THEME]);
+});
+
+test("every color of the theme is a pair", () => {
+  const styles = contentOf(THEME);
+
+  const colors = [...styles.matchAll(/--color-[\w-]+:([^;]+);/g)].map(([, value]) => value);
+  const single = [...colors, ...valuesWithColors(styles)].filter((value) => !PAIR.test(value.trim()));
+
+  expect(colors).not.toEqual([]);
+  expect(single).toEqual([]);
 });
 
 test.each([

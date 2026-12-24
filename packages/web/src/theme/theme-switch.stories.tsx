@@ -6,6 +6,8 @@ import { showChoice } from "./theme-choice";
 import { ThemeChoicesInMemory } from "./theme-choices.test-helper";
 import { ThemeSwitch, ThemeSwitchProps } from "./theme-switch";
 
+const choicesOfTwoTabs = new ThemeChoicesInMemory({ theme: "dark", colorVision: "default" });
+
 /** The switch starts with the choice that the page shows already. */
 export const EarlierChoice: StoryObj<typeof ThemeSwitch> = {
   beforeEach: showLightAndProtan,
@@ -17,6 +19,18 @@ export const KeptByTheBrowser: StoryObj<typeof ThemeSwitch> = {
   args: { choices: new LocalStorageThemeChoices() },
   beforeEach: useEmptyStorage,
   play: chooseDarkAndTritan,
+};
+
+/** Another tab has kept a choice since this page was opened. A choice here adds to it and does not take it back. */
+export const ChoiceOfAnotherTab: StoryObj<typeof ThemeSwitch> = {
+  args: { choices: choicesOfTwoTabs },
+  play: chooseTritanBesideDark,
+};
+
+/** A browser that refuses its storage. The choice still shows, and the error stands in the console. */
+export const RefusedStorage: StoryObj<typeof ThemeSwitch> = {
+  args: { choices: { load: refuse, save: refuse } },
+  play: chooseDarkInVain,
 };
 
 export default {
@@ -54,4 +68,43 @@ async function chooseDarkAndTritan({ canvas }: StoryContext<ThemeSwitchProps>): 
   await expect(localStorage.getItem("claude-lens.theme")).toBe("dark");
   await expect(localStorage.getItem("claude-lens.color-vision")).toBe("tritan");
   await expect(new LocalStorageThemeChoices().load()).toEqual({ theme: "dark", colorVision: "tritan" });
+}
+
+async function chooseTritanBesideDark({ canvas }: StoryContext<ThemeSwitchProps>): Promise<void> {
+  await userEvent.selectOptions(canvas.getByRole("combobox", { name: "Colors" }), "Tritan (weak blue)");
+
+  await expect(choicesOfTwoTabs.load()).toEqual({ theme: "dark", colorVision: "tritan" });
+}
+
+async function chooseDarkInVain({ canvas }: StoryContext<ThemeSwitchProps>): Promise<void> {
+  const theme: HTMLElement = canvas.getByRole("combobox", { name: "Theme" });
+
+  const errors: string[] = await errorsDuring((): Promise<void> => userEvent.selectOptions(theme, "Dark"));
+
+  await expect(theme).toHaveDisplayValue("Dark");
+  await expect(document.documentElement).toHaveAttribute("data-theme", "dark");
+  await expect(errors).toEqual(["Uncaught Error: This browser refuses its storage."]);
+}
+
+function refuse(): never {
+  throw new Error("This browser refuses its storage.");
+}
+
+// Takes the errors that nothing catches, which would otherwise fail the story.
+async function errorsDuring(act: () => Promise<void>): Promise<string[]> {
+  const errors: string[] = [];
+  function keep(event: ErrorEvent): void {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    errors.push(event.message);
+  }
+
+  window.addEventListener("error", keep, { capture: true });
+  try {
+    await act();
+  } finally {
+    window.removeEventListener("error", keep, { capture: true });
+  }
+
+  return errors;
 }
