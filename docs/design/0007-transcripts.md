@@ -3,7 +3,7 @@ id: "0007"
 title: Transcripts
 description: "What the rows of Claude Code's transcripts look like, which typed facts the server reads from them, and what happens to a row or a field that it does not know or cannot read."
 createdAt: 2026-12-24T08:07:27Z
-updatedAt: 2026-12-24T10:43:23Z
+updatedAt: 2026-12-24T10:54:26Z
 ---
 
 # Transcripts
@@ -58,7 +58,7 @@ When Claude Code adds a field, the reading reports it until its name is added to
 
 ### What leaves a row
 
-A transcript can hold secrets, and the history outlives it. A fact therefore carries figures, names and paths, and only one kind of text: that of a prompt of turn 1 of the main conversation. What Claude writes, what a tool returns and what the prompt of a later turn says stays behind in `readRow`. [Prompts and turns](#prompts-and-turns) says how only the initial prompt is kept.
+A transcript can hold secrets, and the history outlives it. A fact therefore carries figures, names and paths, and only one kind of text: that of a prompt of turn 1 of the main conversation. What Claude writes, what a tool returns and what the prompt of a later turn says stays behind in `readRow`. [Prompts and turns](#prompts-and-turns) says which of these texts the history keeps.
 
 This also holds for errors. `UnreadableRowError` names the type of the row and the paths of the fields that could not be read, but no other value. For a line that is not JSON it hands on no cause, because the error of the JSON parser quotes the line.
 
@@ -148,7 +148,7 @@ Several prompts can have the same position. This was seen once, with two prompts
 
 - It knows a turn by its `turnIndex`, and never counts the facts that have a position.
 - It lets the earliest prompt of a turn start that turn, and of two with the same time the one that is saved first.
-- It keeps only the `initialText` of the prompt that starts turn 1, and drops every other before anything is saved. The fact carries this text for every prompt of turn 1 of the main conversation, and the history may keep only the initial prompt.
+- It keeps one `initialText` at a time for a session, that of the earliest prompt of turn 1 that was read so far. The fact carries this text for every prompt of turn 1 of the main conversation. When a later one is read first, its text is stored until the earlier prompt replaces it. SQLite can leave the bytes of a replaced text in its files until it uses their place again.
 
 ### Worktrees
 

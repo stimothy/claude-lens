@@ -3,14 +3,14 @@ id: "0009"
 title: Session store
 description: "Which tables hold the history of the sessions and what each value means, how saving the same thing again changes nothing, and what the queries over the history have to watch for."
 createdAt: 2026-12-24T10:15:28Z
-updatedAt: 2026-12-24T10:43:23Z
+updatedAt: 2026-12-24T10:54:26Z
 ---
 
 # Session store
 
 Claude Code deletes its transcripts after 30 days. The topic `sessions` in `packages/server/src/sessions/` keeps what the tool needs of them in the SQLite database, which [Database and configuration](0006-database-and-configuration.md) describes. It can save what was read of a transcript and tell how far a file was read. It has no query that shows a session yet, and nothing outside the tests uses it.
 
-The history holds figures, names and paths, and one text: the initial prompt of each session. Nothing that is derived from these is stored yet, neither the BITE and the cost of a call nor the project of a session.
+The history holds figures, names and paths, and one text for each session, its [initial prompt](#the-initial-prompt). Nothing that is derived from these is stored yet, neither the BITE and the cost of a call nor the project of a session.
 
 ## The tables
 
@@ -55,6 +55,12 @@ A turn is known by its agent and its index. In the main conversation the index i
 
 The index never went down and never came back after another turn in the 14 real transcripts of main conversations that were checked, with 841 prompts and 25 compactions. Several prompts can have the same index, which was seen once. The earliest one starts the turn and is the only one in the table. Of two with the same time, it is the one that was saved first. A prompt that starts no turn is not kept so far.
 
+### The initial prompt
+
+A session has one text at a time: that of the earliest prompt of turn 1 of its main conversation that was read so far. When a later prompt of that turn is read first, its text is stored until the earlier one replaces it.
+
+**A replaced text can stay on the disk.** No query finds it any more, but SQLite can leave its bytes in the database file and in the log until it uses their place again. This also happens when one section holds both prompts, the later one first.
+
 ### Projects
 
 There is no table of projects. The project of a session is the repository with its worktrees, and it follows from two stored values:
@@ -78,7 +84,7 @@ A transcript can be read twice, a newer version of the tool can read it better, 
 | --- | --- | --- |
 | Call | Its `message.id` | The earliest time stays. The model, the token counts and the unknown parts are replaced. Any other value is replaced too, but never by a missing one |
 | Turn | Agent and index | The prompt that started it replaces it, and an earlier prompt takes it over. Any other prompt changes nothing |
-| Initial prompt | Its session | Only the row of the prompt that started turn 1 of the main conversation writes it, and each reading of that row replaces it |
+| Initial prompt | Its session | Each reading of the prompt that starts turn 1 of the main conversation replaces it, and so does an earlier prompt that takes the turn over. No other prompt writes it |
 | Request and error | The ID of the request, the ID of the row | It is replaced |
 | Start of an agent | The agent | An earlier start or the same one replaces it, and a later one does not |
 | Worktree | Session and folder | It is replaced, but its branch never by a missing one |
@@ -87,9 +93,11 @@ The rows of a call are saved in the order of the file, so the last one has the l
 
 A later reading can thus correct or complete what an earlier one saved. It never removes a row that it no longer finds.
 
-This matters for the turns of an agent, which the reader numbers itself. When a newer reader finds a prompt that an older one had missed, every later number shifts, and each turn gets its right prompt because that prompt is the earlier one. When a newer reader counts fewer turns, the old turns stay with their old prompts, and calls can stand in the wrong one. A reader that changes the counting in this way must first take away the turns of the agent. No code does this yet.
+This matters for the turns of an agent, which the reader numbers itself. When a newer reader finds a prompt that an older one had missed, every later number shifts, and each turn gets its right prompt, because that prompt is the earlier one. This holds as long as each prompt of the agent is later than the one before it. With equal or falling times, one prompt can be lost and another can stand in two turns, and reading again does not repair it.
 
-When a transcript was rewritten, such as to take a secret out of its first prompt, the new text of that prompt replaces the old one, also when it is empty or missing. The row has to keep its ID for this.
+When a newer reader counts fewer turns, the old turns stay with their old prompts, and calls can stand in the wrong one. A reader that changes the counting in this way must first take away the turns of the agent. No code does this yet.
+
+When a transcript was rewritten, such as to take a secret out of its first prompt, the new text of that prompt replaces the old one, also when it is empty or missing. The row has to keep its ID for this, and the bytes of the old text can [stay on the disk](#the-initial-prompt).
 
 ### Copies of a transcript
 
