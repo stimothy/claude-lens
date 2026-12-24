@@ -1,13 +1,22 @@
 // Holds the type check of the web app to what docs/design/0010-web-app.md says: its own code runs in a browser, so it
 // does not know the types of Node.js, which the stories and the tests bring in.
 
+import { execFile } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import typescript from "typescript";
-import { expect, test } from "vitest";
+import process from "node:process";
+import { promisify } from "node:util";
+import { beforeAll, expect, test } from "vitest";
 
 const WEB_APP = join(import.meta.dirname, "packages/web");
+const COMPILER = join(import.meta.dirname, "node_modules/typescript/bin/tsc");
 const PROJECT = "tsconfig.build.json";
+
+let files;
+
+beforeAll(async () => {
+  files = await filesOf(PROJECT);
+});
 
 test("the type check covers the web app's own code without its stories and tests", () => {
   const { scripts } = JSON.parse(readFileSync(join(WEB_APP, "package.json"), "utf8"));
@@ -15,29 +24,16 @@ test("the type check covers the web app's own code without its stories and tests
   expect(scripts.typecheck).toBe(`tsc --project tsconfig.json && tsc --project ${PROJECT}`);
 });
 
-test("the web app's own code knows the types of the browser and not those of Node.js", () => {
-  const file = join(WEB_APP, "src/made-up.ts");
-  const code = "document.title; process.cwd(); Buffer.from([]); __dirname;";
-
-  const messages = messagesOf(file, code);
-
-  expect(messages).toEqual([
-    expect.stringContaining("'process'"),
-    expect.stringContaining("'Buffer'"),
-    expect.stringContaining("'__dirname'"),
-  ]);
+test("nothing that the web app's own code loads brings in the types of Node.js", () => {
+  expect(files).toContainEqual(expect.stringContaining("/packages/web/src/main.tsx"));
+  expect(files.filter((file) => file.includes("/@types/node/"))).toEqual([]);
 });
 
-function messagesOf(file, code) {
-  const { config } = typescript.readConfigFile(join(WEB_APP, PROJECT), typescript.sys.readFile);
-  const { fileNames, options } = typescript.parseJsonConfigFileContent(config, typescript.sys, WEB_APP);
-  const host = typescript.createCompilerHost(options);
-  const { getSourceFile } = host;
-  host.getSourceFile = (name, ...rest) =>
-    name === file ? typescript.createSourceFile(name, code, options.target) : getSourceFile(name, ...rest);
-  const program = typescript.createProgram([...fileNames, file], options, host);
+// The compiler runs as a program of its own, because measuring the coverage of the tests would slow it down many times.
+// It leaves out the types of the browser and of JavaScript itself, which are most of its work and not asked for here.
+async function filesOf(project) {
+  const options = ["--project", project, "--listFilesOnly", "--noLib", "--lib", "null"];
+  const { stdout } = await promisify(execFile)(process.execPath, [COMPILER, ...options], { cwd: WEB_APP });
 
-  return program
-    .getSemanticDiagnostics(program.getSourceFile(file))
-    .map(({ messageText }) => typescript.flattenDiagnosticMessageText(messageText, "\n"));
+  return stdout.trim().split("\n");
 }

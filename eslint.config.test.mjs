@@ -2,20 +2,24 @@
 // linter of their own, so they would not notice a rule that is missing in eslint.config.mjs.
 
 import { ESLint } from "eslint";
-import { expect, test } from "vitest";
+import { beforeAll, expect, test } from "vitest";
 
+import configuration from "./eslint.config.mjs";
 import { everyStoryIsATest } from "./eslint.stories.mjs";
 
-const linter = new ESLint({ cwd: import.meta.dirname });
+let storyRules;
+let componentRules;
 
-test("a story is held to being a whole test", async () => {
-  const { rules } = await linter.calculateConfigForFile("packages/web/src/frame/footer.stories.tsx");
-
-  expect(rules["no-restricted-syntax"]).toEqual(expect.arrayContaining([2, ...everyStoryIsATest]));
+beforeAll(async () => {
+  const linter = new ESLint({ cwd: import.meta.dirname, overrideConfigFile: true, overrideConfig: configuration });
+  storyRules = (await linter.calculateConfigForFile("packages/web/src/frame/footer.stories.tsx")).rules;
+  componentRules = (await linter.calculateConfigForFile("packages/web/src/frame/frame.tsx")).rules;
 });
 
-test("the web app is held to the rules of React's hooks", async () => {
-  const { rules } = await linter.calculateConfigForFile("packages/web/src/frame/frame.tsx");
+test("a story is held to being a whole test", () => {
+  expect(storyRules["no-restricted-syntax"]).toEqual(expect.arrayContaining([2, ...everyStoryIsATest]));
+});
 
-  expect(rules["react-hooks/rules-of-hooks"]).toEqual([2]);
+test("the web app is held to the rules of React's hooks", () => {
+  expect(componentRules["react-hooks/rules-of-hooks"]).toEqual([2]);
 });
