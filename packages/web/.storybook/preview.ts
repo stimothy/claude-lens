@@ -4,8 +4,9 @@ import { readShownChoice, showChoice, ThemeChoice } from "../src/theme/theme-cho
 import "../src/theme/theme.css";
 
 export default {
-  // A story with a problem that the accessibility check finds fails as a test. The addon alone would only warn.
-  parameters: { a11y: { test: "error" } },
+  // A story with a problem that the accessibility check finds fails as a test. The addon alone would only warn. The rule
+  // asks for 24 by 24 pixels, or room around it, for what is pressed. The check leaves it out unless it is turned on.
+  parameters: { a11y: { test: "error", config: { rules: [{ id: "target-size", enabled: true }] } } },
   beforeEach: keepShownChoice,
 } satisfies Preview;
 

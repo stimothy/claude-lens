@@ -3,6 +3,7 @@
 
 import { expect, test, vi } from "vitest";
 
+import project from "./package.json" with { type: "json" };
 import main from "./packages/web/.storybook/main.ts";
 import preview from "./packages/web/.storybook/preview.ts";
 import componentTests from "./vitest.component.config.mjs";
@@ -14,14 +15,25 @@ test("a run of the stories reports nothing to Storybook's makers", () => {
   expect(main.core.disableTelemetry).toBe(true);
 });
 
+test("Storybook's interface asks for no newer version and is reached from this machine only", () => {
+  // The whole text, because a second --host or its short form -h would win over the first.
+  expect(project.scripts.storybook).toBe(
+    "storybook dev --config-dir packages/web/.storybook --host 127.0.0.1 --port 6006 --no-version-updates",
+  );
+});
+
 test("every file that is named as a story is run", () => {
   expect(main.stories).toEqual(["../src/**/*.stories.tsx"]);
 });
 
 test("a problem that the accessibility check finds fails the story", () => {
   expect(main.addons).toContain("@storybook/addon-a11y");
-  // Nothing beside it, because other settings turn the whole check or one of its rules off.
-  expect(preview.parameters.a11y).toEqual({ test: "error" });
+  // Nothing beside these, because other settings turn the whole check or one of its rules off. axe leaves the rule on the
+  // least size of what is pressed out unless it is turned on.
+  expect(preview.parameters.a11y).toEqual({
+    test: "error",
+    config: { rules: [{ id: "target-size", enabled: true }] },
+  });
 });
 
 test("every story runs twice on one page, and no failure is given a second chance", () => {

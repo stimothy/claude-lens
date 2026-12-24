@@ -12,9 +12,12 @@ import { CONTENT_SECURITY_POLICY } from "./packages/web/content-security-policy.
 const START =
   /^<!doctype html>[\t\n\f\r ]*<html lang="en">[\t\n\f\r ]*<head>[\t\n\f\r ]*<meta http-equiv="Content-Security-Policy" content="([^"]*)">[\t\n\f\r ]*<script src="(\/assets\/first-[\w-]+\.js)"><\/script>/;
 
-// What may stand below the start.
+// Without it, a phone lays the page out for a wide screen and shows it small. No other <meta> with a name may stand in the
+// page, and none that keeps the user from zooming.
+const VIEWPORT = '<meta name="viewport" content="width=device-width, initial-scale=1" />';
+// What else may stand below the start.
 const ATTRIBUTES_OF_ELEMENT = new Map([
-  ["meta", ["charset", "name", "content"]],
+  ["meta", ["charset"]],
   ["script", ["type", "crossorigin", "src"]],
   ["link", ["rel", "crossorigin", "href"]],
   ["body", []],
@@ -55,17 +58,20 @@ export function checkBuiltPage({ html, styles, files }) {
     throw new Error("The built styles have to keep light-dark(), because the stories test the theme as it is written.");
   }
 
-  checkAddresses("The page", [firstScript, ...addressesInHtml(html.slice(start.length))], files);
+  const tags = tagsOf(html.slice(start.length));
+  if (!tags.includes(VIEWPORT)) {
+    throw new Error(`The built page has to hold ${VIEWPORT}, so that a phone shows it as wide as its screen.`);
+  }
+
+  const addresses = tags.filter((tag) => tag !== VIEWPORT).flatMap(addressesInTag);
+  checkAddresses("The page", [firstScript, ...addresses], files);
   for (const [file, content] of styles) {
     checkAddresses(file, addressesInStyles(file, content), files);
   }
 }
 
-function addressesInHtml(html) {
-  return [...html.matchAll(COMMENT_OR_TAG)]
-    .map(([part]) => part)
-    .filter((part) => !COMMENT_OR_CLOSING_TAG.test(part))
-    .flatMap(addressesInTag);
+function tagsOf(html) {
+  return [...html.matchAll(COMMENT_OR_TAG)].map(([part]) => part).filter((part) => !COMMENT_OR_CLOSING_TAG.test(part));
 }
 
 function addressesInTag(tag) {

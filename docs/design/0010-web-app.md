@@ -3,7 +3,7 @@ id: "0010"
 title: Web app
 description: "How the web app is laid out and built, what its frame gives every page, how its theme works, how it is kept from loading anything from outside, and how its stories are run as component tests."
 createdAt: 2026-12-24T11:24:00Z
-updatedAt: 2026-12-24T15:00:00Z
+updatedAt: 2026-12-24T15:33:47Z
 ---
 
 # Web app
@@ -97,6 +97,7 @@ The check knows the few things that the page needs and refuses everything else, 
 
 - **It starts as the build writes it:** with the opening of the document, the whole policy as the project wrote it, and the first script in the form for which the browser waits. Nothing but white space stands above or between them, and only the characters that HTML counts as such. A browser would ignore a policy in a comment or in the body, and one further down would not hold for what stands above it.
 - **Below that, it holds only known elements with known attributes,** and every script has a `src`. A script or a style written into the page fails, and so do a `style` attribute, an attribute that runs code, such as `onclick`, and a `<meta>` that sends the browser to another address, which the policy would not stop. An element or an attribute that the page newly needs is added to the list knowingly.
+- **It tells a phone how wide it is,** with the one `<meta name="viewport">` that the check knows. Without it, a phone lays the page out for a wide screen and shows it small. Any other `<meta>` with a name fails, also one that would keep the user from zooming.
 - **Every address names a file of the build.** In the page, these are the attributes `src` and `href`. In the styles, they are every `url()` and every quoted text that holds `/`, `\` or `:`, wherever it stands, such as in `@import` or `image-set()`. No address of another server can be written without one of these three characters. A file that is named without them in `image-set()`, and is missing, is not noticed. There, an address that starts with `#` may stand too, because it points into the page itself.
 - **The styles hold nothing that the check cannot read.** It refuses a backslash outside a quoted text, because CSS reads `u\72l(` as `url(` and an escape could so hide an address. It refuses a quote without its partner and a `url()` whose bare address holds a quote, a space or a parenthesis, because what follows would be read wrongly. A comment may hold all of these. The check does not learn the spellings but refuses them all, and the build writes none today.
 - **The pairs of the theme were not rewritten.**
@@ -124,7 +125,7 @@ A story shows one state of a component. It stands beside the component, in `<fil
 A story passes when all of these hold:
 
 - The component renders without an error.
-- The accessibility check finds no problem. The addon alone would only warn, so `.storybook/preview.ts` makes a problem a failure.
+- The accessibility check finds no problem. The addon alone would only warn, so `.storybook/preview.ts` makes a problem a failure. It also turns on the rule on the least size of what is pressed, which the check leaves out by itself.
 - Its `play` function passes, if it has one. This function uses the component as a user would and checks what happens. A component that does something needs such a story, which is left to the review.
 
 The linter refuses what would weaken a story: the tag `!test`, any setting of the accessibility check, and the lists that hide a story from Storybook.
@@ -147,13 +148,20 @@ The packages `playwright` and `@playwright/test`, which tests of whole flows are
 
 Storybook reports each run of the component tests to its makers unless `disableTelemetry` is set in `.storybook/main.ts`. It is set, and [storybook.test.mjs](../../storybook.test.mjs) fails when it is not. A run of the component tests then contacts no address but its own.
 
-The user interface of Storybook is another matter. The command `storybook dev` fetches news from `storybook.js.org` whenever that interface is opened, and no setting stops it: `disableWhatsNewNotifications` only hides the notice. It also asks for newer versions unless it is started with `--no-version-updates`, and it writes files to the folder `.storybook` in the home folder. The project therefore has no script that starts it.
+The user interface of Storybook is another matter. It is a page that shows every story, in which a person can look at a component and try it by hand. `npm run storybook` starts it at `http://localhost:6006`. The script is for people only, and an agent never runs it, because the interface reaches outside the project:
+
+- **It fetches news** from `storybook.js.org` whenever it is opened. No setting stops this: `disableWhatsNewNotifications` only hides the notice.
+- **It writes to the home folder.** Its settings, and a note of each interface that is running, go to the folder `.storybook` there.
+
+The script turns off what can be turned off. With `--no-version-updates`, Storybook does not ask for newer versions, and `disableTelemetry` holds for the interface as well. With `--host 127.0.0.1`, no other machine can reach it. Storybook would choose this address by itself too, but the script does not depend on that. A variable `SBCONFIG_HOSTNAME` in the environment would win over it. The same test holds the text of the script. No test starts the interface.
 
 ## Accessibility
 
 The frame gives every page a language, a header, a main part and a footer that a screen reader can jump to, and one main heading. The first button on every page takes the keyboard past the header, and it shows only while it has the focus. What the keyboard has put the focus on is outlined.
 
 When the user goes to another page of the app, the focus moves to the main part. The link that led there is often gone with the old page, and the keyboard would otherwise have to start from nothing. The first page that is loaded leaves the focus where the browser puts it. The Tab key never stops at the main part itself, and after a click with the mouse the browser shows no outline around it. A simulated click cannot show this last point, so no story checks it.
+
+Everything in the frame that is pressed is at least 24 by 24 CSS pixels large, which a story measures, so that a finger can hit it. For every story, the accessibility check asks the same of what is pressed, or enough room around it, as WCAG 2.2 does. It does not ask it of a link inside a text or of a field inside its label, so the size of such a field is left to its own story.
 
 The switch is made of two native `select` elements with labels, so the browser makes them work with the keyboard. A story checks that the Tab key reaches the button, the link and both fields in this order. How a native field answers the other keys is the browser's to test, and the simulated keys of a story do not reach it.
 

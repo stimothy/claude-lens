@@ -7,6 +7,9 @@ import { framedRoutes } from "./frame";
 import { appRoutes } from "./routes";
 import { ThemeChoicesInMemory } from "./theme/theme-choices.test-helper";
 
+// In CSS pixels. The accessibility check asks for the same, but not of a field that stands inside its label.
+const LEAST_SIZE_FOR_TOUCH = 24;
+
 /** The first page in its frame. The Tab key reaches everything in it, and the first button leads past the header. */
 export const FirstPage: StoryObj<typeof App> = { play: walkThroughByKeyboard };
 
@@ -34,6 +37,7 @@ async function walkThroughByKeyboard({ canvas, mount }: StoryContext<AppProps>):
     await userEvent.tab();
     await expect(next).toHaveFocus();
     await expect(getComputedStyle(next)).toMatchObject({ clipPath: "none", outlineStyle: "solid" });
+    await expect(shorterSideOf(next)).toBeGreaterThanOrEqual(LEAST_SIZE_FOR_TOUCH);
   }
   await userEvent.tab();
   await expect(canvas.getByRole("main")).not.toHaveFocus();
@@ -67,6 +71,12 @@ async function expectErrorInFrame({ canvas, mount }: StoryContext<AppProps>): Pr
   await mount(<App router={routerAt("/", routes)} />);
   await expect(canvas.getByRole("heading", { level: 1 })).toHaveTextContent("Something went wrong");
   await expect(canvas.getByRole("link", { name: "claude-lens" })).toBeVisible();
+}
+
+function shorterSideOf(element: HTMLElement): number {
+  const { width, height }: DOMRect = element.getBoundingClientRect();
+
+  return Math.min(width, height);
 }
 
 function Failing(): React.ReactElement {
