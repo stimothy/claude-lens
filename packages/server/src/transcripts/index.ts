@@ -1,4 +1,4 @@
-export type { AgentStart } from "./agents/agent-file";
+export type { AgentFileReading } from "./agents/agent-file";
 export { readAgentFile } from "./agents/agent-file";
 export { UnreadableAgentFileError } from "./agents/unreadable-agent-file-error";
 export { readRow } from "./rows/read-row";

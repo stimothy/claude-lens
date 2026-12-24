@@ -3,7 +3,7 @@ id: "0007"
 title: Transcripts
 description: "What the rows of Claude Code's transcripts look like, which typed facts the server reads from them, and what happens to a row or a field that it does not know or cannot read."
 createdAt: 2026-12-24T08:07:27Z
-updatedAt: 2026-12-24T11:37:16Z
+updatedAt: 2026-12-24T11:39:08Z
 ---
 
 # Transcripts
@@ -166,7 +166,7 @@ A tool call of the name `Agent` starts an agent, and its result names the agent 
 
 No agent that was started by another agent was seen. That their link looks the same is an assumption.
 
-The result of an agent that runs in the foreground arrives only when the agent has finished, and perhaps never when it was interrupted. Claude Code also keeps a small file beside the transcript of each agent, named like it with the ending `.meta.json`. It was also seen beside agents that had not finished. The function `readAgentFile` is handed the text of this file and gives the type of the agent, the ID of the tool call that started it and its depth, where 1 means that the main conversation started it. The agent that made this tool call is the parent. The file names neither its own agent nor its session, so the caller takes these from the path. A field that is missing or not known is reported, and a text that is no JSON object or has a malformed field makes the function throw `UnreadableAgentFileError`. The file also holds the description of the agent, which the function leaves behind.
+The result of an agent that runs in the foreground arrives only when the agent has finished, and perhaps never when it was interrupted. Claude Code also keeps a small file beside the transcript of each agent, named like it with the ending `.meta.json`. It was also seen beside agents that had not finished. The function `readAgentFile` is handed the text of this file. The `AgentFileReading` that it returns holds the type of the agent, the ID of the tool call that started it and its depth, where 1 means that the main conversation started it. The agent that made this tool call is the parent. The file names neither its own agent nor its session, so the caller takes these from the path. A field that is missing or not known is reported, and a text that is no JSON object or has a malformed field makes the function throw `UnreadableAgentFileError`. The file also holds the description of the agent, which the function leaves behind.
 
 ### Failed calls
 

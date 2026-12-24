@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { AgentStart, readAgentFile } from "./agent-file";
+import { AgentFileReading, readAgentFile } from "./agent-file";
 import { agentFileContent } from "./agent-file.test-helper";
 import { UnreadableAgentFileError } from "./unreadable-agent-file-error";
 
@@ -12,9 +12,9 @@ test("the file of an agent says its type, which tool call started it and how dee
     description: "SECRET",
   });
 
-  const start: AgentStart = readAgentFile(content);
+  const reading: AgentFileReading = readAgentFile(content);
 
-  expect(start).toEqual({ agentType: "bakery:baker", toolUseId: "toolu_7", depth: 2, unknownParts: [] });
+  expect(reading).toEqual({ agentType: "bakery:baker", toolUseId: "toolu_7", depth: 2, unknownParts: [] });
 });
 
 test.each([undefined, null])(
@@ -22,9 +22,9 @@ test.each([undefined, null])(
   (nothing: undefined | null): void => {
     const content: string = agentFileContent({ agentType: nothing, toolUseId: nothing, spawnDepth: nothing });
 
-    const start: AgentStart = readAgentFile(content);
+    const reading: AgentFileReading = readAgentFile(content);
 
-    expect(start).toEqual({
+    expect(reading).toEqual({
       agentType: null,
       toolUseId: null,
       depth: null,
@@ -47,16 +47,16 @@ test("the fields that only some files have are known, and others are reported by
     "SECRET field": 1,
   });
 
-  const start: AgentStart = readAgentFile(content);
+  const reading: AgentFileReading = readAgentFile(content);
 
-  expect(start).toMatchObject({ agentType: "<withheld>", unknownParts: ["agentType", "ovenLight", "<withheld>"] });
-  expect(JSON.stringify(start)).not.toContain("SECRET");
+  expect(reading).toMatchObject({ agentType: "<withheld>", unknownParts: ["agentType", "ovenLight", "<withheld>"] });
+  expect(JSON.stringify(reading)).not.toContain("SECRET");
 });
 
 test("a file is refused when any of its fields is malformed, and only their names are told", (): void => {
   const content: string = agentFileContent({ agentType: ["SECRET"], toolUseId: 7, spawnDepth: -1 });
 
-  expect((): AgentStart => readAgentFile(content)).toThrow(
+  expect((): AgentFileReading => readAgentFile(content)).toThrow(
     new UnreadableAgentFileError(["agentType", "toolUseId", "spawnDepth"]),
   );
 });
@@ -64,7 +64,7 @@ test("a file is refused when any of its fields is malformed, and only their name
 test.each(["", '{"description": "SECRET', "null", '["SECRET"]', '"SECRET"'])(
   "a text that is no object is refused without quoting it: %s",
   (content: string): void => {
-    const error: unknown = errorOf((): AgentStart => readAgentFile(content));
+    const error: unknown = errorOf((): AgentFileReading => readAgentFile(content));
 
     expect(error).toEqual(new UnreadableAgentFileError([]));
     expect(error).not.toHaveProperty("cause");

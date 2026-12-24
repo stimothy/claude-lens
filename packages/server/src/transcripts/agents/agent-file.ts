@@ -36,7 +36,7 @@ const AGENT_FILE: z.ZodType<AgentFile> = z.looseObject({
 });
 
 /** What the small file beside the transcript of an agent says about how the agent was started. */
-export interface AgentStart {
+export interface AgentFileReading {
   /** The type of the agent, or `<withheld>` when it does not look like the name of one. */
   agentType: string | null;
   /** The `toolUseId` of the tool call that started the agent. The agent that made this call is the parent. */
@@ -61,7 +61,7 @@ interface AgentFile {
  *
  * @throws {@link UnreadableAgentFileError} if the text is no JSON object or if a field is malformed.
  */
-export function readAgentFile(content: string): AgentStart {
+export function readAgentFile(content: string): AgentFileReading {
   let json: unknown;
   try {
     json = JSON.parse(content);

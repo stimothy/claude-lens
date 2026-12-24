@@ -3,10 +3,8 @@ export interface PromptFact {
   /** Marks a prompt. */
   kind: "prompt";
   /**
-   * The turn that Claude Code sent the prompt with, or `null` when the row names none.
-   *
-   * Several prompts can have the same position. The turn is known by its `turnIndex`, and the first of its prompts in the
-   * order of the file starts it.
+   * The position that the row gives the prompt, or `null` when it gives none. Several prompts can have the same one, and
+   * one row cannot tell which of them started the turn.
    */
   turnPosition: TurnPosition | null;
   /** Whether the row holds the summary that follows a compaction, which starts no turn. */
