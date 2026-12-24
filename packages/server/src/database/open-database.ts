@@ -1,11 +1,11 @@
 import { DatabaseSync } from "node:sqlite";
 
 import { DatabaseNewerThanCodeError } from "./database-newer-than-code-error";
+import { isLocked } from "./is-locked";
 import { knownVersionOf, migrate } from "./migrate";
 import { MIGRATIONS } from "./migrations";
 
 const LOCK_WAIT_IN_MILLISECONDS = 5000;
-const SQLITE_BUSY = 5;
 
 /**
  * Opens the database of the history and brings its tables up to date. Creates the file if it is missing, but not the
@@ -94,13 +94,4 @@ function switchesToWriteAheadLogging(database: DatabaseSync, giveUpAt: number): 
 function waitForLocksUntil(giveUpAt: number, database: DatabaseSync): void {
   const timeLeft: number = Math.max(0, Math.ceil(giveUpAt - performance.now()));
   database.exec(`PRAGMA busy_timeout = ${timeLeft}`);
-}
-
-function isLocked(error: unknown): boolean {
-  if (!(error instanceof Error) || !("errcode" in error) || typeof error.errcode !== "number") {
-    return false;
-  }
-
-  // The lowest byte is the kind of the error, and the rest says more about it.
-  return (error.errcode & 0xff) === SQLITE_BUSY;
 }

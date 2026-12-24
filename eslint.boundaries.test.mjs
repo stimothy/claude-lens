@@ -11,6 +11,7 @@ import { boundaryRules, boundarySettings } from "./eslint.boundaries.mjs";
 // The resolver looks for the files that are imported, so these exist while the tests run.
 const IMPORTED_FILES = [
   "packages/server/src/start-server.ts",
+  "packages/server/src/http-server/index.ts",
   "packages/server/src/database/index.ts",
   "packages/server/src/database/open-database.ts",
   "packages/server/src/pricing/index.ts",
@@ -78,6 +79,12 @@ test.each([
   ["packages/server/src/sessions/session-repository.ts", 'import { DatabaseSync } from "node:sqlite";'],
   ["packages/server/src/sessions/index.ts", 'export { SessionService } from "./session-service";'],
   ["packages/server/src/ingestion/import-service.ts", 'import { SessionService } from "../sessions";'],
+  // The HTTP library
+  ["packages/server/src/sessions/session-controller.ts", 'import { Hono } from "hono";'],
+  ["packages/server/src/sessions/session-controller.ts", 'import { streamSSE } from "hono/streaming";'],
+  ["packages/server/src/sessions/session-controller.ts", 'import { Mount } from "../http-server";'],
+  ["packages/server/src/http-server/application.ts", 'import { bodyLimit } from "hono/body-limit";'],
+  ["packages/server/src/http-server/node-http-server.ts", 'import { serve } from "@hono/node-server";'],
   // Tests
   ["packages/server/src/sessions/session.test.ts", 'import { SessionRepository } from "./session-repository";'],
   ["packages/server/src/pricing/catalog.test.ts", 'import { aSession } from "../sessions/session.test-helper";'],
@@ -128,6 +135,17 @@ test.each([
   ["packages/server/src/sessions/session.ts", 'import { SessionRepository } from "./session-repository";'],
   ["packages/server/src/sessions/index.ts", 'export { SessionRepository } from "./session-repository";'],
   ["packages/server/src/ingestion/facts-repository.ts", 'import { SessionService } from "../sessions";'],
+  // The HTTP library
+  ["packages/server/src/sessions/session-service.ts", 'import { Hono } from "hono";'],
+  ["packages/server/src/sessions/session.ts", 'import type { Context } from "hono";'],
+  ["packages/server/src/sessions/session.ts", 'import { bodyLimit } from "hono/body-limit";'],
+  ["packages/server/src/sessions/session.test.ts", 'import { Hono } from "hono";'],
+  ["packages/server/src/sessions/session-controller.ts", 'import { serve } from "@hono/node-server";'],
+  ["packages/server/src/start-server.ts", 'import { Hono } from "hono";'],
+  ["packages/server/src/start-server.ts", 'import { serve } from "@hono/node-server";'],
+  ["packages/cli/src/start.ts", 'import { Hono } from "hono";'],
+  ["packages/web/src/page.ts", 'import { hc } from "hono/client";'],
+  ["packages/web/src/sessions/sessions-page.tsx", 'import { hc } from "hono/client";'],
   // Tests
   ["packages/server/src/sessions/session.ts", 'import { aSession } from "./session.test-helper";'],
   ["packages/server/src/sessions/session.test.ts", 'import { CATALOG } from "../pricing/catalog";'],

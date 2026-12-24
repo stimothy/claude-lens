@@ -6,6 +6,8 @@ const SERVER = "@claude-lens/server";
 // A topic may import only the topics above it, so topics can never import each other in a circle.
 const SERVER_TOPICS = [
   "configuration",
+  // Stands above every topic with a controller, because a controller may use what the server shares.
+  "http-server",
   "database",
   "pricing",
   // The history knows nothing of the transcripts: ingestion turns what they say into what the sessions keep.
@@ -18,6 +20,10 @@ const SERVER_TOPICS = [
 
 // The same for the topics of the web app: the pages stand in the frame, and the frame knows no page.
 const WEB_TOPICS = ["theme", "frame", "sessions"];
+
+// The HTTP library, and the adapter that ties it to Node.js.
+const HTTP_LIBRARY = ["hono", "hono/**"];
+const HTTP_ADAPTER = ["@hono/**"];
 
 const LAYERS = ["controller", "service", "repository"];
 const TESTS = ["unit-test", "integration-test", "test-helper"];
@@ -65,7 +71,14 @@ export const boundaryRules = {
       checkAllOrigins: true,
       checkInternals: true,
       checkUnknownLocals: true,
-      policies: [...packagePolicies(), ...topicPolicies(), ...layerPolicies(), ...testPolicies(), ...webPolicies()],
+      policies: [
+        ...packagePolicies(),
+        ...topicPolicies(),
+        ...layerPolicies(),
+        ...httpPolicies(),
+        ...testPolicies(),
+        ...webPolicies(),
+      ],
     },
   ],
 };
@@ -135,6 +148,21 @@ function layerPolicies() {
       { to: entry, dependency: { specifiers: "*Service" } },
       "Only a controller or a service imports the service of another topic.",
     ),
+  ];
+}
+
+function httpPolicies() {
+  const anywhere = { element: { type: ["package", "topic", "web-topic"] } };
+  const httpServer = { element: { type: "topic", captured: { topic: "http-server" } } };
+
+  return [
+    refuse(
+      anywhere,
+      { dependency: { source: [...HTTP_LIBRARY, ...HTTP_ADAPTER] } },
+      "Only a controller and the topic http-server import the HTTP library, and only that topic its adapter.",
+    ),
+    { from: httpServer, allow: { dependency: { source: [...HTTP_LIBRARY, ...HTTP_ADAPTER] } } },
+    { from: topicFile("controller"), allow: { dependency: { source: HTTP_LIBRARY } } },
   ];
 }
 

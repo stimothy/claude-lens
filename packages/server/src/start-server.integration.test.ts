@@ -1,0 +1,236 @@
+import { existsSync, readdirSync } from "node:fs";
+import { connect, Socket } from "node:net";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { text } from "node:stream/consumers";
+import { afterEach, expect, Mock, onTestFinished, test, vi } from "vitest";
+
+import { Configuration, readConfiguration } from "./configuration";
+import { temporaryFolder } from "./configuration/temporary-folder.test-helper";
+import { ServerLock } from "./database";
+import { NodeHttpServer } from "./http-server";
+import { builtWebApp, PAGE } from "./http-server/web-app/built-web-app.test-helper";
+import { RunningServer, StartOptions, startServer } from "./start-server";
+
+const NEWER_VERSION = 1_000_000;
+
+interface Stops {
+  stop: (this: NodeHttpServer, grace: number) => Promise<void>;
+}
+
+interface Closes {
+  close: (this: DatabaseSync) => void;
+}
+
+afterEach((): void => {
+  vi.restoreAllMocks();
+});
+
+test("a server that starts for the first time makes its files, shows the web app and tells its health", async (): Promise<void> => {
+  const configuration: Configuration = configurationOfTheTest();
+  const beforeTheStart: number = Date.now();
+
+  const server: RunningServer = await startUntilTheTestEnds(configuration);
+
+  const page: Response = await fetch(server.address);
+  expect(await page.text()).toBe(PAGE);
+  expect(page.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
+  const health = (await (await fetch(`${server.address}/api/health`)).json()) as Record<string, unknown>;
+  expect(health).toEqual({
+    name: "claude-lens",
+    build: null,
+    startedAt: expect.any(String) as unknown,
+    processId: process.pid,
+    webApp: "ready",
+  });
+  expect(Date.parse(String(health.startedAt))).toBeGreaterThanOrEqual(beforeTheStart);
+  expect(server.warnings).toEqual([]);
+  expect(readdirSync(configuration.dataFolder)).toEqual(expect.arrayContaining(["history.db", "server.lock"]));
+});
+
+test("the wish to stop reaches the owner of the server, also from a request that tells no length", async (): Promise<void> => {
+  const requestStop: Mock<() => void> = vi.fn<() => void>();
+  const server: RunningServer = await startUntilTheTestEnds(configurationOfTheTest(), { requestStop });
+
+  const answer: string = await sendRaw(
+    server,
+    "POST /api/stop HTTP/1.1\r\nHost: @\r\nContent-Type: application/json\r\nConnection: close\r\n\r\n",
+  );
+
+  expect(answer).toContain("202 Accepted");
+  expect(requestStop).toHaveBeenCalledTimes(1);
+});
+
+test.each<[string, string, string]>([
+  ["an address on another server", "GET http://evil.example/ HTTP/1.1\r\nHost: @", "403 Forbidden"],
+  ["an address that holds the own name", "GET http://@/ HTTP/1.1\r\nHost: @", "200 OK"],
+  ["another name", "GET / HTTP/1.1\r\nHost: evil.example", "403 Forbidden"],
+  ["another protocol to talk on", "GET / HTTP/1.1\r\nHost: evil.example\r\nUpgrade: websocket", "403 Forbidden"],
+])("a request with %s is checked", async (_name: string, request: string, answer: string): Promise<void> => {
+  const server: RunningServer = await startUntilTheTestEnds(configurationOfTheTest());
+
+  expect(await sendRaw(server, `${request}\r\nConnection: close\r\n\r\n`)).toContain(answer);
+});
+
+test("a server without a build of the web app starts and says what is missing", async (): Promise<void> => {
+  const webAppFolder: string = join(temporaryFolder(), "dist");
+
+  const server: RunningServer = await startUntilTheTestEnds(
+    { ...configurationOfTheTest(), warnings: ["A setting is not known."] },
+    { webAppFolder },
+  );
+
+  expect((await fetch(server.address)).status).toBe(503);
+  expect(await (await fetch(`${server.address}/api/health`)).json()).toMatchObject({ webApp: "missing" });
+  expect(server.warnings).toEqual([
+    "A setting is not known.",
+    `The build of the web app in ${webAppFolder} cannot be read.`,
+  ]);
+});
+
+test("a second server with the same data folder is refused, whatever its port", async (): Promise<void> => {
+  const configuration: Configuration = configurationOfTheTest();
+  const first: RunningServer = await startUntilTheTestEnds(configuration);
+
+  await expect(startServer(configuration, optionsOfTheTest())).rejects.toMatchObject({
+    name: "ServerAlreadyRunningError",
+  });
+
+  expect((await fetch(first.address)).status).toBe(200);
+});
+
+test("a server whose port is taken gives its lock back and makes no database", async (): Promise<void> => {
+  const other: NodeHttpServer = await NodeHttpServer.listen(0);
+  onTestFinished((): Promise<void> => other.stop(0));
+  const configuration: Configuration = { ...configurationOfTheTest(), port: other.port };
+
+  await expect(startServer(configuration, optionsOfTheTest())).rejects.toMatchObject({ name: "PortTakenError" });
+
+  expect(existsSync(configuration.databaseFile)).toBe(false);
+  await expectLockToBeFree(configuration);
+});
+
+test("a server whose database is refused gives its lock and its port back", async (): Promise<void> => {
+  const configuration: Configuration = configurationOfTheTest();
+  await (await startServer(configuration, optionsOfTheTest())).stop();
+  const database = new DatabaseSync(configuration.databaseFile);
+  database.exec(`PRAGMA user_version = ${NEWER_VERSION}`);
+  database.close();
+  const servers: NodeHttpServer[] = serversThatListen();
+
+  await expect(startServer(configuration, optionsOfTheTest())).rejects.toMatchObject({
+    name: "DatabaseNewerThanCodeError",
+  });
+
+  expect(servers).toHaveLength(1);
+  await expect(fetch(servers[0]?.address ?? "")).rejects.toThrow("fetch failed");
+  await expectLockToBeFree(configuration);
+});
+
+test("a stop ends the requests, then the database and the lock last", async (): Promise<void> => {
+  const configuration: Configuration = configurationOfTheTest();
+  const server: RunningServer = await startServer(configuration, optionsOfTheTest());
+  const ended: string[] = [];
+  const requests: Stops = NodeHttpServer.prototype;
+  const stop: Stops["stop"] = requests.stop;
+  vi.spyOn(NodeHttpServer.prototype, "stop").mockImplementation(async function (
+    this: NodeHttpServer,
+    grace: number,
+  ): Promise<void> {
+    await stop.call(this, grace);
+    ended.push("requests");
+  });
+  const connections: Closes = DatabaseSync.prototype;
+  const close: Closes["close"] = connections.close;
+  vi.spyOn(DatabaseSync.prototype, "close").mockImplementation(function (this: DatabaseSync): void {
+    ended.push(String(this.location()));
+    close.call(this);
+  });
+
+  await server.stop();
+
+  expect(ended).toEqual(["requests", expect.stringMatching(/history\.db$/), expect.stringMatching(/server\.lock$/)]);
+  await expect(fetch(server.address)).rejects.toThrow("fetch failed");
+});
+
+test("a stop while a start waits for the lock ends it before it takes the port", async (): Promise<void> => {
+  const configuration: Configuration = configurationOfTheTest();
+  const stop = new AbortController();
+  const servers: NodeHttpServer[] = serversThatListen();
+  const running: RunningServer = await startUntilTheTestEnds(configuration);
+
+  const start: Promise<RunningServer> = startServer(configuration, {
+    ...optionsOfTheTest(),
+    signal: stop.signal,
+    lockPatience: {
+      pause: async (): Promise<void> => {
+        stop.abort();
+        await running.stop();
+      },
+    },
+  });
+
+  await expect(start).rejects.toMatchObject({ name: "AbortError" });
+  expect(servers).toHaveLength(1);
+  await expectLockToBeFree(configuration);
+});
+
+test("a stop while a start takes the port ends it before it touches the database", async (): Promise<void> => {
+  const configuration: Configuration = configurationOfTheTest();
+  const stop = new AbortController();
+  const servers: NodeHttpServer[] = serversThatListen((): void => stop.abort());
+
+  const start: Promise<RunningServer> = startServer(configuration, { ...optionsOfTheTest(), signal: stop.signal });
+
+  await expect(start).rejects.toMatchObject({ name: "AbortError" });
+  expect(existsSync(configuration.databaseFile)).toBe(false);
+  await expect(fetch(servers[0]?.address ?? "")).rejects.toThrow("fetch failed");
+  await expectLockToBeFree(configuration);
+});
+
+function configurationOfTheTest(): Configuration {
+  return { ...readConfiguration(temporaryFolder()), port: 0 };
+}
+
+function optionsOfTheTest(): StartOptions {
+  return { requestStop: (): void => undefined, webAppFolder: builtWebApp(), lockPatience: { longestWait: 0 } };
+}
+
+async function startUntilTheTestEnds(
+  configuration: Configuration,
+  options: Partial<StartOptions> = {},
+): Promise<RunningServer> {
+  const server: RunningServer = await startServer(configuration, { ...optionsOfTheTest(), ...options });
+  onTestFinished((): Promise<void> => server.stop());
+
+  return server;
+}
+
+async function expectLockToBeFree({ lockFile }: Configuration): Promise<void> {
+  const lock: ServerLock = await ServerLock.take(lockFile, { longestWait: 0 });
+  lock.release();
+}
+
+/** Gives a list to which every server that takes a port from now on is added. */
+function serversThatListen(afterwards: () => void = (): void => undefined): NodeHttpServer[] {
+  const servers: NodeHttpServer[] = [];
+  const listen: typeof NodeHttpServer.listen = NodeHttpServer.listen.bind(NodeHttpServer);
+  vi.spyOn(NodeHttpServer, "listen").mockImplementation(async (port: number): Promise<NodeHttpServer> => {
+    const server: NodeHttpServer = await listen(port);
+    servers.push(server);
+    afterwards();
+
+    return server;
+  });
+
+  return servers;
+}
+
+/** Sends the text of a request as it stands, with the name of the server in place of each `@`. */
+async function sendRaw(server: RunningServer, request: string): Promise<string> {
+  const { host, hostname, port }: URL = new URL(server.address);
+  const socket: Socket = connect(Number(port), hostname);
+  socket.write(request.replaceAll("@", host));
+
+  return text(socket);
+}
