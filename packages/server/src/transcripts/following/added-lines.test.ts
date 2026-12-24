@@ -1,11 +1,13 @@
 import { expect, test } from "vitest";
 
-import { AddedLines, ByteRange, linesAfter, LineStep, LONGEST_LINE, rangeAfter, TranscriptLine } from "./added-lines";
+import { AddedLines, ByteRange, linesAfter, LineStep, rangeAfter, TranscriptLine } from "./added-lines";
 import { FilePart } from "./files/transcript-files";
 import { TranscriptFile } from "./files/transcript-path";
-import { hashOf, PRECEDING_BYTES, ReadPosition, startOfFile } from "./read-position";
+import { hashOf, ReadPosition, startOfFile } from "./read-position";
 
 const FILE: TranscriptFile = { path: "bakery/session-1.jsonl", sessionId: "session-1", agentId: null };
+const LONGEST_LINE = 33_554_432;
+const PRECEDING_BYTES = 1024;
 const START: ReadPosition = startOfFile(FILE.path, "7");
 
 test.each([
@@ -19,6 +21,12 @@ test.each([
   const step: LineStep = stepThrough(content, START);
 
   expect(step.outcome === "added" ? textsOf(step.added) : null).toEqual(texts);
+});
+
+test("bytes that are no UTF-8 are replaced and do not stop the line", (): void => {
+  const step: LineStep = stepThrough(Buffer.from([0x61, 0xff, 0x62, 0x0a]), START);
+
+  expect(textsOf(addedBy(step))).toEqual(["a\ufffdb"]);
 });
 
 test("a character that is cut in two at the end of a step is read whole by the next one", (): void => {
@@ -75,6 +83,14 @@ test.each([
   const step: LineStep = stepThrough(content, position);
 
   expect(step).toEqual({ outcome: "replaced" });
+});
+
+test("a change before the hashed bytes goes unnoticed, because only 1,024 bytes are compared", (): void => {
+  const { position }: AddedLines = addedBy(stepThrough(`${"x".repeat(1999)}\n`, START));
+
+  const step: LineStep = stepThrough(`${"x".repeat(975)}y${"x".repeat(1023)}\n`, position);
+
+  expect(step).toEqual({ outcome: "nothing" });
 });
 
 test("a position holds the hash of what was read and not its text", (): void => {

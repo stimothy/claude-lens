@@ -1,18 +1,12 @@
 import { expect, Mock, onTestFinished, test, vi } from "vitest";
 
-import { AddedLines, LONGEST_LINE, STEP_LENGTH, TranscriptLine } from "./added-lines";
+import { AddedLines, TranscriptLine } from "./added-lines";
 import { FollowingProblem } from "./files/following-problem";
 import { MadeUpTranscriptFiles } from "./files/made-up-transcript-files.test-helper";
 import { UnreadablePathError } from "./files/unreadable-path-error";
 import { everythingIsDone, MadeUpClock } from "./made-up-clock.test-helper";
 import { ReadPosition } from "./read-position";
-import {
-  AgentFile,
-  FollowerConnections,
-  FollowingPace,
-  LONGEST_AGENT_FILE,
-  TranscriptFollower,
-} from "./transcript-follower";
+import { AgentFile, FollowerConnections, FollowingPace, TranscriptFollower } from "./transcript-follower";
 
 const BAKERY = "bakery/session-1.jsonl";
 const GARDEN = "garden/session-2.jsonl";
@@ -21,6 +15,9 @@ const HELPER_FILE = "bakery/session-1/subagents/agent-7.meta.json";
 const GATHERING_TIME = 100;
 const SWEEP_PAUSE = 30_000;
 const LISTING_PAUSE = 1000;
+const STEP_LENGTH = 262_144;
+const LONGEST_LINE = 33_554_432;
+const LONGEST_AGENT_FILE = 1_048_576;
 
 test("every complete line is handed on with its transcript and its place", async (): Promise<void> => {
   const files = new MadeUpTranscriptFiles();
@@ -348,6 +345,79 @@ test("a file that an event names goes ahead of the files that wait", async (): P
 
   expect(whileTheFirstIsSaved).toEqual([BAKERY]);
   expect(history.texts).toEqual(["first", "last", "between"]);
+});
+
+test("a partly read file takes turns with a file that an event names", async (): Promise<void> => {
+  const files = new MadeUpTranscriptFiles();
+  files.write(GARDEN, fileOfSteps(3));
+  files.write(BAKERY, fileOfSteps(3));
+  const history = new History();
+  const firstSave: PromiseWithResolvers<null> = Promise.withResolvers<null>();
+  const onLines = async (added: AddedLines): Promise<void> => {
+    await history.keep(added);
+    await firstSave.promise;
+  };
+  const clock: MadeUpClock = await follow(files, history, { onLines });
+
+  files.hint(GARDEN);
+  await clock.pass(GATHERING_TIME);
+  firstSave.resolve(null);
+  await everythingIsDone();
+
+  expect(files.reads.slice(0, 4)).toEqual([BAKERY, GARDEN, BAKERY, GARDEN]);
+});
+
+test("a new list comes before the next step and keeps the rest of a partly read file", async (): Promise<void> => {
+  const files = new MadeUpTranscriptFiles();
+  files.write(BAKERY, `${fileOfSteps(3)}the last line\n`);
+  const history = new History();
+  const firstSave: PromiseWithResolvers<null> = Promise.withResolvers<null>();
+  const onLines = async (added: AddedLines): Promise<void> => {
+    await history.keep(added);
+    await firstSave.promise;
+  };
+  const clock: MadeUpClock = await follow(files, history, { onLines });
+
+  const readsBeforeTheList: number[] = [];
+  files.duringList = (): void => {
+    readsBeforeTheList.push(files.reads.length);
+  };
+  files.hint(null);
+  await clock.pass(LISTING_PAUSE);
+  firstSave.resolve(null);
+  await everythingIsDone();
+
+  expect(readsBeforeTheList).toEqual([1]);
+  expect(history.texts.at(-1)).toBe("the last line");
+});
+
+test("the pause before a sweep begins only when all that the last one found is read", async (): Promise<void> => {
+  const files = new MadeUpTranscriptFiles();
+  files.write(BAKERY, "flour\n");
+  const save: PromiseWithResolvers<null> = Promise.withResolvers<null>();
+  const onLines = async (): Promise<void> => {
+    await save.promise;
+  };
+  const clock: MadeUpClock = await follow(files, new History(), { onLines });
+
+  await clock.pass(SWEEP_PAUSE);
+  save.resolve(null);
+  await everythingIsDone();
+  await clock.pass(SWEEP_PAUSE - 1);
+  const listsBeforeTheSweep: number = files.timesListed;
+  await clock.pass(1);
+
+  expect(listsBeforeTheSweep).toBe(1);
+  expect(files.timesListed).toBe(2);
+});
+
+test("a step is repeated with twice the length until the line fits", async (): Promise<void> => {
+  const files = new MadeUpTranscriptFiles();
+  files.write(BAKERY, `${"x".repeat(STEP_LENGTH * 3)}\n`);
+
+  await follow(files, new History());
+
+  expect(files.readLengths).toEqual([STEP_LENGTH, STEP_LENGTH * 2, STEP_LENGTH * 4]);
 });
 
 test("a line that is longer than a step is handed on whole", async (): Promise<void> => {
@@ -681,6 +751,25 @@ test.each([
   expect(history.problems).toEqual([]);
 });
 
+test.each([
+  { callback: "onProblem", files: filesWithProblem(), why: "a folder that cannot be listed" },
+  { callback: "onProblem", files: filesWithUnreadableTranscript(), why: "a transcript that cannot be read" },
+  { callback: "onProblem", files: filesThatCannotBeWatched(), why: "files that are not watched" },
+  { callback: "positionOf", files: filesWithTranscript(), why: "a transcript" },
+])(
+  "an error that $callback throws about $why ends the run",
+  async ({ callback, files }: FaultyCallback): Promise<void> => {
+    const failure = new Error("The caller made a mistake.");
+    const follower: TranscriptFollower = followerOf(files, new MadeUpClock(), new History(), {
+      [callback]: (): never => {
+        throw failure;
+      },
+    });
+
+    await expect(follower.run()).rejects.toBe(failure);
+  },
+);
+
 test("a follower that is stopped while it waits leaves no timer and no watch behind", async (): Promise<void> => {
   const files = new MadeUpTranscriptFiles();
   files.write(BAKERY, "flour\n");
@@ -781,6 +870,8 @@ test("a file about an agent is handed on up to a limit, and a longer one is repo
 
   files.append(HELPER_FILE, "x");
   await clock.pass(SWEEP_PAUSE);
+  await clock.pass(SWEEP_PAUSE);
+  const readsWhileUnchanged: number = files.reads.length;
   files.append(HELPER_FILE, "x");
   await clock.pass(SWEEP_PAUSE);
   files.write(HELPER_FILE, "short");
@@ -788,6 +879,7 @@ test("a file about an agent is handed on up to a limit, and a longer one is repo
   files.write(HELPER_FILE, "x".repeat(LONGEST_AGENT_FILE + 1));
   await clock.pass(SWEEP_PAUSE);
 
+  expect(readsWhileUnchanged).toBe(2);
   const tooLong: FollowingProblem = { path: HELPER_FILE, reason: "agentFileTooLong", code: null };
   expect(history.agentFiles.map(({ content }: AgentFile): number => content.length)).toEqual([LONGEST_AGENT_FILE, 5]);
   expect(history.problems).toEqual([tooLong, tooLong]);
@@ -801,6 +893,11 @@ interface ChangeBeforeRead {
 interface FailedSave {
   path: string;
   callback: string;
+}
+
+interface FaultyCallback {
+  callback: string;
+  files: MadeUpTranscriptFiles;
 }
 
 interface Mistake {
@@ -846,6 +943,34 @@ class History {
 /** A text of lines that are each half a step long, together the given number of steps. */
 function fileOfSteps(steps: number): string {
   return `${"x".repeat(STEP_LENGTH / 2 - 1)}\n`.repeat(steps * 2);
+}
+
+function filesWithProblem(): MadeUpTranscriptFiles {
+  const files = new MadeUpTranscriptFiles();
+  files.problems = [{ path: "bakery", reason: "unreadableFolder", code: "EACCES" }];
+
+  return files;
+}
+
+function filesWithUnreadableTranscript(): MadeUpTranscriptFiles {
+  const files: MadeUpTranscriptFiles = filesWithTranscript();
+  files.refuse(BAKERY, new UnreadablePathError("EACCES"));
+
+  return files;
+}
+
+function filesThatCannotBeWatched(): MadeUpTranscriptFiles {
+  const files = new MadeUpTranscriptFiles();
+  files.canBeWatched = false;
+
+  return files;
+}
+
+function filesWithTranscript(): MadeUpTranscriptFiles {
+  const files = new MadeUpTranscriptFiles();
+  files.write(BAKERY, "flour\n");
+
+  return files;
 }
 
 /** Runs a follower until the test ends, and waits until it has read all that is there. */

@@ -18,6 +18,8 @@ interface MadeUpWatch {
 export class MadeUpTranscriptFiles implements TranscriptFiles {
   /** The path of every read so far, in order. */
   readonly reads: string[] = [];
+  /** How many bytes each read asked for. */
+  readonly readLengths: number[] = [];
   /** What every list reports as passed over. */
   problems: FollowingProblem[] = [];
   /** How often the files were listed. */
@@ -122,6 +124,7 @@ export class MadeUpTranscriptFiles implements TranscriptFiles {
    */
   async read(path: string, from: number, length: number): Promise<FilePart | null> {
     this.reads.push(path);
+    this.readLengths.push(length);
     this.beforeRead();
     const refusal: Error | undefined = this.refusals.get(path);
     if (refusal !== undefined) {
