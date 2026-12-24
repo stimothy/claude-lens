@@ -124,7 +124,6 @@ test.each([
   ['@import"https://example.com/a.css";', "https://example.com/a.css"],
   ['@import "\\68ttps\\3a\\2f\\2f example.com";', "\\68ttps"],
   ['a::before { content: "\\"https://example.com"; }', "https://example.com"],
-  ['a { content: "\f image-set(" https://example.com/a.png" 1x); }', "https://example.com/a.png"],
   ['a { content: "a\\\r\nb" "https://example.com/a.png"; }', "names a\\"],
   ['a { content: "/*"; background: url(https://example.com/a.png); content: "*/"; }', "/*"],
 ])("styles with %j are refused", (part, address) => {
@@ -132,19 +131,30 @@ test.each([
 });
 
 test.each([
-  "a { background: u\\72l(https://example.com/a.png); }",
-  "a { background: U\\52L(https://example.com/a.png); }",
-  "a { background: \\75rl(https://example.com/a.png); }",
-  "a { background: \\75 rl(https://example.com/a.png); }",
-  "a { background: \\url(https://example.com/a.png); }",
-  "@import \\75rl(https://example.com/a.css);",
-  '@\\69mport "https://example.com/a.css";',
-  'a { background: im\\61ge-set("https://example.com/a.png" 1x); }',
-  "a { --mine: u\\72l(https://example.com/a.png); background: var(--mine); }",
-  '.a\\"{} b { background: image-set("https://example.com/a.png" 1x); }',
-  ".a\\:b { margin: 0; }",
-])("styles with an escape outside a quoted text are refused: %s", (part) => {
-  expect(() => check({ styles: `${THEME}\n${part}` })).toThrow("holds a backslash outside a quoted text");
+  ["\\", "a { background: u\\72l(https://example.com/a.png); }"],
+  ["\\", "a { background: U\\52L(https://example.com/a.png); }"],
+  ["\\", "a { background: \\75rl(https://example.com/a.png); }"],
+  ["\\", "a { background: \\75 rl(https://example.com/a.png); }"],
+  ["\\", "a { background: \\url(https://example.com/a.png); }"],
+  ["\\", "@import \\75rl(https://example.com/a.css);"],
+  ["\\", '@\\69mport "https://example.com/a.css";'],
+  ["\\", 'a { background: im\\61ge-set("https://example.com/a.png" 1x); }'],
+  ["\\", "a { --mine: u\\72l(https://example.com/a.png); background: var(--mine); }"],
+  ["\\", '.a\\"{} b { background: image-set("https://example.com/a.png" 1x); }'],
+  ["\\", ".a\\:b { margin: 0; }"],
+  ["url(", 'a { mask: url(#\\"), image-set("https://example.com/a.png" 1x); }'],
+  ["url(", 'a { mask: url(#a"), image-set("https://example.com/a.png" 1x); }'],
+  ["url(", "a { mask: url(#a'), image-set('https://example.com/a.png' 1x); }"],
+  ["url(", '@import url(#a");@import "https://example.com/a.css";'],
+  ["url(", 'a { mask: url(\u00a0"#a"); }'],
+  ["url(", "a { mask: url(#a b); }"],
+  ["url(", "a { mask: url(#a\\62); }"],
+  ["url(", "a { mask: url(#a"],
+  ['"', 'a { content: "\f image-set(" https://example.com/a.png" 1x); content: "\f; }'],
+  ['"', 'a { content: "; } b { margin: 0; }'],
+  ["'", "a { content: '; } b { margin: 0; }"],
+])("styles with a %s that the check cannot read are refused: %j", (unreadable, part) => {
+  expect(() => check({ styles: `${THEME}\n${part}` })).toThrow(`holds a ${unreadable} that the check cannot read`);
 });
 
 test("styles with a backslash in a comment pass", () => {

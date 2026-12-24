@@ -28,11 +28,10 @@ const COMMENT_OR_CLOSING_TAG = /^<(?:!--.*--|\/[a-z]+)>$/s;
 const OPENING_TAG = /^<([a-z]+)((?:[\t\n\f\r ]+[a-z-]+(?:="[^"<]*")?)*)[\t\n\f\r ]*\/?>$/;
 const ATTRIBUTE = /([a-z-]+)(?:="([^"]*)")?/g;
 
-// A backslash, a comment, a url() with or without quotes, or a quoted string anywhere else, such as in @import or
-// image-set(). Only the first matches a backslash that stands outside the other three.
-const BACKSLASH = "\\";
+// A comment, a url() with or without quotes, or a quoted string anywhere else, such as in @import or image-set(). The
+// last group takes what is left of a backslash, a quote or a url( that is none of these.
 const PART_OF_STYLES =
-  /\\|\/\*.*?\*\/|url\(\s*(?:"((?:[^"\\\n]|\\.)*)"|'((?:[^'\\\n]|\\.)*)'|([^\s"')]+))|"((?:[^"\\\n]|\\.)*)"|'((?:[^'\\\n]|\\.)*)'/gis;
+  /\/\*.*?\*\/|url\([\t\n ]*(?:"((?:[^"\\\n]|\\.)*)"|'((?:[^'\\\n]|\\.)*)'|([^\s"'\\()]+)[\t\n ]*\))|"((?:[^"\\\n]|\\.)*)"|'((?:[^'\\\n]|\\.)*)'|(url\(|["'\\])/gis;
 // An address of another server cannot be written without one of these.
 const COULD_BE_ADDRESS = /[/\\:]/;
 
@@ -90,16 +89,17 @@ function addressesInStyles(file, styles) {
   const lines = styles.replace(/\r\n?|\f/g, "\n");
 
   const parts = [...lines.matchAll(PART_OF_STYLES)];
-  if (parts.some(([part]) => part === BACKSLASH)) {
+  const unreadable = parts.map((part) => part.at(-1)).find((part) => part !== undefined);
+  if (unreadable !== undefined) {
     throw new Error(
-      `${file} of the built web app holds a backslash outside a quoted text, which can hide an address: u\\72l() is url().`,
+      `${file} of the built web app holds a ${unreadable} that the check cannot read, which can hide an address. It reads no backslash outside a quoted text, no text without its closing quote and no url() with a quote, a space or a parenthesis in a bare address.`,
     );
   }
 
   return parts
-    .flatMap(([, quoted, singleQuoted, bare, ...strings]) => [
+    .flatMap(([, quoted, singleQuoted, bare, string, singleQuotedString]) => [
       ...[quoted, singleQuoted, bare].filter((address) => address !== undefined),
-      ...strings.filter((string) => string !== undefined && COULD_BE_ADDRESS.test(string)),
+      ...[string, singleQuotedString].filter((text) => text !== undefined && COULD_BE_ADDRESS.test(text)),
     ])
     .filter((address) => !address.startsWith("#")); // Such an address points into the page itself.
 }

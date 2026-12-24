@@ -41,7 +41,7 @@ const SYSTEM_COLOR_NAME = oneOf(SYSTEM_COLOR_NAMES);
 // Some of the system's names are ordinary words, as in "transition: background 0.2s". These properties take such a word
 // and never a color, and neither a file name nor a quoted text is one.
 const TAKES_NO_COLOR =
-  /^(?:-webkit-)?(?:animation|container|counter|font|grid|transition|view-transition|will-change)/i;
+  /^(?:-webkit-)?(?:animation|composes|container|counter|font|grid|transition|view-transition|will-change)/i;
 const ADDRESS_OR_STRING = /url\([^)]*\)|"[^"]*"|'[^']*'/gi;
 
 test("no style sheet beside the theme names a color", () => {
@@ -89,6 +89,7 @@ test.each([
   "a { transition: background 0.2s; will-change: background; animation: highlight 1s; }",
   "a { font: menu; grid-area: field; container-name: window; view-transition-name: canvas; }",
   "a { background: url(./background.svg); content: 'Mark'; }",
+  ".a { composes: menu; } .b { composes: field from './form.module.css'; }",
   "a { background-size: cover; appearance: textfield; color: var(--menu); }",
   "/* color: red; */ a { margin: 0; }",
 ])("no color is found in: %s", (styles) => {

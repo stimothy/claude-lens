@@ -30,4 +30,6 @@ test("every story runs twice on one page, and no failure is given a second chanc
   expect(componentTests.test.projects).toHaveLength(1);
   expect(settings.repeats).toBe(1);
   expect(settings).not.toHaveProperty("retry");
+  // The project takes over what stands here.
+  expect(componentTests.test).not.toHaveProperty("retry");
 });
