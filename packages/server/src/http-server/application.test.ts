@@ -15,6 +15,13 @@ const LARGEST_BODY = 65_536;
 
 class QuietError extends Error {}
 
+/** An error that throws another one of its kind when somebody asks what it says. */
+class UnreadableError extends Error {
+  override get message(): string {
+    throw new UnreadableError();
+  }
+}
+
 afterEach((): void => {
   vi.restoreAllMocks();
 });
@@ -71,6 +78,7 @@ test.each<[string, RequestInit, number, string]>([
   ["/api", {}, 404, "not-found"],
   ["/api/unknown", {}, 404, "not-found"],
   ["/api/failing", {}, 500, "internal-error"],
+  ["/api/failing/unreadably", {}, 500, "internal-error"],
   ["/", { method: "POST", headers: JSON_TYPE }, 404, "not-found"],
   ["/api/count", { method: "POST" }, 415, "json-only"],
   ["/api/count", { method: "POST", headers: { "Content-Type": "text/plain" } }, 415, "json-only"],
@@ -98,6 +106,7 @@ test.each<[string, string, string]>([
   ["an error that a route did not expect", "/api/failing", "Error: <withheld>\n"],
   ["a text that a route throws", "/api/failing/with-text", "Error: <withheld>\n"],
   ["an error that is known to quote nothing", "/api/failing/quietly", "QuietError: The oven is cold.\n"],
+  ["an error that cannot be read", "/api/failing/unreadably", "<withheld>: <withheld>\n"],
 ])(
   "%s is written to the log without anything that could quote a session",
   async (_case: string, path: string, beginning: string): Promise<void> => {
@@ -211,6 +220,9 @@ function application(webApp: WebApp | null = madeUpWebApp()): Hono {
     AbortSignal.abort("SECRET").throwIfAborted();
 
     return new Response();
+  });
+  routes.get("/failing/unreadably", (): Response => {
+    throw new UnreadableError();
   });
   routes.get("/failing/quietly", (): Response => {
     throw new QuietError("The oven is cold.");

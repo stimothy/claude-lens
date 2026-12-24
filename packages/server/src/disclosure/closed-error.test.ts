@@ -1,8 +1,15 @@
 import { expect, test } from "vitest";
 
-import { ClosedError, disclosureOf, textOfError } from "./closed-error";
+import { classOf, ClosedError, ClosedErrorPart, disclosureOf, textOfError } from "./closed-error";
 
 const FRAME_OF_THIS_FILE = /^(?:\S+ \()?(?:file:\/\/)?\/.*closed-error\.test\.ts:\d+:\d+\)?$/;
+const WITHHELD_PART: ClosedErrorPart = {
+  errorClass: "<withheld>",
+  code: null,
+  sqlite: null,
+  message: null,
+  frames: ["<withheld>"],
+};
 
 class QuietError extends Error {}
 
@@ -171,12 +178,91 @@ test("the text of an error says that causes are left out", (): void => {
   expect(text.endsWith("\nCaused by more errors, which are not shown.")).toBe(true);
 });
 
+test.each<[string, Error, string]>([
+  ["no class", withProperty(new Error("SECRET"), "constructor", { value: undefined }), "<withheld>"],
+  [
+    "a class whose name is no text",
+    withProperty(new Error("SECRET"), "constructor", { value: { name: 7 } }),
+    "<withheld>",
+  ],
+  ["a class that cannot be read", unreadable(new Error("SECRET"), "constructor"), "<withheld>"],
+  ["a stack that is no text", withProperty(new Error("SECRET"), "stack", { value: ["SECRET"] }), "Error"],
+])("an error with %s is closed like any other", (_case: string, error: Error, name: string): void => {
+  const closed: ClosedError = discloseError(Object.assign(error, { code: "ENOSPC" }));
+
+  expect(closed).toMatchObject({ errorClass: name, code: "ENOSPC", message: null });
+  expect(textOfError(closed)).not.toContain("SECRET");
+});
+
+test("a message that is no text is held back, also when its class is known to quote nothing", (): void => {
+  const error: Error = withProperty(new QuietError(), "message", { value: Symbol("SECRET") });
+
+  const closed: ClosedError = discloseError(error);
+
+  expect(closed.message).toBeNull();
+  expect(textOfError(closed)).not.toContain("SECRET");
+});
+
+test.each(["code", "message", "stack"])(
+  "an error whose %s cannot be read is held back as a whole",
+  (property: string): void => {
+    const closed: ClosedError = discloseError(unreadable(new QuietError("SECRET"), property));
+
+    expect(closed).toEqual({ ...WITHHELD_PART, causes: [], hasMoreCauses: false });
+    expect(textOfError(closed)).toBe("<withheld>: <withheld>\n    at <withheld>");
+  },
+);
+
+test("a cause that cannot be closed is held back, and the error above it and the one below are told", (): void => {
+  const middle: Error = unreadable(new Error("SECRET", { cause: new QuietError("The disk is full.") }), "message");
+
+  const closed: ClosedError = discloseError(new QuietError("The settings are wrong.", { cause: middle }));
+
+  expect(closed.message).toBe("The settings are wrong.");
+  expect(closed.causes).toMatchObject([WITHHELD_PART, { message: "The disk is full." }]);
+});
+
+test("a cause that cannot be read stands as one that is held back", (): void => {
+  const closed: ClosedError = discloseError(
+    new QuietError("First.", { cause: unreadable(new QuietError("Second."), "cause") }),
+  );
+
+  expect(closed).toMatchObject({
+    message: "First.",
+    causes: [{ message: "Second." }, WITHHELD_PART],
+    hasMoreCauses: false,
+  });
+});
+
+test("a thrown value that refuses every question is held back", (): void => {
+  const refuse = (): never => {
+    throw new Error("SECRET");
+  };
+  const thrown: object = new Proxy({}, { getPrototypeOf: refuse, get: refuse, has: refuse });
+
+  expect(discloseError(thrown)).toMatchObject(WITHHELD_PART);
+  expect(classOf(thrown)).toBe("<withheld>");
+});
+
 function discloseError(error: unknown): ClosedError {
   return disclosureOf([QuietError])(error);
 }
 
 function errorWithCauses(count: number): Error {
   return count === 0 ? new Error("SECRET") : new Error("SECRET", { cause: errorWithCauses(count - 1) });
+}
+
+function withProperty(error: Error, name: string, property: PropertyDescriptor): Error {
+  return Object.defineProperty(error, name, { configurable: true, ...property });
+}
+
+/** An error that throws another one when somebody reads the property. */
+function unreadable(error: Error, name: string): Error {
+  return withProperty(error, name, {
+    get: (): never => {
+      throw new Error("SECRET");
+    },
+  });
 }
 
 /** The stack of an error of Node.js itself, which holds its code beside its name. */

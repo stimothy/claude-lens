@@ -3,7 +3,7 @@ id: "0009"
 title: Session store
 description: "Which tables hold the history of the sessions and what each value means, how saving the same thing again changes nothing, and what the queries over the history have to watch for."
 createdAt: 2026-12-24T10:15:28Z
-updatedAt: 2026-12-24T22:16:05Z
+updatedAt: 2026-12-24T22:56:56Z
 ---
 
 # Session store
@@ -128,7 +128,9 @@ A trailing `.claude/worktrees/<name>` is cut off from either. A changed rule the
 
 Code that reads a transcript hands a `TranscriptSection` to the `SessionService`. It holds what was read of one file in one go, and where the reading stands after it. The topic knows nothing of the rows of a transcript. The topic `ingestion` turns their [facts](0007-transcripts.md#the-facts) into the types of this topic, as [Ingestion](0011-ingestion.md#what-each-row-becomes) describes.
 
-The service passes the section to the port `SessionRepository`. After it was saved, the service tells the [remembered figures](0013-session-api.md#how-the-figures-are-worked-out) which sessions the section says something about, so whatever saves has to go through it, and through the same one. Its adapter, `DatabaseSessionRepository`, gets its connection from the start-up code. It saves the section and the progress in one [transaction](0006-database-and-configuration.md#writing-to-the-database), so after a crash the two never disagree. The small files of agents have no progress. `saveAgentFiles` takes a list of what they say and saves it in one transaction, before or after the transcripts of the agents.
+The service passes the section to the port `SessionRepository`. Its adapter, `DatabaseSessionRepository`, gets its connection from the start-up code. It saves the section and the progress in one [transaction](0006-database-and-configuration.md#writing-to-the-database), so after a crash the two never disagree. The small files of agents have no progress. `saveAgentFiles` takes a list of what they say and saves it in one transaction, before or after the transcripts of the agents.
+
+After each saving, the service tells the `FiguresService` which sessions it was about, because that one [remembers their figures](0013-session-api.md#how-the-figures-are-worked-out). Whatever saves therefore goes through a `SessionService`, and each of these is given the same `FiguresService` as the routes.
 
 **A section should hold at most 2,500 calls or 25,000 rows of a transcript.** Nothing checks this here, and the ingestion [keeps to it](0011-ingestion.md#a-step-that-is-too-long-for-one-section). [Size and time](#size-and-time) says how long saving takes.
 

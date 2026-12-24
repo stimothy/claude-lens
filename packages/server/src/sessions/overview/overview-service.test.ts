@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 
+import { CallSlice } from "../figures/call-repository";
 import { FiguresService } from "../figures/figures-service";
 import { RecordedCall } from "../figures/recorded-call";
 import { aRecordedCall, CATALOG } from "../figures/recorded-call.test-helper";
@@ -16,6 +17,8 @@ interface MadeUpParts {
   sessions?: SessionFacts[];
   running?: RunningSessionsReading;
   extent?: Partial<SessionExtent>;
+  /** The calls of every session. */
+  calls?: RecordedCall[];
 }
 
 test("a session is told with its title, its project, its times and its figures", async (): Promise<void> => {
@@ -113,11 +116,12 @@ test("a session on its own is told with its agents, its context and what is miss
   const details: SessionDetails | null = await serviceFor({
     sessions: [facts()],
     extent: { agents: 3, lastMainCall, rowsNotUnderstood: 4 },
+    calls: [aRecordedCall(), aRecordedCall({ model: "claude-unknown-1" })],
   }).details("session-1", NEVER);
 
   expect(details).toMatchObject({
     id: "session-1",
-    calls: 1,
+    calls: 2,
     agents: 3,
     // The output is told beside the context and is not a part of it.
     context: {
@@ -126,7 +130,7 @@ test("a session on its own is told with its agents, its context and what is miss
       promptTokens: 54_301,
       tokens: lastMainCall.tokens,
     },
-    missingPrices: [],
+    missingPrices: [{ unknown: "model", calls: 1 }],
     rowsNotUnderstood: 4,
   });
 });
@@ -148,8 +152,13 @@ async function listOf(parts: MadeUpParts): Promise<SessionList> {
   return serviceFor(parts).list(null, 50, NEVER);
 }
 
-/** Makes a service over sessions that each have one call. */
-function serviceFor({ sessions = [], running = NOBODY_RUNS, extent = {} }: MadeUpParts): OverviewService {
+/** Makes a service over sessions that each have one call, unless a test says otherwise. */
+function serviceFor({
+  sessions = [],
+  running = NOBODY_RUNS,
+  extent = {},
+  calls = [aRecordedCall()],
+}: MadeUpParts): OverviewService {
   return new OverviewService({
     history: {
       listAfter: (_position: unknown, limit: number): SessionFacts[] => sessions.slice(0, limit),
@@ -159,10 +168,7 @@ function serviceFor({ sessions = [], running = NOBODY_RUNS, extent = {} }: MadeU
     },
     figures: new FiguresService(
       {
-        sliceOf: (): { calls: [ReturnType<typeof aRecordedCall>]; next: null } => ({
-          calls: [aRecordedCall()],
-          next: null,
-        }),
+        sliceOf: (): CallSlice => ({ calls, next: null }),
         spanOf: (): null => null,
       },
       CATALOG,

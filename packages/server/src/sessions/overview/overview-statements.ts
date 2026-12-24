@@ -16,9 +16,6 @@ export const LIST_SESSION_KEYS = `
   LIMIT $limit
 `;
 
-/** Finds the key of a session. */
-export const FIND_SESSION_KEY = "SELECT id FROM session WHERE claude_session_id = $sessionId";
-
 /** Finds what is known about a session as a whole. */
 export const FIND_SESSION_FACTS = `
   SELECT id AS sessionKey, claude_session_id AS sessionId,

@@ -3,7 +3,7 @@ id: "0013"
 title: Session API
 description: "Which routes tell the pages about sessions, what each answer holds and may leave open, how the figures are worked out and remembered, how a running session is recognized, and what a page has to keep to."
 createdAt: 2026-12-24T22:16:05Z
-updatedAt: 2026-12-24T22:16:05Z
+updatedAt: 2026-12-24T22:56:56Z
 ---
 
 # Session API
@@ -52,17 +52,17 @@ The list and the answer about one session show the session's title and the folde
 | --- | --- |
 | `title` | The title that the user gave, or else the one that Claude Code made up. `null` when there is neither, or when the reader held it back |
 | `project` | The folder of [the project](0009-session-store.md#projects). `null` while no folder of the main conversation was read, such as when only the transcript of an agent was |
-| `startedAt` | The earliest start of the main conversation or an agent. `null` while no row with a time was read |
-| `lastActiveAt` | When the main conversation or an agent [last did something](0009-session-store.md#where-an-agent-started), or its start while it has done nothing. `null` in the same case as `startedAt` |
+| `startedAt` | The earliest start of the main conversation or an agent. `null` while none was read, also when `lastActiveAt` is known: a request does not say when its conversation started, and neither does a call of [the unknown agent](0009-session-store.md#whose-a-row-is) |
+| `lastActiveAt` | When the main conversation or an agent [last did something](0009-session-store.md#where-an-agent-started), or its start while it has done nothing. `null` when nothing with a time was read, and then `startedAt` is `null` too |
 | `running` | [Whether the session runs](#whether-a-session-runs) |
-| `models` | The models that answered, the one with the most calls first. The `name` of one that the [catalog](0005-pricing.md#the-catalog) does not know is `null` |
+| `models` | The models that answered, the one with the most calls first. The `name` of one that the [catalog](0005-pricing.md#the-catalog) does not know is `null`. An ID that does not pass [the guard for names](0007-transcripts.md#what-leaves-a-row) is shown as `<withheld>`, and all of these count as one model |
 | `calls`, `usage` | The number of calls, and what they have used, those of the agents included |
 
 The `usage` holds the BITE, the cost, the tokens by kind and the web searches. Two counts say how far it can be trusted. `callsWithoutPrice` counts the calls that [have no price](0005-pricing.md#what-is-reported): their tokens are in the sums, and nothing of them is in the BITE and the cost. `callsInDoubt` counts the calls whose usage has a part that the reader does not know.
 
 **The order.** The session that was active last comes first. Sessions of the same time follow the order in which the history got to know them, the newest first, and those without a time come last of all. `next` is the place of the last session of the page in this order, and `null` on the last page. The page hands it back as `before` and takes nothing from it, because its form may change.
 
-A session that becomes active while somebody goes from page to page moves to the start of the list. It then shows on no later page, so a page that hears of no changes misses it until it asks for the start again. No other session is left out or shown twice.
+**What changes between two pages.** `next` is a place in the order and not a picture of the list at one moment. A session that is new to the history, or whose time changes, can come to stand before the place that the page has reached. It is then on no later page, and it stands at the start of the list only if it was active last of all. This is common while old transcripts are read for the first time. In rare cases a session is shown twice: one that has only a start, when an earlier start is read. A session that does not change is neither left out nor shown twice. A page that learns of a change therefore [loads everything that it shows again](#what-a-page-has-to-keep-to).
 
 ### On its own
 
@@ -82,10 +82,12 @@ A session on its own has all fields of the list and four more:
 The series divides the time from `from` to `to` into buckets of the same length, at most as many as `points` allows. Each bucket says when it begins, how many calls were answered in it, how many of these have no price or are in doubt, and three figures each for the BITE and the cost:
 
 - **`sum`** is that of all calls in the bucket.
-- **`highest`** is that of its most expensive call, so a single peak is not lost in a wide bucket.
+- **`highest`** is the highest that a single call in the bucket has, so a single peak is not lost in a wide bucket. The highest BITE and the highest cost can come from different calls.
 - **`runningTotal`** is that of all calls from the start of the session to the end of the bucket, also when the series begins later.
 
 A bucket without calls is left out. `from`, `to` and `bucketLengthInMilliseconds` say what the series covers. All three are `null` when the session has made no call, also when a part of it was asked for. A call has no price for the same reasons as in the list, and a bucket in which no call has one shows 0. `callsWithoutPrice` tells this from calls that cost nothing.
+
+The running totals also hold the calls from before the series, which stand in no bucket. `doubtsBefore` says how many of these have no price and how many are in doubt. Both counts are 0 when nothing is before the series. A page that shows how far a running total can be trusted adds the counts of the buckets up to that point to `doubtsBefore`.
 
 ## How the figures are worked out
 
@@ -138,6 +140,7 @@ What this cannot tell:
 ## What a page has to keep to
 
 - **It has at most one request in flight for a session.** When it learns meanwhile that the session has changed, it asks once more after the answer. It never cancels a request because of a change: while a session is being saved to again and again, no request would ever end.
+- **It loads the whole list that it shows again from the start when it learns of a change**, and shows each ID once. Asking only for the next page can [leave a session out or show it twice](#in-the-list).
 - **It cancels its request when the user leaves**, so that the server stops working on it.
 - **It shows `null` as something that is not known**, and never as 0 or as an empty text.
 - **It shows the calls without a price** beside a BITE or a cost, because these are too low then.
@@ -163,6 +166,6 @@ Three limits follow from the way the figures are worked out:
 
 ## How it is tested
 
-The counters, the order of saving and asking, and the controller have unit tests without a database. The queries are tested against a real one, and a test reads SQLite's plan for the calls of a session and for the last one of a conversation. Integration tests save between two slices, read made-up markers in a temporary folder, and ask a running server for all three routes. One of these fails when a text shows in an answer that must not be there. No test measures time.
+The counters, the order of saving and asking, and the controller have unit tests without a database. The queries are tested against a real one, and a test reads SQLite's plan for the calls of a session and for the last one of a conversation. Integration tests save between two slices, read made-up markers in a temporary folder, and ask a running server for all three routes. Some of these fail when a text shows in an answer that must not be there, when the server answers nobody else while it works, and when it works on after the page has left. No test measures time.
 
 Not tested are Linux and Windows, the marker of another user, and a computer that is started again while a marker stays behind. The last one is tested only with a made-up time of the start.

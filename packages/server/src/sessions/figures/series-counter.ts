@@ -36,11 +36,11 @@ export class SeriesCounter {
     this.bucketLength = Math.ceil((to.getTime() - from.getTime() + 1) / points);
   }
 
-  /** Counts one more call. One from before the series counts only in the running totals, and one from after it nowhere. */
+  /**
+   * Counts one more call, which may not be from after the series. One from before it counts in no bucket, but in the
+   * running totals and in the doubts about them.
+   */
   add({ time, isInDoubt }: RecordedCall, figure: CallFigure): void {
-    if (time > this.to) {
-      return;
-    }
     const bucket: BucketSums = this.bucketAt(time);
     bucket.calls += 1;
     bucket.callsInDoubt += Number(isInDoubt);
@@ -58,13 +58,15 @@ export class SeriesCounter {
 
   /** The series of all calls so far. */
   soFar(): SessionSeries {
-    const runningTotal: CallCost = { ...this.beforeTheSeries.sum };
+    const { sum, callsWithoutPrice, callsInDoubt }: BucketSums = this.beforeTheSeries;
+    const runningTotal: CallCost = { ...sum };
 
     return {
       axis: "time",
       from: this.from.toISOString(),
       to: this.to.toISOString(),
       bucketLengthInMilliseconds: this.bucketLength,
+      doubtsBefore: { callsWithoutPrice, callsInDoubt },
       buckets: [...this.buckets]
         .sort(([one]: [number, BucketSums], [other]: [number, BucketSums]): number => one - other)
         .map(([index, bucket]: [number, BucketSums]): SeriesBucket => {

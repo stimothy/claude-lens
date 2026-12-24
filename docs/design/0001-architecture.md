@@ -3,7 +3,7 @@ id: "0001"
 title: Architecture
 description: "What the project is, the parts it is made of and how they fit together. Start here."
 createdAt: 2026-12-22T21:14:21Z
-updatedAt: 2026-12-24T22:16:05Z
+updatedAt: 2026-12-24T22:56:56Z
 ---
 
 # Architecture
@@ -38,10 +38,10 @@ There are eight topics so far:
 - `database` opens the SQLite database, brings its tables up to date and lets only one server at a time use it. It is the layer below the repositories.
 - `disclosure` says what may be shown and logged of an error and of a name that comes from elsewhere, so that neither quotes a session. It has no layers, and it knows no other topic.
 - `http-server` answers requests: it refuses those that do not come from the user's own pages and programs, serves the web app and holds what every controller needs. The types of its answers stand in `packages/contract`. It has controllers, and no service yet.
-- `ingestion` runs the reading: it has `transcripts` follow the files, turns their rows into what `sessions` keeps and has that saved. It is the only topic that knows both. It has a service, and the rest of it only calculates.
+- `ingestion` runs the reading: it has `transcripts` follow the files, turns their rows into what `sessions` keeps and has that saved. It is the only topic that knows both the rows and what the history keeps of them. It has a service, and the rest of it only calculates.
 - `pricing` works out what an API call costs. It has no layers, because it only calculates, from the call it is given and from a catalog that is part of the code.
 - `sessions` keeps the history of the sessions and tells the pages about them. It has all layers, and takes from `pricing` what a call costs.
-- `transcripts` follows the files of the sessions and turns a row of them into a fact. It also reads which sessions run now, behind a port of `sessions`. It has no layers, because it only reads and saves nothing. From `pricing` it takes the type that splits the tokens of a call by what they are billed as.
+- `transcripts` follows the files of the sessions and turns a row of them into a fact. It also reads which sessions run now. `sessions` owns the port for this, and `transcripts` imports `sessions` for its type alone. It has no layers, because it only reads and saves nothing. From `pricing` it takes the type that splits the tokens of a call by what they are billed as.
 
 The files directly in `packages/server/src/` belong to no topic. They are the start-up code, which creates the parts, connects them, and ends them in order.
 

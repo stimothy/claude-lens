@@ -2,6 +2,7 @@ import { DatabaseSync, StatementSync } from "node:sqlite";
 import { z } from "zod";
 
 import { reachHistory } from "../history-access";
+import { STORED_TIME } from "../stored-time";
 import { CallPosition, CallRepository, CallSlice, CallSpan } from "./call-repository";
 import { RecordedCall } from "./recorded-call";
 import { RECORDED_CALL_ROW, RecordedCallRow } from "./recorded-call-row";
@@ -11,11 +12,10 @@ import { FIND_AGENTS, FIND_CALLS, FIND_SPAN } from "./slice-statements";
 const CALLS_IN_A_SLICE = 2000;
 
 const KEY_ROW: z.ZodType<{ id: number }> = z.object({ id: z.int() });
-const TIME: z.ZodType<Date | null> = z
-  .int()
-  .nullable()
-  .transform((time: number | null): Date | null => (time === null ? null : new Date(time)));
-const SPAN_ROW: z.ZodType<{ first: Date | null; last: Date | null }> = z.object({ first: TIME, last: TIME });
+const SPAN_ROW: z.ZodType<{ first: Date | null; last: Date | null }> = z.object({
+  first: STORED_TIME,
+  last: STORED_TIME,
+});
 
 /** Finds calls in the SQLite database. */
 export class DatabaseCallRepository implements CallRepository {

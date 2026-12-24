@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { shortNameOrWithheld } from "../../disclosure";
 import { RecordedCall } from "./recorded-call";
 
 const COUNT: z.ZodType<number> = z.int();
@@ -8,7 +9,8 @@ const NAME: z.ZodType<string | null> = z.string().nullable();
 const COLUMNS: z.ZodType<RecordedCallColumns> = z.object({
   callKey: COUNT,
   time: COUNT,
-  model: z.string(),
+  // The reader stores it as it stands in the transcript, where any text can take its place.
+  model: z.string().transform(shortNameOrWithheld),
   uncachedInput: COUNT,
   output: COUNT,
   fiveMinuteCacheWrite: COUNT,

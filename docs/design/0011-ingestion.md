@@ -3,18 +3,18 @@ id: "0011"
 title: Ingestion
 description: "How the server reads the transcripts into its history: which row becomes what, how turns and problems are counted, what happens when something fails, what the status tells, and when a file is read again."
 createdAt: 2026-12-24T16:01:57Z
-updatedAt: 2026-12-24T22:16:05Z
+updatedAt: 2026-12-24T22:56:56Z
 ---
 
 # Ingestion
 
-The topic `transcripts` [follows the files](0008-following-transcripts.md) of Claude Code and [reads single rows](0007-transcripts.md). The topic `sessions` [keeps the history](0009-session-store.md) and knows nothing of rows. The topic `ingestion` in `packages/server/src/ingestion/` stands between the two and is the only one that knows both.
+The topic `transcripts` [follows the files](0008-following-transcripts.md) of Claude Code and [reads single rows](0007-transcripts.md). The topic `sessions` [keeps the history](0009-session-store.md) and knows nothing of rows. The topic `ingestion` in `packages/server/src/ingestion/` stands between the two and is the only one that knows both the rows and what the history keeps of them. `transcripts` imports `sessions` for one thing: the port through which it tells [which sessions run](0013-session-api.md#whether-a-session-runs).
 
 It has two parts. The function `sectionsFrom` turns the lines of one step of the follower into the sections that the history saves, and only calculates. The class `IngestionService` runs the follower, saves these sections, and knows what to do when something fails. Nothing starts the service yet outside the tests.
 
 ## The service
 
-The start-up code hands the `IngestionService` everything that it needs: the history, the files, a clock, how often to look, and two functions that listen. It has three functions of its own:
+The start-up code hands the `IngestionService` everything that it needs: the history, the files, a clock, how often to look, the function that [closes an error](0012-http-server.md#what-is-logged-of-an-error) before anything of it is shown, and two functions that listen. It has three functions of its own:
 
 - `run` follows the files until the service is stopped. It does not end because of a failure. A service runs once.
 - `stop` ends the run as soon as the section that is being saved is saved, also in the middle of a long step or of a pause. `run` has ended when its promise is fulfilled.

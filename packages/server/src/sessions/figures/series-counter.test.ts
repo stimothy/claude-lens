@@ -17,6 +17,7 @@ test("calls are gathered into buckets of the same length, and one without calls 
     from: "1970-01-01T00:00:01.000Z",
     to: "1970-01-01T00:00:01.399Z",
     bucketLengthInMilliseconds: 100,
+    doubtsBefore: { callsWithoutPrice: 0, callsInDoubt: 0 },
     buckets: [
       {
         startsAt: "1970-01-01T00:00:01.000Z",
@@ -38,13 +39,12 @@ test("calls are gathered into buckets of the same length, and one without calls 
   });
 });
 
-test("a call from before the series counts only in the running totals, and one from after it not at all", (): void => {
+test("a call from before the series counts in the running totals and not in the buckets", (): void => {
   const series = new SeriesCounter(windowOf(1000, 1999, 1));
 
   series.add(callAt(999), cost(10));
   series.add(callAt(1000), cost(1));
   series.add(callAt(1999), cost(2));
-  series.add(callAt(2000), cost(100));
 
   expect(series.soFar().buckets).toMatchObject([{ calls: 2, bite: { sum: 3, highest: 2, runningTotal: 13 } }]);
 });
@@ -63,12 +63,26 @@ test("the order in which the calls come changes nothing", (): void => {
 test("calls without a sure price are counted in their bucket and add nothing that is not known", (): void => {
   const series = new SeriesCounter(windowOf(1000, 1000, 500));
 
-  series.add(callAt(1000), { isKnown: false, unknown: "model" });
+  series.add(aRecordedCall({ isInDoubt: true }), { isKnown: false, unknown: "model" });
   series.add(aRecordedCall({ isInDoubt: true }), cost(3));
 
   expect(series.soFar().buckets).toMatchObject([
-    { calls: 2, callsWithoutPrice: 1, callsInDoubt: 1, bite: { sum: 3, highest: 3, runningTotal: 3 } },
+    { calls: 2, callsWithoutPrice: 1, callsInDoubt: 2, bite: { sum: 3, highest: 3, runningTotal: 3 } },
   ]);
+});
+
+test("calls without a sure price from before the series are told, because its running totals hold them", (): void => {
+  const series = new SeriesCounter(windowOf(1000, 1999, 1));
+
+  series.add(callAt(100), { isKnown: false, unknown: "model" });
+  series.add(callAt(200), { isKnown: false, unknown: "model" });
+  series.add(aRecordedCall({ time: new Date(999), isInDoubt: true }), cost(3));
+  series.add(callAt(1000), cost(5));
+
+  expect(series.soFar()).toMatchObject({
+    doubtsBefore: { callsWithoutPrice: 2, callsInDoubt: 1 },
+    buckets: [{ calls: 1, callsWithoutPrice: 0, callsInDoubt: 0, bite: { runningTotal: 8 } }],
+  });
 });
 
 test.each([

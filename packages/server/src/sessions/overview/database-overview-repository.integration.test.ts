@@ -5,11 +5,13 @@ import { HistoryUnavailableError } from "../history-unavailable-error";
 import { emptyStore, Store } from "../history.test-helper";
 import { ReadingProblem } from "../reading-progress";
 import { AgentStart } from "../session/agent-start";
+import { TranscriptSection } from "../transcript-section";
 import {
   aCall,
   agentOf,
   anAgentFile,
   aProgress,
+  aRequest,
   aSection,
   aStart,
   aTitle,
@@ -77,6 +79,21 @@ test("a session that has only started was last active then", (): void => {
 
   expect(new DatabaseOverviewRepository(store.database).find("session-1")?.lastActiveAt).toEqual(new Date(1000));
 });
+
+test.each<[string, Partial<TranscriptSection>, number]>([
+  ["a request", { requests: [aRequest({ turn: null, time: new Date(3000) })] }, 3000],
+  ["a call of the unknown agent", { calls: [aCall({ turn: null, owner: unknownOf("session-1") })] }, 4000],
+])(
+  "a session of which only %s was read has done something, and its start is not known",
+  (_case: string, changes: Partial<TranscriptSection>, lastActiveAt: number): void => {
+    const store: Store = emptyStore();
+    store.repository.save(aSection(changes));
+
+    const session: SessionFacts | null = new DatabaseOverviewRepository(store.database).find("session-1");
+
+    expect(session).toMatchObject({ startedAt: null, lastActiveAt: new Date(lastActiveAt) });
+  },
+);
 
 test("a session that the history does not have is not found", (): void => {
   expect(new DatabaseOverviewRepository(emptyStore().database).find("session-1")).toBeNull();

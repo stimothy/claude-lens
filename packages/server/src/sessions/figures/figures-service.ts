@@ -62,7 +62,14 @@ export class FiguresService {
   async seriesOf(sessionId: string, request: SeriesRequest, signal: AbortSignal): Promise<SessionSeries> {
     const span: CallSpan | null = this.calls.spanOf(sessionId);
     if (span === null) {
-      return { axis: "time", from: null, to: null, bucketLengthInMilliseconds: null, buckets: [] };
+      return {
+        axis: "time",
+        from: null,
+        to: null,
+        bucketLengthInMilliseconds: null,
+        doubtsBefore: { callsWithoutPrice: 0, callsInDoubt: 0 },
+        buckets: [],
+      };
     }
     // A moment that is asked for can lie outside of the calls, and the other end must not be on its wrong side then.
     const to: Date = request.to ?? later(span.last, request.from ?? span.last);

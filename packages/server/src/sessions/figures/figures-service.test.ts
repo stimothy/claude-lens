@@ -149,7 +149,14 @@ test("a session without calls has an empty series, whatever is asked for", async
     NEVER,
   );
 
-  expect(series).toEqual({ axis: "time", from: null, to: null, bucketLengthInMilliseconds: null, buckets: [] });
+  expect(series).toEqual({
+    axis: "time",
+    from: null,
+    to: null,
+    bucketLengthInMilliseconds: null,
+    doubtsBefore: { callsWithoutPrice: 0, callsInDoubt: 0 },
+    buckets: [],
+  });
 });
 
 test.each<[string, Partial<SeriesRequest>, [number, number], number]>([

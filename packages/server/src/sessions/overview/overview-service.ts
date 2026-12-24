@@ -92,6 +92,7 @@ export class OverviewService {
       ? null
       : this.sources.figures.seriesOf(sessionId, request, signal);
   }
+
   private contextAt({ time, model, tokens }: RecordedCall): SessionContext {
     return {
       answeredAt: time.toISOString(),

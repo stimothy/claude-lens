@@ -12,8 +12,10 @@ import { NodeHttpServer, readWebApp } from "./http-server";
 import { buildIdOf } from "./http-server/build/build-id";
 import { builtWebApp, PAGE } from "./http-server/web-app/built-web-app.test-helper";
 import { claudeModelCatalog } from "./pricing";
-import { ApiCall, FactOwner } from "./sessions";
+import { ApiCall, FactOwner, TranscriptSection } from "./sessions";
 import { DatabaseSessionRepository } from "./sessions/database-session-repository";
+import { CallSlice } from "./sessions/figures/call-repository";
+import { DatabaseCallRepository } from "./sessions/figures/database-call-repository";
 import {
   aCall,
   anAgentFile,
@@ -27,14 +29,23 @@ import {
   mainOf,
 } from "./sessions/transcript-section.test-helper";
 import { RunningServer, StartOptions, startServer } from "./start-server";
+import { SessionModel } from "@claude-lens/contract";
 
 // The tests run the source, which has no ID, so they can only see what the ID is made from.
 vi.mock("./http-server/build/build-id", { spy: true });
 
 const NEWER_VERSION = 1_000_000;
+const MANY_SLICES = 20_000;
 
 interface Stops {
   stop: (this: NodeHttpServer, grace: number) => Promise<void>;
+}
+
+/** Slices that a test can count while the server reads them. */
+interface EndlessSlices {
+  slices: () => number;
+  /** Ends when the first slice is read. */
+  hasBegun: Promise<undefined>;
 }
 
 interface Closes {
@@ -119,6 +130,59 @@ test("the sessions of the history are shown, with their figures, whether they ru
   const series: Response = await fetch(`${server.address}/api/sessions/session-1/series?points=1`);
   expect(await series.json()).toMatchObject({ axis: "time", buckets: [{ calls: 1, bite: { runningTotal: 1000 } }] });
 });
+
+test("the model of a call that is no name is held back wherever a session is told", async (): Promise<void> => {
+  const configuration: Configuration = configurationOfTheTest();
+  const itself: Partial<ApiCall> = { owner: mainOf("session-1"), turn: null };
+  haveSection(configuration, {
+    calls: [
+      aCall({ ...itself, messageId: "a", model: "SECRET words" }),
+      aCall({ ...itself, messageId: "b", model: "SECRET\nlines" }),
+    ],
+  });
+  const server: RunningServer = await startUntilTheTestEnds(configuration);
+
+  const [list, details, series]: string[] = await Promise.all(
+    ["", "/session-1", "/session-1/series"].map(async (path: string): Promise<string> =>
+      (await fetch(`${server.address}/api/sessions${path}`)).text(),
+    ),
+  );
+
+  const withheld: SessionModel = { id: "<withheld>", name: null };
+  expect(JSON.parse(list ?? "")).toMatchObject({ sessions: [{ calls: 2, models: [withheld] }] });
+  expect(JSON.parse(details ?? "")).toMatchObject({ models: [withheld], context: { model: withheld } });
+  expect([list, details, series].join("\n")).not.toContain("SECRET");
+});
+
+test.each(["", "/session-1", "/session-1/series"])(
+  "the server answers others while it works on /api/sessions%s, and stops working when the page leaves",
+  async (path: string): Promise<void> => {
+    const configuration: Configuration = configurationOfTheTest();
+    haveSession(configuration, "session-1", { running: false });
+    const server: RunningServer = await startUntilTheTestEnds(configuration);
+    const { slices, hasBegun }: EndlessSlices = haveAlmostEndlessSlices();
+    const page = new AbortController();
+    const asked: Promise<unknown> = fetch(`${server.address}/api/sessions${path}`, { signal: page.signal }).catch(
+      (error: unknown): unknown => error,
+    );
+
+    await hasBegun;
+    const health: Response = await fetch(`${server.address}/api/health`);
+    const slicesUntilHealth: number = slices();
+    page.abort();
+    await asked;
+    // The work goes on by at least one slice for each request that is answered beside it, until it stops.
+    let slicesBefore: number;
+    do {
+      slicesBefore = slices();
+      await fetch(`${server.address}/api/health`);
+    } while (slices() !== slicesBefore);
+
+    expect(health.status).toBe(200);
+    expect(slicesUntilHealth).toBeLessThan(MANY_SLICES);
+    expect(slices()).toBeLessThan(MANY_SLICES);
+  },
+);
 
 test("the addresses of the sessions answer nothing else and change nothing", async (): Promise<void> => {
   const server: RunningServer = await startUntilTheTestEnds(configurationOfTheTest());
@@ -247,10 +311,29 @@ test("a server whose database is refused gives its lock and its port back", asyn
   await expectLockToBeFree(configuration);
 });
 
+test("a start that fails with the database open closes it before it gives the lock back", async (): Promise<void> => {
+  const configuration: Configuration = configurationOfTheTest();
+  await (await startServer(configuration, optionsOfTheTest())).stop();
+  const database = new DatabaseSync(configuration.databaseFile);
+  database.exec("ALTER TABLE session_title RENAME TO lost");
+  database.close();
+  const closed: string[] = filesThatAreClosed();
+
+  await expect(startServer(configuration, optionsOfTheTest())).rejects.toThrow("no such table: session_title");
+
+  // The first one is the look at the version of the database, which has a connection of its own.
+  expect(closed).toEqual([
+    expect.stringMatching(/history\.db$/),
+    expect.stringMatching(/history\.db$/),
+    expect.stringMatching(/server\.lock$/),
+  ]);
+  await expectLockToBeFree(configuration);
+});
+
 test("a stop ends the requests, then the database and the lock last", async (): Promise<void> => {
   const configuration: Configuration = configurationOfTheTest();
   const server: RunningServer = await startServer(configuration, optionsOfTheTest());
-  const ended: string[] = [];
+  const ended: string[] = filesThatAreClosed();
   const requests: Stops = NodeHttpServer.prototype;
   const stop: Stops["stop"] = requests.stop;
   vi.spyOn(NodeHttpServer.prototype, "stop").mockImplementation(async function (
@@ -259,12 +342,6 @@ test("a stop ends the requests, then the database and the lock last", async (): 
   ): Promise<void> {
     await stop.call(this, grace);
     ended.push("requests");
-  });
-  const connections: Closes = DatabaseSync.prototype;
-  const close: Closes["close"] = connections.close;
-  vi.spyOn(DatabaseSync.prototype, "close").mockImplementation(function (this: DatabaseSync): void {
-    ended.push(String(this.location()));
-    close.call(this);
   });
 
   await server.stop();
@@ -340,34 +417,62 @@ async function expectLockToBeFree({ lockFile }: Configuration): Promise<void> {
   lock.release();
 }
 
+/** Gives a list to which the file of every database that is closed from now on is added. */
+function filesThatAreClosed(): string[] {
+  const files: string[] = [];
+  const connections: Closes = DatabaseSync.prototype;
+  const close: Closes["close"] = connections.close;
+  vi.spyOn(DatabaseSync.prototype, "close").mockImplementation(function (this: DatabaseSync): void {
+    files.push(String(this.location()));
+    close.call(this);
+  });
+
+  return files;
+}
+
+/** Gives every session so many slices of calls that nobody waits for the last one. An end keeps a mistake from hanging. */
+function haveAlmostEndlessSlices(): EndlessSlices {
+  let count = 0;
+  const begin: PromiseWithResolvers<undefined> = Promise.withResolvers<undefined>();
+  vi.spyOn(DatabaseCallRepository.prototype, "sliceOf").mockImplementation((): CallSlice => {
+    count += 1;
+    begin.resolve(undefined);
+
+    return { calls: [], next: count < MANY_SLICES ? { agentKey: 1, time: 0, callKey: count } : null };
+  });
+
+  return { slices: (): number => count, hasBegun: begin.promise };
+}
+
 /** Saves a session with everything that the history can hold, and gives it a marker if it runs. */
-function haveSession(
-  { dataFolder, databaseFile, claudeFolder }: Configuration,
-  sessionId: string,
-  { running }: { running: boolean },
-): void {
-  mkdirSync(dataFolder, { recursive: true });
-  const database: DatabaseSync = openDatabase(databaseFile);
-  const repository = new DatabaseSessionRepository(database);
+function haveSession(configuration: Configuration, sessionId: string, { running }: { running: boolean }): void {
+  const { claudeFolder }: Configuration = configuration;
   const owner: FactOwner = mainOf(sessionId);
-  repository.save(
-    aSection({
-      sessionId,
-      starts: [aStart({ owner })],
-      turns: [aTurn({ owner })],
-      recaps: [aRecap({ owner, turn: null, rowUuid: `recap of ${sessionId}` })],
-      calls: [aPricedCall(owner)],
-      worktrees: [aWorktree({ sessionId })],
-      titles: [aTitle({ sessionId })],
-      progress: aProgress({ fileId: sessionId, path: `/made-up/${sessionId}.jsonl` }),
-    }),
-  );
-  repository.saveAgentFiles([anAgentFile({ sessionId })]);
-  database.close();
+  haveSection(configuration, {
+    sessionId,
+    starts: [aStart({ owner })],
+    turns: [aTurn({ owner })],
+    recaps: [aRecap({ owner, turn: null, rowUuid: `recap of ${sessionId}` })],
+    calls: [aPricedCall(owner)],
+    worktrees: [aWorktree({ sessionId })],
+    titles: [aTitle({ sessionId })],
+    progress: aProgress({ fileId: sessionId, path: `/made-up/${sessionId}.jsonl` }),
+  });
   if (running) {
     mkdirSync(join(claudeFolder, "sessions"), { recursive: true });
     writeFileSync(join(claudeFolder, "sessions", `${process.pid}.json`), JSON.stringify({ sessionId }));
   }
+}
+
+/** Saves a section, and what the small file of an agent of its session says. */
+function haveSection({ dataFolder, databaseFile }: Configuration, changes: Partial<TranscriptSection>): void {
+  mkdirSync(dataFolder, { recursive: true });
+  const section: TranscriptSection = aSection(changes);
+  const database: DatabaseSync = openDatabase(databaseFile);
+  const repository = new DatabaseSessionRepository(database);
+  repository.save(section);
+  repository.saveAgentFiles([anAgentFile({ sessionId: section.sessionId })]);
+  database.close();
 }
 
 /** A call whose BITE is 1,000, because it read nothing but 1,000 tokens that were not in the cache. */

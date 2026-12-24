@@ -13,6 +13,15 @@ const FRAME =
 
 const CALL_PREFIX = /^(?:async |new )+/;
 
+/** Stands for an error that cannot even be looked at, because reading it throws another one. */
+const WITHHELD_PART: ClosedErrorPart = {
+  errorClass: WITHHELD,
+  code: null,
+  sqlite: null,
+  message: null,
+  frames: [WITHHELD],
+};
+
 /** What SQLite itself says about a failure. Unlike the message of the error, it quotes nothing of what was saved. */
 export interface SqliteFailure {
   /** Which failure it was, such as 5 for a database that is locked. */
@@ -49,14 +58,17 @@ export type QuietErrorClass = abstract new (...values: never[]) => Error;
 /** Turns something that was thrown into what may be shown of it. */
 export type ErrorDisclosure = (error: unknown) => ClosedError;
 
-/** Makes the one function through which every error passes before it is shown or logged. */
+/**
+ * Makes the one function through which every error passes before it is shown or logged. That function never throws, because
+ * the error that it was given would then be lost. What cannot be read of an error is held back.
+ */
 export function disclosureOf(quietErrors: readonly QuietErrorClass[]): ErrorDisclosure {
   return (error: unknown): ClosedError => {
-    const causes: unknown[] = causesOf(error);
+    const causes: ClosedErrorPart[] = causesOf(error, quietErrors);
 
     return {
       ...closedPart(error, quietErrors),
-      causes: causes.slice(0, MOST_CAUSES).map((cause: unknown): ClosedErrorPart => closedPart(cause, quietErrors)),
+      causes: causes.slice(0, MOST_CAUSES),
       hasMoreCauses: causes.length > MOST_CAUSES,
     };
   };
@@ -73,32 +85,64 @@ export function textOfError({ causes, hasMoreCauses, ...error }: ClosedError): s
 
 /** Names the class of an error, or the type of a thrown value that is none. It quotes nothing of what the error says. */
 export function classOf(error: unknown): string {
-  // The property `name` of an error is a text that anybody can set.
-  return error instanceof Error ? shortNameOrWithheld(error.constructor.name) : typeof error;
+  try {
+    // The property `name` of an error is a text that anybody can set.
+    return error instanceof Error ? nameOf(error.constructor) : typeof error;
+  } catch {
+    return WITHHELD;
+  }
+}
+
+function nameOf(errorClass: unknown): string {
+  const name: unknown = typeof errorClass === "function" ? errorClass.name : null;
+
+  return typeof name === "string" ? shortNameOrWithheld(name) : WITHHELD;
 }
 
 function closedPart(error: unknown, quietErrors: readonly QuietErrorClass[]): ClosedErrorPart {
+  try {
+    return readPart(error, quietErrors);
+  } catch {
+    return WITHHELD_PART;
+  }
+}
+
+function readPart(error: unknown, quietErrors: readonly QuietErrorClass[]): ClosedErrorPart {
   const isQuiet: boolean = quietErrors.some((quietError: QuietErrorClass): boolean => error instanceof quietError);
 
   return {
     errorClass: classOf(error),
     code: error instanceof Error ? codeOf(error) : null,
     sqlite: error instanceof Error ? sqliteFailureOf(error) : null,
-    message: isQuiet && error instanceof Error ? error.message : null,
+    message: isQuiet && error instanceof Error ? textOrNull(error.message) : null,
     frames: error instanceof Error ? framesOf(error) : [],
   };
 }
 
-/** Lists the causes up to the first one that is too deep, so that the caller sees that there are more. */
-function causesOf(error: unknown): unknown[] {
-  const causes: unknown[] = [];
-  let current: unknown = error;
-  while (current instanceof Error && current.cause !== undefined && causes.length <= MOST_CAUSES) {
-    current = current.cause;
-    causes.push(current);
+/**
+ * Closes the causes up to the first one that is too deep, so that the caller sees that there are more. A cause that cannot
+ * be read ends them.
+ */
+function causesOf(error: unknown, quietErrors: readonly QuietErrorClass[]): ClosedErrorPart[] {
+  const causes: ClosedErrorPart[] = [];
+  try {
+    let current: unknown = error;
+    while (current instanceof Error && causes.length <= MOST_CAUSES) {
+      current = current.cause;
+      if (current === undefined) {
+        break;
+      }
+      causes.push(closedPart(current, quietErrors));
+    }
+  } catch {
+    causes.push(WITHHELD_PART);
   }
 
   return causes;
+}
+
+function textOrNull(value: unknown): string | null {
+  return typeof value === "string" ? value : null;
 }
 
 function codeOf(error: Error): string | null {
@@ -121,9 +165,15 @@ function sqliteFailureOf(error: Error): SqliteFailure | null {
  * Takes the frames off the stack of an error. The stack begins with the message, which can have several lines and can look
  * like a frame itself. Only when the message is cut off exactly is the rest known to be frames.
  */
-function framesOf({ message, stack }: Error): string[] {
+function framesOf(error: Error): string[] {
+  const message: string | null = textOrNull(error.message);
+  // The stack is a text by its type, and yet anybody can put something else there.
+  const stack: unknown = error.stack;
   if (stack === undefined) {
     return [];
+  }
+  if (typeof stack !== "string" || message === null) {
+    return [WITHHELD];
   }
   const cutOff: string = message === "" ? "" : `: ${message}`;
   const start: number = stack.indexOf(`${cutOff}\n`);

@@ -13,8 +13,8 @@ const SETTINGS_FILE_NAME = "settings.json";
 const NO_SETTINGS = "{}";
 
 /**
- * Works out where the tool and Claude Code keep their files in a user's home folder, and reads the settings there if the user has made
- * any. It creates nothing.
+ * Works out where the tool and Claude Code keep their files in a user's home folder, and reads the settings there if the
+ * user has made any. It creates nothing.
  *
  * @throws {@link ConfigurationError} if the home folder is empty or relative, as it is when the variable HOME is. The
  * history would otherwise land in whatever folder the server was started from. Also if the settings cannot be read or one

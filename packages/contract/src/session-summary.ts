@@ -8,7 +8,7 @@ export type RunningState = "notRunning" | "running" | "unknown";
 
 /** A model that answered calls of a session. */
 export interface SessionModel {
-  /** The ID of the model as Claude Code writes it. */
+  /** The ID of the model as Claude Code writes it, or `<withheld>` for all that do not look like a name. */
   id: string;
   /** What people call the model, or `null` when the server does not know the model. */
   name: string | null;
@@ -25,9 +25,15 @@ export interface SessionSummary {
    * read no row that names a folder of the main conversation.
    */
   project: string | null;
-  /** When the session started, in the form of ISO 8601. It is `null` when no row with a time could be read yet. */
+  /**
+   * When the session started, in the form of ISO 8601. It is `null` as long as no start of a known conversation was read,
+   * also when `lastActiveAt` is known. How long the session ran is not known then.
+   */
   startedAt: string | null;
-  /** When the session or one of its agents last did something, or `null` when no row with a time could be read yet. */
+  /**
+   * When the session or one of its agents last did something, or started if it did nothing yet. It is `null` when nothing
+   * with a time was read, and then `startedAt` is too.
+   */
   lastActiveAt: string | null;
   /** Whether the session runs now. */
   running: RunningState;

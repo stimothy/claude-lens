@@ -51,6 +51,7 @@ export interface RunningServer {
  *
  * @throws `ServerAlreadyRunningError`, `LockFileReadOnlyError`, `PortTakenError`, `DatabaseNewerThanCodeError` or
  * `MigrationError`, each with a message for the user, and the reason of the signal if that ends the start.
+ * @throws An error of SQLite if a table of the database is not as the code knows it.
  * @throws `InvalidModelCatalogError` if the prices that ship with the tool break a rule of their file.
  */
 export async function startServer(configuration: Configuration, options: StartOptions): Promise<RunningServer> {
@@ -74,19 +75,25 @@ export async function startServer(configuration: Configuration, options: StartOp
     try {
       options.signal?.throwIfAborted();
       const database: DatabaseSync = openDatabase(configuration.databaseFile);
-      http.answerWith(
-        createApplication({
-          port: http.port,
-          mounts: [
-            { path: "/api", routes: new ServerController(health, options.requestStop).routes() },
-            { path: "/api/sessions", routes: overviewOf(database, configuration, catalog).routes() },
-          ],
-          pages: new WebAppController(webApp).routes(),
-          discloseError,
-        }),
-      );
+      try {
+        http.answerWith(
+          createApplication({
+            port: http.port,
+            mounts: [
+              { path: "/api", routes: new ServerController(health, options.requestStop).routes() },
+              { path: "/api/sessions", routes: overviewOf(database, configuration, catalog).routes() },
+            ],
+            pages: new WebAppController(webApp).routes(),
+            discloseError,
+          }),
+        );
 
-      return runningServer(http, database, lock, warnings);
+        return runningServer(http, database, lock, warnings);
+      } catch (error: unknown) {
+        database.close();
+
+        throw error;
+      }
     } catch (error: unknown) {
       await http.stop(0);
 

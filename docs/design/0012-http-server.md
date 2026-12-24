@@ -3,7 +3,7 @@ id: "0012"
 title: HTTP server
 description: "How the local server starts and stops, which requests it answers and which it refuses, how it serves the web app, and where the later parts of the tool plug in."
 createdAt: 2026-12-24T19:31:29Z
-updatedAt: 2026-12-24T22:16:13Z
+updatedAt: 2026-12-24T22:56:56Z
 ---
 
 # HTTP server
@@ -34,11 +34,11 @@ flowchart TD
     lock -->|"free"| port{"startServer asks the system for the port"}
     port -->|"another program has it"| fails
     port -->|"free"| database{"startServer opens and migrates the database"}
-    database -->|"newer than the code, or a migration fails"| fails
+    database -->|"newer than the code, a migration fails, or a table is missing"| fails
     database -->|"ready"| ready["startServer lets the routes answer, and runServer says the address"]
 ```
 
-The lock and the port come before the database, so a start that cannot have one of them leaves the history as it is. [One server at a time](0006-database-and-configuration.md#one-server-at-a-time) explains the lock. The server never asks another server or program to stop.
+The lock and the port come before the database, so a start that cannot have one of them leaves the history as it is. A start can still fail once the database is open: `startServer` prepares its queries then, which SQLite refuses when a table or a column is missing, as in a damaged database. The database is closed before the lock is given back. [One server at a time](0006-database-and-configuration.md#one-server-at-a-time) explains the lock. The server never asks another server or program to stop.
 
 The port is 25367 unless the [settings](0006-database-and-configuration.md#the-settings) name another one. `runServer` also takes a port that holds over the settings. The check of the build passes 0, with which the system gives a free port. A request that arrives after the port is taken and before the routes are ready waits for them.
 
@@ -106,6 +106,8 @@ The message of an error can quote a row of a transcript, a value that was to be 
 | Message | Only when the class stands in the list `QUIET_ERRORS`, and otherwise `<withheld>` |
 | Places | The file and the line of each frame of the stack. The name of the function is written when it passes the guard |
 | Causes | At most three, each closed in the same way by its own class. A last line says when there are more |
+
+**The function never throws**, because the error that it was given would then be lost. A part that cannot be read, such as an error whose message throws another error when it is asked for, is written as `<withheld>`.
 
 **The list** stands in [error-disclosure.ts](../../packages/server/src/error-disclosure.ts), in the start-up code, and there is no other. It names the ten classes whose messages are made only of the tool's own files, settings, port and versions, of places in a file and of the fixed words of SQLite. A cause is judged by its own class. So when the settings file is no JSON, the message that names the file is shown, and that of the JSON parser below it, which quotes the file, is not.
 

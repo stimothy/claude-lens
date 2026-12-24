@@ -47,13 +47,20 @@ test("a call without a price counts with its tokens, and is said to have none", 
   const usage = new UsageCounter(CATALOG);
 
   usage.add(aRecordedCall(), COST);
-  usage.add(aRecordedCall(), { isKnown: false, unknown: "serviceTier" });
+  usage.add(aRecordedCall({ webSearches: 3, isInDoubt: true }), { isKnown: false, unknown: "serviceTier" });
   usage.add(aRecordedCall(), { isKnown: false, unknown: "model" });
   usage.add(aRecordedCall(), { isKnown: false, unknown: "model" });
 
   expect(usage.soFar()).toMatchObject({
     calls: 4,
-    usage: { bite: 100, costInDollars: 0.5, tokens: { uncachedInput: 400 }, callsWithoutPrice: 3 },
+    usage: {
+      bite: 100,
+      costInDollars: 0.5,
+      tokens: { uncachedInput: 400 },
+      webSearches: 3,
+      callsWithoutPrice: 3,
+      callsInDoubt: 1,
+    },
     missingPrices: [
       { unknown: "model", calls: 2 },
       { unknown: "serviceTier", calls: 1 },
