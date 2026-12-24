@@ -3,7 +3,7 @@ id: "0007"
 title: Transcripts
 description: "What the rows of Claude Code's transcripts look like, which typed facts the server reads from them, and what happens to a row or a field that it does not know or cannot read."
 createdAt: 2026-12-24T08:07:27Z
-updatedAt: 2026-12-24T09:28:17Z
+updatedAt: 2026-12-24T10:54:26Z
 ---
 
 # Transcripts
@@ -58,7 +58,7 @@ When Claude Code adds a field, the reading reports it until its name is added to
 
 ### What leaves a row
 
-A transcript can hold secrets, and the history outlives it. A fact therefore carries figures, names and paths, and only one kind of text: that of a prompt of turn 1 of the main conversation. What Claude writes, what a tool returns and what the prompt of a later turn says stays behind in `readRow`. [Prompts and turns](#prompts-and-turns) says what the caller has to do so that only the initial prompt is kept.
+A transcript can hold secrets, and the history outlives it. A fact therefore carries figures, names and paths, and only one kind of text: that of a prompt of turn 1 of the main conversation. What Claude writes, what a tool returns and what the prompt of a later turn says stays behind in `readRow`. [Prompts and turns](#prompts-and-turns) says which of these texts the history keeps.
 
 This also holds for errors. `UnreadableRowError` names the type of the row and the paths of the fields that could not be read, but no other value. For a line that is not JSON it hands on no cause, because the error of the JSON parser quotes the line.
 
@@ -116,7 +116,7 @@ A shortened row of a call looks like this:
 }
 ```
 
-Claude Code writes one call as several rows, one for each block of the answer, and each repeats the usage of the whole call. Facts with the same `messageId` are the same call, so their figures must never be added up. Only the block and the time differ between them. The change that puts the rows of a call together has to take the earliest time among them as the time of the call, and never that of the row that it happens to see first.
+Claude Code writes one call as several rows, one for each block of the answer, and each repeats the usage of the whole call. Facts with the same `messageId` are the same call, so their figures must never be added up. Only the block and the time differ between them. The [session store](0009-session-store.md#what-comes-again) puts them together and takes the earliest time among them as the time of the call.
 
 The ID of the call and its model have to be there. The stop reason and the ID of the request are `null` when the row does not say them, and so is the block index, which is then also reported as unknown. A call is not refused for lacking its block index, because no money depends on it.
 
@@ -144,11 +144,11 @@ The transcript of an agent has no turn positions. What starts a turn there follo
 
 The origin is Claude Code's own word, such as `human`, `peer` or `task-notification`. Where a prompt has no origin of its own, the fact takes the one that Claude Code gives to the turn.
 
-Several prompts can have the same position. This was seen once, with two prompts that arrived within milliseconds of each other. One row cannot show whether it is the first of them. The change that puts the rows together therefore has three duties:
+Several prompts can have the same position. This was seen once, with two prompts that arrived within milliseconds of each other. One row cannot show whether it is the first of them. The [session store](0009-session-store.md#what-comes-again) puts the rows together by three rules:
 
 - It knows a turn by its `turnIndex`, and never counts the facts that have a position.
-- It lets the first prompt of a turn, in the order of the file, start that turn.
-- It keeps only the first `initialText` of a session, in the order of the file, and drops every other before anything is saved or shown. The fact carries this text for every prompt of turn 1 of the main conversation, and the history may keep only the initial prompt.
+- It lets the earliest prompt of a turn start that turn, and of two with the same time the one that is saved first.
+- It keeps one `initialText` at a time for a session, that of the earliest prompt of turn 1 that was read so far. The fact carries this text for every prompt of turn 1 of the main conversation. When a later one is read first, its text is stored until the earlier prompt replaces it. SQLite can leave the bytes of a replaced text in its files until it uses their place again.
 
 ### Worktrees
 

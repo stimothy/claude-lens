@@ -3,12 +3,12 @@ id: "0006"
 title: Database and configuration
 description: "Where the tool keeps its files and who may read them, how the server opens its SQLite database, and how migrations bring the tables up to date."
 createdAt: 2026-12-24T08:04:10Z
-updatedAt: 2026-12-24T09:37:26Z
+updatedAt: 2026-12-24T10:15:28Z
 ---
 
 # Database and configuration
 
-Claude Code deletes its transcripts after 30 days, so the tool keeps a history of its own in an SQLite database. This document explains where that database lives, how it is opened and how its tables change over time. Two topics of the server do this: `configuration` and `database`. There are no tables yet, and no start-up code uses the two topics so far. Only their tests do.
+Claude Code deletes its transcripts after 30 days, so the tool keeps a history of its own in an SQLite database. This document explains where that database lives, how it is opened and how its tables change over time. Two topics of the server do this: `configuration` and `database`. [Session store](0009-session-store.md) describes the tables. No start-up code uses the two topics so far.
 
 ## The data folder
 
@@ -46,7 +46,11 @@ flowchart TD
 
 ### Writing to the database
 
-**Every transaction that writes begins with `BEGIN IMMEDIATE`.** A plain `BEGIN` takes the write lock only at the first statement that writes. When the transaction has read something before that, and another connection is writing or has written meanwhile, SQLite does not wait. It reports `database is locked` at once. `BEGIN IMMEDIATE` takes the lock before anything is read, and waits for it. Nothing checks this rule.
+**Every transaction that writes begins with `BEGIN IMMEDIATE`.** A plain `BEGIN` takes the write lock only at the first statement that writes. When the transaction has read something before that, and another connection is writing or has written meanwhile, SQLite does not wait. It reports `database is locked` at once. `BEGIN IMMEDIATE` takes the lock before anything is read, and waits for it.
+
+The function `inWriteTransaction` keeps this rule. It runs the work that it is given in such a transaction, and undoes everything when the work throws an error. The work cannot be asynchronous, because the transaction ends when the function returns, and the linter refuses such work. A call inside another one fails and leaves the outer transaction to its own work.
+
+Use it for every write. The linter refuses SQL text that begins or ends a transaction outside the topic `database`, as [Workspace and checks](0004-workspace-and-checks.md#the-linter) explains. It does not see several writes that stand in no transaction at all.
 
 ### A database that is newer than the code
 
@@ -61,7 +65,7 @@ The first look never stops a start by failing. It cannot open a file that does n
 
 ## Migrations
 
-A migration is one step that changes the tables or the rows in them. It holds a description and its SQL as text. All of them stand in one ordered list, `MIGRATIONS` in [migrations.ts](../../packages/server/src/database/migrations.ts), which is empty until the first tables are added. The SQL is text in TypeScript because the compiler does not copy `.sql` files into the build.
+A migration is one step that changes the tables or the rows in them. It holds a description and its SQL as text. All of them stand in one ordered list, `MIGRATIONS` in [migrations.ts](../../packages/server/src/database/migrations.ts), and the first one creates the tables. The SQL is text in TypeScript because the compiler does not copy `.sql` files into the build.
 
 The version of a database is the number of migrations it has been through, and SQLite keeps it in the database as `user_version`. `migrate` runs the ones after that number.
 

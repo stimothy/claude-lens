@@ -3,7 +3,7 @@ id: "0004"
 title: Workspace and checks
 description: "How the monorepo is laid out and built, how its imports resolve, and how the type check, the linter, the formatter, the tests and the coverage mark hold the code to its conventions."
 createdAt: 2026-12-24T06:52:18Z
-updatedAt: 2026-12-24T08:36:01Z
+updatedAt: 2026-12-24T10:15:28Z
 ---
 
 # Workspace and checks
@@ -59,6 +59,8 @@ ESLint checks what the conventions ask for and a tool can see. [eslint.config.mj
 | [Testing](../../.claude/rules/code-conventions/general/testing.md) | A comment that turns a check off, a test that is left out with `skip`, `only`, `todo`, `skipIf` or `runIf`, turned around with `fails` or run again with `retry`, and an import of Vitest in a file whose name is not that of a test or a test helper |
 | [Architecture](../../.claude/rules/code-conventions/general/architecture.md) | An import across a boundary, as the next section explains |
 
+The linter also refuses SQL text that begins or ends a transaction, such as `BEGIN` or `COMMIT`, in every package and outside the topic `database`. [Writing to the database](0006-database-and-configuration.md#writing-to-the-database) says what to use instead. The rule is the project's own, because no installed one looks at the text of SQL. It stands in [eslint.transactions.mjs](../../eslint.transactions.mjs), and [its tests](../../eslint.transactions.test.mjs) hold texts that have to be refused and texts that have to be allowed.
+
 A value shows its own type when it is written out, as a number or a text is, when it is created with `new`, when it is a function, or when it is cast. Any other value needs a written type, also where a reader might guess it.
 
 Besides these, the linter applies ESLint's own recommended rules, which come from the package `@eslint/js`, and the strict, type-aware set of typescript-eslint. A rule that is changed or turned off says why in a comment.
@@ -107,6 +109,7 @@ A unit test may import neither `node:sqlite` nor the topic `database`, not even 
 - An abstract member of a class or a default export of an object or another expression without a docblock, a docblock with different words that still say nothing, and an error that a `@throws` leaves out or names wrongly.
 - `new Map()` without type arguments, which accepts `any`, because a value created with `new` counts as showing its type.
 - A variable above a constant.
+- SQL that begins or ends a transaction but is written in small letters, begins with a comment or is put together from pieces.
 - An error that is swallowed in another way than by an empty `catch`, such as by logging it or by an empty function given to `.catch()`.
 - A test that leaves itself out while it runs, by calling `skip()` on the context that Vitest hands it.
 - A test that is left out, turned around or run again through another name, such as `check` after `import { test as check }` or a test made with `test.extend`, or through options held in a variable.
