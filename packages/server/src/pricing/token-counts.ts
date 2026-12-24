@@ -11,3 +11,8 @@ export interface TokenCounts {
   /** Input that was already in the cache. */
   cacheRead: number;
 }
+
+/** Counts all the input of a call, which is how long its prompt was, whatever part of it came from the cache. */
+export function promptTokens(tokens: TokenCounts): number {
+  return tokens.uncachedInput + tokens.fiveMinuteCacheWrite + tokens.oneHourCacheWrite + tokens.cacheRead;
+}

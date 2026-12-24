@@ -3,7 +3,7 @@ id: "0004"
 title: Workspace and checks
 description: "How the monorepo is laid out and built, how its imports resolve, and how the type check, the linter, the formatter, the tests and the coverage mark hold the code to its conventions."
 createdAt: 2026-12-24T06:52:18Z
-updatedAt: 2026-12-24T07:50:17Z
+updatedAt: 2026-12-24T08:05:47Z
 ---
 
 # Workspace and checks
@@ -20,7 +20,7 @@ The project needs Node.js 24.15 or later. The tool itself asks only for version 
 
 ## The build
 
-The TypeScript compiler turns `src/` into JavaScript in `dist/`, which Git ignores. The build first removes the old `dist/`, so that no file outlives its source. It leaves out the tests and their helpers.
+The TypeScript compiler turns `src/` into JavaScript in `dist/`, which Git ignores. The build first removes the old `dist/`, so that no file outlives its source. It leaves out the tests and their helpers, and it copies a JSON file that the code imports.
 
 Each package has two configurations, which both build on [tsconfig.base.json](../../tsconfig.base.json). `tsconfig.json` covers all the code, the tests included, and it is what the type check, the linter and an editor read. `tsconfig.build.json` covers what is built.
 
@@ -38,7 +38,7 @@ This has three consequences:
 
 - The code cannot use `import.meta` or an `await` outside a function. The compiler reports both.
 - The server does not import its own files with `import()`. Such an import stays an ES module import in the output, so the compiler asks for an extension, and the linter does not find the file under the name with that extension.
-- The tests do not run what ships, because Vitest runs the source as ES modules and only the build is CommonJS. The difference shows with an installed package that exists only as ES modules. Node.js 24 can load one with `require`, unless the package has an `await` outside a function. Such a package passes the type check and the tests, and fails only when the built server starts, with the error `ERR_REQUIRE_ASYNC_MODULE`. The server has no package to load yet. The change that gives it the first one also adds a check that loads the built server.
+- The tests do not run what ships, because Vitest runs the source as ES modules and only the build is CommonJS. The difference shows with an installed package that exists only as ES modules. Node.js 24 can load one with `require`, unless the package has an `await` outside a function. Such a package passes the type check and the tests, and fails only when the built server starts, with the error `ERR_REQUIRE_ASYNC_MODULE`. [The check of the build](#the-check-of-the-build) finds this.
 
 The two alternatives were set aside. ES modules with an extension on every import would not look like the conventions. A bundler or a loader that adds the extensions would be another tool between the source and what runs.
 
@@ -127,7 +127,7 @@ Vitest runs the tests of all packages from one configuration, [vitest.config.mjs
 | `<file>.integration.test.ts` | Integration test, which uses a real edge such as a database | Nothing yet, so the name is refused |
 | `<name>.test-helper.ts` | Not a test, but a helper that several tests share | |
 
-Both kinds of test end in `.test.ts`, so one pattern finds every test. A test under another name, such as `<file>.spec.ts`, would never run. The linter therefore refuses to import Vitest, or the test runner built into Node.js, in any other file, also with `import()`, and refuses the functions that declare a test in a test helper. The tests of the configuration end in `.test.mjs`, stand at the root and run with the unit tests.
+Both kinds of test end in `.test.ts`, so one pattern finds every test. A test under another name, such as `<file>.spec.ts`, would never run. The linter therefore refuses to import Vitest, or the test runner built into Node.js, in any other file, also with `import()`, and refuses the functions that declare a test in a test helper. The tests of the configuration and of the check of the build end in `.test.mjs`, stand at the root and run with the unit tests.
 
 There is no integration test yet, and no command would run one, so the linter refuses a file with such a name. The change that adds the first one lifts this, and adds the command that runs them and a check of their own. `test:unit` leaves them out from the start.
 
@@ -137,8 +137,14 @@ There is no integration test yet, and no command would run one, so the linter re
 
 It is decided how this goes on once there are integration tests. Each check that runs tests then records its own coverage, and a final check named `Coverage` adds the reports up and holds the mark without running a test.
 
+## The check of the build
+
+`npm run test:build` loads every entry file that the build made, which is each `index.js` in the `dist/` of a package. It fails when one of them does not load, such as when it needs a package that cannot be loaded with `require` or a file that is missing from `dist/`. It also fails when it finds no entry file, so an empty build does not pass. It loads the files with `require`, as the built server does.
+
+The check runs none of the functions in these files, and it does not see a file that no entry file leads to. The program is [load-built-entries.mjs](../../load-built-entries.mjs), and its own tests run with the unit tests.
+
 ## The checks in CI
 
-The [code workflow](../../.github/workflows/code.yml) runs on every pull request and has one job for each kind of check: `Type check`, `Lint`, `Format` and `Unit tests`. Each is a required check that the repository's ruleset knows by its name, so the names never change. `Type check` also builds the packages, so that a build that fails is noticed. As with the Markdown linter, the jobs have no path filter and do not run on `master`, for the reasons that [Markdown linting](0002-markdown-linting.md#one-version-and-one-configuration) gives.
+The [code workflow](../../.github/workflows/code.yml) runs on every pull request and has one job for each kind of check: `Type check`, `Lint`, `Format` and `Unit tests`. Each is a required check that the repository's ruleset knows by its name, so the names never change. `Type check` also builds the packages and runs the check of the build, so that a build that fails or does not load is noticed. As with the Markdown linter, the jobs have no path filter and do not run on `master`, for the reasons that [Markdown linting](0002-markdown-linting.md#one-version-and-one-configuration) gives.
 
 The versions of all tools are exact, and [Dependabot](../../.github/dependabot.yml) proposes newer ones. TypeScript stays below version 7 until typescript-eslint supports it.

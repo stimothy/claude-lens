@@ -1,0 +1,124 @@
+---
+id: "0005"
+title: Pricing
+description: "How BITE and the cost of a call are worked out, what the catalog of models holds, how a call gets its price from it, and what is reported instead of guessed."
+createdAt: 2026-12-24T08:05:05Z
+updatedAt: 2026-12-24T08:05:47Z
+---
+
+# Pricing
+
+The topic `pricing` in `packages/server/src/pricing/` tells what a call to the API cost. It holds a catalog of Claude's models with their prices, finds the price that applies to a call, and works out two figures from it: the call's BITE and its cost. Nothing uses the topic yet outside its tests.
+
+The cost is what the tokens cost at the prices of the API. For somebody with a subscription it is an estimate and not what they paid.
+
+## BITE and cost
+
+BITE stands for Base Input Token Equivalent. The kinds of token have different prices: a model charges more for a token that it writes than for one that it reads, and less for one that it reads from the cache. BITE therefore weights each token by its price relative to the model's base input price, which is the price of a token of uncached input, and adds the results up. A call with a BITE of 3,600 costs as much as 3,600 tokens of uncached input would. This makes calls comparable whatever their model.
+
+The cost follows from it: it is the BITE multiplied by the base input price. The following diagram shows how a call gets both figures.
+
+```mermaid
+flowchart LR
+    call["The call: model, time, tokens, speed, place, tier"] --> lookup["priceCall finds the price of the call"]
+    catalog["Model catalog"] --> lookup
+    lookup --> ratios["Ratios"]
+    lookup --> base["Base input price"]
+    ratios --> bite["callCost weights the tokens and adds them up: BITE"]
+    call --> bite
+    bite --> cost["callCost multiplies the two: cost"]
+    base --> cost
+```
+
+The cost covers tokens only. A charge that comes without tokens, such as the one for a web search, is not in it.
+
+## The catalog
+
+The catalog is a JSON file, [claude-models.json](../../packages/server/src/pricing/catalog/claude-models.json), so that a script can write it and a person can read what changed. At its top it names the page the prices come from and the day that page was last read. Below that, it lists every model with its ID, its name, the size of its context window and its prices. This is one of them:
+
+```json
+{
+  "id": "claude-haiku-5-5",
+  "name": "Haiku 5.5",
+  "contextWindowInTokens": 1000000,
+  "prices": [
+    {
+      "appliesFrom": null,
+      "baseInputPriceInDollarsPerMillionTokens": 0.1,
+      "largePrompt": {
+        "abovePromptTokens": 100000,
+        "baseInputPriceInDollarsPerMillionTokens": 0.5
+      },
+      "ratios": {
+        "output": 5,
+        "fiveMinuteCacheWrite": 1.25,
+        "oneHourCacheWrite": 2,
+        "cacheRead": 0.1
+      },
+      "multipliers": {
+        "usProcessing": 1.1,
+        "batch": 0.5
+      }
+    }
+  ]
+}
+```
+
+A price holds everything that decides what the model charges:
+
+- **The base input price** is in dollars for a million tokens, the unit in which Claude's prices are published.
+- **The ratios** say what a token of each other kind costs relative to it. The published price of a kind of token is the base price multiplied by its ratio, which is how the file is compared with the page. Only the ratio of a cache read differs between today's models.
+- **The large prompt price** replaces the base price when the prompt is longer than a limit. The prompt is all the input of the call, with what was read from the cache and written to it. Only Haiku 5.5 has such a price.
+- **The multipliers** raise or lower the base price for fast mode, for processing in the United States only, and for a batch. They also apply to the price for a large prompt. A multiplier that is missing means that the model does not offer this. Fast mode exists for a few models only, and the choice of the place exists from the 4.6 generation on.
+
+The large prompt price and the multipliers change the base price and leave the ratios alone. BITE therefore stays comparable between a call in fast mode and one without it, and only the cost differs.
+
+### Prices over time
+
+A model has a list of prices from the oldest to the newest, and a call gets the one that applied at its time. A new price begins at midnight UTC of the day in `appliesFrom` and holds until the next one begins. The first price has `null` there and reaches back as far as the model does, so a known model has a price for every moment.
+
+Each price is complete. When only one figure changes, the new price repeats the others, so a single date says what applied. The size of the context window has no date.
+
+The first prices are the ones that the page showed on the day the file was first written. The page does not say since when they apply, so an earlier price that nobody has added goes unnoticed.
+
+To record a price change, add a price with its date at the end of the model's list and leave the older ones alone. To record a change that was missed, insert it where its date belongs. To correct a mistake, change the wrong figure itself. BITE and cost are derived from the call and the catalog, so a late or corrected price also holds for the calls of the past.
+
+### The rules of the file
+
+The catalog is checked with the package zod when it is read, and a file that breaks a rule stops with an `InvalidModelCatalogError` that lists each mistake and its place. A mistake in the file would make every cost wrong without a sign, so no part of a broken file is used. The rules are:
+
+- Every property is there and has the right type, and there is none that the catalog does not know, so a misspelled one is found.
+- Every price, ratio, multiplier and number of tokens is above zero.
+- Every model is listed once, under an ID without a date, and has at least one price.
+- The first price has no date, and every later one has a later date than the one before it.
+
+The compiler copies the file into the build. The start-up code is to read it once, with `claudeModelCatalog`, and to pass it to what needs it.
+
+## The price of a call
+
+`priceCall` takes the catalog and what the price of a call depends on: its model, its time, its tokens, its speed, the place it was processed and its service tier. The last three are the texts that stand in the transcript, or `null` where it says nothing. The answer is the base price with every multiplier applied, together with the ratios, or the name of the property that the catalog does not know.
+
+### Finding the model
+
+A model is found by its exact ID, after a date at the end is cut off. `claude-haiku-4-5-20251001` is thus priced as `claude-haiku-4-5`. This assumes that a dated version costs what its model costs. No other form of an ID is recognized. A cloud provider's name for a model, for example, is not, and its prices may differ too.
+
+Claude's pages confirm the IDs of Fable 5.2, Mythos 5.2, Opus 5.6, 5.5 and 4.8, Sonnet 5.6, 5.5 and 4.6, and Haiku 5.5. The other IDs in the catalog are derived from the same pattern. If one of them is wrong, its calls are reported as calls of an unknown model and never get a wrong price.
+
+### What is reported
+
+A price that cannot be known is never guessed. Such a call has no price and so neither a BITE nor a cost, until the catalog knows what was missing. This is a normal answer and not an error, because the catalog is always a little behind: it changes only when somebody updates it.
+
+The table shows what each text means for a model with the multiplier in question and for one without it.
+
+| Property | Text | The model has the multiplier | The model does not have it |
+| --- | --- | --- | --- |
+| Speed | `standard` | Standard price | Standard price |
+| Speed | `fast` | Multiplied | Unknown |
+| Place | `global` | Standard price | Standard price |
+| Place | `us` | Multiplied | Unknown |
+| Tier | `standard` | Standard price | Standard price |
+| Tier | `batch` | Multiplied | Unknown |
+| Any of them | `null` | Unknown | Standard price |
+| Any of them | Anything else | Unknown | Unknown |
+
+A call that says nothing could have been either where the model offers a choice, and can only have been standard where it does not. Fast mode is not offered in a batch, so a call that claims both is reported with an unknown tier. A priority tier is reported as well, because the pricing page names no price for it.
