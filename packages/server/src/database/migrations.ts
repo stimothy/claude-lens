@@ -103,8 +103,7 @@ export const MIGRATIONS: readonly Migration[] = [
       ) STRICT;
 
       CREATE TABLE transcript_file (
-        -- Text, because it can be larger than a safe integer.
-        inode TEXT PRIMARY KEY,
+        file_id TEXT PRIMARY KEY,
         path TEXT NOT NULL UNIQUE,
         read_bytes INTEGER NOT NULL,
         preceding_hash TEXT NOT NULL,
