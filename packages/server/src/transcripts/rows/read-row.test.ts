@@ -2,15 +2,22 @@ import { expect, test } from "vitest";
 
 import { readRow } from "./read-row";
 import {
+  AGENT_ID,
+  agentPromptRow,
   apiErrorRow,
   attachmentRow,
   callRow,
+  compactionRow,
   MadeUpRow,
   promptRow,
+  queuedMessageRow,
+  recapRow,
   rowLine,
   SESSION_ID,
+  toolCallBlock,
   toolResultRow,
   turnDurationRow,
+  writtenByAgent,
 } from "./row-builders.test-helper";
 import { RowReading } from "./row-reading";
 import { UnreadableRowError } from "./unreadable-row-error";
@@ -35,6 +42,7 @@ test("a row of the conversation without a fact still says where it belongs", ():
     context: {
       sessionId: SESSION_ID,
       agentId: null,
+      isSidechain: false,
       uuid: "row-7",
       parentUuid: "row-6",
       promptId: null,
@@ -49,70 +57,89 @@ test("a row of the conversation without a fact still says where it belongs", ():
   });
 });
 
-test("a branch, a version and an entry point that a row does not name are open and reported as unknown", (): void => {
+test("what a row does not say of its surroundings is open and reported as unknown", (): void => {
   const missing: MadeUpRow = {
     gitBranch: undefined,
     version: undefined,
     entrypoint: undefined,
+    isSidechain: undefined,
     sessionKind: undefined,
   };
-  const context: MadeUpRow = { branch: null, version: null, entrypoint: null, sessionKind: null };
-  const unknownParts: string[] = ["gitBranch", "version", "entrypoint"];
+  const context: MadeUpRow = { isSidechain: null, branch: null, version: null, entrypoint: null, sessionKind: null };
+  const unknownParts: string[] = ["gitBranch", "version", "entrypoint", "isSidechain"];
 
-  const withoutFact: RowReading[] = [attachmentRow(missing), toolResultRow(missing)].map((row: MadeUpRow): RowReading =>
-    readRow(rowLine(row)),
-  );
-  const facts: RowReading[] = [callRow({ row: missing }), promptRow(missing), apiErrorRow(missing)].map(
-    (row: MadeUpRow): RowReading => readRow(rowLine(row)),
-  );
+  const withoutFact: RowReading = readRow(rowLine(attachmentRow(missing)));
+  const facts: RowReading[] = [
+    callRow({ row: missing }),
+    toolResultRow(missing),
+    apiErrorRow(missing),
+    promptRow(missing),
+    turnDurationRow(missing),
+    recapRow(missing),
+    { ...queuedMessageRow(), ...missing },
+    { ...compactionRow(), ...missing },
+  ].map((row: MadeUpRow): RowReading => readRow(rowLine(row)));
 
-  for (const reading of withoutFact) {
-    expect(reading).toMatchObject({ outcome: "noFact", context, unknownParts });
-  }
+  expect(withoutFact).toMatchObject({ outcome: "noFact", context, unknownParts });
   for (const reading of facts) {
     expect(reading).toMatchObject({ outcome: "fact", context, unknownParts });
   }
 });
 
+test("a row of an agent says which one, whatever kind of row it is", (): void => {
+  const rows: MadeUpRow[] = [callRow(), toolResultRow(), agentPromptRow(), attachmentRow(), compactionRow()];
+
+  const readings: RowReading[] = rows.map((row: MadeUpRow): RowReading => readRow(rowLine(writtenByAgent(row))));
+
+  for (const reading of readings) {
+    expect(reading).toMatchObject({ context: { agentId: AGENT_ID, isSidechain: true }, unknownParts: [] });
+  }
+});
+
+test.each([
+  ["of an agent but names none", { isSidechain: true, agentId: undefined }, { isSidechain: true, agentId: null }],
+  [
+    "of the main conversation but names an agent",
+    { isSidechain: false, agentId: AGENT_ID },
+    { isSidechain: false, agentId: AGENT_ID },
+  ],
+])(
+  "a row that says it is %s is read, reports the agent and gives no text",
+  (_reason: string, mismatch: MadeUpRow, context: MadeUpRow): void => {
+    const rows: MadeUpRow[] = [
+      callRow({ row: { ...mismatch, attributionAgent: "baker" } }),
+      promptRow(mismatch),
+      attachmentRow(mismatch),
+    ];
+
+    const readings: RowReading[] = rows.map((row: MadeUpRow): RowReading => readRow(rowLine(row)));
+
+    for (const reading of readings) {
+      expect(reading).toMatchObject({ context, unknownParts: ["agentId"] });
+    }
+    expect(readings).toMatchObject([{ fact: { kind: "call" } }, { fact: { initialText: null } }, {}]);
+  },
+);
+
 test("a system row is known by its subtype", (): void => {
-  const known: RowReading = readRow(rowLine(turnDurationRow()));
+  const known: RowReading = readRow(rowLine(turnDurationRow({ subtype: "informational" })));
   const unknown: RowReading = readRow(rowLine(turnDurationRow({ subtype: "oven_light" })));
   const malformed: RowReading = readRow(rowLine(turnDurationRow({ subtype: 7 })));
 
-  expect(known).toMatchObject({ outcome: "noFact", rowType: "system/turn_duration", context: { agentId: null } });
+  expect(known).toMatchObject({ outcome: "noFact", rowType: "system/informational", context: { agentId: null } });
   expect(unknown).toEqual({ outcome: "unknownRow", rowType: "system/oven_light" });
   expect(malformed).toEqual({ outcome: "unknownRow", rowType: "system" });
 });
 
-test.each(["away_summary", "compact_boundary", "informational", "turn_duration"])(
-  "a system row of the kind %s is known and says where it belongs",
-  (subtype: string): void => {
-    const row: MadeUpRow = turnDurationRow({ subtype });
-
-    const reading: RowReading = readRow(rowLine(row));
-
-    expect(reading).toMatchObject({
-      outcome: "noFact",
-      rowType: `system/${subtype}`,
-      context: { sessionId: SESSION_ID },
-    });
-  },
-);
-
 test.each([
   "agent-name",
-  "agent-setting",
-  "ai-title",
   "api-request-blob",
   "api-request-route",
   "api-request-shape",
   "atis-latch",
   "bridge-session",
   "call-started",
-  "cost-state",
-  "custom-title",
   "data-flow-records",
-  "derived-from",
   "file-history-delta",
   "file-history-snapshot",
   "last-prompt",
@@ -165,24 +192,39 @@ test.each([
   expect(String(error)).not.toContain("SECRET");
 });
 
-test("a row is refused when a field of its context is malformed, also one that it may lack", (): void => {
-  const fields: string[] = [
-    "sessionId",
+test("a row is refused when its session, its ID, its time or its folder is malformed, and for no other field", (): void => {
+  const needed: string[] = ["sessionId", "uuid", "timestamp", "cwd"];
+  const others: string[] = [
     "agentId",
-    "uuid",
+    "isSidechain",
     "parentUuid",
     "promptId",
-    "timestamp",
-    "cwd",
     "gitBranch",
     "version",
     "entrypoint",
     "sessionKind",
   ];
-  const malformed: MadeUpRow = Object.fromEntries(fields.map((field: string): [string, number] => [field, 7]));
-  const line: string = rowLine(attachmentRow(malformed));
 
-  expect((): RowReading => readRow(line)).toThrow(new UnreadableRowError("attachment", fields));
+  const reading: RowReading = readRow(rowLine(attachmentRow(malformed(others))));
+
+  expect(reading).toMatchObject({
+    outcome: "noFact",
+    context: {
+      agentId: null,
+      isSidechain: null,
+      parentUuid: null,
+      promptId: null,
+      branch: null,
+      version: null,
+      entrypoint: null,
+      sessionKind: null,
+    },
+  });
+  expect(new Set(unknownPartsOf(reading))).toEqual(new Set(others));
+  expect(unknownPartsOf(reading)).toHaveLength(others.length);
+  expect((): RowReading => readRow(rowLine(attachmentRow(malformed([...needed, ...others]))))).toThrow(
+    new UnreadableRowError("attachment", needed),
+  );
 });
 
 test("a row that does not say where it belongs is refused, and only the names of its fields are told", (): void => {
@@ -215,7 +257,7 @@ test("a type or a subtype that is no short name is withheld from a reading", ():
   const lines: string[] = [
     rowLine({ type: "SECRET type" }),
     rowLine(turnDurationRow({ subtype: "SECRET subtype" })),
-    rowLine(toolResultRow({ subtype: "SECRET subtype" })),
+    rowLine(attachmentRow({ subtype: "SECRET subtype" })),
   ];
 
   const readings: RowReading[] = lines.map(readRow);
@@ -223,7 +265,7 @@ test("a type or a subtype that is no short name is withheld from a reading", ():
   expect(readings).toMatchObject([
     { outcome: "unknownRow", rowType: "<withheld>" },
     { outcome: "unknownRow", rowType: "system/<withheld>" },
-    { outcome: "noFact", rowType: "user/<withheld>" },
+    { outcome: "unknownRow", rowType: "attachment/<withheld>" },
   ]);
   expect(JSON.stringify(readings)).not.toContain("SECRET");
 });
@@ -246,31 +288,58 @@ test("the name of an unknown field that is no short name is withheld", (): void 
   expect(JSON.stringify(reading)).not.toContain("SECRET");
 });
 
-test("lists that are nested without end are read like any other unknown part", (): void => {
+test("lists and objects that are nested without end are read like any other unknown part", (): void => {
   const depth = 100_000;
   const nested: string = "[".repeat(depth) + "]".repeat(depth);
   const call: string = rowLine(callRow({ usage: { iterations: "NESTED" } })).replace('"NESTED"', nested);
   const apiError: string = rowLine(apiErrorRow({ message: "NESTED" })).replace('"NESTED"', nested);
 
-  const readings: RowReading[] = [readRow(call), readRow(apiError)];
+  const toolCall: string = rowLine(callRow({ message: { content: [toolCallBlock({ input: "NESTED" })] } })).replace(
+    '"NESTED"',
+    nested,
+  );
+  const toolResult: string = rowLine(toolResultRow({ toolUseResult: "NESTED" })).replace('"NESTED"', nested);
+
+  const objects: string = '{"a":'.repeat(depth) + "1" + "}".repeat(depth);
+  const content: string = rowLine(callRow({ message: { content: "NESTED" } })).replace('"NESTED"', objects);
+
+  const readings: RowReading[] = [call, apiError, toolCall, toolResult, content].map(readRow);
 
   expect(readings).toMatchObject([
     { fact: { kind: "call" }, unknownParts: ["message.usage.iterations"] },
     { fact: { kind: "apiError" }, unknownParts: [] },
+    { fact: { kind: "call", toolCalls: [{ inputSize: null }] }, unknownParts: ["message.content[].input"] },
+    { fact: { kind: "toolResults" }, unknownParts: [] },
+    { fact: { kind: "call" }, unknownParts: ["message.content"] },
   ]);
 });
 
-test("what Claude writes and what a tool returns never leaves the row", (): void => {
-  const answer: MadeUpRow = callRow({ message: { content: [{ type: "text", text: "SECRET" }] } });
-  const result: MadeUpRow = toolResultRow({
-    message: { role: "user", content: [{ type: "tool_result", content: "SECRET" }] },
-    toolUseResult: { stdout: "SECRET" },
-  });
+test("no text of a tool, a queued message, an attachment or a compaction leaves its row", (): void => {
+  const rows: MadeUpRow[] = [
+    callRow({ message: { content: [{ type: "text", text: "SECRET" }, toolCallBlock({ input: { file: "SECRET" } })] } }),
+    toolResultRow({
+      message: { role: "user", content: [{ type: "tool_result", tool_use_id: "toolu_1", content: "SECRET" }] },
+      toolUseResult: { stdout: "SECRET", agentId: "SECRET agent" },
+    }),
+    queuedMessageRow({ prompt: "SECRET", origin: { kind: "SECRET sender", name: "SECRET" } }),
+    { ...queuedMessageRow(), rendered: "SECRET" },
+    attachmentRow({ attachment: { type: "SECRET", text: "SECRET" } }),
+    { ...compactionRow({ trigger: "SECRET trigger" }), content: "SECRET" },
+    turnDurationRow({ subtype: "informational", content: "SECRET" }),
+  ];
 
-  const readings: RowReading[] = [readRow(rowLine(answer)), readRow(rowLine(result))];
+  const readings: RowReading[] = rows.map((row: MadeUpRow): RowReading => readRow(rowLine(row)));
 
   expect(JSON.stringify(readings)).not.toContain("SECRET");
 });
+
+function malformed(fields: string[]): MadeUpRow {
+  return Object.fromEntries(fields.map((field: string): [string, number] => [field, 7]));
+}
+
+function unknownPartsOf(reading: RowReading): string[] {
+  return reading.outcome === "unknownRow" ? [] : reading.unknownParts;
+}
 
 function errorOf(action: () => unknown): unknown {
   try {

@@ -3,12 +3,12 @@ id: "0007"
 title: Transcripts
 description: "What the rows of Claude Code's transcripts look like, which typed facts the server reads from them, and what happens to a row or a field that it does not know or cannot read."
 createdAt: 2026-12-24T08:07:27Z
-updatedAt: 2026-12-24T10:54:26Z
+updatedAt: 2026-12-24T11:39:08Z
 ---
 
 # Transcripts
 
-Claude Code writes the main conversation of a session as a transcript, a file with one JSON object on each line. Every agent of the session has a transcript of its own. Everything that claude-lens shows comes from these rows. The topic `transcripts` in `packages/server/src/transcripts/` turns one row into a typed fact. It opens no file and saves nothing: it gets a line and answers with what the line says.
+Claude Code writes the main conversation of a session as a transcript, a file with one JSON object on each line. Every agent of the session has a transcript of its own. Everything that claude-lens shows comes from these rows. The topic `transcripts` in `packages/server/src/transcripts/` turns one row into a typed fact. It opens no file and saves nothing: it gets a line and answers with what the line says. It also reads the text of the small file that Claude Code keeps beside the transcript of an agent, as [Agents and their parents](#agents-and-their-parents) describes.
 
 The format is internal to Claude Code and changes between versions. What this document says of it was read from the transcripts of versions 2.1.351 to 2.1.358. Every example is made up.
 
@@ -32,23 +32,25 @@ flowchart TD
 ```
 
 - **A fact** is what the history needs of the row. The section [The facts](#the-facts) lists them.
-- **No fact** means that the type is known and nothing is read from it. Some of these rows hold things that the tool does not read yet, among them the titles, the recaps, the compactions, the tool results and Claude Code's own cost totals. They are recognized and nothing more.
+- **No fact** means that the type is known and nothing is read from it. It is recognized and nothing more. [Rows that wait for a later change](#rows-that-wait-for-a-later-change) lists those that hold something of use.
 - **An unknown row** is an ordinary outcome, because a new version of Claude Code can add a type at any time.
 - **An unreadable row** is a failure, so it is thrown. The caller can count it and go on with the next row, because every row is read on its own. No line makes `readRow` throw anything else.
 
 A row that is refused today may be readable by a later version of the reading. A later version may also read more from a row that is read today. The change that follows the files therefore has to be able to read a file again when the reading has changed.
 
-The checks use the package zod. Each file in `rows/` holds the schema of one kind of row, the names of the fields that such a row is known to have, and the function that turns it into its fact.
+The checks use the package zod. The folder `rows/` holds what all readers share. Its subfolders hold the readers and their facts by what the rows are about: `calls/` for calls, tools, requests and errors, `conversation/` for prompts, turns, compactions and recaps, and `session/` for what belongs to a session as a whole. The file of a reader holds the schema of its kind of row, the names of the fields that such a row is known to have, and the function that turns it into its fact.
 
 ### Unknown fields
 
-A row that gives a fact can have a field that the reading does not know. The fact still holds, and the field is listed beside it in `unknownParts`. The names are compared at the top level of the row, in its `message` and everywhere in the `usage` of a call, because a new field there may change what a call costs. Nobody looks inside the content of a message, the result of a tool or the origin of a prompt.
+A row that gives a fact can have a field that the reading does not know. The fact still holds, and the field is listed beside it in `unknownParts`. The names are compared at the top level of the row, in its `message` and everywhere in the `usage` of a call, because a new field there may change what a call costs. They are also compared in what a row says of a worktree, a compaction, a queued message, a session that it derives from or the total of a model. Inside the content of a message only the types of the blocks are compared, and nothing is compared inside the input or the result of a tool or the origin of a prompt.
 
 An unknown part is named by its path, such as `message.usage.iterations[].new_field`, and never by its value. The brackets stand for any place in a list. The same new field therefore has the same name in every row, and a caller that counts by name sees one new field and not thousands of problems.
 
-A field that every known row has can also be missing without making the row useless. It is then `null`, and its path is listed among the unknown parts too. This holds for the branch, the version and the entry point of a context, for the block index of a call and for the branch of a worktree.
+A field that every known row has can also be missing without making the row useless. It is then `null`, and its path is listed among the unknown parts too. This holds for the branch, the version and the entry point of a context, for the block index of a call and for the branch of a worktree. It also holds for the figures of a compaction, the duration of a turn and whatever else a section below says is reported when it is missing. A field that only some rows have, such as the skill that a call follows, is `null` without a report.
 
-A row without a fact can have unknown parts as well, but only the missing fields of its context are listed there. Its other fields are not compared with the known ones.
+A known field can also hold something unexpected, such as a number where a text was. A call was paid for, so this makes its row unreadable only when the call cannot be told apart or priced without the field. These fields are the session, the `uuid`, the time, the folder, the ID of the call, its model, its token counts, and the speed, the place, the tier and the web searches that its price depends on. Every other field that is read from a call is then `null` and reported by its path. The fields of the context are read this way in every kind of row. Where a field of another kind of fact is malformed, its row is unreadable unless a section below says otherwise.
+
+A row without a fact can have unknown parts as well, but only what is missing or wrong in its context is listed there. Its other fields are not compared with the known ones.
 
 Two known fields of the usage are also listed when they hold something that was never seen, because it may be billed apart from the token counts: `iterations` with more than one entry or with another type than `message`, and `fallback_credit` with anything in it. Such a call is still read.
 
@@ -58,31 +60,48 @@ When Claude Code adds a field, the reading reports it until its name is added to
 
 ### What leaves a row
 
-A transcript can hold secrets, and the history outlives it. A fact therefore carries figures, names and paths, and only one kind of text: that of a prompt of turn 1 of the main conversation. What Claude writes, what a tool returns and what the prompt of a later turn says stays behind in `readRow`. [Prompts and turns](#prompts-and-turns) says which of these texts the history keeps.
+A transcript can hold secrets, and the history outlives it. A fact therefore carries figures, names and paths, and only three kinds of text: that of a prompt of turn 1 of the main conversation, the titles of a session and its recaps. What Claude writes, what a tool is given and returns, the summary after a compaction and what any later message says stays behind in `readRow`. The description that Claude gives an agent is text as well and is not handed on. [Prompts and turns](#prompts-and-turns) says which text of a prompt the history keeps.
 
-This also holds for errors. `UnreadableRowError` names the type of the row and the paths of the fields that could not be read, but no other value. For a line that is not JSON it hands on no cause, because the error of the JSON parser quotes the line.
+This also holds for errors. `UnreadableRowError` names the type of the row and the paths of the fields that could not be read, each once, but no other value. For a line that is not JSON it hands on no cause, because the error of the JSON parser quotes the line.
 
-The type of a row, its subtype and the name of an unknown field come from the row as well, so a text could stand there. Each is handed on only when it is a short name: at most 64 letters, digits, underscores, hyphens and dots. Otherwise `<withheld>` takes its place. This stops sentences, but not a secret that itself looks like a short name.
+The type of a row, its subtype and the name of an unknown field come from the row as well, so a text could stand there. Each is handed on only when it is a short name: at most 64 letters, digits, underscores, hyphens and dots. Otherwise `<withheld>` takes its place. The same guard holds for the name of a tool, the kind of a part of a result, the trigger of a compaction, the origin of a prompt or a queued message, the two sources of a prompt, the name of a model in a cost total, and the type and the way in which a session derives from another.
+
+When a name that a fact carries is withheld, its field is also reported among the unknown parts, by its path, so that it shows while the transcript still exists.
+
+The skills and agents of a plugin carry the name of the plugin in front, as in `bakery:knead`. The name of a skill or of a type of agent may therefore have up to three parts with a colon between them, and each part has to pass the guard on its own. Claude Code can also list a skill with a path in front, as in `apps/shop:knead`. The slash does not pass, so such a name is withheld.
+
+The skill of a tool call is the one value that leaves the input of a tool. It is taken only from a call of the tool `Skill`, only from the field `skill`, and only through this guard. The keys inside an input and inside `toolUseResult`, which is what Claude Code recorded of a result, are data of the tool as well. No path below them is ever reported: a skill that cannot be read is reported as `message.content[].input`, and the ID of a started agent, the only value read from `toolUseResult`, as `toolUseResult`.
+
+The guard stops sentences, but not a secret that itself looks like a short name.
 
 ## The context of a row
 
-A row of the conversation says where it belongs: its session, its agent, its time, the folder, the Git branch, the version of Claude Code and how that was started. It also names itself, by its `uuid`, and the row that it follows. The agent comes from the field `agentId` alone, so a row with `isSidechain` set to `true` and no `agentId` is read as one of the main conversation. The session, the `uuid`, the time and the folder have to be there, or the row is unreadable, also when it holds no fact. The branch, the version and the entry point may be missing.
+A row of the conversation says where it belongs: its session, its agent, its time, the folder, the Git branch, the version of Claude Code and how that was started. It also names itself, by its `uuid`, and the row that it follows. The agent comes from the field `agentId`. The field `isSidechain` says whether a row belongs to an agent, and the context carries both. In every row that was seen the two agree. A row in which they do not agree is still read, since its call was paid for, and `agentId` is reported. A missing or malformed `isSidechain` is `null` and reported, and so is a malformed `agentId`. A row belongs to the main conversation for certain only when `isSidechain` is `false`, `agentId` is `null` and `agentId` is not among the unknown parts. For any other row without an `agentId`, the path of its file names the agent. The session, the `uuid`, the time and the folder have to be there, or the row is unreadable, also when it holds no fact. The branch, the version and the entry point may be missing.
 
 The branch is what Claude Code writes, and that is often `HEAD`, which names no branch.
 
 This context is handed out beside the fact, and for a known row without a fact too. In the transcript of a main conversation, the first row with a folder is one without a fact, and the folder in which a session started is what its project is worked out from.
 
-Requests and worktree rows are not part of the conversation. They have no context, and their facts name the session themselves.
+Requests and the rows about the session as a whole, such as those of titles and worktrees, are not part of the conversation. They have no context, and their facts name the session themselves.
 
 ## The facts
 
 | Fact | Read from | Says |
 | --- | --- | --- |
 | Call | `assistant` | An API call that was answered, with its tokens and all else that its price depends on |
+| Tool results | `user` with a tool result | Which tool calls were answered, whether they failed, how long the results are and which agent they started |
 | Request | `api-request` | A request that was sent, whether or not an answer came |
 | API error | `assistant` with `isApiErrorMessage` | That the API answered a request with an error, and which |
-| Prompt | `user`, unless it holds a tool result | Who sent a prompt, how it came in and which turn Claude Code gave it |
+| Prompt | `user` without a tool result | Who sent a prompt, how it came in and which turn Claude Code gave it |
+| Queued message | `attachment` of the type `queued_command` | That a message arrived while Claude was working, and who sent it |
+| Turn end | `system/turn_duration` | When a turn of the main conversation ended and how long it took |
+| Compaction | `system/compact_boundary` | What set a compaction off and what it dropped |
+| Recap | `system/away_summary` | What Claude Code told a user who was away |
 | Worktree | `worktree-state` | Which worktree the session works in, or that it works in none |
+| Main agent | `agent-setting` | As which type of agent the main conversation runs |
+| Derived from | `derived-from` | Which sessions Claude Code says that this one derives from |
+| Title | `ai-title`, `custom-title` | The title that Claude Code or the user gave the session |
+| Cost total | `cost-state` | What the session has cost by Claude Code's own count |
 
 ### Calls
 
@@ -124,6 +143,31 @@ The token counts have to be there, and the two kinds of cache write have to add 
 
 The speed, the place of processing, the service tier, the number of web searches, the effort and the thinking tokens are `null` when the row does not say them. A value that was never seen is passed on as it is. Whether a call has a price with it, or without a value that is missing, is for `priceCall` to say, as [Pricing](0005-pricing.md#the-price-of-a-call) describes.
 
+A call also says which type of agent made it and which skill Claude was following. Every row of an agent's call names the type, so a missing one is reported there.
+
+### Tool calls and their results
+
+A block of the type `tool_use` in the content of a call is a tool call, and the fact of the call lists it. Each row of a call holds another block, so the tool calls of its rows can be added up, unlike its figures.
+
+A tool call and its result share an ID, which both facts call `toolUseId`. The result comes in a `user` row of its own, and one row was only ever seen to hold one result. A tool call without a result was stopped or is still running.
+
+Neither carries text, only sizes, which are there to estimate how much of the context a tool takes up:
+
+- The **size of an input** is the `length` of the string that `JSON.stringify` makes of it, without indentation. The braces, the quotes and the names of the fields count as well. An input that is nested too deep to be written this way has no size, and `message.content[].input` is reported.
+- The **size of a result** is the `length` of its text. When the result is a list of parts, the lengths of its text parts are added up. Its other parts, such as an image, are counted by their kind and not measured, because the size of an image says little about its tokens. A text part without its text counts as zero and is reported as `message.content[].content[].text`. A result without any content has the size `null`, and `message.content[].content` is reported.
+
+JavaScript counts a `length` in UTF-16 code units, so `é` counts as one and most emoji as two.
+
+Whatever is wrong with its content, a call is never refused for it, because its tokens are money. A tool call without an ID is left out, a missing name, input or skill is `null`, and each is reported by the path of the nearest field that is not data of a tool, such as `message.content[].id`. A type of block other than `text`, `thinking` and `tool_use` was not seen. It may be a new way to call a tool, so it is reported as `message.content[].type`. These parts say nothing about the price of the call and are not among its `unknownUsageParts`. The row of a result has no tokens to lose, so it is refused when a result lacks its `tool_use_id` or a field of a result is malformed.
+
+### Agents and their parents
+
+A tool call of the name `Agent` starts an agent, and its result names the agent in `toolUseResult.agentId`. The row of the result stands in the transcript of the parent. The link therefore reads like this: the context of the row names the parent, or no agent for the main conversation, `toolUseId` names the tool call, and `startedAgentId` names the agent that was started. The caller trusts `startedAgentId` only when the tool call has the name `Agent`, because another tool could return a field of the same name. The field belongs to the row and not to a result, so it is dropped and reported when the row holds anything beside the one result, and also when it does not look like a short name. A block that is no result was never seen there. It could be a new way to answer a tool call, so it is reported as `message.content[].type`.
+
+No agent that was started by another agent was seen. That their link looks the same is an assumption.
+
+The result of an agent that runs in the foreground arrives only when the agent has finished, and perhaps never when it was interrupted. Claude Code also keeps a small file beside the transcript of each agent, named like it with the ending `.meta.json`. It was also seen beside agents that had not finished. The function `readAgentFile` is handed the text of this file. The `AgentFileReading` that it returns holds the type of the agent, the ID of the tool call that started it and its depth, where 1 means that the main conversation started it. The agent that made this tool call is the parent. The file names neither its own agent nor its session, so the caller takes these from the path. A field that is missing or not known is reported, and a text that is no JSON object or has a malformed field makes the function throw `UnreadableAgentFileError`. The file also holds the description of the agent, which the function leaves behind.
+
 ### Failed calls
 
 A request and the call that answers it share an ID: the `id` of the one is the `requestRef` of the other, and both facts call it `requestId`. A request that no call answers has failed, was stopped or is still running. One row cannot tell this, so the facts only carry the link.
@@ -138,9 +182,19 @@ The row of an API error is an assumption. No such row was among those that were 
 
 ### Prompts and turns
 
-Claude Code numbers the turns of a main conversation itself, in the field `turnPosition` of a prompt. A prompt without that field, such as a notification that arrives while Claude works, belongs to the running turn. The summary that Claude Code writes after a compaction has the field too, but there it repeats the number of an earlier turn. The fact of a summary therefore has no turn position, so that no turn can start at it by mistake.
+Claude Code numbers the turns of a main conversation itself, in the field `turnPosition` of a prompt. A prompt without that field belongs to the running turn. The summary that Claude Code writes after a compaction has the field too, but there it repeats the number of an earlier turn. The fact of a summary therefore has no turn position, so that no turn can start at it by mistake.
 
-The transcript of an agent has no turn positions. What starts a turn there follows from the origin of the prompt, from what wrote the row and from the row that it follows, and the fact and its context carry all three.
+The transcript of an agent has no turn positions. The fact and its context carry what the start of a turn can be worked out from: the origin of the prompt, what wrote the row and the row that it follows.
+
+A prompt of turn 1 hands on its text only when its row says that it is not of an agent, with `isSidechain` set to `false` and no `agentId`. A row that leaves this open is read without the text, and what it lacks is reported. Every prompt of turn 1 that was seen says it. The text consists of the blocks of the type `text`, the only type that was seen in a prompt. Another type is reported as `message.content[].type`, and a block without its text as `message.content[].text`.
+
+A message that arrives while Claude is working often has no `user` row. It is an attachment of the type `queued_command`, and its fact is a **queued message** and not a prompt, so that nothing takes it for the start of a turn. It carries its origin, but not its text. A missing origin is `null`, and `attachment.origin` is reported.
+
+The time in the context of such a row is when the message arrived. It lies before the time of the row above it in the file, because Claude is handed the message later. The attachment can hold a `timestamp` too. It was there in 1,005 rows and always equal to the time of the row, so it is not read. The 37 messages from the parent of an agent had none. Their rows were written within two seconds after a tool result, so their time is when the agent was handed the message, and when it arrived is not known.
+
+A later message from the parent of an agent has the origin `coordinator` and comes in either form. In the transcripts that were read, 157 of them came as a `user` row, each after the agent had finished a turn, and 33 as a queued message, each inside a running turn. The reading hands on the kind of the fact and its origin, with the time in the context, and does not say which message starts a turn.
+
+When a turn of the main conversation is over, Claude Code writes a row with its duration. The fact is a **turn end**. It names no turn, so it belongs to the one that was running at that place in the file. A turn that was cut off may have none.
 
 The origin is Claude Code's own word, such as `human`, `peer` or `task-notification`. Where a prompt has no origin of its own, the fact takes the one that Claude Code gives to the turn.
 
@@ -148,14 +202,52 @@ Several prompts can have the same position. This was seen once, with two prompts
 
 - It knows a turn by its `turnIndex`, and never counts the facts that have a position.
 - It lets the earliest prompt of a turn start that turn, and of two with the same time the one that is saved first.
-- It keeps one `initialText` at a time for a session, that of the earliest prompt of turn 1 that was read so far. The fact carries this text for every prompt of turn 1 of the main conversation. When a later one is read first, its text is stored until the earlier prompt replaces it. SQLite can leave the bytes of a replaced text in its files until it uses their place again.
+- It keeps one `initialText` at a time for a session, that of the earliest prompt of turn 1 that was read so far. The fact carries this text for every prompt of turn 1 whose row says that it belongs to the main conversation. When a later one is read first, its text is stored until the earlier prompt replaces it. SQLite can leave the bytes of a replaced text in its files until it uses their place again.
+
+### Compactions and recaps
+
+The row of a compaction marks where Claude Code replaced the conversation with a summary. It says what set the compaction off, such as `auto` or `manual`, how many tokens there were before and after, how many all compactions so far have dropped, and how long it took. The figure for after leaves out the system prompt and the tools. A missing figure is `null` and reported, and the row is still a compaction, since it says when it happened. Whether the summary was prepared ahead of time is only said of some, so its absence is not reported.
+
+The context of such a row has no `parentUuid`, as if a new conversation began. The row that it really follows is in `followsUuid`, which comes from `logicalParentUuid` and is `null` and reported when that is missing.
+
+A recap is a short text for a user who was away. It is handed on as it was written, also when it ends with a hint of Claude Code about its settings.
 
 ### Worktrees
 
 The fact of a worktree names the folder that the session was in before it first entered one, beside the path, the name and the branch of the worktree. It takes that folder from `preEnterOriginalCwd`. The branch is `null` when the row names none, and it is then reported as unknown, because the link to the project matters more. The other three have to be there. The field `originalCwd` looks alike, but can itself be a worktree when a session moves from one to the next.
 
+### The agent of the main conversation
+
+The main conversation can run as a type of agent, just as a subagent does. Claude Code then repeats this type in `agent-setting` rows without a time, so the last one in the order of the file holds.
+
+### Sessions that a session derives from
+
+The row `derived-from` lists sessions, each with an `id`, a `type` and a `via`. The fact hands on this list and interprets nothing. In every row that was seen, the list held one entry with the session's own ID and the `via` `compact`. No transcript that was a copy of another was among those that were read: every row named the session of its own file, and no `uuid` or message ID stood in two files. What any other value means, and whether a copy names its origin here, is therefore not known.
+
+An entry whose `id` is missing or does not look like a short name is left out and reported as `sessions[].id`. A missing or withheld `type` or `via` is reported, and the entry stays.
+
+### Titles
+
+A session can have a generated title and one that the user chose, and the fact says which it is. Claude Code writes both again and again without a time, so the last one of each kind in the order of the file is the title.
+
+### Cost totals
+
+Claude Code keeps its own count of what a session has cost, for all models together and for each, with its agents and the requests that the transcript does not list as calls. The tool can compare its own figures with it. Each row holds the whole total again, so totals are never added up, and the last one in the order of the file is the newest. `countedSince` is the time at which Claude Code began to count. It stayed the same through every session that was seen, so another start would show that the count began anew.
+
+Like a call, a total is refused when a cost or a token count is missing, or when the cache writes of a model do not add up. The start, the thinking tokens, the web searches and the mark for a model without a known price are `null` and reported when they are missing. A model whose name does not pass the guard keeps its figures under the name `<withheld>`, and that is reported. A path in a total holds the name of the model through the same guard, as in `modelUsage.claude-example-1.costUSD`.
+
+## Rows that wait for a later change
+
+These rows are known and give no fact, but hold something that a later change may want:
+
+| Row | Holds |
+| --- | --- |
+| `pr-link` | A pull request that belongs to the session: its number, repository and address |
+| `relocated` | The folder that the session moved to |
+| `call-started` | When a tool call of the main conversation began to run, with its ID and its input |
+
 ## Rows for tests
 
-The helper `rows/row-builders.test-helper.ts` makes made-up rows for the tests of every topic. Most of its functions make a whole row, and a few make a part of one. Those for the main conversation have every field that the real rows of their kind always have. A test changes only the fields that it is about. A field that is set to `undefined` is left out. The function `rowLine` turns a row into its line.
+The helper `rows/row-builders.test-helper.ts` makes made-up rows for the tests of every topic, and `agents/agent-file.test-helper.ts` makes the file of an agent. Most of its functions make a whole row, and a few make a part of one. Those for the main conversation have every field that the real rows of their kind always have. A test changes only the fields that it is about. A field that is set to `undefined` is left out. The function `rowLine` turns a row into its line.
 
 No test reads a real transcript, so no check notices when the format of Claude Code moves away from the made-up rows. The unknown rows, the unknown parts and the unreadable rows are what shows it.

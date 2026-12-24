@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { readRow } from "./read-row";
+import { readRow } from "../read-row";
 import {
   agentPromptRow,
   compactionSummaryRow,
@@ -8,11 +8,10 @@ import {
   MadeUpRow,
   promptRow,
   rowLine,
-  toolResultRow,
   writtenByAgent,
-} from "./row-builders.test-helper";
-import { RowReading } from "./row-reading";
-import { UnreadableRowError } from "./unreadable-row-error";
+} from "../row-builders.test-helper";
+import { RowReading } from "../row-reading";
+import { UnreadableRowError } from "../unreadable-row-error";
 
 test("the prompt that starts the first turn of the main conversation is read with its text", (): void => {
   const row: MadeUpRow = promptRow({ promptId: "prompt-7", message: { role: "user", content: "Bake bread." } });
@@ -31,7 +30,7 @@ test("the prompt that starts the first turn of the main conversation is read wit
   });
 });
 
-test("the text of a first prompt with an image is what its text blocks say", (): void => {
+test("the text of a first prompt is what its text blocks say, and other blocks and missing texts are reported", (): void => {
   const content: MadeUpRow[] = [
     { type: "text", text: "Bake this." },
     { type: "image", source: {}, text: "SECRET" },
@@ -43,7 +42,27 @@ test("the text of a first prompt with an image is what its text blocks say", ():
   const reading: RowReading = readRow(rowLine(row));
 
   expect(reading).toHaveProperty("fact.initialText", "Bake this.\n\nTwice.");
+  expect(reading).toHaveProperty("unknownParts", ["message.content[].type", "message.content[].text"]);
 });
+
+test.each([
+  ["does not say whether it is of an agent", { isSidechain: undefined }, "isSidechain"],
+  ["says it in an unexpected form", { isSidechain: "false" }, "isSidechain"],
+  ["names an agent in an unexpected form", { agentId: 7 }, "agentId"],
+])(
+  "a first prompt whose row %s is read without its text",
+  (_reason: string, changes: MadeUpRow, part: string): void => {
+    const row: MadeUpRow = promptRow({ ...changes, message: { role: "user", content: "SECRET" } });
+
+    const reading: RowReading = readRow(rowLine(row));
+
+    expect(reading).toMatchObject({
+      fact: { turnPosition: { turnIndex: 1 }, initialText: null },
+      unknownParts: [part],
+    });
+    expect(JSON.stringify(reading)).not.toContain("SECRET");
+  },
+);
 
 test("a prompt of a later turn says which turn and who sent it, but not its text", (): void => {
   const row: MadeUpRow = promptRow({
@@ -122,8 +141,31 @@ test("a prompt without an origin of its own has the origin of the turn that it s
   expect(reading).toMatchObject({ fact: { origin: "system", rowSource: "local" } });
 });
 
+test("the words of a prompt about its origin and its source are withheld and reported when they look like no name", (): void => {
+  const row: MadeUpRow = promptRow({
+    origin: { kind: "SECRET origin" },
+    turnOrigin: "SECRET turn",
+    promptSource: "SECRET source",
+    rowSource: "SECRET writer",
+  });
+
+  const readings: RowReading[] = [row, { ...row, origin: undefined }].map((changed: MadeUpRow): RowReading => {
+    return readRow(rowLine(changed));
+  });
+
+  const withheld: MadeUpRow = { origin: "<withheld>", promptSource: "<withheld>", rowSource: "<withheld>" };
+  expect(readings).toMatchObject([
+    { fact: withheld, unknownParts: ["origin", "promptSource", "rowSource"] },
+    { fact: withheld, unknownParts: ["turnOrigin", "promptSource", "rowSource"] },
+  ]);
+  expect(JSON.stringify(readings)).not.toContain("SECRET");
+});
+
 test("the summary after a compaction starts no turn, although its row names one", (): void => {
-  const row: MadeUpRow = compactionSummaryRow({ turnPosition: { turnIndex: 1, promptIndex: 1 } });
+  const row: MadeUpRow = compactionSummaryRow({
+    turnPosition: { turnIndex: 1, promptIndex: 1 },
+    turnOrigin: "SECRET turn",
+  });
 
   const reading: RowReading = readRow(rowLine(row));
 
@@ -151,23 +193,6 @@ test("an agent's prompt never hands on its text, even when it names the first tu
   const reading: RowReading = readRow(rowLine(row));
 
   expect(reading).toMatchObject({ outcome: "fact", fact: { initialText: null } });
-});
-
-test("the result of a tool is no prompt", (): void => {
-  const row: MadeUpRow = toolResultRow({
-    promptId: "prompt-7",
-    message: {
-      role: "user",
-      content: [
-        { type: "tool_result", tool_use_id: "toolu_made_up_1", content: "12 rolls" },
-        { type: "text", text: "They are done." },
-      ],
-    },
-  });
-
-  const reading: RowReading = readRow(rowLine(row));
-
-  expect(reading).toMatchObject({ outcome: "noFact", rowType: "user", context: { promptId: "prompt-7" } });
 });
 
 test("unknown fields of a prompt and its message are reported by their path", (): void => {

@@ -1,8 +1,8 @@
 import { z } from "zod";
 
-import { KnownFields, knownByName, unknownFields } from "./known-fields";
-import { checkedRow, OPTIONAL_TEXT, RawRow, TIME } from "./raw-row";
-import { FactReading } from "./row-reading";
+import { KnownFields, knownByName, unknownFields } from "../known-fields";
+import { checkedRow, OPTIONAL_TEXT, RawRow, TIME } from "../raw-row";
+import { FactReading } from "../row-reading";
 
 const REQUEST_FIELDS: KnownFields = knownByName(
   "account",

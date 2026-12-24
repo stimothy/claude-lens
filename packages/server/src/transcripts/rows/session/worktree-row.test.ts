@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { readRow } from "./read-row";
+import { readRow } from "../read-row";
 import {
   fieldsNamed,
   FOLDER,
@@ -9,9 +9,9 @@ import {
   rowLine,
   SESSION_ID,
   worktreeRow,
-} from "./row-builders.test-helper";
-import { RowReading } from "./row-reading";
-import { UnreadableRowError } from "./unreadable-row-error";
+} from "../row-builders.test-helper";
+import { RowReading } from "../row-reading";
+import { UnreadableRowError } from "../unreadable-row-error";
 
 test("a session that enters a worktree says where it was before and where it is now", (): void => {
   const row: MadeUpRow = worktreeRow({

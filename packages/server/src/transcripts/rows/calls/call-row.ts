@@ -1,10 +1,21 @@
 import { z } from "zod";
 
-import { TokenCounts } from "../../pricing";
-import { KnownFields, knownByName, unknownFields } from "./known-fields";
-import { checkedRow, COUNT, OPTIONAL_TEXT, RawRow } from "./raw-row";
-import { ContextReading, CONVERSATION_FIELDS, readContext } from "./row-context";
-import { FactReading } from "./row-reading";
+import { TokenCounts } from "../../../pricing";
+import { KnownFields, knownByName, unknownFields } from "../known-fields";
+import {
+  COUNT,
+  DISPENSABLE_COUNT,
+  DISPENSABLE_TEXT,
+  OPTIONAL_COUNT,
+  OPTIONAL_TEXT,
+  RawRow,
+  TolerantCheck,
+  tolerantlyCheckedRow,
+} from "../raw-row";
+import { ContextReading, CONVERSATION_FIELDS, readContext } from "../row-context";
+import { isWithheld, qualifiedNameOrWithheld } from "../row-name";
+import { FactReading } from "../row-reading";
+import { readToolCalls, ToolCallsReading } from "./tool-call";
 
 const CACHE_WRITE_FIELDS: KnownFields = knownByName("ephemeral_1h_input_tokens", "ephemeral_5m_input_tokens");
 
@@ -90,20 +101,14 @@ const USAGE: z.ZodType<Usage> = z
   .object({
     input_tokens: COUNT,
     output_tokens: COUNT,
-    output_tokens_details: z
-      .object({ thinking_tokens: COUNT.nullable().default(null) })
-      .nullable()
-      .default(null),
+    output_tokens_details: z.object({ thinking_tokens: DISPENSABLE_COUNT }).nullable().default(null).catch(null),
     cache_read_input_tokens: COUNT,
     cache_creation_input_tokens: COUNT,
     cache_creation: CACHE_WRITES,
     speed: OPTIONAL_TEXT,
     inference_geo: OPTIONAL_TEXT,
     service_tier: OPTIONAL_TEXT,
-    server_tool_use: z
-      .object({ web_search_requests: COUNT.nullable().default(null) })
-      .nullable()
-      .default(null),
+    server_tool_use: z.object({ web_search_requests: OPTIONAL_COUNT }).nullable().default(null),
     iterations: z.unknown().optional(),
     fallback_credit: z.unknown().optional(),
   })
@@ -113,11 +118,20 @@ const USAGE: z.ZodType<Usage> = z
     }
   });
 
+// The call was paid for, so a field refuses the row only if the call cannot be told apart or priced without it.
 const CALL_ROW: z.ZodType<CallRow> = z.object({
-  requestRef: OPTIONAL_TEXT,
-  apiBlockIndex: COUNT.nullable().default(null),
-  effort: OPTIONAL_TEXT,
-  message: z.object({ id: z.string(), model: z.string(), stop_reason: OPTIONAL_TEXT, usage: USAGE }),
+  requestRef: DISPENSABLE_TEXT,
+  apiBlockIndex: DISPENSABLE_COUNT,
+  attributionAgent: DISPENSABLE_TEXT,
+  attributionSkill: DISPENSABLE_TEXT,
+  effort: DISPENSABLE_TEXT,
+  message: z.object({
+    id: z.string(),
+    model: z.string(),
+    stop_reason: DISPENSABLE_TEXT,
+    content: z.unknown().optional(),
+    usage: USAGE,
+  }),
 });
 
 interface CacheWrites {
@@ -143,26 +157,38 @@ interface Usage {
 interface CallRow {
   requestRef: string | null;
   apiBlockIndex: number | null;
+  attributionAgent: string | null;
+  attributionSkill: string | null;
   effort: string | null;
-  message: { id: string; model: string; stop_reason: string | null; usage: Usage };
+  message: { id: string; model: string; stop_reason: string | null; content?: unknown; usage: Usage };
 }
 
 /**
  * Reads one of the rows that an answered call is written as.
  *
- * @throws {@link UnreadableRowError} if the row does not say which call it belongs to, which model answered or what the
- * call used, if the token counts do not add up, or if a field that is there is malformed.
+ * @throws {@link UnreadableRowError} if the row does not say where it belongs, which call it is of, which model answered
+ * or what the call used, if the token counts do not add up, or if a field that the price depends on is malformed.
  */
 export function readCallRow(row: RawRow): FactReading {
   const { context, missingParts }: ContextReading = readContext(row);
-  const { apiBlockIndex, effort, message, requestRef }: CallRow = checkedRow(row, CALL_ROW);
+  const { checked, lostParts }: TolerantCheck<CallRow> = tolerantlyCheckedRow(row, CALL_ROW);
+  const { apiBlockIndex, attributionAgent, attributionSkill, effort, message, requestRef }: CallRow = checked;
   const { usage }: { usage: Usage } = message;
-  const unknownParts: string[] = [
+  const { toolCalls, unknownParts: unknownContent }: ToolCallsReading = readToolCalls(message.content);
+  const agentType: string | null = attributionAgent === null ? null : qualifiedNameOrWithheld(attributionAgent);
+  const skill: string | null = attributionSkill === null ? null : qualifiedNameOrWithheld(attributionSkill);
+  // Every row of an agent's call names the type of the agent. A row of the main conversation has none to name.
+  const isAgentTypeMissing: boolean = context.agentId !== null && agentType === null;
+  const unknownParts: Set<string> = new Set([
     ...missingParts,
+    ...lostParts,
     ...(apiBlockIndex === null ? ["apiBlockIndex"] : []),
+    ...(isAgentTypeMissing || isWithheld(agentType) ? ["attributionAgent"] : []),
+    ...(isWithheld(skill) ? ["attributionSkill"] : []),
     ...unknownFields(row, ASSISTANT_FIELDS),
     ...unfamiliarUsage(usage),
-  ];
+    ...unknownContent,
+  ]);
 
   return {
     outcome: "fact",
@@ -172,6 +198,8 @@ export function readCallRow(row: RawRow): FactReading {
       requestId: requestRef,
       blockIndex: apiBlockIndex,
       time: context.time,
+      agentType,
+      skill,
       model: message.model,
       stopReason: message.stop_reason,
       effort,
@@ -181,10 +209,11 @@ export function readCallRow(row: RawRow): FactReading {
       processingPlace: usage.inference_geo,
       serviceTier: usage.service_tier,
       webSearches: usage.server_tool_use?.web_search_requests ?? null,
-      unknownUsageParts: unknownParts.filter((part: string): boolean => part.startsWith("message.usage.")),
+      toolCalls,
+      unknownUsageParts: [...unknownParts].filter((part: string): boolean => part.startsWith("message.usage.")),
     },
     context,
-    unknownParts,
+    unknownParts: [...unknownParts],
   };
 }
 

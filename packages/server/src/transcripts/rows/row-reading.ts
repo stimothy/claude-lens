@@ -13,7 +13,8 @@ export interface FactReading {
   context: RowContext | null;
   /**
    * The parts of the row that the reading does not know, each by its path, such as `message.usage.new_field`. A field
-   * that every known row has and this one lacks is among them, and its value is `null` in the fact or the context.
+   * that every known row has and this one lacks is among them, and so is one that is malformed and that the row is read
+   * without. The value of both is `null` in the fact or the context.
    *
    * The fact holds without them, but may lack something that they say. A path names fields and never holds a value, so
    * the same part of many rows can be counted as one.
@@ -25,11 +26,14 @@ export interface FactReading {
 export interface NoFactReading {
   /** Marks a known row without a fact. */
   outcome: "noFact";
-  /** The kind of the row, such as `attachment`, or `system/turn_duration` for a kind with a subtype. */
+  /** The kind of the row, such as `attachment`, or `system/informational` for a kind with a subtype. */
   rowType: string;
   /** Where the row belongs, or `null` for a kind of row that does not say. */
   context: RowContext | null;
-  /** The fields that the context lacks. The other fields of such a row are not compared with the known ones. */
+  /**
+   * The fields that the context lacks or could not read. The other fields of such a row are not compared with the known
+   * ones.
+   */
   unknownParts: string[];
 }
 
@@ -45,8 +49,16 @@ export interface UnknownRowReading {
 export interface RowContext {
   /** The session that the row belongs to. */
   sessionId: string;
-  /** The agent whose transcript holds the row, or `null` for the main conversation. */
+  /**
+   * The agent whose transcript holds the row, or `null` for the main conversation.
+   *
+   * It is also `null` when a row of an agent does not name the agent, or not in a form that can be read. A row belongs to
+   * the main conversation for certain only when {@link RowContext.isSidechain} is `false`, this is `null` and `agentId` is
+   * not among the unknown parts of the reading.
+   */
   agentId: string | null;
+  /** Whether Claude Code marks the row as one of an agent, or `null` when the row does not say. */
+  isSidechain: boolean | null;
   /** Identifies the row. */
   uuid: string;
   /** The `uuid` of the row that this one follows in the conversation, or `null` for the first one. */
