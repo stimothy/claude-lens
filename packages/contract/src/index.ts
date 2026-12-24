@@ -1,3 +1,7 @@
-export type { ErrorAnswer, ErrorCode } from "./error-answer";
+export type { ErrorAnswer, ErrorCode, ParameterErrorAnswer } from "./error-answer";
 export type { ServerHealth } from "./server-health";
+export type { MissingPrice, PriceProperty, SessionContext, SessionDetails } from "./session-details";
+export type { SeriesBucket, SeriesFigure, SessionSeries } from "./session-series";
+export type { RunningState, SessionList, SessionModel, SessionSummary } from "./session-summary";
+export type { PriceDoubts, SessionUsage, TokenUsage } from "./session-usage";
 export type { StopAnswer } from "./stop-answer";

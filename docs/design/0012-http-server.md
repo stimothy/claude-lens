@@ -3,14 +3,14 @@ id: "0012"
 title: HTTP server
 description: "How the local server starts and stops, which requests it answers and which it refuses, how it serves the web app, and where the later parts of the tool plug in."
 createdAt: 2026-12-24T19:31:29Z
-updatedAt: 2026-12-24T21:55:16Z
+updatedAt: 2026-12-24T22:16:13Z
 ---
 
 # HTTP server
 
 The tool shows its pages in the browser, so it needs a server on the user's own computer. The server keeps private history, and every page that the user has open in the browser can send requests to it. This document explains how it starts and stops and how it tells its own pages from everything else. The topic `http-server` in `packages/server/src/` holds what answers requests, and the start-up code directly in `src/` connects it with the [configuration and the database](0006-database-and-configuration.md).
 
-No command starts the server yet. Only the tests and [the check of the build](0004-workspace-and-checks.md#the-check-of-the-build) do. It serves the web app, tells its health and can be stopped, and it does not read any transcripts so far.
+No command starts the server yet. Only the tests and [the check of the build](0004-workspace-and-checks.md#the-check-of-the-build) do. It serves the web app, tells [what the history holds](0013-session-api.md), tells its health and can be stopped, and it does not read any transcripts so far.
 
 ## The parts
 
@@ -27,7 +27,7 @@ The following diagram shows the order of a start. A start that fails gives back 
 
 ```mermaid
 flowchart TD
-    settings["runServer reads the settings"] --> app["startServer reads the built web app into memory"]
+    settings["runServer reads the settings"] --> app["startServer reads the built web app and the prices of the models into memory"]
     app --> folder["startServer creates the data folder"]
     folder --> lock{"startServer asks for the lock for up to 3 seconds"}
     lock -->|"another server holds it"| fails["runServer says why and ends the process with code 1"]
@@ -115,7 +115,7 @@ The topic `disclosure` holds the function that does this and imports no other to
 
 ### The answers
 
-Besides the page, the files of the web app and the data of a route, the server answers with the following. A route under `/api` answers in JSON. The types `ErrorAnswer` and `StopAnswer` in `packages/contract` describe the answers in JSON below.
+Besides the page, the files of the web app and the data of a route, the server answers with the following. A route under `/api` answers in JSON. The types `ErrorAnswer` and `StopAnswer` in `packages/contract` describe the answers in JSON below. The routes of the sessions [have some of their own](0013-session-api.md#the-routes).
 
 | Status | When | What it says |
 | --- | --- | --- |
@@ -194,7 +194,7 @@ However the process ends, the system frees the lock and the port, and SQLite rec
 
 ## Where the later parts plug in
 
-- **The API of a topic.** The topic gets a controller that returns its routes, and `startServer` adds them to the mounts of `createApplication` with a path below `/api`. They then stand behind all checks. The controller answers what the web app needs in types of `packages/contract`, and imports nothing of this topic for the checks.
+- **The API of a topic.** The one of the [sessions](0013-session-api.md) is the first. The topic gets a controller that returns its routes, and `startServer` adds them to the mounts of `createApplication` with a path below `/api`. They then stand behind all checks. The controller answers what the web app needs in types of `packages/contract`, and imports nothing of this topic for the checks.
 - **A lasting answer**, such as a stream of events, has to end when the stop begins. Otherwise it holds the stop up until it is cut after 2 seconds.
 - **The [ingestion](0011-ingestion.md).** `startServer` starts it once the database is open. At a stop, its `stop` is called and its `run` is awaited before the database closes.
 - **The command line.** It calls `runServer` with the user's home folder. It learns from the health whether a server runs, never from the lock. A server can be used as soon as its health answers.

@@ -5,6 +5,7 @@ import { Configuration } from "./configuration";
 import { ConfigurationError } from "./configuration-error";
 import { readSettings, SettingsReading } from "./settings";
 
+const CLAUDE_FOLDER_NAME = ".claude";
 const DATA_FOLDER_NAME = ".claude-lens";
 const DATABASE_FILE_NAME = "history.db";
 const LOCK_FILE_NAME = "server.lock";
@@ -12,7 +13,7 @@ const SETTINGS_FILE_NAME = "settings.json";
 const NO_SETTINGS = "{}";
 
 /**
- * Works out where the tool keeps its files in a user's home folder, and reads the settings there if the user has made
+ * Works out where the tool and Claude Code keep their files in a user's home folder, and reads the settings there if the user has made
  * any. It creates nothing.
  *
  * @throws {@link ConfigurationError} if the home folder is empty or relative, as it is when the variable HOME is. The
@@ -28,6 +29,7 @@ export function readConfiguration(homeFolder: string): Configuration {
   const { settings, warnings }: SettingsReading = readSettings(textOf(settingsFile), settingsFile);
 
   return {
+    claudeFolder: join(homeFolder, CLAUDE_FOLDER_NAME),
     dataFolder,
     databaseFile: join(dataFolder, DATABASE_FILE_NAME),
     lockFile: join(dataFolder, LOCK_FILE_NAME),

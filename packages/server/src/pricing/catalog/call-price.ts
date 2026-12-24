@@ -1,6 +1,6 @@
 import { ModelPrice } from "../model-price";
 import { promptTokens, TokenCounts } from "../token-counts";
-import { CatalogModel, DatedPrice, ModelCatalog, undatedModelId } from "./model-catalog";
+import { CatalogModel, DatedPrice, findModel, ModelCatalog } from "./model-catalog";
 
 /** Everything the price of an API call depends on, with the texts as the transcript has them. */
 export interface PricedCall {
@@ -30,8 +30,7 @@ export type CallPrice = { isKnown: true; price: ModelPrice } | { isKnown: false;
 
 /** Finds what a model charged for a call at the time of the call. What the catalog does not hold is never guessed. */
 export function priceCall(catalog: ModelCatalog, call: PricedCall): CallPrice {
-  const modelId: string = undatedModelId(call.model);
-  const model: CatalogModel | undefined = catalog.models.find((known: CatalogModel): boolean => known.id === modelId);
+  const model: CatalogModel | undefined = findModel(catalog, call.model);
   if (model === undefined) {
     return { isKnown: false, unknown: "model" };
   }

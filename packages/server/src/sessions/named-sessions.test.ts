@@ -1,6 +1,8 @@
 import { expect, test } from "vitest";
 
-import { FactOwner, TranscriptSection } from "../../sessions";
+import { FactOwner } from "./fact-owner";
+import { sessionsNamedIn } from "./named-sessions";
+import { TranscriptSection } from "./transcript-section";
 import {
   aCall,
   aCompaction,
@@ -18,8 +20,7 @@ import {
   aTurnEnd,
   aWorktree,
   mainOf,
-} from "../../sessions/transcript-section.test-helper";
-import { sessionsNamedIn } from "./named-sessions";
+} from "./transcript-section.test-helper";
 
 const OTHER: { owner: FactOwner } = { owner: mainOf("session-2") };
 const OF_OTHER: { sessionId: string } = { sessionId: "session-2" };

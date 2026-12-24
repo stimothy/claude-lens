@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { connect, Socket } from "node:net";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -7,10 +7,25 @@ import { afterEach, expect, Mock, MockInstance, onTestFinished, test, vi } from 
 
 import { Configuration, readConfiguration } from "./configuration";
 import { temporaryFolder } from "./configuration/temporary-folder.test-helper";
-import { ServerLock } from "./database";
+import { openDatabase, ServerLock } from "./database";
 import { NodeHttpServer, readWebApp } from "./http-server";
 import { buildIdOf } from "./http-server/build/build-id";
 import { builtWebApp, PAGE } from "./http-server/web-app/built-web-app.test-helper";
+import { claudeModelCatalog } from "./pricing";
+import { ApiCall, FactOwner } from "./sessions";
+import { DatabaseSessionRepository } from "./sessions/database-session-repository";
+import {
+  aCall,
+  anAgentFile,
+  aProgress,
+  aRecap,
+  aSection,
+  aStart,
+  aTitle,
+  aTurn,
+  aWorktree,
+  mainOf,
+} from "./sessions/transcript-section.test-helper";
 import { RunningServer, StartOptions, startServer } from "./start-server";
 
 // The tests run the source, which has no ID, so they can only see what the ID is made from.
@@ -82,6 +97,73 @@ test("the wish to stop reaches the owner of the server, also from a request that
 
   expect(answer).toContain("202 Accepted");
   expect(requestStop).toHaveBeenCalledTimes(1);
+});
+
+test("the sessions of the history are shown, with their figures, whether they run and nothing else of their text", async (): Promise<void> => {
+  const configuration: Configuration = configurationOfTheTest();
+  haveSession(configuration, "session-1", { running: true });
+  haveSession(configuration, "session-2", { running: false });
+
+  const server: RunningServer = await startUntilTheTestEnds(configuration);
+
+  const list: Response = await fetch(`${server.address}/api/sessions?limit=1`);
+  expect(list.headers.get("cache-control")).toBe("no-store");
+  expect(await list.json()).toMatchObject({
+    sessions: [{ id: "session-2", title: "Cakes", project: "/made-up/bakery", running: "notRunning", calls: 1 }],
+    next: expect.any(String) as unknown,
+  });
+  const details: Response = await fetch(`${server.address}/api/sessions/session-1`);
+  const text: string = await details.text();
+  expect(JSON.parse(text)).toMatchObject({ id: "session-1", running: "running", usage: { bite: 1000 } });
+  expect(text).not.toMatch(/Bake a cake|The cake is in the oven|Count the sacks|worktree-oven/);
+  const series: Response = await fetch(`${server.address}/api/sessions/session-1/series?points=1`);
+  expect(await series.json()).toMatchObject({ axis: "time", buckets: [{ calls: 1, bite: { runningTotal: 1000 } }] });
+});
+
+test("the addresses of the sessions answer nothing else and change nothing", async (): Promise<void> => {
+  const server: RunningServer = await startUntilTheTestEnds(configurationOfTheTest());
+  const change: RequestInit = { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" };
+
+  const answers: [number, unknown][] = await Promise.all(
+    [
+      fetch(`${server.address}/api/sessions/session-1`),
+      fetch(`${server.address}/api/sessions?limit=0`),
+      fetch(`${server.address}/api/sessions`, change),
+      fetch(`${server.address}/api/sessions`),
+    ].map(async (request: Promise<Response>): Promise<[number, unknown]> => {
+      const answer: Response = await request;
+
+      return [answer.status, await answer.json()];
+    }),
+  );
+
+  expect(answers).toEqual([
+    [404, { error: "not-found" }],
+    [400, { error: "bad-request", parameter: "limit" }],
+    [404, { error: "not-found" }],
+    [200, { sessions: [], next: null }],
+  ]);
+});
+
+test("a history that breaks while the server runs answers 503, and a mistake is logged without what it quotes", async (): Promise<void> => {
+  const configuration: Configuration = configurationOfTheTest();
+  const log: MockInstance<typeof console.error> = vi.spyOn(console, "error").mockReturnValue(undefined);
+  const server: RunningServer = await startUntilTheTestEnds(configuration);
+  const other = new DatabaseSync(configuration.databaseFile);
+  onTestFinished((): void => other.close());
+
+  other.exec("INSERT INTO session (claude_session_id) VALUES ('SECRET'); INSERT INTO agent (session_id) VALUES (1)");
+  vi.spyOn(Date.prototype, "toISOString").mockImplementationOnce((): never => {
+    throw new RangeError("SECRET");
+  });
+  other.exec("UPDATE agent SET started_at = 1000");
+  const mistaken: Response = await fetch(`${server.address}/api/sessions`);
+  other.exec("ALTER TABLE agent RENAME TO lost");
+  const broken: Response = await fetch(`${server.address}/api/sessions`);
+
+  expect([mistaken.status, await mistaken.json()]).toEqual([500, { error: "internal-error" }]);
+  expect([broken.status, await broken.json()]).toEqual([503, { error: "history-unavailable" }]);
+  expect(log).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/^RangeError: <withheld>\n {4}at /));
 });
 
 test.each<[string, string, string]>([
@@ -256,6 +338,48 @@ async function startUntilTheTestEnds(
 async function expectLockToBeFree({ lockFile }: Configuration): Promise<void> {
   const lock: ServerLock = await ServerLock.take(lockFile, { longestWait: 0 });
   lock.release();
+}
+
+/** Saves a session with everything that the history can hold, and gives it a marker if it runs. */
+function haveSession(
+  { dataFolder, databaseFile, claudeFolder }: Configuration,
+  sessionId: string,
+  { running }: { running: boolean },
+): void {
+  mkdirSync(dataFolder, { recursive: true });
+  const database: DatabaseSync = openDatabase(databaseFile);
+  const repository = new DatabaseSessionRepository(database);
+  const owner: FactOwner = mainOf(sessionId);
+  repository.save(
+    aSection({
+      sessionId,
+      starts: [aStart({ owner })],
+      turns: [aTurn({ owner })],
+      recaps: [aRecap({ owner, turn: null, rowUuid: `recap of ${sessionId}` })],
+      calls: [aPricedCall(owner)],
+      worktrees: [aWorktree({ sessionId })],
+      titles: [aTitle({ sessionId })],
+      progress: aProgress({ fileId: sessionId, path: `/made-up/${sessionId}.jsonl` }),
+    }),
+  );
+  repository.saveAgentFiles([anAgentFile({ sessionId })]);
+  database.close();
+  if (running) {
+    mkdirSync(join(claudeFolder, "sessions"), { recursive: true });
+    writeFileSync(join(claudeFolder, "sessions", `${process.pid}.json`), JSON.stringify({ sessionId }));
+  }
+}
+
+/** A call whose BITE is 1,000, because it read nothing but 1,000 tokens that were not in the cache. */
+function aPricedCall(owner: FactOwner): ApiCall {
+  return aCall({
+    owner,
+    turn: null,
+    messageId: `call of ${owner.sessionId}`,
+    model: claudeModelCatalog().models[0]?.id ?? "",
+    tokens: { uncachedInput: 1000, output: 0, fiveMinuteCacheWrite: 0, oneHourCacheWrite: 0, cacheRead: 0 },
+    serviceTier: "standard",
+  });
 }
 
 /** Gives a list to which every server that takes a port from now on is added. */

@@ -1,5 +1,5 @@
 import { ErrorDisclosure } from "../disclosure";
-import { HistoryUnavailableError, ReadingProgress, SessionService } from "../sessions";
+import { HistoryUnavailableError, ReadingProgress, SessionService, sessionsNamedIn } from "../sessions";
 import {
   AddedLines,
   AgentFile,
@@ -11,7 +11,6 @@ import {
   TranscriptFollower,
 } from "../transcripts";
 import { READER_VERSION } from "./reader-version";
-import { sessionsNamedIn } from "./sections/named-sessions";
 import { ProgressMismatchError } from "./sections/progress-mismatch-error";
 import { sectionsFrom } from "./sections/section";
 import { failureFrom, IngestionFailure } from "./status/ingestion-failure";

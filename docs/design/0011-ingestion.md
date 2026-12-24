@@ -3,7 +3,7 @@ id: "0011"
 title: Ingestion
 description: "How the server reads the transcripts into its history: which row becomes what, how turns and problems are counted, what happens when something fails, what the status tells, and when a file is read again."
 createdAt: 2026-12-24T16:01:57Z
-updatedAt: 2026-12-24T21:55:16Z
+updatedAt: 2026-12-24T22:16:05Z
 ---
 
 # Ingestion
@@ -22,7 +22,7 @@ The start-up code hands the `IngestionService` everything that it needs: the his
 
 The service makes the follower itself, because a follower runs only once and [a failure](#when-something-fails) can call for another.
 
-**Whoever listens hears two things.** `onSaved` gets the IDs of the sessions that a section or the small file of an agent says something about, each time that one was saved. A section can name other sessions than that of its file. The same session can come many times in a second, and holding that back is left to whoever listens. `onProblem` gets the [problems of the follower](0008-following-transcripts.md#problems).
+**Whoever listens hears two things.** `onSaved` gets the IDs of the sessions that a section or the small file of an agent says something about, each time that one was saved. A section can name other sessions than that of its file, and `sessionsNamedIn` of the topic `sessions` finds them all. The same session can come many times in a second, and holding that back is left to whoever listens. `onProblem` gets the [problems of the follower](0008-following-transcripts.md#problems).
 
 ## From a step to a section
 

@@ -46,3 +46,4 @@ export type {
   WorktreeFact,
 } from "./rows/transcript-fact";
 export { UnreadableRowError } from "./rows/unreadable-row-error";
+export { RunningSessionFiles } from "./running/running-session-files";

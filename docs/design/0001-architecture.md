@@ -3,7 +3,7 @@ id: "0001"
 title: Architecture
 description: "What the project is, the parts it is made of and how they fit together. Start here."
 createdAt: 2026-12-22T21:14:21Z
-updatedAt: 2026-12-24T21:55:16Z
+updatedAt: 2026-12-24T22:16:05Z
 ---
 
 # Architecture
@@ -16,9 +16,9 @@ This document describes only what is built. The rest is planned in the [design s
 
 The code is a TypeScript monorepo, in which every folder in `packages/` is a package of its own. There are three so far. The server and the web app never import each other. What passes between them through the API is described by types that both may import from a third package.
 
-`packages/contract` holds these types, such as what the server tells about its health and how it answers when something is wrong. It holds nothing else, no value and no code that runs, and imports nothing. The web app does not use it yet.
+`packages/contract` holds these types, such as what the server tells about a session and how it answers when something is wrong. It holds nothing else, no value and no code that runs, and imports nothing. The web app does not use it yet.
 
-`packages/server` is the backend. It is an HTTP server that serves the web app to the user's own browser, tells its health and can be stopped. No command starts it yet, only the check of the build does. The package also follows the files in which Claude Code keeps its sessions, reads their rows, turns these into what the history keeps and saves that in the database. It also holds the prices of Claude's models and works out what an API call costs. The server does not use any of this yet, apart from opening the database.
+`packages/server` is the backend. It is an HTTP server that serves the web app to the user's own browser, tells what the history holds of the sessions, tells its health and can be stopped. No command starts it yet, only the check of the build does. The package also follows the files in which Claude Code keeps its sessions, reads their rows, turns these into what the history keeps and saves that in the database. It also holds the prices of Claude's models and works out what an API call costs. The server reads the history and the prices, but nothing starts the reading of the transcripts yet, so its history stays empty.
 
 `packages/web` is the web app. It is only a frame so far: a header, a footer, a theme that the user can switch, and one page that says there is nothing to show yet. It loads nothing from the internet, and the built page forbids it. [Web app](0010-web-app.md) explains it.
 
@@ -40,8 +40,8 @@ There are eight topics so far:
 - `http-server` answers requests: it refuses those that do not come from the user's own pages and programs, serves the web app and holds what every controller needs. The types of its answers stand in `packages/contract`. It has controllers, and no service yet.
 - `ingestion` runs the reading: it has `transcripts` follow the files, turns their rows into what `sessions` keeps and has that saved. It is the only topic that knows both. It has a service, and the rest of it only calculates.
 - `pricing` works out what an API call costs. It has no layers, because it only calculates, from the call it is given and from a catalog that is part of the code.
-- `sessions` keeps the history of the sessions. It has a service and a repository, and takes from `pricing` the type that says what the price of a call depends on.
-- `transcripts` follows the files of the sessions and turns a row of them into a fact. It has no layers, because it only reads and saves nothing. It uses `pricing` for one thing: the type that splits the tokens of a call by what they are billed as.
+- `sessions` keeps the history of the sessions and tells the pages about them. It has all layers, and takes from `pricing` what a call costs.
+- `transcripts` follows the files of the sessions and turns a row of them into a fact. It also reads which sessions run now, behind a port of `sessions`. It has no layers, because it only reads and saves nothing. From `pricing` it takes the type that splits the tokens of a call by what they are billed as.
 
 The files directly in `packages/server/src/` belong to no topic. They are the start-up code, which creates the parts, connects them, and ends them in order.
 
@@ -61,7 +61,7 @@ The same topic turns one such row into a **fact**: a small typed object that say
 
 The tool keeps its history in an SQLite database in a folder of its own in the user's home folder, which only the user can read. On Windows the folder keeps the access that Windows gives it. The server refuses a database that a newer version of the tool has changed. [Database and configuration](0006-database-and-configuration.md) explains both, and how the tables change over time.
 
-The topic `sessions` saves what was read into tables. They hold the sessions, their agents and what started each, the turns, the messages, the calls with their tool calls, the requests and errors, the compactions, the titles and recaps, the worktrees and what Claude Code itself says a session has cost. They also hold how far each transcript was read and what was not understood in it. Everything is stored under a key that stays the same, so reading a transcript twice counts nothing twice. A row that was copied from another session is saved for the session that it names, and a row that leaves its agent open is never taken for one of the main conversation. The topic knows nothing of the format of the transcripts, and `transcripts` knows nothing of the history. [Session store](0009-session-store.md) explains the tables and the rules of saving.
+The topic `sessions` saves what was read into tables. They hold the sessions, their agents and what started each, the turns, the messages, the calls with their tool calls, the requests and errors, the compactions, the titles and recaps, the worktrees and what Claude Code itself says a session has cost. They also hold how far each transcript was read and what was not understood in it. Everything is stored under a key that stays the same, so reading a transcript twice counts nothing twice. A row that was copied from another session is saved for the session that it names, and a row that leaves its agent open is never taken for one of the main conversation. The topic knows nothing of the format of the transcripts, and `transcripts` knows nothing of the tables. [Session store](0009-session-store.md) explains the tables and the rules of saving.
 
 The topic `ingestion` stands between the two. It takes the lines that were added to a transcript and makes of them what is saved in one go, together with the place that the reading has reached. It counts the turns of an agent, which has no numbers for them, and what was not understood. It remembers no content of a file, so a reading can stop at any line and go on later with the same result.
 
@@ -70,3 +70,7 @@ When something fails, it holds up as little as it can. A row that cannot be read
 ## What a call costs
 
 The topic `pricing` works out two figures for one API call. Its **BITE**, the Base Input Token Equivalent, weights each token by its price relative to the model's base input price, which makes calls comparable whatever their model. Its cost is the BITE multiplied by that base price. The prices come from a catalog of Claude's models that is part of the code and dates each price, so that a call gets the price of its own time. A call whose price the catalog does not know is reported and never guessed. [Pricing](0005-pricing.md) explains the figures, the catalog and the lookup.
+
+## What the pages are told
+
+The server answers three questions about the history: which sessions there are, what one of them has done and used, and how that grew over time. It prices the calls when it is asked and remembers the sums of a session until something is saved for it. Whether a session runs now, it reads from the small files that Claude Code writes for its running programs. No answer holds a text of a session but its title. [Session API](0013-session-api.md) explains the routes, the figures and what a page has to keep to.

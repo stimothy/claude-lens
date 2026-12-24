@@ -50,6 +50,13 @@ export interface ModelCatalog {
   models: CatalogModel[];
 }
 
+/** Finds a model by its ID, which can end in a date that stands for one version of the model. */
+export function findModel(catalog: ModelCatalog, modelId: string): CatalogModel | undefined {
+  const undatedId: string = undatedModelId(modelId);
+
+  return catalog.models.find((known: CatalogModel): boolean => known.id === undatedId);
+}
+
 /** Cuts off the date that the ID of one version of a model can end in, which leaves the ID that the catalog uses. */
 export function undatedModelId(modelId: string): string {
   return modelId.replace(/-\d{8}$/, "");

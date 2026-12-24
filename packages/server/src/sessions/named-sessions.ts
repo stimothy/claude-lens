@@ -1,4 +1,4 @@
-import { TranscriptSection } from "../../sessions";
+import { TranscriptSection } from "./transcript-section";
 
 /** Anything that one of the lists of a section holds. */
 type Fact = Extract<TranscriptSection[keyof TranscriptSection], unknown[]>[number];

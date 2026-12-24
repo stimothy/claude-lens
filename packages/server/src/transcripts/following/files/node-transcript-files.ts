@@ -1,7 +1,8 @@
-import { BigIntStats, constants, Dirent, watch } from "node:fs";
+import { BigIntStats, Dirent, watch } from "node:fs";
 import { FileHandle, lstat, open, readdir } from "node:fs/promises";
 import { join } from "node:path";
 
+import { CAUTIOUS_READING } from "../../cautious-reading";
 import { FilePart, FileState, FileWatch, TranscriptFiles, TranscriptListing } from "./transcript-files";
 import { FollowedFile, followedFileAt, isNamedLikeTranscript, mayLeadToTranscripts } from "./transcript-path";
 import { UnfollowedPathError } from "./unfollowed-path-error";
@@ -11,9 +12,6 @@ const ROOT = ".";
 // Only here does Node.js have the system watch a whole tree. Elsewhere it would walk through the tree while everything else
 // waits, and take one watch for every file from a limited number that Claude Code needs too.
 const WATCHED_PLATFORM: NodeJS.Platform = "darwin";
-// Opens a file only to read it, not at all if a link has taken its place, and without waiting for a writer if a named pipe
-// has. Windows lacks the last two flags. They are undefined there, which counts as zero.
-const CAUTIOUS_READING: number = constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK;
 // What the system answers when a path is no longer what it was a moment ago, which is ordinary in a folder that is used.
 const GONE: ReadonlySet<string> = new Set(["ENOENT", "ENOTDIR", "ELOOP"]);
 

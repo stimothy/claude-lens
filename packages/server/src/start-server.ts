@@ -7,6 +7,13 @@ import { discloseError } from "./error-disclosure";
 import { buildIdOf, createApplication, NodeHttpServer, readWebApp, WebApp, WebAppMissingError } from "./http-server";
 import { ServerController } from "./http-server/server-controller";
 import { WebAppController } from "./http-server/web-app/web-app-controller";
+import { claudeModelCatalog, ModelCatalog } from "./pricing";
+import { FiguresService, OverviewService } from "./sessions";
+import { DatabaseCallRepository } from "./sessions/figures/database-call-repository";
+import { DatabaseOverviewRepository } from "./sessions/overview/database-overview-repository";
+import { OverviewController } from "./sessions/overview/overview-controller";
+import { RunningSessionFiles } from "./transcripts";
+import { SYSTEM_CLOCK } from "./transcripts/following/system-clock";
 import { ServerHealth } from "@claude-lens/contract";
 
 // The same from the source and from the build, because the two folders stand beside each other.
@@ -44,6 +51,7 @@ export interface RunningServer {
  *
  * @throws `ServerAlreadyRunningError`, `LockFileReadOnlyError`, `PortTakenError`, `DatabaseNewerThanCodeError` or
  * `MigrationError`, each with a message for the user, and the reason of the signal if that ends the start.
+ * @throws `InvalidModelCatalogError` if the prices that ship with the tool break a rule of their file.
  */
 export async function startServer(configuration: Configuration, options: StartOptions): Promise<RunningServer> {
   const startedAt: string = new Date().toISOString();
@@ -56,6 +64,7 @@ export async function startServer(configuration: Configuration, options: StartOp
     processId: process.pid,
     webApp: webApp === null ? "missing" : "ready",
   };
+  const catalog: ModelCatalog = claudeModelCatalog();
 
   createDataFolder(configuration.dataFolder);
   const lock: ServerLock = await ServerLock.take(configuration.lockFile, options.lockPatience);
@@ -68,7 +77,10 @@ export async function startServer(configuration: Configuration, options: StartOp
       http.answerWith(
         createApplication({
           port: http.port,
-          mounts: [{ path: "/api", routes: new ServerController(health, options.requestStop).routes() }],
+          mounts: [
+            { path: "/api", routes: new ServerController(health, options.requestStop).routes() },
+            { path: "/api/sessions", routes: overviewOf(database, configuration, catalog).routes() },
+          ],
           pages: new WebAppController(webApp).routes(),
           discloseError,
         }),
@@ -85,6 +97,26 @@ export async function startServer(configuration: Configuration, options: StartOp
 
     throw error;
   }
+}
+
+/** Connects what tells the pages about the sessions: the history, the prices and the files of the running sessions. */
+function overviewOf(
+  database: DatabaseSync,
+  { claudeFolder }: Configuration,
+  catalog: ModelCatalog,
+): OverviewController {
+  const figures = new FiguresService(new DatabaseCallRepository(database), catalog, (): Promise<void> =>
+    SYSTEM_CLOCK.giveWay(),
+  );
+
+  return new OverviewController(
+    new OverviewService({
+      history: new DatabaseOverviewRepository(database),
+      figures,
+      running: new RunningSessionFiles(claudeFolder),
+      catalog,
+    }),
+  );
 }
 
 /**

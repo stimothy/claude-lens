@@ -11,9 +11,13 @@ export type { RequestOrigin, RowOrigin, TranscriptIdentity } from "./fact-owner"
 export { FactOwner } from "./fact-owner";
 export { HistoryRefusalError } from "./history-refusal-error";
 export { HistoryUnavailableError } from "./history-unavailable-error";
+export { sessionsNamedIn } from "./named-sessions";
 export type { ReadingProblem, ReadingProgress } from "./reading-progress";
 export type { AgentFile, AgentStart, AgentType, MainAgentType } from "./session/agent-start";
 export type { PositionedFact } from "./session/file-position";
 export type { CostTotal, ModelCost, SessionOrigin, SessionTitle, SessionWorktree } from "./session/session-facts";
+export { FiguresService } from "./figures/figures-service";
+export { OverviewService } from "./overview/overview-service";
+export type { RunningSessions, RunningSessionsReading } from "./overview/running-sessions";
 export { SessionService } from "./session-service";
 export type { TranscriptSection } from "./transcript-section";
