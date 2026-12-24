@@ -15,7 +15,7 @@ Claude Code keeps its transcripts and the marker files of its running sessions i
 
 ## Details
 
-The Forgemaster of the session API found it while it built the reading of the marker files. The configuration takes the folder of Claude Code from the home folder alone, as [Database and configuration](../design/0006-database-and-configuration.md) describes. [Session API](../design/0013-session-api.md#whether-a-session-runs) names the limit. The variable is set in the environment of Claude Code, which need not be the environment in which the server starts.
+The Forgemaster of the session API found it while it proposed the reading of the marker files. The configuration takes the folder of Claude Code from the home folder alone, as [Database and configuration](../design/0006-database-and-configuration.md) describes. [Session API](../design/0013-session-api.md#whether-a-session-runs) names the limit. The variable is set in the environment of Claude Code, which need not be the environment in which the server starts.
 
 ## Proposed fix
 
