@@ -8,8 +8,9 @@ const SERVER_TOPICS = [
   "configuration",
   "database",
   "pricing",
-  "transcripts",
+  // The history knows nothing of the transcripts: ingestion turns what they say into what the sessions keep.
   "sessions",
+  "transcripts",
   "live",
   // Nothing imports ingestion, so it stays last.
   "ingestion",

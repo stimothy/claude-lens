@@ -6,6 +6,7 @@ import { defineConfig, globalIgnores } from "eslint/config";
 import typescript from "typescript-eslint";
 
 import { boundaryRules, boundarySettings } from "./eslint.boundaries.mjs";
+import { transactionRules } from "./eslint.transactions.mjs";
 
 // What each group of rules is for is explained in docs/design/0004-workspace-and-checks.md.
 
@@ -255,6 +256,7 @@ export default defineConfig([
       ],
     },
   },
+  transactionRules,
   {
     files: ["packages/*/src/**/*.{ts,tsx}"],
     ignores: ["**/*.test.{ts,tsx}", "**/*.test-helper.{ts,tsx}"],
