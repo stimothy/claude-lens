@@ -3,7 +3,7 @@ id: "0004"
 title: Workspace and checks
 description: "How the monorepo is laid out and built, how its imports resolve, and how the type check, the linter, the formatter, the tests and the coverage mark hold the code to its conventions."
 createdAt: 2026-12-24T06:52:18Z
-updatedAt: 2026-12-24T17:25:21Z
+updatedAt: 2026-12-24T20:20:17Z
 ---
 
 # Workspace and checks
@@ -95,6 +95,8 @@ flowchart TD
 
 All of them may import files that name no layer, such as domain objects, plain data types, ports and calculations. Such a file may import no layer itself. Code that needs a repository is a service, and its name has to say so. An entry file hands out no controller and no repository, and only a controller or a service may import something from another topic whose name ends in `Service`.
 
+**The HTTP library.** Only a controller and the topic `http-server` may import `hono`, and only that topic its adapter, `@hono/node-server`. A service therefore knows nothing of requests and answers, and the library can be replaced without touching the rules of the product.
+
 **The web app.** Each folder in `packages/web/src/` is a topic too, with the same rule for its entry file, and `WEB_TOPICS` holds their order. It has no layers. It may import no module of Node.js, because it runs in a browser. Only a story or a test helper imports Storybook, and only a story or a test imports a story.
 
 The files directly in the `src/` of the server or the web app are the start-up code, which creates the parts and connects them. They may import every file of their package, and so may their tests. Other tests may import every layer of their own topic. They reach another topic like any other code, and may also use its test helpers. Only tests import test helpers.
@@ -179,11 +181,20 @@ Each package is held to the mark alone, so a well-tested one cannot hide another
 
 ## The check of the build
 
-`npm run test:build` checks the server and the web app, each with a program of its own. For the server, it loads every entry file that the build made, which is each `index.js` in the `dist/` of a package. It fails when one of them does not load, such as when it needs a package that cannot be loaded with `require` or a file that is missing from `dist/`. It also fails when it finds no entry file in any package. It does not notice a single package without one while another package has some. It loads the files with `require`, as the built server does.
+`npm run test:build` checks what was built with three programs. The first loads every entry file that the build made, which is each `index.js` in the `dist/` of a package. It fails when one of them does not load, such as when it needs a package that cannot be loaded with `require` or a file that is missing from `dist/`. It also fails when it finds no entry file in any package. It does not notice a single package without one while another package has some. It loads the files with `require`, as the built server does.
 
-This check runs none of the functions in these files, and it does not see a file that no entry file leads to. The program is [load-built-entries.mjs](../../load-built-entries.mjs).
+This program runs none of the functions in these files, and it does not see a file that no entry file leads to. It is [load-built-entries.mjs](../../load-built-entries.mjs).
 
-For the web app, [check-built-page.mjs](../../check-built-page.mjs) reads the built page and its styles, as [Web app](0010-web-app.md#what-the-check-of-the-built-page-refuses) explains. The tests of both programs run with the unit tests.
+For the web app, [check-built-page.mjs](../../check-built-page.mjs) reads the built page and its styles, as [Web app](0010-web-app.md#what-the-check-of-the-built-page-refuses) explains.
+
+The third one starts the built server, because the tests run the source and not the build. [check-built-server.mjs](../../check-built-server.mjs) runs it twice, as a process of its own, in one temporary home folder and on a port that the system gives:
+
+1. The first server has to tell its health, with the hash of a real build, and to serve the page with its policy and the first script of the page. A request then stops it.
+2. The second server has to start in the folder that the first one left, and a signal stops it.
+
+Both have to end with code 0. A server that hangs is stopped after two minutes, and none is left running: each ends when the check ends, however that happens. [HTTP server](0012-http-server.md) describes what the check asks for.
+
+The tests of all three programs run with the unit tests. Those of the third use made-up servers with one fault each.
 
 ## The checks in CI
 

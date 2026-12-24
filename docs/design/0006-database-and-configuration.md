@@ -1,26 +1,53 @@
 ---
 id: "0006"
 title: Database and configuration
-description: "Where the tool keeps its files and who may read them, how the server opens its SQLite database, and how migrations bring the tables up to date."
+description: "Where the tool keeps its files and who may read them, what the user can set, how only one server at a time uses the history, how the server opens its SQLite database, and how migrations bring the tables up to date."
 createdAt: 2026-12-24T08:04:10Z
-updatedAt: 2026-12-24T15:29:07Z
+updatedAt: 2026-12-24T20:20:17Z
 ---
 
 # Database and configuration
 
-Claude Code deletes its transcripts after 30 days, so the tool keeps a history of its own in an SQLite database. This document explains where that database lives, how it is opened and how its tables change over time. Two topics of the server do this: `configuration` and `database`. [Session store](0009-session-store.md) describes the tables. No start-up code uses the two topics so far.
+Claude Code deletes its transcripts after 30 days, so the tool keeps a history of its own in an SQLite database. This document explains where that database lives, what the user can set, how the database is opened and how its tables change over time. Two topics of the server do this: `configuration` and `database`. [Session store](0009-session-store.md) describes the tables. The start-up code that uses the two is described in [HTTP server](0012-http-server.md).
 
 ## The data folder
 
-Everything the tool keeps is in the folder `.claude-lens` in the user's home folder. The history is the file `history.db` in it. There are no settings yet.
+Everything the tool keeps is in the folder `.claude-lens` in the user's home folder. The history is the file `history.db` in it. The file `settings.json` holds what the user has set, and `server.lock` lets [only one server at a time](#one-server-at-a-time) use the folder.
 
-`readConfiguration` works these places out from the home folder that it is given, and returns them as a typed object, `Configuration`. It reads no environment variable and creates nothing. The code that starts the server is meant to be the only caller and to hand the object on, so a test can pass a temporary folder instead. A home folder that is empty or relative is refused, because the history would otherwise land in whatever folder the server was started from. Node.js reports such a home folder when the variable `HOME` is empty.
+`readConfiguration` works these places out from the home folder that it is given, and returns them as a typed object, `Configuration`. It reads no environment variable and creates nothing. The code that starts the server is the only caller and hands the object on, so a test can pass a temporary folder instead. A home folder that is empty or relative is refused, because the history would otherwise land in whatever folder the server was started from. Node.js reports such a home folder when the variable `HOME` is empty.
+
+### The settings
+
+The user can write a file `settings.json` into the folder. It holds a JSON object, and there is one setting so far:
+
+| Setting | What it sets | Allowed values | Without it |
+| --- | --- | --- | --- |
+| `port` | The port that the server listens on | A whole number from 1024 to 65535 | 25367 |
+
+The tool never writes this file, and works without it. A byte order mark at its start, which some editors write, is passed over. A file that cannot be read, holds no JSON object or gives a known setting a wrong value stops the start with a message that names the file, because the server would otherwise do something else than the user asked for. A setting that is not known is only a warning, because a newer version of the tool may have added it, and an older one that refused to start would lose history.
 
 ### Who may read it
 
 The history can hold private text, so only the user may read it. SQLite creates its files so that every user of the computer can read them. The folder therefore protects them: `createDataFolder` gives it the mode 700, which lets nobody but its owner in.
 
 It sets the mode every time it runs, and not only when it creates the folder. A folder that the user made by hand, or whose access was widened later, is closed again. On Windows the mode has no effect, and the folder has the access that Windows gives to a folder in the user's home folder.
+
+## One server at a time
+
+Two servers that use one database would do all work twice, and an older one would go on writing after a newer one has changed the tables. The start-up code therefore takes a lock before it opens the database, and holds it until the database is closed. `ServerLock` does this with an exclusive lock of SQLite on the file `server.lock`, which stays empty. The operating system frees the lock when the process ends, also when it crashes or is killed, so no lock is left behind for a person to remove.
+
+A start waits up to 3 seconds for the lock. This is longer than a server that stops gives its open requests, so a server can be started while the last one ends. After that, the start is refused with a message that another server already runs. Only a lock that is held means this. Any other error of SQLite, such as a damaged file, is reported as itself.
+
+A lock file that can only be read stops the start with a message of its own. SQLite opens such a file for reading only, and would then lock nothing without an error. `ServerLock` therefore also writes to the file after it has begun the lock, which fails there. The write is never committed, so the file stays empty.
+
+Four rules keep the lock whole:
+
+- **Nothing but `ServerLock` ever opens `server.lock`**, not even to read it or to copy it. On macOS and Linux, a process loses all its locks on a file as soon as it closes that file anywhere.
+- **Whether a server runs is asked of its [health](0012-http-server.md#health-and-stop)**, never of the lock.
+- **Whatever opens the database for writing holds the lock**, also a program that is not the server.
+- **The file and the way it is locked never change.** Servers of all versions have to agree on them, or two of them could run together.
+
+SQLite puts a file `server.lock-journal` beside the lock while it is held. A copy of the data folder leaves out both files, because they hold nothing.
 
 ## Opening the database
 
@@ -42,7 +69,7 @@ flowchart TD
 
 - **Waiting for a lock.** When another program holds a lock on the database, SQLite waits up to 5 seconds before it reports an error. Each step waits for itself, so a start that meets several locks can take longer.
 - **Write-ahead logging.** SQLite writes changes to a second file first, the log, so another program can read the history while the server writes. While the database is in use, the files `history.db-wal`, which is the log, and `history.db-shm` can therefore stand beside it. The setting is stored in the database file, so it is made only after the version is known to fit.
-- **Turning write-ahead logging on.** This is the one step for which SQLite does not wait while another connection writes. It matters when two servers create the same database at once. `openDatabase` therefore waits for the lock with a transaction that changes nothing, and then tries again. It gives up after about 5 seconds in all.
+- **Turning write-ahead logging on.** This is the one step for which SQLite does not wait while another connection writes. It matters when two connections create the same database at once, which the lock on the folder rules out for two servers. `openDatabase` therefore waits for the lock with a transaction that changes nothing, and then tries again. It gives up after about 5 seconds in all.
 - **Overwriting what is removed.** `openDatabase` sets `secure_delete`, as [the next section](#what-is-removed) explains. The setting holds for the connection and changes nothing in the file, so it can stand before the migrations, which may remove something too.
 
 ### What is removed
@@ -67,12 +94,12 @@ Use it for every write. The linter refuses SQL text that begins or ends a transa
 
 The installed tool is a checkout of this repository, so an older version can meet a database that a newer one has already changed. `openDatabase` then throws a `DatabaseNewerThanCodeError`, which names both versions and asks the user to update the tool and build it again.
 
-A refused database keeps every table, row and setting. Neither `history.db` nor its log changes by a single byte, except in the two rare cases at the end of this section. The bytes stay the same also when the newer server was killed and its last changes are only in the log. A connection that can write would move them into `history.db` when it closes. The version is therefore read first through a connection that cannot write. Such a connection does not wait for a server that is writing, so the user gets this error and not one about a lock. SQLite may still create or rewrite `history.db-shm`, which holds no data, and leave an empty `history.db-wal`. The next server that uses the database and stops normally removes both.
+A refused database keeps every table, row and setting. Neither `history.db` nor its log changes by a single byte, except in the two rare cases at the end of this section. The bytes stay the same also when a newer server was killed and its last changes are only in the log. A connection that can write would move them into `history.db` when it closes. The version is therefore read first through a connection that cannot write. Such a connection does not wait for one that is writing, so the user gets this error and not one about a lock. SQLite may still create or rewrite `history.db-shm`, which holds no data, and leave an empty `history.db-wal`. The next server that uses the database and stops normally removes both.
 
 The first look never stops a start by failing. It cannot open a file that does not exist yet, and it cannot recover a database when a write was cut off before write-ahead logging was on, such as its first migration. The normal opening does both, and then checks the version again inside its transaction. This second check refuses a newer database that the first look let pass, and the bytes of the files can then change:
 
-- **A newer server migrates the database between the two looks, or a lock keeps the first look from reading it.** The database is closed by a connection that can write, so SQLite may move the log into `history.db`. No table, row or setting changes.
-- **A write of the newer server was cut off before write-ahead logging was on.** SQLite first recovers the database, as any opening that can write does, and then it is refused. The tables, rows, settings and version are those from before the write that was cut off.
+- **Another connection makes the database newer between the two looks, or a lock keeps the first look from reading it.** No server can do this, because [only one at a time](#one-server-at-a-time) gets as far as opening the database. A program that does not keep to the lock can. The database is closed by a connection that can write, so SQLite may move the log into `history.db`. No table, row or setting changes.
+- **A write of a newer server was cut off before write-ahead logging was on.** SQLite first recovers the database, as any opening that can write does, and then it is refused. The tables, rows, settings and version are those from before the write that was cut off.
 
 ## Migrations
 
@@ -88,7 +115,7 @@ A migration contains no `BEGIN`, `COMMIT` or `ROLLBACK`, because it shares its t
 
 ### All or nothing
 
-All missing migrations run in a single transaction. If one fails, SQLite undoes them all and `migrate` throws a `MigrationError`, which names the migration and carries the error of SQLite as its cause. The older version of the tool can still use the database then. The transaction takes the write lock before it reads the version, so when two servers start at once, the second one waits and finds the migrations done.
+All missing migrations run in a single transaction. If one fails, SQLite undoes them all and `migrate` throws a `MigrationError`, which names the migration and carries the error of SQLite as its cause. The older version of the tool can still use the database then. The transaction takes the write lock before it reads the version, so a second connection that migrates at the same time waits and finds the migrations done. Two servers never do so, because of [the lock on the folder](#one-server-at-a-time). The transaction still guards the database, because nothing makes every other program take that lock.
 
 ### Foreign keys
 
@@ -99,11 +126,11 @@ SQLite can change a table only in a few ways. For any other change, a migration 
 ### What is not caught
 
 - **Two migrations with the same number.** The version is only a count. When two unmerged branches each add a different migration at the same place, and the real history is opened with one and then the other, the second sees nothing to do. Its tables are then missing, and only a later query fails.
-- **A newer server that starts while an older one runs.** The version is checked only when the database is opened. A newer server would migrate the database, and the older one would go on writing to tables that it does not know. The code that starts the server, which does not exist yet, must therefore check whether a server already runs before it opens the database.
+- **A change of the version while a connection is open.** The version is checked only when the database is opened. What keeps a newer server from migrating the database under an older one is [the lock on the folder](#one-server-at-a-time) alone, so a program that opens the database for writing without it can do harm.
 - **A migration that is wrong but does not fail.** The transaction protects against a failure and not against a mistake in the SQL. No copy of the database is made before it is migrated, and history that is older than the transcripts cannot be read again.
 
 ## How it is tested
 
 The tests of both topics use real files and real databases, so nearly all of them are integration tests. A file lies in a temporary folder that a test creates for itself and removes at its end. No test touches the user's home folder.
 
-What happens when two servers start at the same time is tested without a second process and without depending on timing. [statement-interception.test-helper.ts](../../packages/server/src/database/statement-interception.test-helper.ts) lets a test stop at a chosen statement and act as the other server at exactly that moment, through a second connection. The database of a killed server is made by copying its files while its connection is still open.
+What happens when two connections open the database at the same time is tested without a second process and without depending on timing. [statement-interception.test-helper.ts](../../packages/server/src/database/statement-interception.test-helper.ts) lets a test stop at a chosen statement and act as the other connection at exactly that moment, through a second connection. The database of a killed server is made by copying its files while its connection is still open.

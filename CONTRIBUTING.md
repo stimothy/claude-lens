@@ -37,7 +37,7 @@ npm run browser:install
 
 It fetches Chromium without its window, about 230 MB on disk, and puts it where Playwright keeps its browsers, by default in your home folder. The variable `PLAYWRIGHT_BROWSERS_PATH` names another folder, for this command and for the tests.
 
-There is no tool to run yet. To look at the parts of the web app and try them by hand, start Storybook, which shows each of them in every state that has a story:
+No command starts the tool yet. To look at the parts of the web app and try them by hand, start Storybook, which shows each of them in every state that has a story:
 
 ```sh
 npm run storybook
@@ -57,7 +57,7 @@ Then open `http://localhost:6006` in your browser. Only your own computer can re
 | `npm run test:integration` | The integration tests | |
 | `npm run test:component` | The components of the web app, in the browser | |
 | `npm run test:coverage` | That the last run of all three kinds of tests ran at least 80% of the lines of each package | |
-| `npm run test:build` | That what `npm run build` made can be loaded, and that the built web app loads nothing from outside; run the build first | |
+| `npm run test:build` | That what `npm run build` made can be loaded, that the built web app loads nothing from outside, and that the built server starts, answers and stops; run the build first | |
 | `npm run lint:md` | The Markdown files | `npm run lint:md:fix` |
 | `npm run test:scripts` | The script in `scripts/`; needs bash and [jq](https://jqlang.org/) | |
 

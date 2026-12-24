@@ -77,18 +77,18 @@ test.each(["PRAGMA user_version", "COMMIT"])(
   },
 );
 
-test("a server that waits for another one finds its migrations done", (): void => {
+test("a connection that waits for another one finds its migrations done", (): void => {
   const databaseFile: string = join(temporaryFolder(), "history.db");
-  const firstServer: DatabaseSync = connectUntilTheTestEnds(databaseFile);
-  const secondServer: DatabaseSync = connectUntilTheTestEnds(databaseFile);
-  interceptStatement(secondServer, "BEGIN IMMEDIATE", (runStatement: () => void): void => {
-    migrate(firstServer, [CREATE_PARCELS]);
+  const firstConnection: DatabaseSync = connectUntilTheTestEnds(databaseFile);
+  const secondConnection: DatabaseSync = connectUntilTheTestEnds(databaseFile);
+  interceptStatement(secondConnection, "BEGIN IMMEDIATE", (runStatement: () => void): void => {
+    migrate(firstConnection, [CREATE_PARCELS]);
     runStatement();
   });
 
-  migrate(secondServer, [CREATE_PARCELS]);
+  migrate(secondConnection, [CREATE_PARCELS]);
 
-  expect(idsIn(secondServer, "parcel")).toEqual([1]);
+  expect(idsIn(secondConnection, "parcel")).toEqual([1]);
 });
 
 test("a table can be rebuilt without losing the rows that refer to it", (): void => {

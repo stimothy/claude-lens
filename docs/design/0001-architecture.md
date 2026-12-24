@@ -3,7 +3,7 @@ id: "0001"
 title: Architecture
 description: "What the project is, the parts it is made of and how they fit together. Start here."
 createdAt: 2026-12-22T21:14:21Z
-updatedAt: 2026-12-24T17:56:22Z
+updatedAt: 2026-12-24T20:20:17Z
 ---
 
 # Architecture
@@ -14,11 +14,11 @@ This document describes only what is built. The rest is planned in the [design s
 
 ## The parts
 
-The code is a TypeScript monorepo, in which every folder in `packages/` is a package of its own. There are two so far, and neither uses the other yet.
+The code is a TypeScript monorepo, in which every folder in `packages/` is a package of its own. There are two so far. The server serves the built files of the web app, and neither imports the other.
 
-`packages/server` is the backend. It cannot be started yet. It follows the files in which Claude Code keeps its sessions, reads their rows, turns these into what the history keeps and saves that in the database. It also holds the prices of Claude's models and works out what an API call costs. Nothing starts any of this outside the tests.
+`packages/server` is the backend. It is an HTTP server that serves the web app to the user's own browser, tells its health and can be stopped. No command starts it yet, only the check of the build does. The package also follows the files in which Claude Code keeps its sessions, reads their rows, turns these into what the history keeps and saves that in the database. It also holds the prices of Claude's models and works out what an API call costs. The server does not use any of this yet, apart from opening the database.
 
-`packages/web` is the web app. It is only a frame so far: a header, a footer, a theme that the user can switch, and one page that says there is nothing to show yet. It can be built, but nothing serves it. It loads nothing from the internet, and the built page forbids it. [Web app](0010-web-app.md) explains it.
+`packages/web` is the web app. It is only a frame so far: a header, a footer, a theme that the user can switch, and one page that says there is nothing to show yet. It loads nothing from the internet, and the built page forbids it. [Web app](0010-web-app.md) explains it.
 
 [Workspace and checks](0004-workspace-and-checks.md) explains how the packages are built and tested.
 
@@ -30,14 +30,21 @@ A **topic** is what a piece of code is about, and each has a folder of its own i
 
 Inside a topic, code that answers requests, applies the rules of the product or stores data belongs to a **layer**. Each layer uses the one below it: a controller answers a request and calls a service, a service applies the rules and calls a repository, and only a repository reaches the stored data. Code that does none of this, such as a plain calculation, belongs to no layer, and every layer may use it.
 
-There are six topics so far:
+There are seven topics so far:
 
-- `configuration` works out where the tool keeps its files. It has no layers.
-- `database` opens the SQLite database and brings its tables up to date. It is the layer below the repositories.
+- `configuration` works out where the tool keeps its files and reads the settings of the user. It has no layers.
+- `database` opens the SQLite database, brings its tables up to date and lets only one server at a time use it. It is the layer below the repositories.
+- `http-server` answers requests: it refuses those that do not come from the user's own pages and programs, serves the web app and holds what every controller needs. It has controllers, and no service yet.
 - `ingestion` runs the reading: it has `transcripts` follow the files, turns their rows into what `sessions` keeps and has that saved. It is the only topic that knows both. It has a service, and the rest of it only calculates.
 - `pricing` works out what an API call costs. It has no layers, because it only calculates, from the call it is given and from a catalog that is part of the code.
 - `sessions` keeps the history of the sessions. It has a service and a repository, and takes from `pricing` the type that says what the price of a call depends on.
 - `transcripts` follows the files of the sessions and turns a row of them into a fact. It has no layers, because it only reads and saves nothing. It uses `pricing` for one thing: the type that splits the tokens of a call by what they are billed as.
+
+The files directly in `packages/server/src/` belong to no topic. They are the start-up code, which creates the parts, connects them, and ends them in order.
+
+## The local server
+
+The server listens on an address that only the user's own computer reaches. Every page that is open in the browser could still send requests to it, so it looks at where a request comes from before it does anything else, and answers only its own pages, programs that are no browser, and links that open a page. Only one server at a time can use the history, whatever its version. [HTTP server](0012-http-server.md) explains the start, the stop and these checks.
 
 ## What a session leaves behind
 
@@ -49,7 +56,7 @@ The same topic turns one such row into a **fact**: a small typed object that say
 
 ## Where the history is kept
 
-The tool is going to keep its history in an SQLite database in a folder of its own in the user's home folder, which only the user can read. On Windows the folder keeps the access that Windows gives it. The server refuses a database that a newer version of the tool has changed. [Database and configuration](0006-database-and-configuration.md) explains both, and how the tables change over time.
+The tool keeps its history in an SQLite database in a folder of its own in the user's home folder, which only the user can read. On Windows the folder keeps the access that Windows gives it. The server refuses a database that a newer version of the tool has changed. [Database and configuration](0006-database-and-configuration.md) explains both, and how the tables change over time.
 
 The topic `sessions` saves what was read into tables. They hold the sessions, their agents and what started each, the turns, the messages, the calls with their tool calls, the requests and errors, the compactions, the titles and recaps, the worktrees and what Claude Code itself says a session has cost. They also hold how far each transcript was read and what was not understood in it. Everything is stored under a key that stays the same, so reading a transcript twice counts nothing twice. A row that was copied from another session is saved for the session that it names, and a row that leaves its agent open is never taken for one of the main conversation. The topic knows nothing of the format of the transcripts, and `transcripts` knows nothing of the history. [Session store](0009-session-store.md) explains the tables and the rules of saving.
 

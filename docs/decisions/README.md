@@ -9,4 +9,4 @@ The standing ones are listed in [../DECISIONS.md](../DECISIONS.md).
 | Date | Decisions |
 | --- | --- |
 | [2026-12-22](2026-12-22.md) | D0001–D0005 |
-| [2026-12-24](2026-12-24.md) | D0006–D0078 |
+| [2026-12-24](2026-12-24.md) | D0006–D0083 |
