@@ -1,7 +1,7 @@
 ---
 id: "G0015"
 area: Database
-summary: "A transcript that the ingestion sets aside leaves no mark in the history, so a session that misses rows looks complete once the server has started anew."
+summary: "A transcript that the ingestion sets aside leaves no mark in the history, so a session that misses rows looks complete there."
 priority: C3
 foundBy: Proofmaster
 createdAt: 2026-12-24T18:37:23Z
@@ -11,7 +11,7 @@ createdAt: 2026-12-24T18:37:23Z
 
 ## Impact
 
-When the history refuses a section of a transcript, the ingestion sets the file aside and reads no more of it. The session then misses everything after that point: its sums are too low and its end looks earlier than it was. Only the status of the running ingestion says so. A page that shows the session from the history cannot tell it from a complete one, and after a new start the file is tried again and the list is empty until it fails again.
+When the history refuses a section of a transcript, or a section cannot be made, the ingestion sets the file aside and reads no more of it. The session then misses everything after that point: its sums are too low and its end looks earlier than it was. Only the status of the running ingestion says so. A page that shows the session from the history cannot tell it from a complete one. After a new start the file is tried again, and the list is empty until it fails again. A transcript that is deleted while it is set aside is never tried again, so what it held after that point is lost without a sign.
 
 ## Details
 

@@ -10,7 +10,7 @@ It is not a changelog or a history.
 This section lists work being done now.
 
 - The first series of the product is being built: a thin slice from a transcript on disk to a chart on the screen, in the fifteen changes that study [S0001](study/S0001-product-architecture-and-roadmap.md) lists. The workspace with its checks, the model catalog, the database, the reading of transcript rows, the session store with its second migration, the following of transcript files, the frame of the web app and the ingestion, which follows the files and saves what they hold into the history, have landed. The server, which starts the ingestion and serves the web app, is next.
-- The script that updates the model prices is built and waits, as a draft, for the answers to Q0009 and Q0010.
+- The script that updates the model prices is built and waits, as a draft, for the answers to [Q0009](questions/Q0009-python-for-the-checks-of-the-scripts.md) and [Q0010](questions/Q0010-required-checks-for-the-python-scripts.md).
 
 ## Waiting on the Commander
 
