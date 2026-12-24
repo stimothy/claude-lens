@@ -9,7 +9,7 @@ It is not a changelog or a history.
 
 This section lists work being done now.
 
-Nothing right now.
+- The first series of the product is being built: a thin slice from a transcript on disk to a chart on the screen, in the fifteen changes that study [S0001](study/S0001-product-architecture-and-roadmap.md) lists. Its first change sets up the workspace and the checks.
 
 ## Waiting on the Commander
 
@@ -21,7 +21,8 @@ Nothing right now.
 
 This section lists work that is ready to start, in the order it should be picked up.
 
-Nothing right now.
+- The script that updates the model prices can be built once the model catalog of the first series exists.
+- The second milestone, with the look, the themes and the settings page, follows the first series and gets a study of its own.
 
 ## Blocked
 

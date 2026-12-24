@@ -1,6 +1,6 @@
 # Contributing
 
-Thank you for your interest in this project. It is at its very start, and what it will do is still to be defined, so this guide covers only what is already settled. Everyone who takes part is expected to follow the [code of conduct](CODE_OF_CONDUCT.md).
+Thank you for your interest in this project. It is at its very start, and the tool it plans is not built yet, so this guide covers only what is already settled. Everyone who takes part is expected to follow the [code of conduct](CODE_OF_CONDUCT.md).
 
 ## Opening an issue
 
@@ -29,7 +29,7 @@ The `master` branch changes only by pull request. The maintainer, [@stimothy](ht
 
 ## Development setup
 
-The project uses two checks so far: the Markdown linter, and `npm run test:scripts`, which tests the script in `scripts/` and needs bash and [jq](https://jqlang.org/). How to build, test and run the project is still to be defined, together with what it will do.
+The project uses two checks so far: the Markdown linter, and `npm run test:scripts`, which tests the script in `scripts/` and needs bash and [jq](https://jqlang.org/). How to build, test and run the tool comes with its first changes.
 
 ## Finding your way around
 
