@@ -251,21 +251,49 @@ test("a tool call whose call was never saved is left out", (): void => {
   expect(rows).toEqual([]);
 });
 
-test.each<[string, FactOwner, number | null]>([
-  ["the owner of the tool call", MAIN, 9000],
-  ["nobody else", mainOf("session-1b"), 4000],
-])("a result makes %s active", (_case: string, owner: FactOwner, expected: number | null): void => {
-  const { database, repository }: Store = emptyStore();
-  repository.save(toolCallOf(MAIN));
+test.each<[string, FactOwner, Record<string, unknown>]>([
+  ["the owner of the tool call", MAIN, { "session-1/null": 9000 }],
+  ["another agent that it was handed to", AGENT, { "session-1/null": 4000, "session-1/agent-1": 9000 }],
+  ["the unknown agent that it was handed to", UNKNOWN, { "session-1/null": 4000, "session-1/<unknown>": 9000 }],
+  [
+    "nobody, when it is one of another session",
+    mainOf("session-2"),
+    { "session-1/null": 4000, "session-2/null": null },
+  ],
+])("a result makes active %s", (_case: string, owner: FactOwner, expected: Record<string, unknown>): void => {
+  const activity: Record<string, unknown> = activityAfterSaving([toolCallOf(MAIN), resultFor(owner, new Date(9000))]);
 
-  repository.save(resultFor(owner, new Date(9000)));
+  expect(activity).toEqual(expected);
+});
 
-  expect(rowsOf(database, "agent")[0]).toMatchObject({ claude_agent_id: null, last_active_at: expected });
-  expect(
-    rowsOf(database, "agent")
-      .slice(1)
-      .every((agent: Row): boolean => agent.last_active_at === null),
-  ).toBe(true);
+test.each<[string, FactOwner, string]>([
+  ["the owner of the call", MAIN, "session-1/null"],
+  ["another agent", AGENT, "session-1/agent-1"],
+  ["the unknown agent", UNKNOWN, "session-1/<unknown>"],
+])(
+  "a result handed to %s makes it active in every order of the result and the two rows of the call",
+  (_case: string, owner: FactOwner, name: string): void => {
+    const doubtful: TranscriptSection = toolCallOf(UNKNOWN);
+    const certain: TranscriptSection = anotherRowOfTheCall(MAIN);
+    const result: TranscriptSection = resultFor(owner, new Date(9000));
+
+    const lastActivities: unknown[] = [
+      [doubtful, result, certain],
+      [doubtful, certain, result],
+      [certain, doubtful, result],
+      [certain, result, doubtful],
+      [result, doubtful, certain],
+      [result, certain, doubtful],
+    ].map((sections: TranscriptSection[]): unknown => activityAfterSaving(sections)[name]);
+
+    expect(lastActivities).toEqual([9000, 9000, 9000, 9000, 9000, 9000]);
+  },
+);
+
+test("a result that is too early to hold, but takes the row over from the unknown agent, makes its owner active", (): void => {
+  const activity: Record<string, unknown> = activityAfterSaving([resultFor(UNKNOWN), resultFor(AGENT, new Date(1))]);
+
+  expect(activity).toEqual({ "session-1/null": null, "session-1/<unknown>": 4300, "session-1/agent-1": 1 });
 });
 
 test("the agents that a tool call started are found through the index", (): void => {
@@ -289,6 +317,26 @@ function toolCallsAfterSaving(sections: TranscriptSection[]): Row[] {
   }
 
   return ownedRowsOf(database, "tool_call");
+}
+
+/** Saves the sections and tells when each agent was last active, by its session and its ID. */
+function activityAfterSaving(sections: TranscriptSection[]): Record<string, unknown> {
+  const { database, repository }: Store = emptyStore();
+  for (const section of sections) {
+    repository.save(section);
+  }
+
+  return Object.fromEntries(
+    database
+      .prepare(
+        "SELECT claude_session_id, claude_agent_id, last_active_at FROM agent JOIN session ON session.id = session_id",
+      )
+      .all()
+      .map((agent: Row): [string, unknown] => [
+        `${String(agent.claude_session_id)}/${String(agent.claude_agent_id)}`,
+        agent.last_active_at,
+      ]),
+  );
 }
 
 /** Counts the rows that saving a section writes into a history that holds an earlier one. */

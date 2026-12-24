@@ -263,9 +263,10 @@ export class DatabaseSessionRepository implements SessionRepository {
       isError: asNumber(isError),
       otherParts: JSON.stringify(otherParts),
     };
-    const saved: unknown = this.statement(SAVE_TOOL_RESULT).get(values);
-    const isTaken: boolean = saved !== undefined && KEY_ROW.parse(saved).id === keys.agentKey;
-    if (isTaken || this.write(TAKE_OVER_TOOL_RESULT, values)) {
+    const isTaken: boolean = this.write(SAVE_TOOL_RESULT, values);
+    const isTakenOver: boolean = this.write(TAKE_OVER_TOOL_RESULT, values);
+    // It is what this conversation did, even when the tool call belongs to another one of the session.
+    if (isTaken || isTakenOver) {
       rememberActivity(keys, time, saving);
     }
   }

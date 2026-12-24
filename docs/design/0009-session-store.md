@@ -3,7 +3,7 @@ id: "0009"
 title: Session store
 description: "Which tables hold the history of the sessions and what each value means, how saving the same thing again changes nothing, and what the queries over the history have to watch for."
 createdAt: 2026-12-24T10:15:28Z
-updatedAt: 2026-12-24T14:35:16Z
+updatedAt: 2026-12-24T14:45:38Z
 ---
 
 # Session store
@@ -74,7 +74,7 @@ A message, a request, an error, the end of a turn, a compaction and a recap can 
 
 The folder, the branch, the version of Claude Code and how it was started stand with the agent and not with the session. The transcript of an agent can be read before that of its main conversation, and the folder of the agent, which may be a worktree of its own, would otherwise pass for that of the session.
 
-`last_active_at` is the latest time at which something was saved for the agent that it did: a turn, a call, a request, an error, the result of a tool, the end of a turn or a compaction. The last three have counted only since the second migration. A recap and a message do not count, because they come while nobody works or are followed by a call anyway. It is kept in the same transaction as these, whatever became of them later, and it is `NULL` while there are none.
+`last_active_at` is the latest time at which something was saved for the agent that it did: a turn, a call, a request, an error, the result of a tool, the end of a turn or a compaction. The last three have counted only since the second migration. The result of a tool counts for the conversation that it was handed to, also when the tool call belongs to another one of the same session, and a result that is not kept counts for nobody. A recap and a message do not count, because they come while nobody works or are followed by a call anyway. It is kept in the same transaction as these, whatever became of them later, and it is `NULL` while there are none.
 
 ### The type of an agent and its parent
 
@@ -155,9 +155,9 @@ The session is always the one that the row names. A fact about a session as a wh
 
 **The first owner of a row stays**, with one exception: a row of the unknown agent goes over to an agent of the same session as soon as one claims it, and never back. This is the same for every table whose rows have an ID of their own. Turns are known by their agent instead, so [a copy can have its own](#copies-of-a-transcript).
 
-**A tool call follows its call.** Its two halves come from different rows, so the owner of its call decides who owns it, whether the tool call or its result is saved first. The owner of the result counts only until the tool call is known. When a call goes over from the unknown agent, its tool calls go with it, also those that an earlier section saved. A result counts only when it comes from the session that owns the row. Should a call of another owner ask for a tool under an ID that is taken, the first tool call stays and the second is lost. No such ID was seen.
+**A tool call follows its call.** Its two halves come from different rows, so the owner of its call decides who owns it, whether the tool call or its result is saved first. The owner of the result counts only until the tool call is known. When a call goes over from the unknown agent, its tool calls go with it, also those that an earlier section saved. Once the tool call is there, a result of another session changes nothing. One that was saved before the tool call stays with it, and only a result of the right session that is not earlier replaces it. An earlier one is kept out, also when everything is read again. Should a call of another owner ask for a tool under an ID that is taken, the first tool call stays and the second is lost. No such ID was seen.
 
-**What a row in doubt says counts only until a certain one is read.** Read before the certain row of the same call, it gives the call its time if that is earlier, and each value that the certain row lacks. Read after it, it changes nothing.
+**Where a certain row and one in doubt both give a value of a call, the certain one holds.** What else the row in doubt says of the call depends on the order. Read first, it gives the call its time if that is earlier, and each value that the certain row lacks. Read last, it changes nothing in the call. Its tool calls are saved in both orders.
 
 When a row goes over, the agent `<unknown>` stays in the table and so does the time at which it was last active.
 
@@ -168,7 +168,7 @@ A transcript can be read twice, a newer version of the tool can read it better, 
 | What | Known by | When it comes again |
 | --- | --- | --- |
 | Call | Its `message.id` | The earliest time stays. The model, the token counts and the unknown parts are replaced. Any other value is replaced too, but never by a missing one |
-| Tool call | Its ID | The half that comes again is replaced as a whole: what was asked, or the result. Either can come first. Of two results, the later one by time holds. A call of another owner and a result of another session change nothing |
+| Tool call | Its ID | The half that comes again is replaced as a whole: what was asked, or the result. Either can come first. Of two results, the later one by time holds. A call of another owner changes nothing, and neither does a result of another session once the tool call is there |
 | Turn | Agent and index | The prompt that started it replaces it, and an earlier prompt takes it over. Any other prompt changes nothing |
 | Initial prompt | Its session | Each reading of the prompt that starts turn 1 of the main conversation replaces it, and so does an earlier prompt that takes the turn over. No other prompt writes it |
 | Request | Its ID | It is replaced, also by missing values, but its turn never by a missing one |
@@ -204,7 +204,7 @@ When a transcript was rewritten, such as to take a secret out of its first promp
 
 A copy of a transcript, such as Claude Code makes when a session is branched, repeats the rows of the original in the file of another session. **A row belongs to the session that it names, and not to that of its file.** A copied row that still names the original is therefore saved for the original, whichever of the two files is read first, and it is never counted twice.
 
-It is not known whether a copy keeps the session of the original in its rows. No copy was among the transcripts that this design was checked against: each of their rows named the session of its own file, and no ID of a row, a call or a tool call stood in two files. If Claude Code writes the new session into the copied rows, they look like rows of the copy. Each row then stays with the session that it was first saved for, so the order of reading decides, and the calls can be split between the two sessions. The sum over all sessions is still right. What is known by its session or its agent and not by the ID of a row, the copy gets for itself: the start, the turns and the initial prompt, and it counts as active at the times of these turns. Whoever counts turns over all sessions then counts the copied ones twice. Their `prompt_row_uuid` is the same.
+It is not known whether a copy keeps the session of the original in its rows. No copy was among the transcripts that this design was checked against: each of their rows named the session of its own file, and no ID of a row, a call or a tool call stood in two files. If Claude Code writes the new session into the copied rows, they look like rows of the copy. Each row then stays with the session that it was first saved for, so the order of reading decides, and the calls can be split between the two sessions. The sum of the calls over all sessions is still right. What is known by its session or its agent and not by the ID of a row, the copy gets for itself: the start, the turns, the initial prompt, the titles, the origins, the worktrees and the cost totals. It also counts as active at the times of its turns. Whoever adds up turns or cost totals over all sessions then counts the copied ones twice. Copied turns have the same `prompt_row_uuid`.
 
 Where a copy branched off is not kept either. If a later version of the reader learns this from the rows, it helps only for what is saved from then on.
 

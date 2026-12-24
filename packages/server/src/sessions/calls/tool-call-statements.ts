@@ -26,8 +26,8 @@ export const TAKE_OVER_TOOL_CALLS = `
 `;
 
 /**
- * Saves what a tool gave back, and tells who owns the row. Of two results of one tool call the later one holds, and one of
- * another session changes nothing.
+ * Saves what a tool gave back. Of two results of one tool call the later one holds, and one of another session changes
+ * nothing.
  */
 export const SAVE_TOOL_RESULT = `
   INSERT INTO tool_call (
@@ -39,7 +39,6 @@ export const SAVE_TOOL_RESULT = `
     other_result_parts = excluded.other_result_parts, started_claude_agent_id = excluded.started_claude_agent_id
   WHERE (answered_at IS NULL OR excluded.answered_at >= answered_at)
     AND agent_id IN (SELECT id FROM agent WHERE session_id = $sessionKey)
-  RETURNING agent_id AS id
 `;
 
 /** Gives a result to an agent that is known when its tool call was never saved and its owner was not known so far. */
