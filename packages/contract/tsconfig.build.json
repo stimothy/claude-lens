@@ -1,0 +1,10 @@
+{
+  // Writes the type declarations that the build of the server reads. The JavaScript beside them holds nothing.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "declaration": true,
+    "rootDir": "src",
+    "outDir": "dist"
+  }
+}

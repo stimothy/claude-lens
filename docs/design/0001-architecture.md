@@ -3,7 +3,7 @@ id: "0001"
 title: Architecture
 description: "What the project is, the parts it is made of and how they fit together. Start here."
 createdAt: 2026-12-22T21:14:21Z
-updatedAt: 2026-12-24T20:20:17Z
+updatedAt: 2026-12-24T21:04:17Z
 ---
 
 # Architecture
@@ -14,7 +14,9 @@ This document describes only what is built. The rest is planned in the [design s
 
 ## The parts
 
-The code is a TypeScript monorepo, in which every folder in `packages/` is a package of its own. There are two so far. The server serves the built files of the web app, and neither imports the other.
+The code is a TypeScript monorepo, in which every folder in `packages/` is a package of its own. There are three so far. The server and the web app never import each other. What passes between them through the API is described by types that both may import from a third package.
+
+`packages/contract` holds these types, such as what the server tells about its health and how it answers when something is wrong. It holds nothing else, no value and no code that runs, and imports nothing. The web app does not use it yet.
 
 `packages/server` is the backend. It is an HTTP server that serves the web app to the user's own browser, tells its health and can be stopped. No command starts it yet, only the check of the build does. The package also follows the files in which Claude Code keeps its sessions, reads their rows, turns these into what the history keeps and saves that in the database. It also holds the prices of Claude's models and works out what an API call costs. The server does not use any of this yet, apart from opening the database.
 
@@ -34,7 +36,7 @@ There are seven topics so far:
 
 - `configuration` works out where the tool keeps its files and reads the settings of the user. It has no layers.
 - `database` opens the SQLite database, brings its tables up to date and lets only one server at a time use it. It is the layer below the repositories.
-- `http-server` answers requests: it refuses those that do not come from the user's own pages and programs, serves the web app and holds what every controller needs. It has controllers, and no service yet.
+- `http-server` answers requests: it refuses those that do not come from the user's own pages and programs, serves the web app and holds what every controller needs. The types of its answers stand in `packages/contract`. It has controllers, and no service yet.
 - `ingestion` runs the reading: it has `transcripts` follow the files, turns their rows into what `sessions` keeps and has that saved. It is the only topic that knows both. It has a service, and the rest of it only calculates.
 - `pricing` works out what an API call costs. It has no layers, because it only calculates, from the call it is given and from a catalog that is part of the code.
 - `sessions` keeps the history of the sessions. It has a service and a repository, and takes from `pricing` the type that says what the price of a call depends on.

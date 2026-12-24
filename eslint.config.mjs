@@ -7,6 +7,7 @@ import { defineConfig, globalIgnores } from "eslint/config";
 import typescript from "typescript-eslint";
 
 import { boundaryRules, boundarySettings } from "./eslint.boundaries.mjs";
+import { onlyTypes } from "./eslint.contract.mjs";
 import { everyStoryIsATest } from "./eslint.stories.mjs";
 import { transactionRules } from "./eslint.transactions.mjs";
 
@@ -303,6 +304,11 @@ export default defineConfig([
         ...noDynamicTestRunner("Import what a helper needs, such as expect or vi, at the top of the file."),
       ],
     },
+  },
+  {
+    // Stands after the rules for tests and their helpers, because the contract holds types only in these files too.
+    files: ["packages/contract/**/*.{ts,tsx}"],
+    rules: { "no-restricted-syntax": ["error", ...typescriptSyntax, ...onlyTypes] },
   },
   {
     files: ["**/*.{js,jsx,mjs,cjs}"],

@@ -1,0 +1,8 @@
+{
+  // Checks the types of the package and writes nothing.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true
+  },
+  "include": ["src"]
+}

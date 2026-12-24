@@ -4,6 +4,7 @@
 import { ESLint } from "eslint";
 import { expect, test } from "vitest";
 
+import { onlyTypes } from "./eslint.contract.mjs";
 import { everyStoryIsATest } from "./eslint.stories.mjs";
 
 // The linter looks up its configuration itself, as npm run lint does, so that a second configuration which takes the
@@ -12,6 +13,8 @@ import { everyStoryIsATest } from "./eslint.stories.mjs";
 const linter = new ESLint({ cwd: import.meta.dirname });
 const story = await linter.calculateConfigForFile("packages/web/src/frame/footer.stories.tsx");
 const component = await linter.calculateConfigForFile("packages/web/src/frame/frame.tsx");
+const contract = await linter.calculateConfigForFile("packages/contract/src/index.ts");
+const contractHelper = await linter.calculateConfigForFile("packages/contract/src/session.test-helper.ts");
 
 test("a story is held to being a whole test", () => {
   expect(story.rules["no-restricted-syntax"]).toEqual(expect.arrayContaining([2, ...everyStoryIsATest]));
@@ -19,4 +22,11 @@ test("a story is held to being a whole test", () => {
 
 test("the web app is held to the rules of React's hooks", () => {
   expect(component.rules["react-hooks/rules-of-hooks"]).toEqual([2]);
+});
+
+test.each([
+  ["code", contract],
+  ["test helpers", contractHelper],
+])("the %s of the contract may hold only types", (_, { rules }) => {
+  expect(rules["no-restricted-syntax"]).toEqual(expect.arrayContaining([2, ...onlyTypes]));
 });

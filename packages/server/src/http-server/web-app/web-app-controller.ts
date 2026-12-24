@@ -3,6 +3,7 @@ import { getMimeType } from "hono/utils/mime";
 
 import { FileContent } from "../build/built-files";
 import { PAGE_PATH, WebApp } from "./web-app";
+import { ErrorAnswer } from "@claude-lens/contract";
 
 const FOLDER_OF_NAMED_BY_CONTENT = "/assets/";
 const KEPT_FOR_A_YEAR = "public, max-age=31536000, immutable";
@@ -35,7 +36,7 @@ export class WebAppController {
     const shownPath: string = files.has(path) || namedByContent ? path : PAGE_PATH;
     const content: FileContent | undefined = files.get(shownPath);
     if (content === undefined) {
-      return context.json({ error: "not-found" }, 404);
+      return context.json<ErrorAnswer>({ error: "not-found" }, 404);
     }
     if (shownPath === PAGE_PATH) {
       // A policy inside a page cannot forbid that another page shows it in a frame.

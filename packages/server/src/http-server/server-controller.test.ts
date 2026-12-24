@@ -1,7 +1,7 @@
 import { expect, Mock, test, vi } from "vitest";
 
 import { ServerController } from "./server-controller";
-import { ServerHealth } from "./server-health";
+import { ServerHealth } from "@claude-lens/contract";
 
 const HEALTH: ServerHealth = {
   name: "claude-lens",
