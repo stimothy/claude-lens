@@ -5,8 +5,10 @@ import { describe, expect, test } from "vitest";
 
 import { temporaryFolder } from "../configuration/temporary-folder.test-helper";
 import { lockElsewhere } from "../database/write-lock.test-helper";
-import { SessionService } from "../sessions";
+import { disclosureOf } from "../disclosure";
+import { HistoryRefusalError, HistoryUnavailableError } from "../sessions";
 import { emptyStore, namedContentsOf, Row, rowsOf, Store, storeIn } from "../sessions/history.test-helper";
+import { savingService } from "../sessions/session-service.test-helper";
 import { agentFileContent } from "../transcripts/agents/agent-file.test-helper";
 import { everythingIsDone } from "../transcripts/following/made-up-clock.test-helper";
 import {
@@ -209,9 +211,10 @@ class Ingestion {
       now: (): Date => new Date(1000),
     };
     this.service = new IngestionService({
-      history: new SessionService(store.repository),
+      history: savingService(store.repository),
       files: transcriptsOnDisk(root),
       clock,
+      discloseError: disclosureOf([HistoryRefusalError, HistoryUnavailableError]),
       onSaved: (sessionIds: string[]): void => {
         this.saved.push(sessionIds);
         this.onSaved();

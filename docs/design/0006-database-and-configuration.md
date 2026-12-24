@@ -3,7 +3,7 @@ id: "0006"
 title: Database and configuration
 description: "Where the tool keeps its files and who may read them, what the user can set, how only one server at a time uses the history, how the server opens its SQLite database, and how migrations bring the tables up to date."
 createdAt: 2026-12-24T08:04:10Z
-updatedAt: 2026-12-24T20:20:17Z
+updatedAt: 2026-12-24T22:16:05Z
 ---
 
 # Database and configuration
@@ -14,7 +14,7 @@ Claude Code deletes its transcripts after 30 days, so the tool keeps a history o
 
 Everything the tool keeps is in the folder `.claude-lens` in the user's home folder. The history is the file `history.db` in it. The file `settings.json` holds what the user has set, and `server.lock` lets [only one server at a time](#one-server-at-a-time) use the folder.
 
-`readConfiguration` works these places out from the home folder that it is given, and returns them as a typed object, `Configuration`. It reads no environment variable and creates nothing. The code that starts the server is the only caller and hands the object on, so a test can pass a temporary folder instead. A home folder that is empty or relative is refused, because the history would otherwise land in whatever folder the server was started from. Node.js reports such a home folder when the variable `HOME` is empty.
+`readConfiguration` works these places out from the home folder that it is given, and returns them as a typed object, `Configuration`. The object also names the folder in which Claude Code keeps its files, `.claude` in the same home folder, which the tool only reads. `readConfiguration` reads no environment variable, so a folder that the user has moved with `CLAUDE_CONFIG_DIR` is not found. It creates nothing. The code that starts the server is the only caller and hands the object on, so a test can pass a temporary folder instead. A home folder that is empty or relative is refused, because the history would otherwise land in whatever folder the server was started from. Node.js reports such a home folder when the variable `HOME` is empty.
 
 ### The settings
 

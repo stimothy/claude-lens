@@ -1,10 +1,16 @@
 import { expect, test } from "vitest";
 
+import { disclosureOf, ErrorDisclosure } from "../../disclosure";
 import { HistoryRefusalError, HistoryUnavailableError } from "../../sessions";
 import { ProgressMismatchError } from "../sections/progress-mismatch-error";
 import { failureFrom, IngestionFailure } from "./ingestion-failure";
 
 const TIME = new Date(1000);
+const discloseError: ErrorDisclosure = disclosureOf([
+  HistoryRefusalError,
+  HistoryUnavailableError,
+  ProgressMismatchError,
+]);
 
 test.each<[string, unknown, Omit<IngestionFailure, "time">]>([
   [
@@ -35,22 +41,13 @@ test.each<[string, unknown, Omit<IngestionFailure, "time">]>([
     },
   ],
 ])("the failure of %s is told with its message", (_case: string, error: unknown, expected: object): void => {
-  const failure: IngestionFailure = failureFrom(error, TIME);
+  const failure: IngestionFailure = failureFrom(discloseError(error), TIME);
 
   expect(failure).toStrictEqual({ ...expected, time: TIME });
 });
 
-test.each<[string, unknown, string, string | null]>([
-  ["a mistake in the code", new TypeError("SECRET"), "TypeError", null],
-  ["an error with a code", Object.assign(new Error("SECRET"), { code: "ENOSPC" }), "Error", "ENOSPC"],
-  ["an error whose code is no text", Object.assign(new Error("SECRET"), { code: ["SECRET"] }), "Error", null],
-  ["an error that was given another name", Object.assign(new RangeError(), { name: "SECRET" }), "RangeError", null],
-  ["a text that was thrown", "SECRET", "string", null],
-])(
-  "the failure of %s is told without its message, which could quote a session",
-  (_case: string, error: unknown, errorClass: string, code: string | null): void => {
-    const failure: IngestionFailure = failureFrom(error, TIME);
+test("the failure of a mistake in the code is told without its message, which could quote a session", (): void => {
+  const failure: IngestionFailure = failureFrom(discloseError(new TypeError("SECRET")), TIME);
 
-    expect(failure).toStrictEqual({ errorClass, code, message: null, time: TIME });
-  },
-);
+  expect(failure).toStrictEqual({ errorClass: "TypeError", code: null, message: null, time: TIME });
+});

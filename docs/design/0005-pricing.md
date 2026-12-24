@@ -3,12 +3,12 @@ id: "0005"
 title: Pricing
 description: "How BITE and the cost of a call are worked out, what the catalog of models holds, how a call gets its price from it, and what is reported instead of guessed."
 createdAt: 2026-12-24T08:05:05Z
-updatedAt: 2026-12-24T09:00:46Z
+updatedAt: 2026-12-24T22:16:05Z
 ---
 
 # Pricing
 
-The topic `pricing` in `packages/server/src/pricing/` tells what a call to the API cost. It holds a catalog of Claude's models with their prices, finds the price that applies to a call, and works out two figures from it: the call's BITE and its cost. So far only the type of the tokens is used outside the topic, by [Transcripts](0007-transcripts.md). Nothing calculates a price yet outside the tests.
+The topic `pricing` in `packages/server/src/pricing/` tells what a call to the API cost. It holds a catalog of Claude's models with their prices, finds the price that applies to a call, and works out two figures from it: the call's BITE and its cost. The [session API](0013-session-api.md#how-the-figures-are-worked-out) prices the calls of a session with it, and [Transcripts](0007-transcripts.md) uses the type of the tokens.
 
 The cost is what the tokens cost at the prices of the API. For somebody with a subscription it is an estimate and not what they paid.
 
@@ -103,7 +103,7 @@ The catalog is checked with the package zod when it is read, and a file that bre
 
 One mistake cannot be seen when the file is read: of a property that stands twice in one object, JSON keeps only the last. A unit test finds this in the file that ships. It compares the file with its own content written again, so the file has to be laid out as `JSON.stringify` does it, with an indentation of two spaces and a line break at the end.
 
-The compiler copies the file into the build. The start-up code is to read it once, with `claudeModelCatalog`, and to pass it to what needs it.
+The compiler copies the file into the build. The start-up code reads it once, with `claudeModelCatalog`, before it takes anything else, and passes it to what needs it.
 
 ## The price of a call
 
@@ -111,7 +111,7 @@ The compiler copies the file into the build. The start-up code is to read it onc
 
 ### Finding the model
 
-A model is found by its exact ID, after a date at the end is cut off. `claude-haiku-4-5-20251001` is thus priced as `claude-haiku-4-5`. This assumes that a dated version costs what its model costs. No other form of an ID is recognized. A cloud provider's name for a model, for example, is not, and its prices may differ too.
+A model is found by its exact ID, after a date at the end is cut off. `claude-haiku-4-5-20251001` is thus priced as `claude-haiku-4-5`. This assumes that a dated version costs what its model costs. `findModel` does this for whoever needs the name of a model. No other form of an ID is recognized. A cloud provider's name for a model, for example, is not, and its prices may differ too.
 
 Claude's pages confirm the IDs of Fable 5.2, Mythos 5.2, Opus 5.6, 5.5 and 4.8, Sonnet 5.6, 5.5 and 4.6, and Haiku 5.5. The other IDs in the catalog are derived from the same pattern. If one of them is wrong, its calls are reported as calls of an unknown model and never get a wrong price.
 

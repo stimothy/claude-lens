@@ -3,18 +3,18 @@ id: "0011"
 title: Ingestion
 description: "How the server reads the transcripts into its history: which row becomes what, how turns and problems are counted, what happens when something fails, what the status tells, and when a file is read again."
 createdAt: 2026-12-24T16:01:57Z
-updatedAt: 2026-12-24T19:57:17Z
+updatedAt: 2026-12-24T22:56:56Z
 ---
 
 # Ingestion
 
-The topic `transcripts` [follows the files](0008-following-transcripts.md) of Claude Code and [reads single rows](0007-transcripts.md). The topic `sessions` [keeps the history](0009-session-store.md) and knows nothing of rows. The topic `ingestion` in `packages/server/src/ingestion/` stands between the two and is the only one that knows both.
+The topic `transcripts` [follows the files](0008-following-transcripts.md) of Claude Code and [reads single rows](0007-transcripts.md). The topic `sessions` [keeps the history](0009-session-store.md) and knows nothing of rows. The topic `ingestion` in `packages/server/src/ingestion/` stands between the two and is the only one that knows both the rows and what the history keeps of them. `transcripts` imports `sessions` for one thing: the port through which it tells [which sessions run](0013-session-api.md#whether-a-session-runs).
 
 It has two parts. The function `sectionsFrom` turns the lines of one step of the follower into the sections that the history saves, and only calculates. The class `IngestionService` runs the follower, saves these sections, and knows what to do when something fails. Nothing starts the service yet outside the tests.
 
 ## The service
 
-The start-up code hands the `IngestionService` everything that it needs: the history, the files, a clock, how often to look, and two functions that listen. It has three functions of its own:
+The start-up code hands the `IngestionService` everything that it needs: the history, the files, a clock, how often to look, the function that [closes an error](0012-http-server.md#what-is-logged-of-an-error) before anything of it is shown, and two functions that listen. It has three functions of its own:
 
 - `run` follows the files until the service is stopped. It does not end because of a failure. A service runs once.
 - `stop` ends the run as soon as the section that is being saved is saved, also in the middle of a long step or of a pause. `run` has ended when its promise is fulfilled.
@@ -22,7 +22,7 @@ The start-up code hands the `IngestionService` everything that it needs: the his
 
 The service makes the follower itself, because a follower runs only once and [a failure](#when-something-fails) can call for another.
 
-**Whoever listens hears two things.** `onSaved` gets the IDs of the sessions that a section or the small file of an agent says something about, each time that one was saved. A section can name other sessions than that of its file. The same session can come many times in a second, and holding that back is left to whoever listens. `onProblem` gets the [problems of the follower](0008-following-transcripts.md#problems).
+**Whoever listens hears two things.** `onSaved` gets the IDs of the sessions that a section or the small file of an agent says something about, each time that one was saved. A section can name other sessions than that of its file, and `sessionsNamedIn` of the topic `sessions` finds them all. The same session can come many times in a second, and holding that back is left to whoever listens. `onProblem` gets the [problems of the follower](0008-following-transcripts.md#problems).
 
 ## From a step to a section
 
@@ -207,7 +207,7 @@ While the status is `reading`, a session can be in the history by half, and its 
 
 One file that is set aside points to that file. Many with the same class of error point to a fault that they share, such as tables that do not fit the code.
 
-**A failure shows the class and the code of its error, and its message only when that is known to quote nothing.** The status will end on a page and perhaps in a log, and the message of an unforeseen error can quote what a session says. Three messages are shown: that the history is unavailable, that it refuses a section, and that lines do not fit the stored place. One list in `status/ingestion-failure.ts` names their classes.
+**A failure shows the class and the code of its error, and its message only when that is known to quote nothing.** The status will end on a page and perhaps in a log, and the message of an unforeseen error can quote what a session says. Three messages are seen here: that the history is unavailable, that it refuses a section, and that lines do not fit the stored place. The start-up code hands in the function that closes an error, which is [the one for everything that the server logs](0012-http-server.md#what-is-logged-of-an-error). Its list of classes is the only one. The status leaves out where the error was thrown and what caused it.
 
 ## The thread and the write lock
 

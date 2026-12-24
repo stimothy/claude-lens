@@ -3,14 +3,14 @@ id: "0012"
 title: HTTP server
 description: "How the local server starts and stops, which requests it answers and which it refuses, how it serves the web app, and where the later parts of the tool plug in."
 createdAt: 2026-12-24T19:31:29Z
-updatedAt: 2026-12-24T21:04:17Z
+updatedAt: 2026-12-24T22:56:56Z
 ---
 
 # HTTP server
 
 The tool shows its pages in the browser, so it needs a server on the user's own computer. The server keeps private history, and every page that the user has open in the browser can send requests to it. This document explains how it starts and stops and how it tells its own pages from everything else. The topic `http-server` in `packages/server/src/` holds what answers requests, and the start-up code directly in `src/` connects it with the [configuration and the database](0006-database-and-configuration.md).
 
-No command starts the server yet. Only the tests and [the check of the build](0004-workspace-and-checks.md#the-check-of-the-build) do. It serves the web app, tells its health and can be stopped, and it does not read any transcripts so far.
+No command starts the server yet. Only the tests and [the check of the build](0004-workspace-and-checks.md#the-check-of-the-build) do. It serves the web app, tells [what the history holds](0013-session-api.md), tells its health and can be stopped, and it does not read any transcripts so far.
 
 ## The parts
 
@@ -27,18 +27,18 @@ The following diagram shows the order of a start. A start that fails gives back 
 
 ```mermaid
 flowchart TD
-    settings["runServer reads the settings"] --> app["startServer reads the built web app into memory"]
+    settings["runServer reads the settings"] --> app["startServer reads the built web app and the prices of the models into memory"]
     app --> folder["startServer creates the data folder"]
     folder --> lock{"startServer asks for the lock for up to 3 seconds"}
     lock -->|"another server holds it"| fails["runServer says why and ends the process with code 1"]
     lock -->|"free"| port{"startServer asks the system for the port"}
     port -->|"another program has it"| fails
     port -->|"free"| database{"startServer opens and migrates the database"}
-    database -->|"newer than the code, or a migration fails"| fails
+    database -->|"newer than the code, a migration fails, or a table is missing"| fails
     database -->|"ready"| ready["startServer lets the routes answer, and runServer says the address"]
 ```
 
-The lock and the port come before the database, so a start that cannot have one of them leaves the history as it is. [One server at a time](0006-database-and-configuration.md#one-server-at-a-time) explains the lock. The server never asks another server or program to stop.
+The lock and the port come before the database, so a start that cannot have one of them leaves the history as it is. A start can still fail once the database is open: `startServer` prepares its queries then, which SQLite refuses when a table or a column is missing, as in a damaged database. The database is closed before the lock is given back. [One server at a time](0006-database-and-configuration.md#one-server-at-a-time) explains the lock. The server never asks another server or program to stop.
 
 The port is 25367 unless the [settings](0006-database-and-configuration.md#the-settings) name another one. `runServer` also takes a port that holds over the settings. The check of the build passes 0, with which the system gives a free port. A request that arrives after the port is taken and before the routes are ready waits for them.
 
@@ -92,11 +92,32 @@ Every request with another method than `GET` and `HEAD` has to say that its cont
 
 All headers of a request have to arrive within 5 seconds and the whole request within 10, and the headers may hold 16 KB, which is the default of Node.js. An answer may take as long as it needs. A body may hold 64 KB.
 
-When a route fails, the answer says only that something went wrong, because the message of an error can name a path of the user. The error itself goes to the terminal in which the server runs.
+When a route fails, the answer says only that something went wrong. The terminal in which the server runs gets the error, without anything that could quote a session.
+
+### What is logged of an error
+
+The message of an error can quote a row of a transcript, a value that was to be saved or the text of the settings file. The terminal can be read by others, and its output is easily copied into a report. An error is therefore closed before it is written: only the following is left of it.
+
+| Part | What is written |
+| --- | --- |
+| Class | The name of the class that made the error. The name that the error says of itself is a text that anybody can set |
+| Code | The name that the thrower gives the failure, such as `ENOSPC`, if it passes [the guard for names](0007-transcripts.md#what-leaves-a-row) |
+| An error of SQLite | Also its number and the fixed words that SQLite has for that number |
+| Message | Only when the class stands in the list `QUIET_ERRORS`, and otherwise `<withheld>` |
+| Places | The file and the line of each frame of the stack. The name of the function is written when it passes the guard |
+| Causes | At most three, each closed in the same way by its own class. A last line says when there are more |
+
+**The function never throws**, because the error that it was given would then be lost. A part that cannot be read, such as an error whose message throws another error when it is asked for, is written as `<withheld>`.
+
+**The list** stands in [error-disclosure.ts](../../packages/server/src/error-disclosure.ts), in the start-up code, and there is no other. It names the ten classes whose messages are made only of the tool's own files, settings, port and versions, of places in a file and of the fixed words of SQLite. A cause is judged by its own class. So when the settings file is no JSON, the message that names the file is shown, and that of the JSON parser below it, which quotes the file, is not.
+
+**The places** are taken from the stack, which begins with the message. They are used only when that message can be cut off exactly, because a line of it can look like a frame. Otherwise one `<withheld>` stands for all of them.
+
+The topic `disclosure` holds the function that does this and imports no other topic. The start-up code gives it the list, and hands the result to `createApplication` and to the [ingestion](0011-ingestion.md#the-status), whose status shows part of the same. Not everything goes through it yet: an error that ends a start is [told in full](#the-start), and so is one that nothing catches.
 
 ### The answers
 
-Besides the page, the files of the web app and the data of a route, the server answers with the following. A route under `/api` answers in JSON. The types `ErrorAnswer` and `StopAnswer` in `packages/contract` describe the answers in JSON below.
+Besides the page, the files of the web app and the data of a route, the server answers with the following. A route under `/api` answers in JSON. The types `ErrorAnswer` and `StopAnswer` in `packages/contract` describe the answers in JSON below. The routes of the sessions [have some of their own](0013-session-api.md#the-routes).
 
 | Status | When | What it says |
 | --- | --- | --- |
@@ -175,7 +196,7 @@ However the process ends, the system frees the lock and the port, and SQLite rec
 
 ## Where the later parts plug in
 
-- **The API of a topic.** The topic gets a controller that returns its routes, and `startServer` adds them to the mounts of `createApplication` with a path below `/api`. They then stand behind all checks. The controller answers what the web app needs in types of `packages/contract`, and imports nothing of this topic for the checks.
+- **The API of a topic.** The one of the [sessions](0013-session-api.md) is the first. The topic gets a controller that returns its routes, and `startServer` adds them to the mounts of `createApplication` with a path below `/api`. They then stand behind all checks. The controller answers what the web app needs in types of `packages/contract`, and imports nothing of this topic for the checks.
 - **A lasting answer**, such as a stream of events, has to end when the stop begins. Otherwise it holds the stop up until it is cut after 2 seconds.
 - **The [ingestion](0011-ingestion.md).** `startServer` starts it once the database is open. At a stop, its `stop` is called and its `run` is awaited before the database closes.
 - **The command line.** It calls `runServer` with the user's home folder. It learns from the health whether a server runs, never from the lock. A server can be used as soon as its health answers.

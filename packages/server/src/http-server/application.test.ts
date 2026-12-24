@@ -1,6 +1,7 @@
 import { Context, Hono } from "hono";
 import { afterEach, expect, MockInstance, test, vi } from "vitest";
 
+import { disclosureOf } from "../disclosure";
 import { createApplication } from "./application";
 import { WebApp } from "./web-app/web-app";
 import { WebAppController } from "./web-app/web-app-controller";
@@ -11,6 +12,15 @@ const PAGE_POLICY = "default-src 'none'; script-src 'self'; frame-ancestors 'non
 const CLOSED_POLICY = "default-src 'none'; frame-ancestors 'none'";
 const JSON_TYPE: Record<string, string> = { "Content-Type": "application/json" };
 const LARGEST_BODY = 65_536;
+
+class QuietError extends Error {}
+
+/** An error that throws another one of its kind when somebody asks what it says. */
+class UnreadableError extends Error {
+  override get message(): string {
+    throw new UnreadableError();
+  }
+}
 
 afterEach((): void => {
   vi.restoreAllMocks();
@@ -68,6 +78,7 @@ test.each<[string, RequestInit, number, string]>([
   ["/api", {}, 404, "not-found"],
   ["/api/unknown", {}, 404, "not-found"],
   ["/api/failing", {}, 500, "internal-error"],
+  ["/api/failing/unreadably", {}, 500, "internal-error"],
   ["/", { method: "POST", headers: JSON_TYPE }, 404, "not-found"],
   ["/api/count", { method: "POST" }, 415, "json-only"],
   ["/api/count", { method: "POST", headers: { "Content-Type": "text/plain" } }, 415, "json-only"],
@@ -91,13 +102,24 @@ test.each<[string, RequestInit, number, string]>([
   },
 );
 
-test("an error that a route did not expect is written to the log", async (): Promise<void> => {
-  const log: MockInstance = vi.spyOn(console, "error").mockReturnValue(undefined);
+test.each<[string, string, string]>([
+  ["an error that a route did not expect", "/api/failing", "Error: <withheld>\n"],
+  ["a text that a route throws", "/api/failing/with-text", "Error: <withheld>\n"],
+  ["an error that is known to quote nothing", "/api/failing/quietly", "QuietError: The oven is cold.\n"],
+  ["an error that cannot be read", "/api/failing/unreadably", "<withheld>: <withheld>\n"],
+])(
+  "%s is written to the log without anything that could quote a session",
+  async (_case: string, path: string, beginning: string): Promise<void> => {
+    const log: MockInstance<typeof console.error> = vi.spyOn(console, "error").mockReturnValue(undefined);
 
-  await ask("/api/failing");
+    await ask(path);
 
-  expect(log).toHaveBeenCalledExactlyOnceWith(new Error("The secret is in /home/ada."));
-});
+    expect(log).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/^ {4}at /m));
+    const written: string = String(log.mock.calls[0]?.[0]);
+    expect(written.startsWith(beginning)).toBe(true);
+    expect(written).not.toContain("SECRET");
+  },
+);
 
 test("a request with a body of the largest size reaches its route", async (): Promise<void> => {
   const answer: Response = await ask("/api/count", {
@@ -192,13 +214,25 @@ function application(webApp: WebApp | null = madeUpWebApp()): Hono {
     return context.json({ characters: body.length });
   });
   routes.get("/failing", (): Response => {
-    throw new Error("The secret is in /home/ada.");
+    throw new Error("SECRET");
+  });
+  routes.get("/failing/with-text", (): Response => {
+    AbortSignal.abort("SECRET").throwIfAborted();
+
+    return new Response();
+  });
+  routes.get("/failing/unreadably", (): Response => {
+    throw new UnreadableError();
+  });
+  routes.get("/failing/quietly", (): Response => {
+    throw new QuietError("The oven is cold.");
   });
 
   return createApplication({
     port: PORT,
     mounts: [{ path: "/api", routes }],
     pages: new WebAppController(webApp).routes(),
+    discloseError: disclosureOf([QuietError]),
   });
 }
 

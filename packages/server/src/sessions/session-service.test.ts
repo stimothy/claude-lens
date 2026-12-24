@@ -2,9 +2,10 @@ import { expect, test } from "vitest";
 
 import { ReadingProgress } from "./reading-progress";
 import { SessionService } from "./session-service";
+import { savingService } from "./session-service.test-helper";
 import { AgentFile } from "./session/agent-start";
 import { TranscriptSection } from "./transcript-section";
-import { aFullSection, anAgentFile, aProgress } from "./transcript-section.test-helper";
+import { aCall, aFullSection, anAgentFile, aProgress, aSection, mainOf } from "./transcript-section.test-helper";
 
 const PROGRESS: ReadingProgress = aProgress({ readerVersion: 3 });
 
@@ -30,7 +31,7 @@ test("the reading of a file that was never read starts at its beginning", (): vo
 
 test("what is saved reaches the history as it is", (): void => {
   const saved: (AgentFile[] | TranscriptSection)[] = [];
-  const service: SessionService = new SessionService({
+  const service: SessionService = savingService({
     save: (section: TranscriptSection): void => {
       saved.push(section);
     },
@@ -46,12 +47,28 @@ test("what is saved reaches the history as it is", (): void => {
   expect(saved).toEqual([aFullSection(), [anAgentFile()]]);
 });
 
+test("each saving tells which sessions it changed, so that no figures of them are remembered", (): void => {
+  const changes: (readonly string[])[] = [];
+  const service = new SessionService(
+    { save: (): void => undefined, saveAgentFiles: (): void => undefined, progressOf: (): null => null },
+    { noteChange: (sessionIds: readonly string[]): number => changes.push(sessionIds) },
+  );
+
+  service.save(aSection({ calls: [aCall({ owner: mainOf("session-2") })] }));
+  service.saveAgentFiles([anAgentFile(), anAgentFile({ sessionId: "session-3" })]);
+
+  expect(changes).toEqual([
+    ["session-1", "session-2"],
+    ["session-1", "session-3"],
+  ]);
+});
+
 function serviceWithProgress(progress: ReadingProgress | null): SessionService {
   const refuse = (): void => {
     throw new Error("Finding the progress must save nothing.");
   };
 
-  return new SessionService({
+  return savingService({
     save: refuse,
     saveAgentFiles: refuse,
     progressOf: (): ReadingProgress | null => progress,

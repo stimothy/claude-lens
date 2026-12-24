@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 
 import { ReadingProgress, SessionService, TranscriptSection } from "../../sessions";
 import { contentsOf, emptyStore, namedContentsOf, Row, Store } from "../../sessions/history.test-helper";
+import { savingService } from "../../sessions/session-service.test-helper";
 import { aSection } from "../../sessions/transcript-section.test-helper";
 import { AddedLines, startOfFile, TranscriptFile } from "../../transcripts";
 import {
@@ -172,8 +173,8 @@ test("a step that is stopped between its parts is read again as a whole, also wh
   const { position }: AddedLines = STEP_OF_TWO_PARTS;
   const whole: Store = emptyStore();
   const stopped: Store = emptyStore();
-  const service = new SessionService(stopped.repository);
-  saveSections(new SessionService(whole.repository), FIRST_READING);
+  const service: SessionService = savingService(stopped.repository);
+  saveSections(savingService(whole.repository), FIRST_READING);
 
   service.save(
     aSection({ sessionId: MAIN_FILE.sessionId, progress: aStoredProgress({ ...position, ...OLD_READING }) }),
@@ -241,7 +242,7 @@ function stepsOfOneLine(file: TranscriptFile, lines: string[]): AddedLines[] {
 
 /** Saves a step as after a new start of the tool: nothing is known but what the history holds. */
 function saveStep({ repository }: Store, step: AddedLines): void {
-  const service = new SessionService(repository);
+  const service: SessionService = savingService(repository);
   saveSections(service, sectionsFrom(step, service.resumeFrom(step.position.fileId, READER_VERSION)));
 }
 

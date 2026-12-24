@@ -3,14 +3,14 @@ id: "0009"
 title: Session store
 description: "Which tables hold the history of the sessions and what each value means, how saving the same thing again changes nothing, and what the queries over the history have to watch for."
 createdAt: 2026-12-24T10:15:28Z
-updatedAt: 2026-12-24T18:18:34Z
+updatedAt: 2026-12-24T22:56:56Z
 ---
 
 # Session store
 
-Claude Code deletes its transcripts after 30 days. The topic `sessions` in `packages/server/src/sessions/` keeps what the tool needs of them in the SQLite database, which [Database and configuration](0006-database-and-configuration.md) describes. It can save what was read of a transcript and of the small files beside the transcripts of agents, and tell how far a file was read. It has no query that shows a session yet. The [ingestion](0011-ingestion.md) saves with it, but nothing starts that yet outside the tests.
+Claude Code deletes its transcripts after 30 days. The topic `sessions` in `packages/server/src/sessions/` keeps what the tool needs of them in the SQLite database, which [Database and configuration](0006-database-and-configuration.md) describes. It can save what was read of a transcript and of the small files beside the transcripts of agents, and tell how far a file was read. The [ingestion](0011-ingestion.md) saves with it, but nothing starts that yet outside the tests. The same topic answers the pages, as [Session API](0013-session-api.md) describes.
 
-The history holds figures, names and paths, and four kinds of [text](#texts): the initial prompt of a session, its titles, its recaps and the descriptions of its agents. Nothing that is derived from these is stored yet, neither the BITE and the cost of a call nor the project of a session. The only money in it is what Claude Code itself says that a session has cost.
+The history holds figures, names and paths, and four kinds of [text](#texts): the initial prompt of a session, its titles, its recaps and the descriptions of its agents. Nothing that is derived from these is stored, neither the BITE and the cost of a call nor the project of a session. The only money in it is what Claude Code itself says that a session has cost.
 
 ## The tables
 
@@ -119,16 +119,18 @@ A session has one initial prompt at a time: that of the earliest prompt of turn 
 
 There is no table of projects. The project of a session is the repository with its worktrees, and it follows from two stored values:
 
-1. `folder_before_entering` of the session's worktrees, which is the folder the session was in before it first entered one;
-2. for a session without a worktree, `start_folder` of its main conversation, with a trailing `.claude/worktrees/<name>` cut off.
+1. `folder_before_entering` of the worktree of the session that was saved first, which is the folder the session was in before it entered one;
+2. for a session without a worktree, `start_folder` of its main conversation.
 
-A changed rule therefore also holds for old sessions. If a query over all sessions needs the project one day, a later change can store it as a key beside these values.
+A trailing `.claude/worktrees/<name>` is cut off from either. A changed rule therefore also holds for old sessions. If a query over all sessions needs the project one day, a later change can store it as a key beside these values.
 
 ## Saving
 
 Code that reads a transcript hands a `TranscriptSection` to the `SessionService`. It holds what was read of one file in one go, and where the reading stands after it. The topic knows nothing of the rows of a transcript. The topic `ingestion` turns their [facts](0007-transcripts.md#the-facts) into the types of this topic, as [Ingestion](0011-ingestion.md#what-each-row-becomes) describes.
 
 The service passes the section to the port `SessionRepository`. Its adapter, `DatabaseSessionRepository`, gets its connection from the start-up code. It saves the section and the progress in one [transaction](0006-database-and-configuration.md#writing-to-the-database), so after a crash the two never disagree. The small files of agents have no progress. `saveAgentFiles` takes a list of what they say and saves it in one transaction, before or after the transcripts of the agents.
+
+After each saving, the service tells the `FiguresService` which sessions it was about, because that one [remembers their figures](0013-session-api.md#how-the-figures-are-worked-out). Whatever saves therefore goes through a `SessionService`, and each of these is given the same `FiguresService` as the routes.
 
 **A section should hold at most 2,500 calls or 25,000 rows of a transcript.** Nothing checks this here, and the ingestion [keeps to it](0011-ingestion.md#a-step-that-is-too-long-for-one-section). [Size and time](#size-and-time) says how long saving takes.
 
@@ -243,11 +245,14 @@ The index `api_call_by_agent_and_time` gives the calls of an agent in the order 
 | The token sums of the 50 newest sessions | About 0.3 s |
 | The token sums of all sessions | Almost 3 s |
 
+[What the session API costs](0013-session-api.md#what-it-costs) with the pricing of each call was measured on its own.
+
 A query over the history has to watch for the following:
 
 - **Numbers are bound as decimal numbers.** `node:sqlite` binds every number of JavaScript as `REAL`. Comparing and storing are not affected, but `(answered_at - ?) / 50000` then no longer divides whole numbers, and every call lands in a bucket of its own. Write `CAST(? AS INTEGER)`.
 - **SQLite can choose a slow order.** It read every call to find those of 50 sessions, which took over 4 seconds the first time. `CROSS JOIN` keeps the tables in the order they are written in: the sessions first, then their agents, then the calls.
-- **A list of sessions has to come in pages**, because the sums of all sessions take too long for a page that is loaded often.
+- **A list of sessions has to come in pages**, because the sums of all sessions take too long for a page that is loaded often. The order of the list needs the latest activity of every session, for which SQLite reads the whole table `agent`.
+- **Nothing leads from an agent to its files.** Whoever needs the problems of a session starts from `reading_problem`, which has few rows, and keeps to that order with `CROSS JOIN`.
 - **Most tables have no index for the rows of one agent.** SQLite reads the whole table to find them in `message`, `tool_call`, `api_request`, `api_error`, `turn_end`, `compaction` and `recap`. The same holds for the tool calls of one call. The change that first shows such rows adds the index it needs, with a migration.
 - **Failed requests have no index.** A failed request is one that no call has the ID of. Finding those of a session fast needs an index over the agent and the time of `api_request` and one over the `request_id` of `api_call`. In the trial the two took another 190 MB, so they are left to the change that shows failures.
 
@@ -272,4 +277,4 @@ A section in which a call goes over from the unknown agent waits longer. No inde
 
 ## How it is tested
 
-The tests of the adapter open a real database in a temporary folder and compare whole rows. Each kind of row is saved in more than one order, and the takeover from the unknown agent is tried for every table. A table of cases covers who owns a row. Other tests read SQLite's plan for a query and fail when the calls of an agent need a scan or a sort, or when finding the tool call that started an agent needs a scan. One test erases and replaces a text and then looks for its bytes in the database file. No test measures time. The rule about where to go on reading is tested with a made-up repository behind the port.
+The tests of the adapter open a real database in a temporary folder and compare whole rows. Each kind of row is saved in more than one order, and the takeover from the unknown agent is tried for every table. A table of cases covers who owns a row. Other tests read SQLite's plan for a query and fail when the calls of an agent, or the last one of a conversation, need a scan or a sort, or when finding the tool call that started an agent needs a scan. One test erases and replaces a text and then looks for its bytes in the database file. No test measures time. The rule about where to go on reading is tested with a made-up repository behind the port.
