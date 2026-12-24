@@ -3,7 +3,7 @@ id: "0009"
 title: Session store
 description: "Which tables hold the history of the sessions and what each value means, how saving the same thing again changes nothing, and what the queries over the history have to watch for."
 createdAt: 2026-12-24T10:15:28Z
-updatedAt: 2026-12-24T14:01:13Z
+updatedAt: 2026-12-24T14:04:32Z
 ---
 
 # Session store
@@ -57,7 +57,7 @@ erDiagram
 - **`session_origin`** holds the sessions that Claude Code says a session derives from. Every one that was seen was the session itself.
 - **`cost_total`** and **`model_cost`** hold what a session has cost by Claude Code's own count, for a later comparison with the tool's own sum.
 - **`transcript_file`** holds whose transcript each file is and how far it was read.
-- **`reading_problem`** holds what the reader did not understand in a file: in how many rows it met each unknown kind of row, each kind that it could not read and each unknown part. With `read_rows` of the file, a page can say how much of it the tool did not understand.
+- **`reading_problem`** holds what the reader did not understand in a file: in how many rows it met each unknown kind of row, each kind that it could not read and each unknown part. `read_rows` of the file is the number of rows that the reader was given, so that a page can say how large a part of them it did not understand.
 
 A message, a request, an error, the end of a turn, a compaction and a recap can belong to a turn as well, which the diagram leaves out. Like a call, each has no turn when it came before the first one.
 
@@ -66,7 +66,7 @@ A message, a request, an error, the end of a turn, a compaction and a recap can 
 - **Times** are whole numbers of milliseconds since 1970 in UTC. A transcript is no more exact than that, and such numbers sort and can be divided into days.
 - **Token counts** are whole numbers. The tables are `STRICT`, so SQLite refuses a value that it cannot convert without loss and never rounds one.
 - **Money** is the count of Claude Code in dollars, a decimal number as the transcript has it.
-- **A position** is the number of line breaks before a row in its file. A title, the type of an agent and the origin of a session come in rows without an ID and without a time, so only their place in the file tells which is the newest. The code that reads the files has to count the lines that were skipped or could not be read as well, so that a row has the same position each time.
+- **A position** is the byte at which a row begins in its file, as [the follower](0008-following-transcripts.md#reading-what-was-added) hands it on with each line. A title, the type of an agent and the origin of a session come in rows without an ID and without a time, so only their place in the file tells which is the newest. The position only grows within a file and is the same on every reading, whatever the reader passes over.
 - **IDs of Claude Code** are kept as the texts they are. The tables refer to a session and an agent by a small number of their own, so that the long texts are not repeated in every row.
 
 ### Where an agent started
@@ -186,7 +186,7 @@ When a newer reader counts fewer turns, the old turns stay with their old prompt
 
 When a transcript was rewritten, such as to take a secret out of its first prompt, the new text of that prompt replaces the old one, also when it is empty or missing. The row has to keep its ID for this, and the bytes of the old text can [stay on the disk](#texts).
 
-**Titles after a shorter file.** When a transcript is replaced by a shorter one, the position of a stored title can lie behind the end of the new file. The old title then stays until the file has grown past that position, also when the user had removed it. The same holds for the type of an agent and the origins of a session.
+**Titles after a replaced file.** When a transcript is [replaced](0008-following-transcripts.md#replaced-files), such as by a shorter one, its last title can begin before the position of the stored one. The old title then stays until a title is written past that position, also when the user had removed it. The same holds for the type of an agent and the origins of a session.
 
 **Cost totals.** Claude Code writes the whole total again each time, and a count only grows, so the greatest figure is the newest, whichever total is read first. A total with another start is a count of its own. One that does not say when its count began is stored with the start -1, so that it is one total and not another one each time. A reader that corrects a figure downwards does not get through. Whoever saves a total has to leave out a model whose name the reader withheld: two such models would be taken for one. Their cost is still in the total of the session, so it shows there as a rest that no model explains.
 
@@ -200,11 +200,13 @@ Where a copy branched off is not kept either. If a later version of the reader l
 
 ### The progress of a file
 
-A file is known by an ID and not by its path, because Claude Code moves a transcript when its session enters a worktree. The ID is a text that the store does not interpret. Beside the path and the number of bytes read, the progress holds a hash of the bytes just before that point, whether the point lies inside a line that is too long to be read, the number of rows before it, and the turn that was running there with its conversation. With the turn, the reading can go on in the middle of one.
+A file is known by an ID and not by its path, because Claude Code moves a transcript when its session enters a worktree. The ID is a text that the store does not interpret. Beside the path and the number of bytes read, the progress holds a hash of the bytes just before that point, whether the point lies inside a line that is too long to be read, the number of rows that the reader was given before it, and the turn that was running there with its conversation. With the turn, the reading can go on in the middle of one.
 
 It also holds the problems of the whole file up to that point, as totals and not only those of the last section. The code that reads the file gets them back with the progress and adds to them. A section that is saved twice, or a file that is read again from the start, therefore counts nothing twice.
 
-Saving a progress replaces the one of the same file, whatever its path was. It also removes the one of another file with the same path, which a replaced file leaves behind. The problems of a file go with its progress, so they are written after it. The row of a file that Claude Code has deleted stays.
+Saving a progress replaces the one of the same file, whatever its path was. It also removes the one of another file with the same path, which a replaced file leaves behind. When that other file was only moved and is seen at its new path later, it no longer has a progress and is read again from its start. This costs time and counts nothing twice. The problems of a file go with its progress, so they are written after it. The row of a file that Claude Code has deleted stays.
+
+**A file that is read from its start has no running turn yet.** The follower [says so](0008-following-transcripts.md#what-the-caller-has-to-do) with `fromStart`, also when a progress of the file is stored, because its content was replaced. The store does not notice this. Whoever reads the file must then begin without the stored running turn, number of rows and problems. Otherwise its first rows would count towards a turn of the old content, and the counts would hold the old rows as well.
 
 `resumeFrom` tells where to go on. It answers with `null`, which means from the start, when nothing of the file was read or when an older version of the reader read it. A newer reader may read more from the same rows. A file that was read by a newer reader than the current one is not started over: the reading goes on where the newer reader stopped, so what was added since is still read.
 

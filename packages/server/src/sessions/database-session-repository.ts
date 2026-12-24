@@ -37,7 +37,7 @@ import { CostTotal } from "./session/session-facts";
 import { SAVE_COST_TOTAL, SAVE_MODEL_COST, SAVE_ORIGIN, SAVE_TITLE, SAVE_WORKTREE } from "./session/session-statements";
 import { TranscriptSection } from "./transcript-section";
 
-// No row of a transcript stands before its first line, so every type that a transcript names holds over the small file.
+// No row of a transcript begins before its first byte, so every type that a transcript names holds over the small file.
 const AGENT_FILE_POSITION = -1;
 
 // A total that does not say when its count began still needs a key, and NULL is never the same as another NULL.

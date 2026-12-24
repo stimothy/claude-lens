@@ -16,7 +16,7 @@ export interface ReadingProgress {
   readerVersion: number;
   /** The turn that was running at the offset, or `null` before the first one. */
   runningTurn: RunningTurn | null;
-  /** How many line breaks stand before the offset, which gives the rows that follow their positions. */
+  /** How many rows the reader was given up to the offset, of which the problems are a part. */
   readRows: number;
   /** What the reader did not understand from the start of the file to the offset. Each saving replaces the last one. */
   problems: ReadingProblem[];

@@ -117,7 +117,7 @@ export const MIGRATIONS: readonly Migration[] = [
     description: "add the tables for agents' parents, tool calls, messages, titles, cost totals and reading problems",
     sql: `
       ALTER TABLE agent ADD COLUMN agent_type TEXT;
-      -- The place in the transcript of the row that names the type, or -1 for the small file beside the transcript.
+      -- The byte at which the row that names the type begins, or -1 for the small file beside the transcript.
       ALTER TABLE agent ADD COLUMN agent_type_position INTEGER;
       -- Whoever owns this tool call is the parent.
       ALTER TABLE agent ADD COLUMN started_by_tool_use_id TEXT;
@@ -206,7 +206,7 @@ export const MIGRATIONS: readonly Migration[] = [
         FOREIGN KEY (agent_id, turn_index) REFERENCES turn (agent_id, turn_index)
       ) STRICT, WITHOUT ROWID;
 
-      -- A position is the number of line breaks before the row in its file.
+      -- A position is the byte at which the row begins in its file.
       CREATE TABLE session_title (
         session_id INTEGER NOT NULL REFERENCES session (id),
         source TEXT NOT NULL,
