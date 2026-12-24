@@ -501,6 +501,23 @@ test.each([
   },
 );
 
+test("a transcript that a sweep finds gone before its gathering time is over is not read", async (): Promise<void> => {
+  const files = new MadeUpTranscriptFiles();
+  files.write(BAKERY, "flour\n");
+  const clock: MadeUpClock = await follow(files, new History());
+  files.reads.length = 0;
+  await clock.pass(SWEEP_PAUSE - 1);
+
+  files.hint(BAKERY);
+  files.remove(BAKERY);
+  await clock.pass(1);
+  await clock.pass(GATHERING_TIME);
+  files.write(GARDEN, "seeds\n");
+  await clock.pass(SWEEP_PAUSE);
+
+  expect(files.reads).toEqual([GARDEN]);
+});
+
 test("a problem of the list is reported when it begins and again when it comes back", async (): Promise<void> => {
   const files = new MadeUpTranscriptFiles();
   const problem: FollowingProblem = { path: "bakery", reason: "unreadableFolder", code: "EACCES" };
