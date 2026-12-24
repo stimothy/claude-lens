@@ -192,7 +192,7 @@ The third one starts the built server, because the tests run the source and not 
 1. The first server has to tell its health, with the hash of a real build, and to serve the page with its policy and the first script of the page. A request then stops it.
 2. The second server has to start in the folder that the first one left, and a signal stops it.
 
-Both have to end with code 0. A server that hangs is stopped after two minutes, and none is left running: each ends when the check ends, however that happens. [HTTP server](0013-http-server.md) describes what the check asks for.
+Both have to end with code 0. A server that hangs is stopped after two minutes, and none is left running: each ends when the check ends, however that happens. [HTTP server](0012-http-server.md) describes what the check asks for.
 
 The tests of all three programs run with the unit tests. Those of the third use made-up servers with one fault each.
 

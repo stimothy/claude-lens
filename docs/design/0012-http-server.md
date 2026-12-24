@@ -1,5 +1,5 @@
 ---
-id: "0013"
+id: "0012"
 title: HTTP server
 description: "How the local server starts and stops, which requests it answers and which it refuses, how it serves the web app, and where the later parts of the tool plug in."
 createdAt: 2026-12-24T19:31:29Z

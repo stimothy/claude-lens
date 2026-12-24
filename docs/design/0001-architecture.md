@@ -44,7 +44,7 @@ The files directly in `packages/server/src/` belong to no topic. They are the st
 
 ## The local server
 
-The server listens on an address that only the user's own computer reaches. Every page that is open in the browser could still send requests to it, so it looks at where a request comes from before it does anything else, and answers only its own pages, programs that are no browser, and links that open a page. Only one server at a time can use the history, whatever its version. [HTTP server](0013-http-server.md) explains the start, the stop and these checks.
+The server listens on an address that only the user's own computer reaches. Every page that is open in the browser could still send requests to it, so it looks at where a request comes from before it does anything else, and answers only its own pages, programs that are no browser, and links that open a page. Only one server at a time can use the history, whatever its version. [HTTP server](0012-http-server.md) explains the start, the stop and these checks.
 
 ## What a session leaves behind
 

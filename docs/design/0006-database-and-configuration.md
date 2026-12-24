@@ -8,7 +8,7 @@ updatedAt: 2026-12-24T19:57:17Z
 
 # Database and configuration
 
-Claude Code deletes its transcripts after 30 days, so the tool keeps a history of its own in an SQLite database. This document explains where that database lives, what the user can set, how the database is opened and how its tables change over time. Two topics of the server do this: `configuration` and `database`. [Session store](0009-session-store.md) describes the tables. The start-up code that uses the two is described in [HTTP server](0013-http-server.md).
+Claude Code deletes its transcripts after 30 days, so the tool keeps a history of its own in an SQLite database. This document explains where that database lives, what the user can set, how the database is opened and how its tables change over time. Two topics of the server do this: `configuration` and `database`. [Session store](0009-session-store.md) describes the tables. The start-up code that uses the two is described in [HTTP server](0012-http-server.md).
 
 ## The data folder
 
@@ -43,7 +43,7 @@ A lock file that can only be read stops the start with a message of its own. SQL
 Four rules keep the lock whole:
 
 - **Nothing but `ServerLock` ever opens `server.lock`**, not even to read it or to copy it. On macOS and Linux, a process loses all its locks on a file as soon as it closes that file anywhere.
-- **Whether a server runs is asked of its [health](0013-http-server.md#health-and-stop)**, never of the lock.
+- **Whether a server runs is asked of its [health](0012-http-server.md#health-and-stop)**, never of the lock.
 - **Whatever opens the database for writing holds the lock**, also a program that is not the server.
 - **The file and the way it is locked never change.** Servers of all versions have to agree on them, or two of them could run together.
 

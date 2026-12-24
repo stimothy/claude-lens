@@ -8,7 +8,7 @@ updatedAt: 2026-12-24T19:32:05Z
 
 # Web app
 
-The package `packages/web` holds the page in which a user is going to see their sessions. So far it is only a frame: a header, a footer, a theme that can be switched, and one page that says there is nothing to show yet. It is written in React and built with Vite into files that the [local server](0013-http-server.md) serves.
+The package `packages/web` holds the page in which a user is going to see their sessions. So far it is only a frame: a header, a footer, a theme that can be switched, and one page that says there is nothing to show yet. It is written in React and built with Vite into files that the [local server](0012-http-server.md) serves.
 
 Its look is deliberately plain. The design, the logo and the final colors are chosen later.
 
@@ -123,7 +123,7 @@ The component tests and Vite's development server do not run under the policy, s
 
 ### What the app needs from the server
 
-The app relies on the server for the following, and [HTTP server](0013-http-server.md#the-web-app) describes how the server does it:
+The app relies on the server for the following, and [HTTP server](0012-http-server.md#the-web-app) describes how the server does it:
 
 - **It sends the same policy as a header**, with `frame-ancestors 'none'` added, which a policy in the page cannot hold. The text belongs to the web app and stands only in [content-security-policy.mjs](../../packages/web/content-security-policy.mjs). The server takes it from the page that was built, so that there is no second copy to keep up to date.
 - **It answers the address of a page with `index.html`.** This holds for every path that is no file of the build, also one with a dot in it, except under `/api` and `/assets/`, where an unknown path is an error. The app itself shows what it does not know.
