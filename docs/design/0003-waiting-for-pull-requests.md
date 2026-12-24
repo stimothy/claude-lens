@@ -1,9 +1,9 @@
 ---
 id: "0003"
 title: Waiting for pull requests
-description: "How the script that waits for a pull request works, how the CodeRabbit process uses it, and how it is tested."
+description: "How the script that waits for a pull request works, how the CodeRabbit process uses it, the commands for review threads, and how the script is tested."
 createdAt: 2026-12-24T05:39:52Z
-updatedAt: 2026-12-24T06:35:28Z
+updatedAt: 2026-12-24T19:20:43Z
 ---
 
 # Waiting for pull requests
@@ -18,7 +18,7 @@ The script is called with the number of the pull request and a mode, and optiona
 
 | Mode | Waits until | Prints on success | Default timeout |
 | --- | --- | --- | --- |
-| `coderabbit` | CodeRabbit has written a comment or a review. | `reviewing`, or `rate-limited` when CodeRabbit says that its limit is reached | 30 minutes |
+| `coderabbit` | CodeRabbit has written a comment or a review. | `reviewing`, or `rate-limited` when CodeRabbit posted its [notice](#rate-limit-notices) that a limit is reached | 30 minutes |
 | `checks` | No check is pending. | `pass` | 1 hour |
 | `answered` | Every thread that CodeRabbit opened is resolved, or has a comment by CodeRabbit as its last one, or has a reaction by CodeRabbit on its last comment. | `answered`, and the number of threads | 1 hour |
 | `approved` | CodeRabbit's latest review that approves or requests changes is an approval. | `approved` | 1 hour |
@@ -33,9 +33,11 @@ The result goes to the standard output and the progress to the standard error ou
 | Exit code | Meaning |
 | --- | --- |
 | 0 | The awaited condition was met. |
-| 1 | A check failed or was cancelled, in which case the script prints `fail` and the names of those checks. Errors also end with this code: a wrong call, a pull request that does not exist, lookups that keep failing, or a list that is too long to read. |
+| 1 | A check failed or was cancelled, in which case the script prints `fail` and the names of those checks. Or the pull request is not open and the condition is not met, in which case it prints `merged` or `closed`. Errors also end with this code: a wrong call, a pull request that does not exist, lookups that keep failing, or a list that is too long to read. |
 | 2 | The timeout elapsed first, and the script prints `timeout`. |
 | 3 | In the `ready` mode, the branch is behind `master`, and the script prints `behind`. Waiting cannot solve this, so the script stops at once and the branch has to be rebased. |
+
+Nothing more is expected to happen on a pull request that is merged or closed, so every mode stops at once when it finds the awaited condition unmet and the pull request no longer open. A condition that is already met still counts: the `approved` mode prints `approved` for a merged pull request that CodeRabbit approved. The `ready` mode is the exception. It looks at the state before anything else, because a pull request that is not open can never merge, whatever its checks and its branch look like.
 
 ## Polling
 
@@ -44,6 +46,10 @@ The script asks GitHub again after 5 seconds, then doubles the pause after each 
 A lookup can fail for a moment, so the script tries again at the next attempt and gives up only after three failures in a row. If the timeout elapses right after a failed lookup, the script reports an error instead of `timeout`, because it does not know the state of the pull request at that moment.
 
 One request reads at most the first 100 comments, reviews and threads, and the first 50 reactions on the last comment of a thread. If a list that the mode depends on is longer, the script stops with an error rather than answer from an incomplete list.
+
+## Rate-limit notices
+
+When CodeRabbit's limit is reached, it posts a comment instead of a review. After a few HTML comments, which GitHub does not show, that comment opens with a warning mark, `> [!WARNING]`, and the heading `Review limit reached`. The script answers `rate-limited` only for a comment of this form, and also accepts the heading `Rate limit exceeded` in it. A review that mentions a limit, or that quotes the notice further down, is a review like any other. If CodeRabbit changes the form of its notice, the mode prints `reviewing` instead, and the merge gate still decides whether the pull request can merge.
 
 ## Drafts
 
@@ -79,6 +85,56 @@ The word `reviewing` means only that a review is coming, and the review itself a
 A wait in the `answered` mode can also end while a thread is still open. CodeRabbit may accept in words that a finding was declined, and leave the thread unresolved. That counts as a round of the thread, like a pushback: the agent replies again and waits again in the `answered` mode. After the third round the agent replies that it bypasses the thread and resolves it. From there the path is the same as for threads that CodeRabbit resolved, including the request to approve if changes are still requested.
 
 A thread goes through the loop at most three times. After the third round, the agent replies that it bypasses the thread, resolves it and tells the Commander.
+
+## Commands for review threads
+
+The process asks the agent to read every review thread, to reply to it and, after the third round, to resolve it. The GitHub CLI has no command of its own for threads, and `gh pr view <n> --comments` leaves out the comments on lines of code. The threads are therefore reached through `gh api graphql`. Run the commands inside a checkout of the repository, because `gh` fills in `{owner}` and `{repo}` from it.
+
+This command lists every thread of a pull request, with its ID, whether it is resolved, its file and its first 100 comments. Put the number of the pull request in place of `<n>`:
+
+```bash
+gh api graphql --paginate -F owner='{owner}' -F repo='{repo}' -F pr=<n> -f query='
+  query($owner: String!, $repo: String!, $pr: Int!, $endCursor: String) {
+    repository(owner: $owner, name: $repo) {
+      pullRequest(number: $pr) {
+        reviewThreads(first: 50, after: $endCursor) {
+          pageInfo { hasNextPage endCursor }
+          nodes {
+            id
+            isResolved
+            path
+            comments(first: 100) { nodes { author { login } body } }
+          }
+        }
+      }
+    }
+  }' --jq '.data.repository.pullRequest.reviewThreads.nodes[]
+    | "\(.id) resolved=\(.isResolved) \(.path)", (.comments.nodes[] | "\(.author.login): \(.body)")'
+```
+
+The other two commands change the pull request, and take the ID of a thread from that list. This one replies to a thread:
+
+```bash
+gh api graphql -f thread='<thread-id>' -f body='<reply>' -f query='
+  mutation($thread: ID!, $body: String!) {
+    addPullRequestReviewThreadReply(input: {pullRequestReviewThreadId: $thread, body: $body}) {
+      comment { url }
+    }
+  }'
+```
+
+This one resolves a thread, which the process allows only after the third round:
+
+```bash
+gh api graphql -f thread='<thread-id>' -f query='
+  mutation($thread: ID!) {
+    resolveReviewThread(input: {threadId: $thread}) {
+      thread { isResolved }
+    }
+  }'
+```
+
+The first command was run against this repository. The other two were not run when this section was written, because they write to GitHub. Only the names of their inputs were checked against GitHub's API.
 
 ## Requirements
 

@@ -91,7 +91,7 @@ test_coderabbit_reports_a_review_after_a_review_by_coderabbit() {
 }
 
 test_coderabbit_reports_a_rate_limit_notice() {
-  given_pull_request '.comments.nodes = [comment("coderabbitai"; "## Rate limit exceeded")]'
+  given_pull_request '.comments.nodes = [comment("coderabbitai"; notice("Rate limit exceeded"))]'
 
   run_script 7 coderabbit
 
@@ -99,11 +99,38 @@ test_coderabbit_reports_a_rate_limit_notice() {
 }
 
 test_coderabbit_reports_a_review_limit_notice() {
-  given_pull_request '.comments.nodes = [comment("coderabbitai"; "## Review limit reached")]'
+  given_pull_request '.comments.nodes = [comment("coderabbitai"; notice("Review limit reached"))]'
 
   run_script 7 coderabbit
 
   assert_result 0 "rate-limited"
+}
+
+test_coderabbit_reports_a_review_when_a_comment_only_mentions_a_limit() {
+  bodies=(
+    '"## Walkthrough\n\nThe client waits after the rate limit is exceeded."'
+    '"## Walkthrough\n\nThe script now looks for this notice:\n\n" + notice("Review limit reached")'
+    '"<!-- made-up marker -->\n\n> ## Review limit reached\n> \n> The page now has this heading."'
+    'notice("Review skipped") + "\n> The change is about a rate limit."'
+  )
+  for body in "${bodies[@]}"; do
+    given_pull_request '.comments.nodes = [comment("coderabbitai"; '"$body"')]'
+  done
+
+  for body in "${bodies[@]}"; do
+    run_script 7 coderabbit
+
+    assert_result 0 "reviewing"
+  done
+}
+
+test_coderabbit_reports_a_review_when_a_review_only_mentions_a_limit() {
+  given_pull_request '.reviews.nodes = [review("coderabbitai"; "COMMENTED")
+    | .body = "Review limit reached is a clearer name than rate limit."]'
+
+  run_script 7 coderabbit
+
+  assert_result 0 "reviewing"
 }
 
 test_coderabbit_ignores_what_others_write() {
@@ -472,6 +499,75 @@ test_ready_times_out_after_3600_seconds_by_default() {
   assert_waits "5 10"
 }
 
+# A pull request that is merged or closed
+
+test_every_mode_stops_at_once_when_the_pull_request_is_merged() {
+  given_a_pull_request_that_no_mode_accepts MERGED
+
+  for mode in coderabbit checks answered approved ready; do
+    run_script 7 "$mode"
+
+    assert_result 1 "merged"
+    assert_waits ""
+  done
+}
+
+test_every_mode_stops_at_once_when_the_pull_request_is_closed() {
+  given_a_pull_request_that_no_mode_accepts CLOSED
+
+  for mode in coderabbit checks answered approved ready; do
+    run_script 7 "$mode"
+
+    assert_result 1 "closed"
+    assert_waits ""
+  done
+}
+
+test_a_pull_request_that_is_merged_during_the_wait_ends_it() {
+  given_a_pull_request_that_no_mode_accepts OPEN
+  given_a_pull_request_that_no_mode_accepts MERGED
+
+  run_script 7 checks
+
+  assert_result 1 "merged"
+  assert_waits "5"
+}
+
+test_a_condition_that_is_met_counts_after_the_merge() {
+  given_pull_request '.state = "MERGED" | .reviews.nodes = [review("coderabbitai"; "APPROVED")]'
+  given_checks "Build=pass"
+
+  run_script 7 coderabbit
+  assert_result 0 "reviewing"
+
+  run_script 7 checks
+  assert_result 0 "pass"
+
+  run_script 7 answered
+  assert_result 0 $'answered\ncoderabbit-threads=0 unanswered=0'
+
+  run_script 7 approved
+  assert_result 0 "approved"
+}
+
+test_ready_never_accepts_a_pull_request_that_is_closed() {
+  given_pull_request '.state = "CLOSED"'
+  given_checks "Build=pass"
+
+  run_script 7 ready
+
+  assert_result 1 "closed"
+}
+
+test_ready_reports_a_closed_pull_request_before_its_branch_and_checks() {
+  given_pull_request '.state = "CLOSED" | .mergeStateStatus = "BEHIND"'
+  given_checks "Markdown lint=fail"
+
+  run_script 7 ready
+
+  assert_result 1 "closed"
+}
+
 # Polling
 
 test_the_delay_doubles_up_to_60_seconds_and_ends_at_the_timeout() {
@@ -568,14 +664,44 @@ test_ready_counts_a_failed_lookup_of_the_checks() {
   assert_error_output_contains "error: 3 lookups of PR #7 failed in a row"
 }
 
+test_checks_count_a_failed_lookup_of_the_pull_request() {
+  given_checks "Build=pending"
+  given_a_failed_pull_request_lookup
+
+  run_script 7 checks
+
+  assert_result 1 ""
+  assert_error_output_contains "error: 3 lookups of PR #7 failed in a row"
+}
+
+test_checks_need_no_lookup_of_the_pull_request_once_no_check_is_pending() {
+  given_checks "Build=pass"
+  given_a_failed_pull_request_lookup
+
+  run_script 7 checks
+
+  assert_result 0 "pass"
+}
+
+test_an_answer_without_a_known_state_is_a_failed_lookup() {
+  given_pull_request '.state = null | .reviews.nodes = [review("coderabbitai"; "APPROVED")]'
+
+  run_script 7 approved
+
+  assert_result 1 ""
+  assert_error_output_contains "error: 3 lookups of PR #7 failed in a row"
+}
+
 # Preparing what the fake gh answers. Each call adds one answer. The fake gives the answers in
-# that order and then repeats the last one.
+# that order and then repeats the last one. A test that prepares no pull request gets an open one.
 
 # $1 is a jq filter that changes an open pull request without comments, reviews or threads.
 given_pull_request() {
   jq --null-input '
     def comment($login; $body): {author: {login: $login}, body: $body};
     def review($login; $state): {author: {login: $login}, body: "", state: $state};
+    def notice($heading):
+      "<!-- made-up marker -->\n<!-- another made-up marker -->\n\n> [!WARNING]\n> ## \($heading)\n> \n> Made-up text.";
     def thread($opener; $last_commenter): {
       isResolved: false,
       opener: {nodes: [{author: {login: $opener}}]},
@@ -588,6 +714,7 @@ given_pull_request() {
     def with_reaction_by($login): .latest.nodes[0].reactions.nodes += [{user: {login: $login}}];
     def empty_list: {pageInfo: {hasNextPage: false}, nodes: []};
     {
+      state: "OPEN",
       reviewDecision: null,
       mergeStateStatus: "CLEAN",
       comments: empty_list,
@@ -596,6 +723,14 @@ given_pull_request() {
     }
     | '"$1"'
     | {data: {repository: {pullRequest: .}}}' | add_answer pull-request
+}
+
+# $1 is the state. CodeRabbit has written nothing but an unanswered thread, and a check is pending.
+given_a_pull_request_that_no_mode_accepts() {
+  given_pull_request '.state = "'"$1"'"
+    | .mergeStateStatus = "UNKNOWN"
+    | .reviewThreads.nodes = [thread("coderabbitai"; "someone")]'
+  given_checks "Build=pending"
 }
 
 # Each argument is the name of a check and its bucket, such as "Build=pass".
@@ -639,6 +774,9 @@ add_answer() {
 
 # Runs the script with the given arguments. Sets STATUS and OUTPUT.
 run_script() {
+  if [ ! -e "$TEST_DIRECTORY/pull-request.1" ]; then
+    given_pull_request '.'
+  fi
   : >"$TEST_DIRECTORY/waits"
   OUTPUT=$(PATH="$FAKES:$PATH" BASH_ENV="$FAKES/clock.sh" TEST_DIRECTORY="$TEST_DIRECTORY" \
     "$SCRIPT" "$@" 2>"$TEST_DIRECTORY/error-output")
@@ -782,7 +920,7 @@ case $command in
       *" -f owner=example-owner -f repo=example-repo -F pr=7 "*) ;;
       *) refuse ;;
     esac
-    require_in_query reviewDecision mergeStateStatus isResolved 'author{login} body}' 'author{login} body state' \
+    require_in_query 'pullRequest(number:$pr){ state reviewDecision' mergeStateStatus isResolved 'author{login} body}' 'author{login} body state' \
       'opener:comments(first:1){nodes{author{login}' 'latest:comments(last:1){nodes{author{login}' \
       'nodes{user{login}}' 'comments(first:100){pageInfo{hasNextPage}' 'reviews(first:100){pageInfo{hasNextPage}' \
       'reviewThreads(first:100){ pageInfo{hasNextPage}' 'reactions(first:50){pageInfo{hasNextPage}'
