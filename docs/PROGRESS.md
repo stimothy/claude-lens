@@ -9,13 +9,15 @@ It is not a changelog or a history.
 
 This section lists work being done now.
 
-- The first series of the product is being built: a thin slice from a transcript on disk to a chart on the screen, in the fifteen changes that study [S0001](study/S0001-product-architecture-and-roadmap.md) lists. The workspace with its checks, the model catalog, the database and the reading of single transcript rows have landed. The other kinds of rows, the following of files, the session store and the frame of the web app come next. The following of files and the frame of the web app come next.
+- The first series of the product is being built: a thin slice from a transcript on disk to a chart on the screen, in the fifteen changes that study [S0001](study/S0001-product-architecture-and-roadmap.md) lists. The workspace with its checks, the model catalog, the database, the reading of single transcript rows and the session store have landed. The other kinds of rows, the following of files and the frame of the web app are being built and reviewed.
 
 ## Waiting on the Commander
 
 This section lists work that needs a decision or input from the Commander.
 
 - Question [Q0004](questions/Q0004-use-of-an-existing-data-folder.md) asks whether the tool may use a data folder that already exists. The change that adds the HTTP server waits for the answer.
+- Question [Q0005](questions/Q0005-description-of-an-agent.md) asks whether the history keeps the description that Claude writes for each agent. The change that first saves sessions needs the answer, because what is not stored is lost when Claude Code deletes a transcript.
+- Question [Q0006](questions/Q0006-overwriting-deleted-content.md) asks whether the database overwrites what it deletes. Nothing waits for the answer.
 
 ## Up next
 

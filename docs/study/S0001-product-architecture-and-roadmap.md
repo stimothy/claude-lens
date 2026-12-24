@@ -3,7 +3,7 @@ id: "S0001"
 title: Product architecture and roadmap
 description: "The architecture of claude-lens as a local tool that visualizes Claude Code sessions, the milestones it is built in, and the split of the first series into small changes."
 createdAt: 2026-12-24T05:43:10Z
-updatedAt: 2026-12-24T09:45:10Z
+updatedAt: 2026-12-24T10:59:26Z
 ---
 
 # Product architecture and roadmap
@@ -135,11 +135,10 @@ A large import runs in small steps, so that the server keeps answering meanwhile
 
 ### The history
 
-The main conversation is stored as an agent without a parent, so that every call belongs to exactly one agent and the same queries serve a session, an agent and a whole subtree. The following diagram shows the main tables.
+The main conversation is stored as an agent without a parent, so that every call belongs to exactly one agent and the same queries serve a session, an agent and a whole subtree. The following diagram shows the main tables. A project has no table: it is derived from what a session stores, as D0052 decided.
 
 ```mermaid
 erDiagram
-    PROJECT ||--o{ SESSION : contains
     SESSION ||--|{ AGENT : "runs in"
     AGENT |o--o{ AGENT : starts
     AGENT ||--o{ TURN : has
@@ -274,6 +273,8 @@ The changes are numbered in the order they would merge. Every change updates the
 14. **Session page with one chart.** The facts of a session and a chart of BITE and cost as they grow. Depends on 13.
 15. **Whole flow and documentation.** One Playwright test that starts the command of its own worktree by its path, writes made-up rows and sees them appear. Adds the check `End-to-end tests`. Moves the roadmap into a design document so that it outlives this study, and removes the study. Depends on 11 and 14.
 
+One change was added while the series was built. Between changes 7 and 8, a change of its own adds a second migration with the tables for the facts that change 5 reads, and decides who owns the calls of a copied transcript. It depends on 5 and 7, and change 8 depends on it.
+
 The following diagram shows which changes wait for which.
 
 ```mermaid
@@ -281,7 +282,8 @@ flowchart LR
     c1["1 Workspace"] --> c2["2 Catalog"] & c3["3 Database"] & c4["4 Rows"] & c6["6 Following"] & c12["12 Web frame"]
     c4 --> c5["5 More rows"]
     c3 --> c7["7 Store"] & c9["9 Server"]
-    c2 & c5 & c6 & c7 --> c8["8 Ingestion"]
+    c5 & c7 --> c7b["Second migration"]
+    c2 & c6 & c7b --> c8["8 Ingestion"]
     c8 & c9 --> c10["10 API"]
     c9 --> c11["11 CLI"]
     c10 & c12 --> c13["13 List page"]
@@ -321,7 +323,7 @@ The study raised 27 questions, numbered here as they were when it was written. A
 | 25 | What the tool looks like, and its logo | [D0030](../decisions/2026-12-24.md#d0030-the-commander-picks-the-look-from-drafts) |
 | 27 | When the tool opens the browser, and when the server stops | [D0028](../decisions/2026-12-24.md#d0028-the-browser-opens-when-no-page-is-open) |
 
-The first change needed further decisions, which the [ledger of 2026-12-24](../decisions/2026-12-24.md) records as D0033 to D0044. The model catalog needed D0045 and D0046. The database needed D0047 to D0049. The transcript rows needed D0050 and D0051.
+The first change needed further decisions, which the [ledger of 2026-12-24](../decisions/2026-12-24.md) records as D0033 to D0044. The model catalog needed D0045 and D0046. The database needed D0047 to D0049. The transcript rows needed D0050 and D0051. The session store needed D0052 to D0054, and D0055 replaced D0051.
 
 Two questions are open. Neither blocks the first series.
 

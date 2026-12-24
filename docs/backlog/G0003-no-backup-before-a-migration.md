@@ -11,7 +11,7 @@ createdAt: 2026-12-24T09:26:06Z
 
 ## Impact
 
-A migration that fails is undone as a whole. A migration that succeeds but is wrong, such as one that drops or rewrites the wrong rows, leaves the history damaged with no way back. Claude Code deletes its transcripts after 30 days, so older sessions cannot be read again. Nothing is at risk yet: the list of migrations is empty, and the first one will run on databases that hold no history.
+A migration that fails is undone as a whole. A migration that succeeds but is wrong, such as one that drops or rewrites the wrong rows, leaves the history damaged with no way back. Claude Code deletes its transcripts after 30 days, so older sessions cannot be read again. Nothing is at risk yet: the first migration creates the tables, and nothing saves a session so far, so no database holds history. The risk begins with the first migration that runs after the tool has started to keep one.
 
 ## Details
 
