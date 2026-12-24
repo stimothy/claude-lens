@@ -3,6 +3,7 @@ import { expect, Mock, onTestFinished, test, vi } from "vitest";
 import { AddedLines, TranscriptLine } from "./added-lines";
 import { FollowingProblem } from "./files/following-problem";
 import { MadeUpTranscriptFiles } from "./files/made-up-transcript-files.test-helper";
+import { UnfollowedPathError } from "./files/unfollowed-path-error";
 import { UnreadablePathError } from "./files/unreadable-path-error";
 import { everythingIsDone, MadeUpClock } from "./made-up-clock.test-helper";
 import { ReadPosition } from "./read-position";
@@ -606,6 +607,49 @@ test("a partly read transcript that is away for a moment is read on by the next 
   expect(history.problems).toEqual([]);
 });
 
+test.each([
+  { what: "a link", path: BAKERY, reason: "symbolicLink" },
+  { what: "a folder that became a link", path: "bakery", reason: "symbolicLink" },
+  { what: "a named pipe", path: BAKERY, reason: "notAFile" },
+] as const)(
+  "$what in the way of a listed file is reported once and does not hold up the others",
+  async ({ path, reason }: ObstacleCase): Promise<void> => {
+    const files = new MadeUpTranscriptFiles();
+    files.write(GARDEN, "seeds\n");
+    files.write(BAKERY, "flour\n");
+    files.refuse(BAKERY, new UnfollowedPathError(path, reason));
+    const history = new History();
+    const clock: MadeUpClock = await follow(files, history);
+    const problem: FollowingProblem = { path, reason, code: null };
+    const textsAtFirst: string[] = [...history.texts];
+    const problemsAtFirst: FollowingProblem[] = [...history.problems];
+
+    files.problems = [problem];
+    await clock.pass(LISTING_PAUSE);
+    const listsAfterASecond: number = files.timesListed;
+    files.allow(BAKERY);
+    files.problems = [];
+    await clock.pass(SWEEP_PAUSE);
+
+    expect(textsAtFirst).toEqual(["seeds"]);
+    expect(problemsAtFirst).toEqual([problem]);
+    expect(listsAfterASecond).toBe(2);
+    expect(history.problems).toEqual([problem]);
+    expect(history.texts).toEqual(["seeds", "flour"]);
+  },
+);
+
+test("a problem that one list names twice is reported once", async (): Promise<void> => {
+  const files = new MadeUpTranscriptFiles();
+  const problem: FollowingProblem = { path: "bakery", reason: "symbolicLink", code: null };
+  files.problems = [problem, { ...problem }];
+  const history = new History();
+
+  await follow(files, history);
+
+  expect(history.problems).toEqual([problem]);
+});
+
 test("a problem of the list is reported when it begins and again when it comes back", async (): Promise<void> => {
   const files = new MadeUpTranscriptFiles();
   const problem: FollowingProblem = { path: "bakery", reason: "unreadableFolder", code: "EACCES" };
@@ -908,6 +952,11 @@ interface FaultyCallback {
 
 interface Mistake {
   breakIt: (files: MadeUpTranscriptFiles, mistake: Error) => void;
+}
+
+interface ObstacleCase {
+  path: string;
+  reason: "symbolicLink" | "notAFile";
 }
 
 interface Replacement {

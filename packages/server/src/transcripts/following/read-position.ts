@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 
-/** How many bytes before an offset show that a file still holds what was read from it. */
+/** How many bytes before an offset are compared to tell whether a file still holds what was read from it. */
 export const PRECEDING_BYTES = 1024;
 
 /**

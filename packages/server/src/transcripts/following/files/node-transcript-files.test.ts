@@ -1,18 +1,23 @@
 import { EventEmitter } from "node:events";
-import { Dirent } from "node:fs";
+import { constants, Dirent, Stats } from "node:fs";
 import { FileHandle, lstat, open, readdir } from "node:fs/promises";
+import { join } from "node:path";
 import { beforeEach, expect, Mock, test, vi } from "vitest";
 
 import { NodeTranscriptFiles, WatchedFolder, WatchFolder } from "./node-transcript-files";
 import { FilePart, FileWatch, TranscriptListing } from "./transcript-files";
+import { UnfollowedPathError } from "./unfollowed-path-error";
 import { UnreadablePathError } from "./unreadable-path-error";
 
 const ROOT = "/made-up/projects";
+const NO_LINK = { isSymbolicLink: (): boolean => false } as unknown as Stats;
+const LINK = { isSymbolicLink: (): boolean => true } as unknown as Stats;
 
 vi.mock("node:fs/promises", (): object => ({ lstat: vi.fn(), open: vi.fn(), readdir: vi.fn() }));
 
 beforeEach((): void => {
   vi.resetAllMocks();
+  vi.mocked(lstat).mockResolvedValue(NO_LINK);
 });
 
 test("a folder and a file that are gone right after they were found are no problem", async (): Promise<void> => {
@@ -20,12 +25,15 @@ test("a folder and a file that are gone right after they were found are no probl
     .mockResolvedValueOnce([entry("bakery", "folder"), entry("garden", "folder")])
     .mockRejectedValueOnce(systemError("ENOENT"))
     .mockResolvedValueOnce([entry("session-2.jsonl", "file")]);
-  vi.mocked(lstat).mockRejectedValueOnce(systemError("ENOENT"));
+  vi.mocked(lstat)
+    .mockResolvedValueOnce(NO_LINK)
+    .mockResolvedValueOnce(NO_LINK)
+    .mockRejectedValueOnce(systemError("ENOENT"));
 
   const listing: TranscriptListing = await new NodeTranscriptFiles(ROOT, "darwin").list();
 
   expect(listing).toEqual({ files: [], problems: [] });
-  expect(lstat).toHaveBeenCalledOnce();
+  expect(lstat).toHaveBeenCalledTimes(3);
 });
 
 test("what is neither a file nor a folder is passed over", async (): Promise<void> => {
@@ -36,7 +44,61 @@ test("what is neither a file nor a folder is passed over", async (): Promise<voi
   const listing: TranscriptListing = await new NodeTranscriptFiles(ROOT, "darwin").list();
 
   expect(listing).toEqual({ files: [], problems: [] });
-  expect(lstat).not.toHaveBeenCalled();
+  expect(lstat).toHaveBeenCalledExactlyOnceWith(join(ROOT, "bakery"));
+});
+
+test("a folder that became a link after it was found is reported and not listed", async (): Promise<void> => {
+  vi.mocked(readdir).mockResolvedValueOnce([entry("bakery", "folder")]);
+  vi.mocked(lstat).mockResolvedValueOnce(LINK);
+
+  const listing: TranscriptListing = await new NodeTranscriptFiles(ROOT, "darwin").list();
+
+  expect(listing).toEqual({ files: [], problems: [{ path: "bakery", reason: "symbolicLink", code: null }] });
+  expect(readdir).toHaveBeenCalledOnce();
+});
+
+test("a folder is not listed when one above it became a link", async (): Promise<void> => {
+  vi.mocked(readdir)
+    .mockResolvedValueOnce([entry("bakery", "folder")])
+    .mockResolvedValueOnce([entry("session-1", "folder")]);
+  vi.mocked(lstat).mockResolvedValueOnce(NO_LINK).mockResolvedValueOnce(LINK);
+
+  const listing: TranscriptListing = await new NodeTranscriptFiles(ROOT, "darwin").list();
+
+  expect(listing).toEqual({ files: [], problems: [{ path: "bakery", reason: "symbolicLink", code: null }] });
+  expect(readdir).toHaveBeenCalledTimes(2);
+});
+
+test("a file is opened only to read it, without following a link and without waiting", async (): Promise<void> => {
+  vi.mocked(open).mockResolvedValueOnce(handleOf("0123", 4) as unknown as FileHandle);
+
+  await new NodeTranscriptFiles(ROOT, "darwin").read("bakery/session-1.jsonl", 0, 100);
+
+  expect(open).toHaveBeenCalledExactlyOnceWith(
+    join(ROOT, "bakery/session-1.jsonl"),
+    constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
+  );
+});
+
+test("a file that became a link right before it is opened is read as missing", async (): Promise<void> => {
+  vi.mocked(open).mockRejectedValueOnce(systemError("ELOOP"));
+
+  const part: FilePart | null = await new NodeTranscriptFiles(ROOT, "darwin").read("bakery/session-1.jsonl", 0, 100);
+
+  expect(part).toBeNull();
+});
+
+test("what is opened and turns out to be no file is closed and refused", async (): Promise<void> => {
+  const handle: MadeUpHandle = handleOf("", 4);
+  handle.stat.mockResolvedValue({ dev: 1n, ino: 2n, size: 0n, mtimeNs: 3n, isFile: (): boolean => false });
+  vi.mocked(open).mockResolvedValueOnce(handle as unknown as FileHandle);
+  const files = new NodeTranscriptFiles(ROOT, "darwin");
+
+  await expect(files.read("bakery/session-1.jsonl", 0, 100)).rejects.toEqual(
+    new UnfollowedPathError("bakery/session-1.jsonl", "notAFile"),
+  );
+  expect(handle.read).not.toHaveBeenCalled();
+  expect(handle.close).toHaveBeenCalledOnce();
 });
 
 test("bytes that the system gives in pieces are put together, and the file is closed", async (): Promise<void> => {
@@ -51,7 +113,7 @@ test("bytes that the system gives in pieces are put together, and the file is cl
 
 test("a file that is shortened while it is read gives what is left", async (): Promise<void> => {
   const handle: MadeUpHandle = handleOf("0123", 3);
-  handle.stat.mockResolvedValue({ dev: 1n, ino: 2n, size: 10n, mtimeNs: 3n });
+  handle.stat.mockResolvedValue({ dev: 1n, ino: 2n, size: 10n, mtimeNs: 3n, isFile: (): boolean => true });
   vi.mocked(open).mockResolvedValueOnce(handle as unknown as FileHandle);
 
   const part: FilePart | null = await new NodeTranscriptFiles(ROOT, "darwin").read("bakery/session-1.jsonl", 0, 100);
@@ -64,7 +126,7 @@ test("the state of a file is taken before its bytes, so that a line added meanwh
   handle.stat.mockImplementation((): Promise<object> => {
     const size: bigint = handle.read.mock.calls.length === 0 ? 4n : 9n;
 
-    return Promise.resolve({ dev: 1n, ino: 2n, size, mtimeNs: 3n });
+    return Promise.resolve({ dev: 1n, ino: 2n, size, mtimeNs: 3n, isFile: (): boolean => true });
   });
   vi.mocked(open).mockResolvedValueOnce(handle as unknown as FileHandle);
 
@@ -85,7 +147,7 @@ test("a mistake in the code that shows while a file is listed ends the list", as
   vi.mocked(readdir)
     .mockResolvedValueOnce([entry("bakery", "folder")])
     .mockResolvedValueOnce([entry("session-1.jsonl", "file")]);
-  vi.mocked(lstat).mockRejectedValueOnce(mistake);
+  vi.mocked(lstat).mockResolvedValueOnce(NO_LINK).mockRejectedValueOnce(mistake);
 
   await expect(new NodeTranscriptFiles(ROOT, "darwin").list()).rejects.toBe(mistake);
 });
@@ -241,7 +303,9 @@ function handleOf(content: string, mostBytesAtOnce: number): MadeUpHandle {
   const bytes: Buffer = Buffer.from(content);
 
   return {
-    stat: vi.fn().mockResolvedValue({ dev: 1n, ino: 2n, size: BigInt(bytes.length), mtimeNs: 3n }),
+    stat: vi
+      .fn()
+      .mockResolvedValue({ dev: 1n, ino: 2n, size: BigInt(bytes.length), mtimeNs: 3n, isFile: (): boolean => true }),
     read: vi.fn((target: Buffer, offset: number, length: number, position: number): Promise<{ bytesRead: number }> => {
       const piece: Buffer = bytes.subarray(position, position + Math.min(length, mostBytesAtOnce));
 

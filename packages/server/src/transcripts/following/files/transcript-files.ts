@@ -13,6 +13,8 @@ export interface TranscriptFiles {
    * Reads up to `length` bytes of a file from the byte `from` on, or gives `null` if the file is gone.
    *
    * @throws {@link UnreadablePathError} if the file is there and cannot be read.
+   * @throws `UnfollowedPathError` if a link or anything else that is no file has taken its place, or if a link has
+   *   taken that of a folder above it.
    */
   read(path: string, from: number, length: number): Promise<FilePart | null>;
   /**

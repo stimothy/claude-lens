@@ -11,6 +11,7 @@ import {
   TranscriptListing,
 } from "./files/transcript-files";
 import { FollowedFile, TranscriptFile } from "./files/transcript-path";
+import { UnfollowedPathError } from "./files/unfollowed-path-error";
 import { UnreadablePathError } from "./files/unreadable-path-error";
 import { ReadPosition, startOfFile } from "./read-position";
 
@@ -294,15 +295,18 @@ export class TranscriptFollower {
   }
 
   private reportNew(problems: FollowingProblem[]): void {
-    const lasting = new Set<string>();
     for (const problem of problems) {
-      const key: string = JSON.stringify([problem.path, problem.reason, problem.code]);
-      if (!this.lastingProblems.has(key)) {
-        this.connections.onProblem(problem);
-      }
-      lasting.add(key);
+      this.reportUnlessLasting(problem);
     }
-    this.lastingProblems = lasting;
+    this.lastingProblems = new Set(problems.map(keyOf));
+  }
+
+  private reportUnlessLasting(problem: FollowingProblem): void {
+    const key: string = keyOf(problem);
+    if (!this.lastingProblems.has(key)) {
+      this.lastingProblems.add(key);
+      this.connections.onProblem(problem);
+    }
   }
 
   private async look(path: string): Promise<void> {
@@ -380,9 +384,15 @@ export class TranscriptFollower {
     try {
       part = await this.files.read(progress.file.path, from, length);
     } catch (error: unknown) {
-      this.reportOnce(progress, "unreadableFile", refusalFrom(error).code);
       // The next sweep tries again, also when the file does not change.
       progress.seen = null;
+      if (error instanceof UnfollowedPathError) {
+        // The next list meets a link too, and must not report it again.
+        this.reportUnlessLasting({ path: error.path, reason: error.reason, code: null });
+        this.listing.set();
+      } else {
+        this.reportOnce(progress, "unreadableFile", refusalFrom(error).code);
+      }
 
       return null;
     }
@@ -407,6 +417,10 @@ export class TranscriptFollower {
       this.connections.onProblem({ path: progress.file.path, reason, code });
     }
   }
+}
+
+function keyOf({ path, reason, code }: FollowingProblem): string {
+  return JSON.stringify([path, reason, code]);
 }
 
 function hasChanged(state: FileState, seen: FileState | null): boolean {

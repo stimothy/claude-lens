@@ -9,7 +9,8 @@
  *   session, only that of the agents is looked into, so such a file is not noticed in another one.
  * - `symbolicLink`: a link lies where a transcript or a folder of them can lie, or is named like a transcript in the
  *   folder of a session. In the folder of all projects, in that of one project and below that of the agents, any link
- *   counts. Links are never followed.
+ *   counts. A link that is found is not followed.
+ * - `notAFile`: something else, such as a named pipe, has taken the place of a file since that was listed, and is not read.
  * - `notWatched`: changes are not reported as they happen, so only the sweeps find them. Without a code, this is always
  *   so on the platform.
  */
@@ -20,6 +21,7 @@ export type ProblemReason =
   | "agentFileTooLong"
   | "unknownFile"
   | "symbolicLink"
+  | "notAFile"
   | "notWatched";
 
 /** Something that could not be followed. It never holds anything of what a file says. */

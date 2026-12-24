@@ -3,7 +3,7 @@ id: "0008"
 title: Following transcripts
 description: "How the server finds Claude Code's transcripts, reads what is added to them without disturbing a session, tells a replaced file from a grown one, and hands each complete line on."
 createdAt: 2026-12-24T10:23:46Z
-updatedAt: 2026-12-24T12:34:56Z
+updatedAt: 2026-12-24T12:56:34Z
 ---
 
 # Following transcripts
@@ -20,7 +20,7 @@ The files belong to Claude Code, and a fault of this tool must not reach a sessi
 
 - It opens a file only to read it, for one step at a time, and holds no file open in between. It takes no lock.
 - The port `TranscriptFiles`, through which it reaches the files, has no function that could change, move or delete anything.
-- It is given the folder `projects` and looks at and watches nothing above it. That folder may itself be a symbolic link, which Node.js resolves by itself, for the reading as for the watching. Its path has to be given without `..`, as `join` and `resolve` of `node:path` return it. The list tidies the path and the watch does not, so with `..` behind a missing folder or a link the watch fails or looks at another folder. A link below it is never followed, because it could lead anywhere.
+- It is given the folder `projects` and looks at and watches nothing above it. That folder may itself be a symbolic link, which Node.js resolves by itself, for the reading as for the watching. Its path has to be given without `..`, as `join` and `resolve` of `node:path` return it. The list tidies the path and the watch does not, so with `..` behind a missing folder or a link the watch fails or looks at another folder. A link that is found below it is not followed, because it could lead anywhere. [Links and other obstacles](#links-and-other-obstacles) says what is checked and what remains possible.
 - It watches files only on macOS, for the reason that [Events and sweeps](#events-and-sweeps) gives.
 
 ## Which files are followed
@@ -79,15 +79,29 @@ A file keeps its `fileId` when it is moved, so reading goes on where it was. If 
 
 ### Replaced files
 
-A transcript has been replaced when its `fileId` is another one, or when the bytes before the offset no longer have the hash. The hash also finds these cases:
+A transcript has been replaced when its `fileId` is another one, or when the bytes before the offset no longer have the hash. In these cases the `fileId` stays the same, and only the hash can show the replacement:
 
 - The file was shortened, also when it has grown past the old offset again.
 - A row before the offset was removed or inserted, which shifts all that follows.
 - The file system has given the inode of a removed file to a new one.
 
-The follower then reads the file from its start and says so with `fromStart`. Only an earlier row that is overwritten with the same number of bytes goes unnoticed. No replaced transcript was seen, so these rules rest on made-up cases.
+The follower then reads the file from its start and says so with `fromStart`.
+
+A replacement is noticed only when the `fileId` or these bytes differ. When a file has the same `fileId` and the same 1,024 bytes before the offset, reading goes on at the offset, and whatever else has changed before it goes unnoticed. This holds for a file that was overwritten in place, for one that was cut and written again and for a new one with the inode of a removed file. No replaced transcript was seen, so these rules rest on made-up cases.
 
 Lines that were handed on before stay valid. The calls in them were made and paid for, whatever became of the file.
+
+### Links and other obstacles
+
+Something else can take the place of a file or of a folder after it was listed. A link could lead out of `projects/`, and a named pipe would keep whoever opens it waiting for a writer, and with it the reading of all other files. The follower therefore looks again right before each access:
+
+- **Before a file is read**, each folder between `projects/` and the file, and the file itself, is checked without following a link. When one of them is a link, nothing is opened.
+- **Before the list goes down into a folder**, that folder and those above it are checked in the same way.
+- **The file is opened** without waiting, and what was opened has to be a file. The system is also told to refuse a link in the place of the file. Node.js has neither of these two flags on Windows, so only the checks hold there, which could not be tried.
+
+What is refused is reported, and a new list follows. The checks cost a few short calls of the system for each step and each folder, and none for an event. In a trial with 848 made-up files they made a list take about a quarter longer, and reading 256 MB took 0.7 seconds instead of 0.5. The other figures in this document were measured without them.
+
+They make it unlikely that a link is followed, and not impossible. Node.js cannot open a path relative to a folder that is already open. Whoever swaps a folder for a link between the check and the access can therefore still lead the follower elsewhere, and on Windows whoever swaps the file itself can too. Only somebody who can already write below `projects/` as the user can do this.
 
 ## Events and sweeps
 
@@ -132,7 +146,8 @@ A problem with one file or folder never stops the others. It is handed to `onPro
 | `lineTooLong` | A line has more than 32 MiB | The line is passed over |
 | `agentFileTooLong` | The file about an agent has more than 1 MiB | It is looked at again when it changes |
 | `unknownFile` | A `.jsonl` file lies where no transcript is expected: directly in `projects/`, in a project folder or in the folder of a session, or below `subagents/` | It is not read |
-| `symbolicLink` | A link lies where a transcript or its folder can lie. Any link directly in `projects/`, in a project folder or below `subagents/` counts, whatever its name. Directly in the folder of a session, only a link named `subagents` or ending in `.jsonl` does | It is not followed |
+| `symbolicLink` | A link lies where a transcript or its folder can lie, or has taken the place of one. Any link directly in `projects/`, in a project folder or below `subagents/` counts, whatever its name. Directly in the folder of a session, only a link named `subagents` or ending in `.jsonl` does | It is not followed |
+| `notAFile` | Something else, such as a named pipe, has taken the place of a file since that was listed | It is not read |
 | `notWatched` | The watch failed, or without a code: the platform is not watched | A failed watch is started again by each sweep |
 
 A lasting problem is reported when it begins and not again by every sweep. A file that disappears between two looks is no problem, because Claude Code moves and deletes files.

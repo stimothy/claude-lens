@@ -1,14 +1,19 @@
+import { execFileSync } from "node:child_process";
 import {
   appendFileSync,
   BigIntStats,
   chmodSync,
+  closeSync,
+  constants,
   mkdirSync,
+  openSync,
   readdirSync,
   readFileSync,
   renameSync,
   rmSync,
   statSync,
   symlinkSync,
+  watch,
   writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
@@ -18,6 +23,7 @@ import { temporaryFolder } from "../../../configuration/temporary-folder.test-he
 import { FollowingProblem } from "./following-problem";
 import { NodeTranscriptFiles } from "./node-transcript-files";
 import { FilePart, FileState, ListedFile, TranscriptListing } from "./transcript-files";
+import { UnfollowedPathError } from "./unfollowed-path-error";
 import { UnreadablePathError } from "./unreadable-path-error";
 
 const BAKERY = "bakery/session-1.jsonl";
@@ -68,7 +74,7 @@ test("a file of rows in an unexpected place is reported", async (): Promise<void
   ]);
 });
 
-test("a symbolic link is reported and never followed", async (): Promise<void> => {
+test("a symbolic link that is found is reported and not followed", async (): Promise<void> => {
   const root: string = temporaryFolder();
   const outside: string = temporaryFolder();
   write(outside, "elsewhere/session-9.jsonl", "a secret\n");
@@ -81,7 +87,6 @@ test("a symbolic link is reported and never followed", async (): Promise<void> =
   const files = new NodeTranscriptFiles(root, "darwin");
 
   const listing: TranscriptListing = await files.list();
-  const part: FilePart | null = await files.read(BAKERY, 0, 100);
 
   expect(listing.files).toEqual([]);
   expect(sorted(listing.problems)).toEqual([
@@ -90,7 +95,46 @@ test("a symbolic link is reported and never followed", async (): Promise<void> =
     { path: "bakery/session-1/subagents", reason: "symbolicLink", code: null },
     { path: "linked", reason: "symbolicLink", code: null },
   ]);
-  expect(part).toBeNull();
+  await expect(files.read(BAKERY, 0, 100)).rejects.toEqual(new UnfollowedPathError(BAKERY, "symbolicLink"));
+});
+
+test("a link in the place of a file is refused on a system that cannot open a file without following links", async (): Promise<void> => {
+  const root: string = temporaryFolder();
+  const outside: string = temporaryFolder();
+  write(outside, "session-9.jsonl", "a secret\n");
+  mkdirSync(join(root, "bakery"));
+  symlinkSync(join(outside, "session-9.jsonl"), join(root, BAKERY));
+  const files = new NodeTranscriptFiles(root, "win32", watch, constants.O_RDONLY);
+
+  await expect(files.read(BAKERY, 0, 100)).rejects.toEqual(new UnfollowedPathError(BAKERY, "symbolicLink"));
+});
+
+test.each(["bakery", "bakery/session-1", "bakery/session-1/subagents"])(
+  "a file is not read when %s, a folder above it, was replaced by a link",
+  async (folder: string): Promise<void> => {
+    const root: string = temporaryFolder();
+    const agent = "bakery/session-1/subagents/agent-7.jsonl";
+    write(root, agent, "a secret\n");
+    const moved: string = join(temporaryFolder(), "moved");
+    renameSync(join(root, folder), moved);
+    symlinkSync(moved, join(root, folder));
+
+    await expect(new NodeTranscriptFiles(root, "darwin").read(agent, 0, 100)).rejects.toEqual(
+      new UnfollowedPathError(folder, "symbolicLink"),
+    );
+  },
+);
+
+test("a named pipe in the place of a file is refused and does not hold up the reading", async (): Promise<void> => {
+  const root: string = temporaryFolder();
+  const pipe: string = join(root, BAKERY);
+  mkdirSync(dirname(pipe));
+  execFileSync("mkfifo", [pipe]);
+  onTestFinished((): void => releaseReaderOf(pipe));
+
+  await expect(new NodeTranscriptFiles(root, "darwin").read(BAKERY, 0, 100)).rejects.toEqual(
+    new UnfollowedPathError(BAKERY, "notAFile"),
+  );
 });
 
 test("the folder of all projects may itself be a link, and a link below it is still not followed", async (): Promise<void> => {
@@ -256,6 +300,19 @@ function write(root: string, path: string, content: string): void {
 function closeTo(path: string, mode: number): void {
   chmodSync(path, mode);
   onTestFinished((): void => chmodSync(path, 0o700));
+}
+
+/**
+ * Ends the wait of a reader that is stuck at a named pipe. Without this, a test that fails for that reason would leave a
+ * thread behind that keeps the whole test run from ending.
+ */
+function releaseReaderOf(pipe: string): void {
+  try {
+    closeSync(openSync(pipe, constants.O_WRONLY | constants.O_NONBLOCK));
+  } catch (error: unknown) {
+    // The system says so when nobody is waiting, which is how it should be.
+    expect(error).toMatchObject({ code: "ENXIO" });
+  }
 }
 
 function pathsOf(listing: TranscriptListing): string[] {

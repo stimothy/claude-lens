@@ -4,14 +4,16 @@ import { join } from "node:path";
 
 import { FilePart, FileState, FileWatch, TranscriptFiles, TranscriptListing } from "./transcript-files";
 import { FollowedFile, followedFileAt, isNamedLikeTranscript, mayLeadToTranscripts } from "./transcript-path";
+import { UnfollowedPathError } from "./unfollowed-path-error";
 import { UnreadablePathError } from "./unreadable-path-error";
 
 const ROOT = ".";
 // Only here does Node.js have the system watch a whole tree. Elsewhere it would walk through the tree while everything else
 // waits, and take one watch for every file from a limited number that Claude Code needs too.
 const WATCHED_PLATFORM: NodeJS.Platform = "darwin";
-// Opens a file only to read it, and not at all if a link has taken its place.
-const READ_WITHOUT_FOLLOWING_A_LINK: number = constants.O_RDONLY | constants.O_NOFOLLOW;
+// Opens a file only to read it, not at all if a link has taken its place, and without waiting for a writer if a named pipe
+// has. Windows lacks the last two flags. They are undefined there, which counts as zero.
+const CAUTIOUS_READING: number = constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK;
 // What the system answers when a path is no longer what it was a moment ago, which is ordinary in a folder that is used.
 const GONE: ReadonlySet<string> = new Set(["ENOENT", "ENOTDIR", "ELOOP"]);
 
@@ -30,17 +32,34 @@ export interface WatchedFolder {
   close(): void;
 }
 
-/** Reads the transcripts from the disk, through the file system of Node.js. */
+/**
+ * Reads the transcripts from the disk, through the file system of Node.js.
+ *
+ * It does not follow a link that it finds below the folder of all projects: it looks at each folder on the way right before
+ * it lists a folder or reads a file, and also at the file. A link that is put there between this look and the access is
+ * followed all the same, because Node.js cannot open a path relative to a folder that is already open. Only for the file
+ * itself does the system close this gap, and not on Windows, which has no flag for it.
+ */
 export class NodeTranscriptFiles implements TranscriptFiles {
   private readonly root: string;
   private readonly platform: NodeJS.Platform;
   private readonly watchFolder: WatchFolder;
+  private readonly openFlags: number;
 
-  /** Takes the folder of all projects, which may itself be a link, and the platform that the server runs on. */
-  constructor(root: string, platform: NodeJS.Platform, watchFolder: WatchFolder = watch) {
+  /**
+   * Takes the folder of all projects, which may itself be a link, and the platform that the server runs on. The other two
+   * are there for tests, which stand in for the watch of the system or for one that lacks a flag.
+   */
+  constructor(
+    root: string,
+    platform: NodeJS.Platform,
+    watchFolder: WatchFolder = watch,
+    openFlags: number = CAUTIOUS_READING,
+  ) {
     this.root = root;
     this.platform = platform;
     this.watchFolder = watchFolder;
+    this.openFlags = openFlags;
   }
 
   /** Walks through the folders that can hold transcripts, one after the other, and opens no file. */
@@ -55,12 +74,22 @@ export class NodeTranscriptFiles implements TranscriptFiles {
    * Opens the file for this one read, so that no file is held open between two looks.
    *
    * @throws {@link UnreadablePathError} if the file is there and cannot be read.
+   * @throws {@link UnfollowedPathError} if a link was found on the way, or if what was opened is no file.
    */
   async read(path: string, from: number, length: number): Promise<FilePart | null> {
     return unlessGone(async (): Promise<FilePart> => {
-      const handle: FileHandle = await open(join(this.root, path), READ_WITHOUT_FOLLOWING_A_LINK);
+      const link: string | null = await this.linkOnTheWayTo(path);
+      if (link !== null) {
+        throw new UnfollowedPathError(link, "symbolicLink");
+      }
+
+      const handle: FileHandle = await open(join(this.root, path), this.openFlags);
       try {
-        const state: FileState = stateFrom(await handle.stat({ bigint: true }));
+        const stats: BigIntStats = await handle.stat({ bigint: true });
+        if (!stats.isFile()) {
+          throw new UnfollowedPathError(path, "notAFile");
+        }
+        const state: FileState = stateFrom(stats);
         const bytes: Buffer = await readBytes(handle, from, Math.min(length, Math.max(0, state.size - from)));
 
         return { state, bytes };
@@ -102,6 +131,13 @@ export class NodeTranscriptFiles implements TranscriptFiles {
   private async listFolder(folder: string, listing: TranscriptListing): Promise<void> {
     let entries: Dirent[];
     try {
+      // The folder was no link when it was found, but that was a moment ago.
+      const link: string | null = folder === ROOT ? null : await this.linkOnTheWayTo(folder);
+      if (link !== null) {
+        listing.problems.push({ path: link, reason: "symbolicLink", code: null });
+
+        return;
+      }
       entries = await readdir(join(this.root, folder), { withFileTypes: true });
     } catch (error: unknown) {
       const code: string = codeOf(error);
@@ -116,6 +152,19 @@ export class NodeTranscriptFiles implements TranscriptFiles {
     for (const entry of entries) {
       await this.listEntry(folder === ROOT ? entry.name : `${folder}/${entry.name}`, entry, listing);
     }
+  }
+
+  /** Finds the first link among the folders that lead from the folder of all projects to a path, and at the path itself. */
+  private async linkOnTheWayTo(path: string): Promise<string | null> {
+    let place = "";
+    for (const name of path.split("/")) {
+      place = place === "" ? name : `${place}/${name}`;
+      if ((await lstat(join(this.root, place))).isSymbolicLink()) {
+        return place;
+      }
+    }
+
+    return null;
   }
 
   private async listEntry(path: string, entry: Dirent, listing: TranscriptListing): Promise<void> {
