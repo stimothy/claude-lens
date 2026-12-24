@@ -1,6 +1,6 @@
 import { copyFileSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { DatabaseSync } from "node:sqlite";
+import { DatabaseSync, SQLOutputValue } from "node:sqlite";
 import { expect, onTestFinished, test, vi } from "vitest";
 
 import { temporaryFolder } from "../configuration/temporary-folder.test-helper";
@@ -9,9 +9,27 @@ import { openDatabase } from "./open-database";
 import { interceptStatement } from "./statement-interception.test-helper";
 
 const NEWER_VERSION = 1_000_000;
+const HISTORY_TABLES: string[] = [
+  "agent",
+  "api_call",
+  "api_error",
+  "api_request",
+  "session",
+  "session_worktree",
+  "transcript_file",
+  "turn",
+];
 // Codes of SQLite: another connection recovers the log, and the disk fails.
 const SQLITE_BUSY_RECOVERY = 261;
 const SQLITE_IOERR = 10;
+
+test("a new database has the tables of the history", (): void => {
+  const databaseFile: string = join(temporaryFolder(), "history.db");
+
+  const database: DatabaseSync = openUntilTheTestEnds(databaseFile);
+
+  expect(tablesOf(database)).toEqual(HISTORY_TABLES);
+});
 
 test("a new database keeps what is stored in it until it is opened again", (): void => {
   const databaseFile: string = join(temporaryFolder(), "history.db");
@@ -135,7 +153,7 @@ test("a database whose first migration was cut off is recovered and opened", ():
 
   const database: DatabaseSync = openUntilTheTestEnds(databaseFile);
 
-  expect(database.prepare("SELECT name FROM sqlite_schema").all()).toEqual([]);
+  expect(tablesOf(database)).toEqual(HISTORY_TABLES);
 });
 
 test("a database that is newer than the code is refused without a change to it or to its log", (): void => {
@@ -214,6 +232,13 @@ function connectUntilTheTestEnds(databaseFile: string): DatabaseSync {
   onTestFinished((): void => database.close());
 
   return database;
+}
+
+function tablesOf(database: DatabaseSync): (SQLOutputValue | undefined)[] {
+  return database
+    .prepare("SELECT name FROM sqlite_schema WHERE type = 'table' ORDER BY name")
+    .all()
+    .map((row: Record<string, SQLOutputValue>): SQLOutputValue | undefined => row.name);
 }
 
 function lockWaitOf(connection: DatabaseSync): unknown {
