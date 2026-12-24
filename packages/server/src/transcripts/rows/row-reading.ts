@@ -1,0 +1,68 @@
+import { TranscriptFact } from "./transcript-fact";
+
+/** What came out of reading one row. The property `outcome` tells the three cases apart. */
+export type RowReading = FactReading | NoFactReading | UnknownRowReading;
+
+/** A row that says something the history needs. */
+export interface FactReading {
+  /** Marks a row with a fact. */
+  outcome: "fact";
+  /** What the row says. */
+  fact: TranscriptFact;
+  /** Where the row belongs, or `null` for a kind of row that does not say. */
+  context: RowContext | null;
+  /**
+   * The parts of the row that the reading does not know, each by its path, such as `message.usage.new_field`. A field
+   * that every known row has and this one lacks is among them, and its value is `null` in the fact or the context.
+   *
+   * The fact holds without them, but may lack something that they say. A path names fields and never holds a value, so
+   * the same part of many rows can be counted as one.
+   */
+  unknownParts: string[];
+}
+
+/** A row of a known kind that no fact is read from. */
+export interface NoFactReading {
+  /** Marks a known row without a fact. */
+  outcome: "noFact";
+  /** The kind of the row, such as `attachment`, or `system/turn_duration` for a kind with a subtype. */
+  rowType: string;
+  /** Where the row belongs, or `null` for a kind of row that does not say. */
+  context: RowContext | null;
+  /** The fields that the context lacks. The other fields of such a row are not compared with the known ones. */
+  unknownParts: string[];
+}
+
+/** A row of a kind that the reading does not know, such as one that a newer Claude Code has added. */
+export interface UnknownRowReading {
+  /** Marks an unknown row. */
+  outcome: "unknownRow";
+  /** The kind that the row says it is, written as in {@link NoFactReading}. */
+  rowType: string;
+}
+
+/** Where a row belongs: its session, its place in the conversation and its surroundings when it was written. */
+export interface RowContext {
+  /** The session that the row belongs to. */
+  sessionId: string;
+  /** The agent whose transcript holds the row, or `null` for the main conversation. */
+  agentId: string | null;
+  /** Identifies the row. */
+  uuid: string;
+  /** The `uuid` of the row that this one follows in the conversation, or `null` for the first one. */
+  parentUuid: string | null;
+  /** The prompt that the row belongs to, where the row names it. The row of a call does not. */
+  promptId: string | null;
+  /** When Claude Code wrote the row. */
+  time: Date;
+  /** The folder that the session was in. */
+  folder: string;
+  /** What Claude Code names as the Git branch of the folder. It can be `HEAD`, which names no branch. */
+  branch: string | null;
+  /** The version of Claude Code. */
+  version: string | null;
+  /** How Claude Code was started, such as `cli`. */
+  entrypoint: string | null;
+  /** The kind of session in Claude Code's own words, such as `bg`. */
+  sessionKind: string | null;
+}

@@ -3,7 +3,7 @@ id: "0001"
 title: Architecture
 description: "What the project is, the parts it is made of and how they fit together. Start here."
 createdAt: 2026-12-22T21:14:21Z
-updatedAt: 2026-12-24T09:37:26Z
+updatedAt: 2026-12-24T09:44:30Z
 ---
 
 # Architecture
@@ -14,7 +14,7 @@ This document describes only what is built. The rest is planned in the [design s
 
 ## The parts
 
-The code is a TypeScript monorepo, in which every folder in `packages/` is a package of its own. There is one so far: `packages/server`, the backend. It cannot be started yet. It holds the prices of Claude's models, works out what an API call costs and can open the database for its history, which has no tables so far. Nothing uses any of this outside the tests.
+The code is a TypeScript monorepo, in which every folder in `packages/` is a package of its own. There is one so far: `packages/server`, the backend. It cannot be started yet. It reads single rows of the files in which Claude Code keeps its sessions, holds the prices of Claude's models, works out what an API call costs and can open the database for its history, which has no tables so far. Nothing uses any of this outside the tests.
 
 [Workspace and checks](0004-workspace-and-checks.md) explains how the packages are built and tested.
 
@@ -26,11 +26,18 @@ A **topic** is what a piece of code is about, and each has a folder of its own i
 
 Inside a topic, code that answers requests, applies the rules of the product or stores data belongs to a **layer**. Each layer uses the one below it: a controller answers a request and calls a service, a service applies the rules and calls a repository, and only a repository reaches the stored data. Code that does none of this, such as a plain calculation, belongs to no layer, and every layer may use it.
 
-There are three topics so far:
+There are four topics so far:
 
 - `configuration` works out where the tool keeps its files. It has no layers.
 - `database` opens the SQLite database and brings its tables up to date. It is the layer below the repositories.
 - `pricing` works out what an API call costs. It has no layers, because it only calculates, from the call it is given and from a catalog that is part of the code.
+- `transcripts` turns a row of a session into a fact. It has no layers, because it reads no file and saves nothing. It uses `pricing` for one thing: the type that splits the tokens of a call by what they are billed as.
+
+## What a session leaves behind
+
+Claude Code writes the main conversation of a session as a file of JSON rows, its transcript, and every agent of the session has a transcript of its own. The topic `transcripts` turns one such row into a **fact**: a small typed object that says which call was answered, which request was sent, which error came back, which prompt came in or which worktree the session is in. The format of the rows belongs to Claude Code and changes between its versions. A row or a field that the topic does not know is therefore reported and never guessed. A fact carries figures and names, and of the texts of a session only that of a prompt of the first turn, of which the history is to keep the initial prompt alone.
+
+[Transcripts](0007-transcripts.md) describes the rows, the facts and what happens to a row that cannot be read.
 
 ## Where the history is kept
 

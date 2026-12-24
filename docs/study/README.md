@@ -11,4 +11,4 @@ A study sets out a request, what exists today, the approach, the split into smal
 
 | ID | Title | Description | Created At | Updated At |
 | --- | --- | --- | --- | --- |
-| [S0001](S0001-product-architecture-and-roadmap.md) | Product architecture and roadmap | The architecture of claude-lens as a local tool that visualizes Claude Code sessions, the milestones it is built in, and the split of the first series into small changes. | 2026-12-24T05:43:10Z | 2026-12-24T09:26:06Z |
+| [S0001](S0001-product-architecture-and-roadmap.md) | Product architecture and roadmap | The architecture of claude-lens as a local tool that visualizes Claude Code sessions, the milestones it is built in, and the split of the first series into small changes. | 2026-12-24T05:43:10Z | 2026-12-24T09:45:10Z |
