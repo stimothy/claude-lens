@@ -9,7 +9,7 @@ It is not a changelog or a history.
 
 This section lists work being done now.
 
-- The first series of the product is being built: a thin slice from a transcript on disk to a chart on the screen, in the fifteen changes that study [S0001](study/S0001-product-architecture-and-roadmap.md) lists. The workspace with its checks, the model catalog, the database, the reading of transcript rows and the session store have landed. The following of files and the frame of the web app are being built and reviewed.
+- The first series of the product is being built: a thin slice from a transcript on disk to a chart on the screen, in the fifteen changes that study [S0001](study/S0001-product-architecture-and-roadmap.md) lists. The workspace with its checks, the model catalog, the database, the reading of transcript rows, the session store and the following of transcript files have landed. The frame of the web app and the place in the history for the further facts are being built and reviewed.
 
 ## Waiting on the Commander
 

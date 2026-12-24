@@ -3,7 +3,7 @@ id: "S0001"
 title: Product architecture and roadmap
 description: "The architecture of claude-lens as a local tool that visualizes Claude Code sessions, the milestones it is built in, and the split of the first series into small changes."
 createdAt: 2026-12-24T05:43:10Z
-updatedAt: 2026-12-24T11:41:50Z
+updatedAt: 2026-12-24T12:36:44Z
 ---
 
 # Product architecture and roadmap
@@ -127,7 +127,7 @@ The [directories convention](../../.claude/rules/code-conventions/general/direct
 
 ### Reading and following transcripts
 
-The server lists all transcripts when it starts and then follows them. It remembers for each file how far it has read, reads only what was added, and leaves an unfinished last line for the next time. When a file shrinks or is replaced, it reads it again from the start. File system events tell it when to look, and a regular sweep catches what the events miss.
+The server lists all transcripts when it starts and then follows them. It remembers for each file how far it has read, reads only what was added, and leaves an unfinished last line for the next time. When a file shrinks or is replaced, it reads it again from the start, and a file that Claude Code moved goes on where it was. On macOS, file system events tell it when to look. A regular sweep catches what the events miss and works alone on Linux and Windows, as D0059 decided.
 
 Saving is idempotent: a call is stored under its `message.id`, so reading a file twice, or reading a copy that `/branch` made, never counts a call twice. A row that cannot be understood is counted and shown in the web app, and reading goes on with the next one. The [error convention](../../.claude/rules/code-conventions/general/error-handling.md#never-swallow-an-error) forbids hiding it.
 
@@ -323,7 +323,7 @@ The study raised 27 questions, numbered here as they were when it was written. A
 | 25 | What the tool looks like, and its logo | [D0030](../decisions/2026-12-24.md#d0030-the-commander-picks-the-look-from-drafts) |
 | 27 | When the tool opens the browser, and when the server stops | [D0028](../decisions/2026-12-24.md#d0028-the-browser-opens-when-no-page-is-open) |
 
-The first change needed further decisions, which the [ledger of 2026-12-24](../decisions/2026-12-24.md) records as D0033 to D0044. The model catalog needed D0045 and D0046. The database needed D0047 to D0049. The transcript rows needed D0050 and D0051. The session store needed D0052 to D0054, and D0055 replaced D0051. The other kinds of rows needed D0056, and D0057 replaced D0021.
+The first change needed further decisions, which the [ledger of 2026-12-24](../decisions/2026-12-24.md) records as D0033 to D0044. The model catalog needed D0045 and D0046. The database needed D0047 to D0049. The transcript rows needed D0050 and D0051. The session store needed D0052 to D0054, and D0055 replaced D0051. The other kinds of rows needed D0056, and D0057 replaced D0021. The following of files needed D0058 and D0059.
 
 Two questions are open. Neither blocks the first series.
 
