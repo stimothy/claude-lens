@@ -21,7 +21,7 @@ import { CostTotal, SessionOrigin, SessionTitle, SessionWorktree } from "./sessi
  * Saving holds the write lock, so a section should hold at most 2,500 calls or 25,000 rows of the transcript.
  */
 export interface TranscriptSection extends TranscriptIdentity {
-  /** How the agents started whose first row is in this section. */
+  /** For each agent with a row in this section, the surroundings of the earliest one. The earliest of all holds. */
   starts: AgentStart[];
   /** The types that rows of the conversation give their agents. */
   agentTypes: AgentType[];

@@ -3,7 +3,7 @@ import { z } from "zod";
 import { KnownFields, knownByName, unknownFields } from "../known-fields";
 import { checkedRow, OPTIONAL_TEXT, RawRow } from "../raw-row";
 import { ContextReading, readContext } from "../row-context";
-import { FactReading } from "../row-reading";
+import { ConversationFactReading } from "../row-reading";
 import { ASSISTANT_FIELDS } from "./call-row";
 
 const API_ERROR_FIELDS: KnownFields = { ...ASSISTANT_FIELDS, ...knownByName("error", "isApiErrorMessage") };
@@ -47,7 +47,7 @@ export function isApiErrorRow(row: RawRow): boolean {
  *
  * @throws {@link UnreadableRowError} if the row does not say where it belongs, or if the link to its request is malformed.
  */
-export function readApiErrorRow(row: RawRow): FactReading {
+export function readApiErrorRow(row: RawRow): ConversationFactReading {
   const { context, missingParts }: ContextReading = readContext(row);
   const { error, requestRef }: ApiErrorRow = checkedRow(row, API_ERROR_ROW);
   const errorCode: string | null = ERROR_CODE.safeParse(error).data ?? null;

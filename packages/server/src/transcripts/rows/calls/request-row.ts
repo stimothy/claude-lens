@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { KnownFields, knownByName, unknownFields } from "../known-fields";
 import { checkedRow, OPTIONAL_TEXT, RawRow, TIME } from "../raw-row";
-import { FactReading } from "../row-reading";
+import { StandaloneFactReading } from "../row-reading";
 
 const REQUEST_FIELDS: KnownFields = knownByName(
   "account",
@@ -47,7 +47,7 @@ interface RequestRow {
  *
  * @throws {@link UnreadableRowError} if a field is missing or malformed.
  */
-export function readRequestRow(row: RawRow): FactReading {
+export function readRequestRow(row: RawRow): StandaloneFactReading {
   const { agentId, id, params, querySource, sessionId, timestamp }: RequestRow = checkedRow(row, REQUEST_ROW);
 
   return {

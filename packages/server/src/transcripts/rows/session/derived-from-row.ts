@@ -3,7 +3,7 @@ import { z } from "zod";
 import { KnownFields, knownByName, unknownFields } from "../known-fields";
 import { checkedRow, RawRow } from "../raw-row";
 import { isShortName, isWithheld, shortNameOrWithheld } from "../row-name";
-import { FactReading } from "../row-reading";
+import { StandaloneFactReading } from "../row-reading";
 import { NamedSession } from "./session-facts";
 
 const DERIVED_FROM_FIELDS: KnownFields = {
@@ -40,7 +40,7 @@ interface Entry {
  *
  * @throws {@link UnreadableRowError} if the session or the list is missing or malformed.
  */
-export function readDerivedFromRow(row: RawRow): FactReading {
+export function readDerivedFromRow(row: RawRow): StandaloneFactReading {
   const { sessionId, sessions: entries }: DerivedFromRow = checkedRow(row, DERIVED_FROM_ROW);
   const sessions: NamedSession[] = entries.flatMap(namedSession);
 

@@ -3,7 +3,7 @@ import { z } from "zod";
 import { KnownFields, knownByName, unknownFields } from "../known-fields";
 import { checkedRow, RawRow } from "../raw-row";
 import { isWithheld, qualifiedNameOrWithheld } from "../row-name";
-import { FactReading } from "../row-reading";
+import { StandaloneFactReading } from "../row-reading";
 
 const MAIN_AGENT_FIELDS: KnownFields = knownByName("agentSetting", "sessionId", "type");
 
@@ -19,7 +19,7 @@ interface MainAgentRow {
  *
  * @throws {@link UnreadableRowError} if the session or the type is missing or malformed.
  */
-export function readMainAgentRow(row: RawRow): FactReading {
+export function readMainAgentRow(row: RawRow): StandaloneFactReading {
   const { agentSetting, sessionId }: MainAgentRow = checkedRow(row, MAIN_AGENT_ROW);
   const agentType: string = qualifiedNameOrWithheld(agentSetting);
 

@@ -4,7 +4,7 @@ import { KnownFields, knownByName, unknownFields } from "../known-fields";
 import { checkedRow, RawRow } from "../raw-row";
 import { ContextReading, CONVERSATION_FIELDS, readContext } from "../row-context";
 import { isWithheld, shortNameOrWithheld } from "../row-name";
-import { FactReading } from "../row-reading";
+import { ConversationFactReading } from "../row-reading";
 import { ORIGIN, Origin } from "./prompt-row";
 
 const QUEUED_MESSAGE_FIELDS: KnownFields = {
@@ -46,7 +46,7 @@ export function isQueuedMessageRow(row: RawRow): boolean {
  *
  * @throws {@link UnreadableRowError} if the row does not say where it belongs, or if the origin is malformed.
  */
-export function readQueuedMessageRow(row: RawRow): FactReading {
+export function readQueuedMessageRow(row: RawRow): ConversationFactReading {
   const { context, missingParts }: ContextReading = readContext(row);
   const { attachment }: QueuedMessageRow = checkedRow(row, QUEUED_MESSAGE_ROW);
   const origin: string | null = attachment.origin === null ? null : shortNameOrWithheld(attachment.origin.kind);

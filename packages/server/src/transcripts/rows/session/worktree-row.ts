@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { KnownFields, knownByName, unknownFields } from "../known-fields";
 import { checkedRow, OPTIONAL_TEXT, RawRow } from "../raw-row";
-import { FactReading } from "../row-reading";
+import { StandaloneFactReading } from "../row-reading";
 
 const WORKTREE_FIELDS: KnownFields = {
   ...knownByName("sessionId", "type"),
@@ -49,7 +49,7 @@ interface WorktreeRow {
  *
  * @throws {@link UnreadableRowError} if a field is malformed, or if one other than the branch is missing.
  */
-export function readWorktreeRow(row: RawRow): FactReading {
+export function readWorktreeRow(row: RawRow): StandaloneFactReading {
   const { sessionId, worktreeSession }: WorktreeRow = checkedRow(row, WORKTREE_ROW);
 
   const missingParts: string[] = worktreeSession?.worktreeBranch === null ? ["worktreeSession.worktreeBranch"] : [];

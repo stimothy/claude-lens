@@ -3,7 +3,7 @@ import { z } from "zod";
 import { KnownFields, knownByName, unknownFields } from "../known-fields";
 import { checkedRow, RawRow } from "../raw-row";
 import { ContextReading, CONVERSATION_FIELDS, readContext } from "../row-context";
-import { FactReading } from "../row-reading";
+import { ConversationFactReading } from "../row-reading";
 
 const RECAP_FIELDS: KnownFields = { ...CONVERSATION_FIELDS, ...knownByName("content", "isMeta", "subtype") };
 
@@ -14,7 +14,7 @@ const RECAP_ROW: z.ZodType<{ content: string }> = z.object({ content: z.string()
  *
  * @throws {@link UnreadableRowError} if the row does not say where it belongs, or if it holds no text.
  */
-export function readRecapRow(row: RawRow): FactReading {
+export function readRecapRow(row: RawRow): ConversationFactReading {
   const { context, missingParts }: ContextReading = readContext(row);
   const { content }: { content: string } = checkedRow(row, RECAP_ROW);
 

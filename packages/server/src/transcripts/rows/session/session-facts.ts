@@ -100,8 +100,8 @@ export interface CostTotalFact {
 
 /** What one model has used and cost in a session so far, by Claude Code's own count. */
 export interface ModelCostTotal {
-  /** The model, or `<withheld>` when its name does not look like one. */
-  model: string;
+  /** The model, or `null` when its name does not look like one. Several models of a total can lack their name so. */
+  model: string | null;
   /** The tokens, split as those of a call are. */
   tokens: TokenCounts;
   /** How many of the output tokens the model spent on thinking. */

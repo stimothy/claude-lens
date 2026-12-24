@@ -1,25 +1,25 @@
-import { TranscriptFact } from "./transcript-fact";
+import { ConversationRowFact, StandaloneRowFact } from "./transcript-fact";
 
 /** What came out of reading one row. The property `outcome` tells the three cases apart. */
 export type RowReading = FactReading | NoFactReading | UnknownRowReading;
 
-/** A row that says something the history needs. */
-export interface FactReading {
-  /** Marks a row with a fact. */
-  outcome: "fact";
+/** A row that says something the history needs. The property `context` tells the two cases apart. */
+export type FactReading = ConversationFactReading | StandaloneFactReading;
+
+/** A row of the conversation that says something the history needs. */
+export interface ConversationFactReading extends ReadFact {
   /** What the row says. */
-  fact: TranscriptFact;
-  /** Where the row belongs, or `null` for a kind of row that does not say. */
-  context: RowContext | null;
-  /**
-   * The parts of the row that the reading does not know, each by its path, such as `message.usage.new_field`. A field
-   * that every known row has and this one lacks is among them, and so is one that is malformed and that the row is read
-   * without. The value of both is `null` in the fact or the context.
-   *
-   * The fact holds without them, but may lack something that they say. A path names fields and never holds a value, so
-   * the same part of many rows can be counted as one.
-   */
-  unknownParts: string[];
+  fact: ConversationRowFact;
+  /** Where the row belongs. */
+  context: RowContext;
+}
+
+/** A row that is not part of the conversation and says something the history needs. */
+export interface StandaloneFactReading extends ReadFact {
+  /** What the row says. */
+  fact: StandaloneRowFact;
+  /** Such a row does not say where it belongs, beyond what its fact names. */
+  context: null;
 }
 
 /** A row of a known kind that no fact is read from. */
@@ -77,4 +77,19 @@ export interface RowContext {
   entrypoint: string | null;
   /** The kind of session in Claude Code's own words, such as `bg`. */
   sessionKind: string | null;
+}
+
+/** What the reading of every row with a fact has. */
+interface ReadFact {
+  /** Marks a row with a fact. */
+  outcome: "fact";
+  /**
+   * The parts of the row that the reading does not know, each by its path, such as `message.usage.new_field`. A field
+   * that every known row has and this one lacks is among them, and so is one that is malformed and that the row is read
+   * without. The value of both is `null` in the fact or the context.
+   *
+   * The fact holds without them, but may lack something that they say. A path names fields and never holds a value, so
+   * the same part of many rows can be counted as one.
+   */
+  unknownParts: string[];
 }

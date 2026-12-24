@@ -4,7 +4,7 @@ import { KnownFields, knownByName, unknownFields } from "../known-fields";
 import { checkedRow, missingFields, OPTIONAL_COUNT, OPTIONAL_TEXT, RawRow } from "../raw-row";
 import { ContextReading, CONVERSATION_FIELDS, readContext } from "../row-context";
 import { isWithheld, shortNameOrWithheld } from "../row-name";
-import { FactReading } from "../row-reading";
+import { ConversationFactReading } from "../row-reading";
 
 const COMPACTION_FIELDS: KnownFields = {
   ...CONVERSATION_FIELDS,
@@ -62,7 +62,7 @@ interface CompactionRow {
  * @throws {@link UnreadableRowError} if the row does not say where it belongs, or if a field that the fact is read
  * from is malformed.
  */
-export function readCompactionRow(row: RawRow): FactReading {
+export function readCompactionRow(row: RawRow): ConversationFactReading {
   const { context, missingParts }: ContextReading = readContext(row);
   const { compactMetadata: metadata, logicalParentUuid }: CompactionRow = checkedRow(row, COMPACTION_ROW);
   const trigger: string | null = typeof metadata?.trigger === "string" ? shortNameOrWithheld(metadata.trigger) : null;

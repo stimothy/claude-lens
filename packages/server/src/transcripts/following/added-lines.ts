@@ -23,6 +23,11 @@ export interface AddedLines {
   /** The transcript that the lines were read from. */
   file: TranscriptFile;
   /**
+   * The byte at which this step began. It is where the last one ended, and lies before the first of the lines when that
+   * one follows the rest of a line that is passed over.
+   */
+  startOffset: number;
+  /**
    * Whether the lines are the first ones of the file. It is then new, was replaced or is read again, and what a caller
    * remembers of its earlier lines no longer holds.
    */
@@ -98,7 +103,7 @@ export function linesAfter(position: ReadPosition, part: FilePart, file: Transcr
 
   return {
     outcome: "added",
-    added: { file, fromStart: position.offset === 0, lines, position: newPosition },
+    added: { file, startOffset: position.offset, fromStart: position.offset === 0, lines, position: newPosition },
     more,
     lineTooLong: passesOver && !position.insideSkippedLine,
   };

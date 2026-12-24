@@ -2,8 +2,8 @@ import { z } from "zod";
 
 import { KnownFields, knownByName, unknownFields } from "../known-fields";
 import { checkedRow, COUNT, missingFields, OPTIONAL_COUNT, RawRow } from "../raw-row";
-import { isWithheld, shortNameOrWithheld } from "../row-name";
-import { FactReading } from "../row-reading";
+import { isShortName, isWithheld, shortNameOrWithheld } from "../row-name";
+import { StandaloneFactReading } from "../row-reading";
 import { ModelCostTotal } from "./session-facts";
 
 const COST_TOTAL_FIELDS: KnownFields = knownByName(
@@ -91,7 +91,7 @@ interface CostTotalRow {
  * @throws {@link UnreadableRowError} if a cost or a token count is missing, if the cache writes of a model do not add up,
  * or if any field is malformed.
  */
-export function readCostTotalRow(row: RawRow): FactReading {
+export function readCostTotalRow(row: RawRow): StandaloneFactReading {
   const total: CostTotalRow = checkedRow(row, COST_TOTAL_ROW);
   const models: [string, ModelUsage][] = Object.entries(total.modelUsage);
   const knownFields: KnownFields = {
@@ -122,7 +122,7 @@ export function readCostTotalRow(row: RawRow): FactReading {
 
 function modelCostTotal([model, usage]: [string, ModelUsage]): ModelCostTotal {
   return {
-    model: shortNameOrWithheld(model),
+    model: isShortName(model) ? model : null,
     tokens: {
       uncachedInput: usage.inputTokens,
       output: usage.outputTokens,

@@ -36,19 +36,13 @@ export type {
   WorktreeFact,
 } from "./session/session-facts";
 
+/** What a row of the conversation says. Where it belongs stands in the context of the row and not in the fact. */
+export type ConversationRowFact =
+  CallFact | ToolResultsFact | ApiErrorFact | PromptFact | QueuedMessageFact | TurnEndFact | CompactionFact | RecapFact;
+
+/** What a row that is not part of the conversation says. The fact itself names its session. */
+export type StandaloneRowFact =
+  RequestFact | WorktreeFact | MainAgentFact | DerivedFromFact | TitleFact | CostTotalFact;
+
 /** What a row of a transcript says, as far as the history needs it. The property `kind` tells the facts apart. */
-export type TranscriptFact =
-  | CallFact
-  | ToolResultsFact
-  | RequestFact
-  | ApiErrorFact
-  | PromptFact
-  | QueuedMessageFact
-  | TurnEndFact
-  | CompactionFact
-  | RecapFact
-  | WorktreeFact
-  | MainAgentFact
-  | DerivedFromFact
-  | TitleFact
-  | CostTotalFact;
+export type TranscriptFact = ConversationRowFact | StandaloneRowFact;

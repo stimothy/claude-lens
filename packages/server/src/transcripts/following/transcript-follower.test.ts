@@ -30,6 +30,7 @@ test("every complete line is handed on with its transcript and its place", async
   expect(history.added).toEqual([
     {
       file: { path: BAKERY, sessionId: "session-1", agentId: null },
+      startOffset: 0,
       fromStart: true,
       lines: [
         { text: "flour", offset: 0 },
