@@ -19,4 +19,4 @@ The mode tests the body of every comment and review by CodeRabbit for "rate limi
 
 ## Proposed fix
 
-Match the wording of CodeRabbit's own rate-limit notice more closely, such as its heading, in the same way as the notice about drafts is recognized. This needs a real rate-limit notice to copy the wording from.
+Match the wording of CodeRabbit's own rate-limit notice more closely, such as its heading, in the same way as the notice about drafts is recognized. A real notice is now on record: on the fourth pull request of this repository CodeRabbit posted a comment that opens with a warning mark and the heading `Review limit reached`. Matching that heading, as the notice about drafts is matched by its heading, would no longer catch a review that only mentions rate limits.
