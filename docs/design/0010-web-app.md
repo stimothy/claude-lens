@@ -3,7 +3,7 @@ id: "0010"
 title: Web app
 description: "How the web app is laid out and built, what its frame gives every page, how it fits a narrow screen, how its theme works, how it is kept from loading anything from outside, and how its stories are run as component tests."
 createdAt: 2026-12-24T11:24:00Z
-updatedAt: 2026-12-24T16:29:47Z
+updatedAt: 2026-12-24T16:42:35Z
 ---
 
 # Web app
@@ -107,7 +107,7 @@ The app loads nothing from another address: no font, script, style or image. Thr
 The check knows the few things that the page needs and refuses everything else, so nobody has to foresee what could go wrong. [built-page.mjs](../../built-page.mjs) holds the list. A page passes when all of these hold:
 
 - **It starts as the build writes it:** with the opening of the document, the whole policy as the project wrote it, and the first script in the form for which the browser waits. Nothing but white space stands above or between them, and only the characters that HTML counts as such. A browser would ignore a policy in a comment or in the body, and one further down would not hold for what stands above it.
-- **Below that, it holds only known elements with known attributes,** and every script has a `src`. A script or a style written into the page fails, and so do a `style` attribute, an attribute that runs code, such as `onclick`, and a `<meta>` that sends the browser to another address, which the policy would not stop. An element or an attribute that the page newly needs is added to the list knowingly.
+- **Below that, it holds only known elements with known attributes,** and every script has a `src` and nothing but white space between its tags. A browser reads no element there, so an element that the page needs could otherwise be missing without being noticed. A script or a style written into the page fails, and so do a `style` attribute, an attribute that runs code, such as `onclick`, and a `<meta>` that sends the browser to another address, which the policy would not stop. An element or an attribute that the page newly needs is added to the list knowingly.
 - **It tells a phone how wide it is,** with the one `<meta name="viewport">` that the check knows. Without it, a phone lays the page out for a wide screen and shows it small. Any other `<meta>` with a name fails, also one that would keep the user from zooming.
 - **Every address names a file of the build.** In the page, these are the attributes `src` and `href`. In the styles, they are every `url()` and every quoted text that holds `/`, `\` or `:`, wherever it stands, such as in `@import` or `image-set()`. No address of another server can be written without one of these three characters. A file that is named without them in `image-set()`, and is missing, is not noticed. There, an address that starts with `#` may stand too, because it points into the page itself.
 - **The styles hold nothing that the check cannot read.** It refuses a backslash outside a quoted text, because CSS reads `u\72l(` as `url(` and an escape could so hide an address. It refuses a quote without its partner and a `url()` whose bare address holds a quote, a space or a parenthesis, because what follows would be read wrongly. A comment may hold all of these. The check does not learn the spellings but refuses them all, and the build writes none today.

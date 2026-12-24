@@ -31,6 +31,10 @@ const COMMENT_OR_CLOSING_TAG = /^<(?:!--.*--|\/[a-z]+)>$/s;
 const OPENING_TAG = /^<([a-z]+)((?:[\t\n\f\r ]+[a-z-]+(?:="[^"<]*")?)*)[\t\n\f\r ]*\/?>$/;
 const ATTRIBUTE = /([a-z-]+)(?:="([^"]*)")?/g;
 
+// A browser reads no element in what stands between the tags of a script, but the check would. No other element that may
+// stand in the page has a content of this kind.
+const SCRIPT_WITH_CONTENT = /<script[^>]*>(?![\t\n\f\r ]*<\/script>)/;
+
 // A comment, a url() with or without quotes, or a quoted string anywhere else, such as in @import or image-set(). The
 // last group takes what is left of a backslash, a quote or a url( that is none of these.
 const PART_OF_STYLES =
@@ -66,6 +70,9 @@ export function checkBuiltPage({ html, styles, files }) {
   // Only one is taken out, so a second one is refused like any other <meta> with a name.
   const addresses = tags.toSpliced(tags.indexOf(VIEWPORT), 1).flatMap(addressesInTag);
   checkAddresses("The page", [firstScript, ...addresses], files);
+  if (SCRIPT_WITH_CONTENT.test(html)) {
+    throw new Error("The built page holds a script with content, in which the check would take a text for an element.");
+  }
   for (const [file, content] of styles) {
     checkAddresses(file, addressesInStyles(file, content), files);
   }

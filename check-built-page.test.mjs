@@ -65,6 +65,18 @@ test("a page whose first script is no file of the build is refused", () => {
   expect(() => check({ files })).toThrow("/assets/first-a_1-.js, which is no file of the build");
 });
 
+test("a script may have white space between its tags", () => {
+  expect(() => check({ html: PAGE.replace(`v=1"></script>`, `v=1">\n    </script>`) })).not.toThrow();
+});
+
+test.each([
+  ["its only element for the width inside a script", PAGE.replace(VIEWPORT, "").replace('v=1">', `v=1">${VIEWPORT}`)],
+  ["a text inside a script", PAGE.replace('v=1">', 'v=1">start()')],
+  ["a script that is not closed", PAGE.replace('v=1"></script>', 'v=1">')],
+])("a page with %s is refused", (_name, html) => {
+  expect(() => check({ html })).toThrow("a script with content");
+});
+
 test("a page that does not tell a phone how wide it is is refused", () => {
   expect(() => check({ html: PAGE.replace(VIEWPORT, "") })).toThrow(`has to hold ${VIEWPORT}`);
 });
