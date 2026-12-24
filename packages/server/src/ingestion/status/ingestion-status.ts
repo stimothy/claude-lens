@@ -16,6 +16,9 @@ export type IngestionActivity =
 /**
  * A transcript whose lines are passed over since one of its sections could not be made or was refused by the history. What
  * was saved of it stays, and the next start of the reading tries again from there.
+ *
+ * It stands for the file and not for its path, which is the one that the file had when it was set aside. It therefore stays
+ * until that next start also when the file was moved or deleted, or when another file took its place.
  */
 export interface FileSetAside extends TranscriptFile {
   /** What went wrong with the section. */

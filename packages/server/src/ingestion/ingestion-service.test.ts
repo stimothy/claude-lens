@@ -6,6 +6,7 @@ import { agentFileContent } from "../transcripts/agents/agent-file.test-helper";
 import { everythingIsDone } from "../transcripts/following/made-up-clock.test-helper";
 import { IngestionService } from "./ingestion-service";
 import { MadeUpHistory, MadeUpIngestion, NOW } from "./made-up-ingestion.test-helper";
+import { READER_VERSION } from "./reader-version";
 import { IngestionFailure } from "./status/ingestion-failure";
 import { FileSetAside, IngestionActivity, IngestionStatus } from "./status/ingestion-status";
 import { CountedSmallFileProblem, SmallFileProblem } from "./status/small-file-problems";
@@ -87,6 +88,21 @@ test("after a restart the reading goes on where the history stands", async (): P
   expect(first.history.rowsSaved(BAKERY)).toEqual([1, 2]);
 });
 
+test("a transcript that an older version of the reader has read is read again from its start", async (): Promise<void> => {
+  const first = new MadeUpIngestion();
+  first.files.write(BAKERY, LINE);
+  await first.start();
+  await first.stop();
+  for (const [fileId, progress] of first.history.progress) {
+    first.history.progress.set(fileId, { ...progress, readerVersion: READER_VERSION - 1 });
+  }
+
+  const second = new MadeUpIngestion({ files: first.files, history: first.history });
+  await second.start();
+
+  expect(first.history.rowsSaved(BAKERY)).toEqual([1, 1]);
+});
+
 test("the ingestion counts as reading until it has caught up, and as following from then on", async (): Promise<void> => {
   const ingestion = new MadeUpIngestion();
   ingestion.files.write(BAKERY, LINE);
@@ -128,7 +144,7 @@ describe("a step that is too long for one section", async (): Promise<void> => {
     ]);
   });
 
-  test("ends between two parts when the ingestion is stopped, and no other part is saved", (): void => {
+  test("ends between two parts when the ingestion is stopped while it gives way, and no other part is saved", (): void => {
     expect(stopped.filter((event: string): boolean => event !== "gave way")).toEqual([
       "saved up to 0 after 25000 rows",
       "heard",
@@ -500,13 +516,14 @@ test("an ingestion that is stopped between a failure and its pause ends without 
 });
 
 /** Reads one long step and tells what happened in which order. */
-async function eventsOfLongStep(onSaved: (service: IngestionService) => void): Promise<string[]> {
+async function eventsOfLongStep(whileItGivesWay: (service: IngestionService) => void): Promise<string[]> {
   const events: string[] = [];
   const ingestion = new MadeUpIngestion();
   ingestion.files.write(BAKERY, TWO_PARTS);
   const { clock, history, service }: MadeUpIngestion = ingestion;
   vi.spyOn(clock, "giveWay").mockImplementation((): Promise<void> => {
     events.push("gave way");
+    whileItGivesWay(service);
 
     return Promise.resolve();
   });
@@ -516,7 +533,6 @@ async function eventsOfLongStep(onSaved: (service: IngestionService) => void): P
   });
   ingestion.onSaved.mockImplementation((): void => {
     events.push("heard");
-    onSaved(service);
   });
   void service.run().then((): void => {
     events.push("ended");

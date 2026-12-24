@@ -3,7 +3,7 @@ id: "0011"
 title: Ingestion
 description: "How the server reads the transcripts into its history: which row becomes what, how turns and problems are counted, what happens when something fails, what the status tells, and when a file is read again."
 createdAt: 2026-12-24T16:01:57Z
-updatedAt: 2026-12-24T18:18:34Z
+updatedAt: 2026-12-24T18:35:20Z
 ---
 
 # Ingestion
@@ -157,7 +157,9 @@ No line is lost in any of them as long as the transcript exists, because the sto
 
 The [status](#the-status) says why. For a section that the history refuses, it shows the class `HistoryRefusalError`, SQLite's number of the refusal as the code, and the fixed words of SQLite for it, such as "The history refuses what was to be saved: constraint failed." The number tells which kind of constraint was broken, but neither tells the table or the value. For a mistake in the code it shows the class of the error only, and its code if it has one.
 
-The follower does not know that the lines were not saved and goes on in the file. The service passes these lines over before it looks at the stored place, which they would not fit. The stored progress stays, so a later reading begins with the section that was refused. A file is read again when it comes from its start, such as after it was replaced, and all files set aside are tried again when another follower starts.
+The follower does not know that the lines were not saved and goes on in the file. The service passes these lines over before it looks at the stored place, which they would not fit. The stored progress stays, so a later reading begins with the section that was refused. The same file is read again when it comes from its start, such as after its content was replaced, and all files set aside are tried again when another follower starts.
+
+An entry belongs to the file and not to its path. It shows the path that the file had when it was set aside. When the file is deleted, or when another one takes its place at that path, the entry stays until the next follower starts, although the new file is read as usual.
 
 Until then the session stands still in the history, and nothing in the history says so. Only the status does. No row was found that the history refuses, so a refusal points to a mistake in the code, which may be in every file. Going past the refused rows would lose data without a sign.
 
