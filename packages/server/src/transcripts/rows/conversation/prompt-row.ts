@@ -1,9 +1,10 @@
 import { z } from "zod";
 
 import { KnownFields, knownByName, unknownFields } from "../known-fields";
-import { checkedRow, COUNT, OPTIONAL_TEXT, RawRow, rowTypeOf } from "../raw-row";
+import { MESSAGE_CONTENT, MessageContent, textParts } from "../message-content";
+import { checkedRow, COUNT, OPTIONAL_TEXT, RawRow } from "../raw-row";
 import { ContextReading, CONVERSATION_FIELDS, readContext } from "../row-context";
-import { FactReading, NoFactReading } from "../row-reading";
+import { FactReading } from "../row-reading";
 import { TurnPosition } from "./conversation-facts";
 
 const PROMPT_FIELDS: KnownFields = {
@@ -43,33 +44,29 @@ const PROMPT_FIELDS: KnownFields = {
   message: knownByName("content", "role"),
 };
 
-const USER_ROW: z.ZodType<UserRow> = z.object({
-  message: z.object({
-    content: z.union([z.string(), z.array(z.object({ type: z.string(), text: z.string().optional() }))]),
-  }),
-});
+/** Checks who sent a message, where the message says so. */
+export const ORIGIN: z.ZodType<Origin | null> = z.object({ kind: z.string() }).nullable().default(null);
 
 const PROMPT_ROW: z.ZodType<PromptRow> = z.object({
   isCompactSummary: z.boolean().default(false),
-  origin: z.object({ kind: z.string() }).nullable().default(null),
+  message: z.object({ content: MESSAGE_CONTENT }),
+  origin: ORIGIN,
   promptSource: OPTIONAL_TEXT,
   rowSource: OPTIONAL_TEXT,
   turnOrigin: OPTIONAL_TEXT,
   turnPosition: z.object({ turnIndex: COUNT, promptIndex: COUNT }).nullable().default(null),
 });
 
-interface ContentBlock {
-  type: string;
-  text?: string;
-}
-
-interface UserRow {
-  message: { content: string | ContentBlock[] };
+/** Who sent a message. */
+export interface Origin {
+  /** The sender in Claude Code's own words, such as `human`. */
+  kind: string;
 }
 
 interface PromptRow {
   isCompactSummary: boolean;
-  origin: { kind: string } | null;
+  message: { content: MessageContent };
+  origin: Origin | null;
   promptSource: string | null;
   rowSource: string | null;
   turnOrigin: string | null;
@@ -77,21 +74,18 @@ interface PromptRow {
 }
 
 /**
- * Reads a row that Claude was sent as a user's message. The result of a tool is such a row too, but no prompt.
+ * Reads a row that Claude was sent as a user's message. The result of a tool is such a row too, but no prompt, and is not
+ * read here.
  *
  * @throws {@link UnreadableRowError} if a field is missing or malformed.
  */
-export function readUserRow(row: RawRow): FactReading | NoFactReading {
+export function readPromptRow(row: RawRow): FactReading {
   const { context, missingParts }: ContextReading = readContext(row);
-  const { content }: { content: string | ContentBlock[] } = checkedRow(row, USER_ROW).message;
-  if (holdsToolResult(content)) {
-    return { outcome: "noFact", rowType: rowTypeOf(row), context, unknownParts: missingParts };
-  }
   const prompt: PromptRow = checkedRow(row, PROMPT_ROW);
   // The row of a summary repeats the position of an earlier turn and the origin of the one that is running.
   const turnPosition: TurnPosition | null = prompt.isCompactSummary ? null : prompt.turnPosition;
   const turnOrigin: string | null = prompt.isCompactSummary ? null : prompt.turnOrigin;
-  const isInitial: boolean = turnPosition?.turnIndex === 1 && context.agentId === null;
+  const isInitial: boolean = turnPosition?.turnIndex === 1 && context.agentId === null && context.isSidechain !== true;
 
   return {
     outcome: "fact",
@@ -102,24 +96,9 @@ export function readUserRow(row: RawRow): FactReading | NoFactReading {
       origin: prompt.origin?.kind ?? turnOrigin,
       promptSource: prompt.promptSource,
       rowSource: prompt.rowSource,
-      initialText: isInitial ? textOf(content) : null,
+      initialText: isInitial ? textParts(prompt.message.content).join("\n") : null,
     },
     context,
     unknownParts: [...missingParts, ...unknownFields(row, PROMPT_FIELDS)],
   };
-}
-
-function holdsToolResult(content: string | ContentBlock[]): boolean {
-  return typeof content !== "string" && content.some((block: ContentBlock): boolean => block.type === "tool_result");
-}
-
-function textOf(content: string | ContentBlock[]): string {
-  if (typeof content === "string") {
-    return content;
-  }
-
-  return content
-    .filter((block: ContentBlock): boolean => block.type === "text")
-    .map((block: ContentBlock): string => block.text ?? "")
-    .join("\n");
 }

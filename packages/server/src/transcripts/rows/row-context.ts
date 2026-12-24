@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { KnownFields, knownByName } from "./known-fields";
-import { checkedRow, OPTIONAL_TEXT, RawRow, TIME } from "./raw-row";
+import { checkedRow, missingFields, OPTIONAL_TEXT, RawRow, TIME } from "./raw-row";
 import { RowContext } from "./row-reading";
 
 /** The fields that every row of the conversation has or may have, whatever its type. */
@@ -26,11 +26,12 @@ export const CONVERSATION_FIELDS: KnownFields = knownByName(
 );
 
 // What a row can lack and still say where it belongs. Its absence is reported, so that a new format does not go unnoticed.
-const REPORTED_WHEN_MISSING = ["gitBranch", "version", "entrypoint"] as const;
+const REPORTED_WHEN_MISSING = ["gitBranch", "version", "entrypoint", "isSidechain"] as const;
 
 const CONVERSATION_ROW: z.ZodType<ConversationRow> = z.object({
   sessionId: z.string(),
   agentId: OPTIONAL_TEXT,
+  isSidechain: z.boolean().nullable().default(null),
   uuid: z.string(),
   parentUuid: OPTIONAL_TEXT,
   promptId: OPTIONAL_TEXT,
@@ -53,6 +54,7 @@ export interface ContextReading {
 interface ConversationRow {
   sessionId: string;
   agentId: string | null;
+  isSidechain: boolean | null;
   uuid: string;
   parentUuid: string | null;
   promptId: string | null;
@@ -76,6 +78,7 @@ export function readContext(row: RawRow): ContextReading {
   const context: RowContext = {
     sessionId: checked.sessionId,
     agentId: checked.agentId,
+    isSidechain: checked.isSidechain,
     uuid: checked.uuid,
     parentUuid: checked.parentUuid,
     promptId: checked.promptId,
@@ -86,9 +89,11 @@ export function readContext(row: RawRow): ContextReading {
     entrypoint: checked.entrypoint,
     sessionKind: checked.sessionKind,
   };
-  const missingParts: string[] = REPORTED_WHEN_MISSING.filter(
-    (name: (typeof REPORTED_WHEN_MISSING)[number]): boolean => checked[name] === null,
-  );
+  // The two agree in every known row. A row in which they do not is read all the same, because its call was paid for.
+  const isAgentInDoubt: boolean = checked.isSidechain !== null && checked.isSidechain !== (checked.agentId !== null);
 
-  return { context, missingParts };
+  return {
+    context,
+    missingParts: [...missingFields(checked, REPORTED_WHEN_MISSING), ...(isAgentInDoubt ? ["agentId"] : [])],
+  };
 }

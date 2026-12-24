@@ -20,8 +20,8 @@ export interface PromptFact {
   /**
    * The text of a prompt of turn 1 of the main conversation, and `null` for every other prompt.
    *
-   * One row cannot tell whether it is the first of its turn. The caller therefore keeps only the first text of a session
-   * in the order of the file, and drops every other before anything is saved or shown.
+   * One row cannot tell whether it is the first of its turn, so several rows can carry a text. The session store keeps
+   * only one of them: that of the row that started turn 1 of the main conversation.
    */
   initialText: string | null;
 }
@@ -32,4 +32,59 @@ export interface TurnPosition {
   turnIndex: number;
   /** How many prompts the user has sent up to and including this turn. */
   promptIndex: number;
+}
+
+/**
+ * A message that arrived while Claude was working, from the user, from another agent or from Claude Code itself.
+ *
+ * It is no prompt, because it arrives inside a turn that is already running.
+ */
+export interface QueuedMessageFact {
+  /** Marks a message that arrived while Claude was working. */
+  kind: "queuedMessage";
+  /** When the message arrived. */
+  time: Date;
+  /**
+   * Who sent the message, in Claude Code's own words, such as `human`, or `coordinator` for the parent of an agent. It is
+   * `<withheld>` when it does not look like a name.
+   */
+  origin: string | null;
+}
+
+/** The end of a turn of the main conversation. The transcript of an agent has none. */
+export interface TurnEndFact {
+  /** Marks the end of a turn. */
+  kind: "turnEnd";
+  /** When the turn ended. */
+  time: Date;
+  /** How long the turn took. */
+  durationInMilliseconds: number | null;
+}
+
+/** A point where Claude Code replaced the conversation so far with a summary of it. */
+export interface CompactionFact {
+  /** Marks a compaction. */
+  kind: "compaction";
+  /** What set it off, such as `auto` or `manual`, or `<withheld>` when it does not look like a name. */
+  trigger: string | null;
+  /** How many tokens the conversation had before. */
+  tokensBefore: number | null;
+  /** How many tokens it had after, without the system prompt and the tools. */
+  tokensAfter: number | null;
+  /** How many tokens this compaction and all earlier ones of the same conversation dropped together. */
+  droppedTokensSoFar: number | null;
+  /** How long the compaction took. */
+  durationInMilliseconds: number | null;
+  /** Whether the summary had been written ahead of time, or `null` when the row does not say. */
+  wasPrepared: boolean | null;
+  /** The `uuid` of the last row before the compaction. The context of the row names none, as if a conversation began. */
+  followsUuid: string | null;
+}
+
+/** What Claude Code told a user who was away about the state of the session. */
+export interface RecapFact {
+  /** Marks a recap. */
+  kind: "recap";
+  /** The recap as Claude Code wrote it, which can end with a hint about its settings. */
+  text: string;
 }

@@ -4,6 +4,9 @@ export const SESSION_ID = "00000000-0000-4000-8000-000000000001";
 /** The agent that {@link writtenByAgent} makes the author of a row. */
 export const AGENT_ID = "a0000000000000001";
 
+/** The type of the agent that {@link writtenByAgent} makes the author of a row. */
+export const AGENT_TYPE = "baker";
+
 /** The folder that the made-up session starts in. */
 export const FOLDER = "/home/ada/bakery";
 
@@ -38,7 +41,16 @@ export function fieldsNamed(...names: string[]): MadeUpRow {
 
 /** Turns a row of the main conversation into one from the transcript of an agent. */
 export function writtenByAgent(row: MadeUpRow): MadeUpRow {
-  return { ...row, session_id: undefined, isSidechain: true, agentId: AGENT_ID, toolLimits: { tools: ["Read"] } };
+  const agentType: MadeUpRow = row.type === "assistant" ? { attributionAgent: AGENT_TYPE } : {};
+
+  return {
+    ...agentType,
+    ...row,
+    session_id: undefined,
+    isSidechain: true,
+    agentId: AGENT_ID,
+    toolLimits: { tools: ["Read"] },
+  };
 }
 
 /** Makes one of the rows of an answered call. Claude Code writes such a row for each block of the answer. */
@@ -103,6 +115,18 @@ export function callIteration(changes: MadeUpRow = {}): MadeUpRow {
     cache_read_input_tokens: 8000,
     cache_creation_input_tokens: 500,
     cache_creation: { ephemeral_5m_input_tokens: 400, ephemeral_1h_input_tokens: 100 },
+    ...changes,
+  };
+}
+
+/** Makes the block of an answer that asks for a tool. It goes into the `content` of the message of {@link callRow}. */
+export function toolCallBlock(changes: MadeUpRow = {}): MadeUpRow {
+  return {
+    type: "tool_use",
+    id: "toolu_made_up_1",
+    name: "Bash",
+    input: { command: "count rolls" },
+    caller: { type: "direct" },
     ...changes,
   };
 }
@@ -248,6 +272,120 @@ export function turnDurationRow(changes: MadeUpRow = {}): MadeUpRow {
     durationMs: 65000,
     messageCount: 12,
     isMeta: true,
+    ...changes,
+  };
+}
+
+/** Makes the row of a message that arrived while Claude was working. The changes apply to what it says of the message. */
+export function queuedMessageRow(changes: MadeUpRow = {}): MadeUpRow {
+  return attachmentRow({
+    attachment: {
+      type: "queued_command",
+      prompt: "The oven is free.",
+      source_uuid: "00000000-0000-4000-8000-00000000000d",
+      delivery_id: "00000000-0000-4000-8000-00000000000e",
+      commandMode: "prompt",
+      origin: { kind: "peer" },
+      timestamp: TIME,
+      ...changes,
+    },
+    rendered: "The oven is free.",
+    renderedRole: "user",
+  });
+}
+
+/** Makes the row that marks where a conversation was compacted. The changes apply to what it says of the compaction. */
+export function compactionRow(changes: MadeUpRow = {}): MadeUpRow {
+  return {
+    ...conversationFields(),
+    parentUuid: null,
+    logicalParentUuid: "00000000-0000-4000-8000-00000000000b",
+    type: "system",
+    subtype: "compact_boundary",
+    content: "Conversation compacted",
+    level: "info",
+    slug: "made-up-slug",
+    compactMetadata: {
+      trigger: "auto",
+      preTokens: 160000,
+      postTokens: 12000,
+      cumulativeDroppedTokens: 148000,
+      durationMs: 45000,
+      preCompactDiscoveredTools: ["Read"],
+      preCompactOrganizations: ["made-up-organization"],
+      preCompactOrganizationsCoverStart: true,
+      preservedMessages: { allUuids: [], anchorUuid: "made-up-row", uuids: [] },
+      preservedSegment: { anchorUuid: "made-up-row", headUuid: "made-up-row", tailUuid: "made-up-row" },
+      ...changes,
+    },
+  };
+}
+
+/** Makes the row that holds a recap for a user who was away. */
+export function recapRow(changes: MadeUpRow = {}): MadeUpRow {
+  return {
+    ...conversationFields(),
+    type: "system",
+    subtype: "away_summary",
+    content: "A dozen rolls are baked. Next is the bread.",
+    isMeta: true,
+    ...changes,
+  };
+}
+
+/** Makes the row that says as which type of agent the main conversation runs. */
+export function mainAgentRow(changes: MadeUpRow = {}): MadeUpRow {
+  return { type: "agent-setting", sessionId: SESSION_ID, agentSetting: AGENT_TYPE, ...changes };
+}
+
+/** Makes the row that lists the sessions that this one derives from. After a compaction that is the session itself. */
+export function derivedFromRow(changes: MadeUpRow = {}): MadeUpRow {
+  const sessions: MadeUpRow[] = [{ id: SESSION_ID, type: "claude_code_session", via: "compact" }];
+
+  return { type: "derived-from", sessionId: SESSION_ID, v: 1, sessions, ...changes };
+}
+
+/** Makes the row that holds the title that Claude Code gave the session. */
+export function generatedTitleRow(changes: MadeUpRow = {}): MadeUpRow {
+  return { type: "ai-title", sessionId: SESSION_ID, aiTitle: "Bake a dozen rolls", ...changes };
+}
+
+/** Makes the row that holds the title that the user gave the session. */
+export function customTitleRow(changes: MadeUpRow = {}): MadeUpRow {
+  return { type: "custom-title", sessionId: SESSION_ID, customTitle: "Rolls for Monday", ...changes };
+}
+
+/** Makes the row in which Claude Code keeps what the session has cost so far, all of it by one model. */
+export function costTotalRow(changes: MadeUpRow = {}): MadeUpRow {
+  return {
+    type: "cost-state",
+    sessionId: SESSION_ID,
+    startTime: Date.parse(TIME),
+    totalCostUSD: 1.25,
+    totalAPIDuration: 60000,
+    totalAPIDurationWithoutRetries: 59000,
+    totalToolDuration: 5000,
+    totalDuration: 90000,
+    totalLinesAdded: 12,
+    totalLinesRemoved: 3,
+    hasUnknownModelCost: false,
+    modelUsage: { [MODEL]: modelUsage() },
+    ...changes,
+  };
+}
+
+/** Makes what the row of {@link costTotalRow} says of one model. */
+export function modelUsage(changes: MadeUpRow = {}): MadeUpRow {
+  return {
+    inputTokens: 1000,
+    outputTokens: 300,
+    thinkingTokens: 120,
+    cacheReadInputTokens: 8000,
+    cacheCreationInputTokens: 500,
+    cacheCreationEphemeral5mInputTokens: 400,
+    cacheCreationEphemeral1hInputTokens: 100,
+    webSearchRequests: 0,
+    costUSD: 1.25,
     ...changes,
   };
 }

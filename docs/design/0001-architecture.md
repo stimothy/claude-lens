@@ -3,7 +3,7 @@ id: "0001"
 title: Architecture
 description: "What the project is, the parts it is made of and how they fit together. Start here."
 createdAt: 2026-12-22T21:14:21Z
-updatedAt: 2026-12-24T10:15:28Z
+updatedAt: 2026-12-24T10:50:05Z
 ---
 
 # Architecture
@@ -36,7 +36,7 @@ There are five topics so far:
 
 ## What a session leaves behind
 
-Claude Code writes the main conversation of a session as a file of JSON rows, its transcript, and every agent of the session has a transcript of its own. The topic `transcripts` turns one such row into a **fact**: a small typed object that says which call was answered, which request was sent, which error came back, which prompt came in or which worktree the session is in. The format of the rows belongs to Claude Code and changes between its versions. A row or a field that the topic does not know is therefore reported and never guessed. A fact carries figures and names, and of the texts of a session only that of a prompt of the first turn, of which the history is to keep the initial prompt alone.
+Claude Code writes the main conversation of a session as a file of JSON rows, its transcript, and every agent of the session has a transcript of its own. The topic `transcripts` turns one such row into a **fact**: a small typed object that says, for example, which call was answered and which tools it asked for, what a tool gave back, which prompt came in, where the conversation was compacted or what the session has cost by Claude Code's own count. Among the facts is also the link between an agent and the one that started it. The format of the rows belongs to Claude Code and changes between its versions. A row or a field that the topic does not know is therefore reported and never guessed. A fact carries figures and names, and of the texts of a session only its titles, its recaps and that of a prompt of the first turn, of which the history is to keep the initial prompt alone.
 
 [Transcripts](0007-transcripts.md) describes the rows, the facts and what happens to a row that cannot be read.
 

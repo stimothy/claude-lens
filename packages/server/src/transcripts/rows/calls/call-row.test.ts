@@ -9,6 +9,7 @@ import {
   fieldsNamed,
   MadeUpRow,
   rowLine,
+  toolCallBlock,
   writtenByAgent,
 } from "../row-builders.test-helper";
 import { RowReading } from "../row-reading";
@@ -16,8 +17,15 @@ import { UnreadableRowError } from "../unreadable-row-error";
 
 test("the row of a call says what the call is, what it used and what its price depends on", (): void => {
   const row: MadeUpRow = callRow({
-    row: { requestRef: "request-7", apiBlockIndex: 2, timestamp: "2026-01-15T10:30:00.250Z", effort: "low" },
-    message: { id: "msg_7", model: "claude-example-7", stop_reason: "tool_use" },
+    row: {
+      requestRef: "request-7",
+      apiBlockIndex: 2,
+      timestamp: "2026-01-15T10:30:00.250Z",
+      attributionAgent: "bakery:baker",
+      attributionSkill: "bakery:knead",
+      effort: "low",
+    },
+    message: { id: "msg_7", model: "claude-example-7", stop_reason: "tool_use", content: [toolCallBlock()] },
     usage: {
       input_tokens: 11,
       output_tokens: 22,
@@ -41,6 +49,8 @@ test("the row of a call says what the call is, what it used and what its price d
     requestId: "request-7",
     blockIndex: 2,
     time: new Date("2026-01-15T10:30:00.250Z"),
+    agentType: "bakery:baker",
+    skill: "bakery:knead",
     model: "claude-example-7",
     stopReason: "tool_use",
     effort: "low",
@@ -50,6 +60,7 @@ test("the row of a call says what the call is, what it used and what its price d
     processingPlace: "us",
     serviceTier: "priority",
     webSearches: 3,
+    toolCalls: [{ toolUseId: "toolu_made_up_1", name: "Bash", skill: null, inputSize: 25 }],
     unknownUsageParts: [],
   });
 });
@@ -62,7 +73,27 @@ test("the row of a call of an agent names the agent and has no unknown parts", (
   expect(reading).toMatchObject({ outcome: "fact", context: { agentId: AGENT_ID }, unknownParts: [] });
 });
 
-test("what a call does not say of its price, effort, thinking and request stays open", (): void => {
+test("a call of an agent that does not name the type of the agent is read, and that is reported as unknown", (): void => {
+  const row: MadeUpRow = { ...writtenByAgent(callRow()), attributionAgent: undefined };
+
+  const reading: RowReading = readRow(rowLine(row));
+
+  expect(reading).toMatchObject({ fact: { agentType: null }, unknownParts: ["attributionAgent"] });
+});
+
+test("the names of the agent's type and the skill of a call are withheld and reported when they look like none", (): void => {
+  const row: MadeUpRow = callRow({ row: { attributionAgent: "SECRET agent", attributionSkill: "SECRET skill" } });
+
+  const reading: RowReading = readRow(rowLine(row));
+
+  expect(reading).toMatchObject({
+    fact: { agentType: "<withheld>", skill: "<withheld>" },
+    unknownParts: ["attributionAgent", "attributionSkill"],
+  });
+  expect(JSON.stringify(reading)).not.toContain("SECRET");
+});
+
+test("what a call does not say of its agent, skill, price, effort, thinking and request stays open", (): void => {
   const row: MadeUpRow = callRow({
     row: { effort: undefined, requestRef: undefined },
     message: { stop_reason: undefined },
@@ -83,6 +114,8 @@ test("what a call does not say of its price, effort, thinking and request stays 
   expect(reading).toHaveProperty(
     "fact",
     expect.objectContaining({
+      agentType: null,
+      skill: null,
       effort: null,
       requestId: null,
       stopReason: null,
@@ -113,10 +146,8 @@ test.each([
 test("the fields that only some calls have are known", (): void => {
   const row: MadeUpRow = callRow({
     row: fieldsNamed(
-      "attributionAgent",
       "attributionMcpServer",
       "attributionMcpTool",
-      "attributionSkill",
       "slug",
       "staysIfReplyIsCut",
       "thinkingDisplay",
@@ -332,6 +363,14 @@ test.each([-1, 0.25])("a call is refused when its counts are %o", (count: number
   );
 });
 
+test("a count that is malformed and also breaks the sum of the cache writes is named once", (): void => {
+  const line: string = rowLine(callRow({ usage: { cache_creation_input_tokens: -1 } }));
+
+  expect((): RowReading => readRow(line)).toThrow(
+    new UnreadableRowError("assistant", ["message.usage.cache_creation_input_tokens"]),
+  );
+});
+
 test.each(["8000", null])("a call is refused when a token count is %o", (count: unknown): void => {
   const line: string = rowLine(callRow({ usage: { cache_read_input_tokens: count } }));
 
@@ -343,7 +382,7 @@ test.each(["8000", null])("a call is refused when a token count is %o", (count: 
 test("a call is refused when any of its texts or groups of counts is malformed", (): void => {
   const line: string = rowLine(
     callRow({
-      row: { requestRef: 7, effort: 7 },
+      row: { requestRef: 7, attributionAgent: 7, attributionSkill: 7, effort: 7 },
       message: { id: 7, model: 7, stop_reason: 7 },
       usage: {
         output_tokens_details: 7,
@@ -359,6 +398,8 @@ test("a call is refused when any of its texts or groups of counts is malformed",
   expect((): RowReading => readRow(line)).toThrow(
     new UnreadableRowError("assistant", [
       "requestRef",
+      "attributionAgent",
+      "attributionSkill",
       "effort",
       "message.id",
       "message.model",

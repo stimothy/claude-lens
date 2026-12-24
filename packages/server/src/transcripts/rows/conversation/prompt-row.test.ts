@@ -8,7 +8,6 @@ import {
   MadeUpRow,
   promptRow,
   rowLine,
-  toolResultRow,
   writtenByAgent,
 } from "../row-builders.test-helper";
 import { RowReading } from "../row-reading";
@@ -151,23 +150,6 @@ test("an agent's prompt never hands on its text, even when it names the first tu
   const reading: RowReading = readRow(rowLine(row));
 
   expect(reading).toMatchObject({ outcome: "fact", fact: { initialText: null } });
-});
-
-test("the result of a tool is no prompt", (): void => {
-  const row: MadeUpRow = toolResultRow({
-    promptId: "prompt-7",
-    message: {
-      role: "user",
-      content: [
-        { type: "tool_result", tool_use_id: "toolu_made_up_1", content: "12 rolls" },
-        { type: "text", text: "They are done." },
-      ],
-    },
-  });
-
-  const reading: RowReading = readRow(rowLine(row));
-
-  expect(reading).toMatchObject({ outcome: "noFact", rowType: "user", context: { promptId: "prompt-7" } });
 });
 
 test("unknown fields of a prompt and its message are reported by their path", (): void => {

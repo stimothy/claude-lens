@@ -2,9 +2,11 @@ import { z } from "zod";
 
 import { TokenCounts } from "../../../pricing";
 import { KnownFields, knownByName, unknownFields } from "../known-fields";
-import { checkedRow, COUNT, OPTIONAL_TEXT, RawRow } from "../raw-row";
+import { checkedRow, COUNT, OPTIONAL_COUNT, OPTIONAL_TEXT, RawRow } from "../raw-row";
 import { ContextReading, CONVERSATION_FIELDS, readContext } from "../row-context";
+import { isWithheld, qualifiedNameOrWithheld } from "../row-name";
 import { FactReading } from "../row-reading";
+import { readToolCalls, ToolCallsReading } from "./tool-call";
 
 const CACHE_WRITE_FIELDS: KnownFields = knownByName("ephemeral_1h_input_tokens", "ephemeral_5m_input_tokens");
 
@@ -90,20 +92,14 @@ const USAGE: z.ZodType<Usage> = z
   .object({
     input_tokens: COUNT,
     output_tokens: COUNT,
-    output_tokens_details: z
-      .object({ thinking_tokens: COUNT.nullable().default(null) })
-      .nullable()
-      .default(null),
+    output_tokens_details: z.object({ thinking_tokens: OPTIONAL_COUNT }).nullable().default(null),
     cache_read_input_tokens: COUNT,
     cache_creation_input_tokens: COUNT,
     cache_creation: CACHE_WRITES,
     speed: OPTIONAL_TEXT,
     inference_geo: OPTIONAL_TEXT,
     service_tier: OPTIONAL_TEXT,
-    server_tool_use: z
-      .object({ web_search_requests: COUNT.nullable().default(null) })
-      .nullable()
-      .default(null),
+    server_tool_use: z.object({ web_search_requests: OPTIONAL_COUNT }).nullable().default(null),
     iterations: z.unknown().optional(),
     fallback_credit: z.unknown().optional(),
   })
@@ -115,9 +111,18 @@ const USAGE: z.ZodType<Usage> = z
 
 const CALL_ROW: z.ZodType<CallRow> = z.object({
   requestRef: OPTIONAL_TEXT,
-  apiBlockIndex: COUNT.nullable().default(null),
+  apiBlockIndex: OPTIONAL_COUNT,
+  attributionAgent: OPTIONAL_TEXT,
+  attributionSkill: OPTIONAL_TEXT,
   effort: OPTIONAL_TEXT,
-  message: z.object({ id: z.string(), model: z.string(), stop_reason: OPTIONAL_TEXT, usage: USAGE }),
+  message: z.object({
+    id: z.string(),
+    model: z.string(),
+    stop_reason: OPTIONAL_TEXT,
+    // Whatever is wrong with the content, the call has its tokens, so nothing about the content refuses the row.
+    content: z.unknown().optional(),
+    usage: USAGE,
+  }),
 });
 
 interface CacheWrites {
@@ -143,8 +148,10 @@ interface Usage {
 interface CallRow {
   requestRef: string | null;
   apiBlockIndex: number | null;
+  attributionAgent: string | null;
+  attributionSkill: string | null;
   effort: string | null;
-  message: { id: string; model: string; stop_reason: string | null; usage: Usage };
+  message: { id: string; model: string; stop_reason: string | null; content?: unknown; usage: Usage };
 }
 
 /**
@@ -155,13 +162,24 @@ interface CallRow {
  */
 export function readCallRow(row: RawRow): FactReading {
   const { context, missingParts }: ContextReading = readContext(row);
-  const { apiBlockIndex, effort, message, requestRef }: CallRow = checkedRow(row, CALL_ROW);
+  const { apiBlockIndex, attributionAgent, attributionSkill, effort, message, requestRef }: CallRow = checkedRow(
+    row,
+    CALL_ROW,
+  );
   const { usage }: { usage: Usage } = message;
+  const { toolCalls, unknownParts: unknownContent }: ToolCallsReading = readToolCalls(message.content);
+  const agentType: string | null = attributionAgent === null ? null : qualifiedNameOrWithheld(attributionAgent);
+  const skill: string | null = attributionSkill === null ? null : qualifiedNameOrWithheld(attributionSkill);
+  // Every row of an agent's call names the type of the agent. A row of the main conversation has none to name.
+  const isAgentTypeMissing: boolean = context.agentId !== null && agentType === null;
   const unknownParts: string[] = [
     ...missingParts,
     ...(apiBlockIndex === null ? ["apiBlockIndex"] : []),
+    ...(isAgentTypeMissing || isWithheld(agentType) ? ["attributionAgent"] : []),
+    ...(isWithheld(skill) ? ["attributionSkill"] : []),
     ...unknownFields(row, ASSISTANT_FIELDS),
     ...unfamiliarUsage(usage),
+    ...unknownContent,
   ];
 
   return {
@@ -172,6 +190,8 @@ export function readCallRow(row: RawRow): FactReading {
       requestId: requestRef,
       blockIndex: apiBlockIndex,
       time: context.time,
+      agentType,
+      skill,
       model: message.model,
       stopReason: message.stop_reason,
       effort,
@@ -181,6 +201,7 @@ export function readCallRow(row: RawRow): FactReading {
       processingPlace: usage.inference_geo,
       serviceTier: usage.service_tier,
       webSearches: usage.server_tool_use?.web_search_requests ?? null,
+      toolCalls,
       unknownUsageParts: unknownParts.filter((part: string): boolean => part.startsWith("message.usage.")),
     },
     context,
