@@ -39,6 +39,31 @@ test("a build has another ID when the web app changed or is missing", (): void =
   expect(new Set(ids).size).toBe(3);
 });
 
+test("the order in which the files are listed does not change the ID", (): void => {
+  const folder: string = builtServer();
+  const files: [string, FileContent][] = [
+    ["/index.html", contentOf("<html>")],
+    ["/icon.svg", contentOf("<svg>")],
+  ];
+
+  const id: string | null = buildIdOf(folder, new Map<string, FileContent>(files));
+
+  expect(buildIdOf(folder, new Map<string, FileContent>(files.toReversed()))).toBe(id);
+});
+
+test("two files have another ID than one that holds the text of both", (): void => {
+  const folder: string = builtServer();
+  const two = new Map<string, FileContent>([
+    ["/a", contentOf("x")],
+    ["/b", contentOf("y")],
+  ]);
+  const one = new Map<string, FileContent>([["/a", contentOf("x/b\ny")]]);
+
+  const id: string | null = buildIdOf(folder, two);
+
+  expect(buildIdOf(folder, one)).not.toBe(id);
+});
+
 test("code that runs from its source has no build", (): void => {
   const folder: string = join(temporaryFolder(), "src");
 
@@ -56,7 +81,11 @@ function builtServer(): string {
 }
 
 function webApp(page: string): Map<string, FileContent> {
-  return new Map<string, FileContent>([["/index.html", new TextEncoder().encode(page)]]);
+  return new Map<string, FileContent>([["/index.html", contentOf(page)]]);
+}
+
+function contentOf(text: string): FileContent {
+  return new TextEncoder().encode(text);
 }
 
 function renameTheOnlyFile(folder: string): void {

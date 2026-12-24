@@ -9,7 +9,6 @@ const FAILURE = 1;
  * a write that waits for the database, so the program can take as long as that step.
  */
 export class StopRequest {
-  private limit: NodeJS.Timeout | undefined;
   private readonly longestStop: number;
   private readonly program: Program;
   private signals = 0;
@@ -27,15 +26,10 @@ export class StopRequest {
     return this.stop.signal;
   }
 
-  /** Asks for the stop. Asking again changes nothing. */
+  /** Asks for the stop. Asking again changes nothing, because the limit of the first time runs out first. */
   make(): void {
-    this.limit ??= setTimeout((): void => this.giveUp(), this.longestStop);
+    setTimeout((): void => this.giveUp(), this.longestStop);
     this.stop.abort();
-  }
-
-  /** Says that nothing is left to wait for. */
-  isDone(): void {
-    clearTimeout(this.limit);
   }
 
   private giveUp(): void {

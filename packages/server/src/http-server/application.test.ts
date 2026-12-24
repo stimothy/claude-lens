@@ -116,6 +116,7 @@ test.each<[string, string, Record<string, string>]>([
   ["OPTIONS", "/api/count", { Origin: "http://evil.example", "Access-Control-Request-Method": "POST" }],
   ["GET", "/api/count", { "Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "no-cors" }],
   ["GET", "/", { "Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "navigate", "Sec-Fetch-Dest": "iframe" }],
+  ["GET", "/", { "Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "no-cors", "Sec-Fetch-Dest": "document" }],
   // The routes read the escape, so the check has to read it too.
   [
     "GET",

@@ -68,8 +68,6 @@ export async function runServer(homeFolder: string, options: RunOptions = {}): P
 
       return;
     }
-  } finally {
-    stop.isDone();
   }
   program.exit(SUCCESS);
 }

@@ -3,12 +3,12 @@ id: "0010"
 title: Web app
 description: "How the web app is laid out and built, what its frame gives every page, how it fits a narrow screen, how its theme works, how it is kept from loading anything from outside, and how its stories are run as component tests."
 createdAt: 2026-12-24T11:24:00Z
-updatedAt: 2026-12-24T16:42:35Z
+updatedAt: 2026-12-24T19:32:05Z
 ---
 
 # Web app
 
-The package `packages/web` holds the page in which a user is going to see their sessions. So far it is only a frame: a header, a footer, a theme that can be switched, and one page that says there is nothing to show yet. It is written in React and built with Vite into files that a server on the same machine is going to serve. No server does so yet.
+The package `packages/web` holds the page in which a user is going to see their sessions. So far it is only a frame: a header, a footer, a theme that can be switched, and one page that says there is nothing to show yet. It is written in React and built with Vite into files that the [local server](0013-http-server.md) serves.
 
 Its look is deliberately plain. The design, the logo and the final colors are chosen later.
 
@@ -123,11 +123,11 @@ The component tests and Vite's development server do not run under the policy, s
 
 ### What the app needs from the server
 
-The server that is going to serve the app has to do the following:
+The app relies on the server for the following, and [HTTP server](0013-http-server.md#the-web-app) describes how the server does it:
 
-- **Send the same policy as a header**, with `frame-ancestors 'none'` added, which a policy in the page cannot hold. The text belongs to the web app and stands only in [content-security-policy.mjs](../../packages/web/content-security-policy.mjs). The server takes it from the page that was built, so that there is no second copy to keep up to date.
-- **Answer the address of a page with `index.html`.** This holds for a `GET` request by which the browser opens a page, when the path is not under `/api` or `/assets` and has no file extension. Any other unknown path is an error.
-- **Never let `index.html` be cached.** The files in `assets/` have a name that changes with their content, but the page that names them does not.
+- **It sends the same policy as a header**, with `frame-ancestors 'none'` added, which a policy in the page cannot hold. The text belongs to the web app and stands only in [content-security-policy.mjs](../../packages/web/content-security-policy.mjs). The server takes it from the page that was built, so that there is no second copy to keep up to date.
+- **It answers the address of a page with `index.html`.** This holds for every path that is no file of the build, also one with a dot in it, except under `/api` and `/assets/`, where an unknown path is an error. The app itself shows what it does not know.
+- **It never lets `index.html` be cached.** The files in `assets/` have a name that changes with their content, but the page that names them does not.
 
 ## Stories and component tests
 

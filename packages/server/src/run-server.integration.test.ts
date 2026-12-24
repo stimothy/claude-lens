@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { connect, Socket } from "node:net";
 import { join } from "node:path";
-import { afterEach, expect, onTestFinished, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, onTestFinished, test, vi } from "vitest";
 
 import { temporaryFolder } from "./configuration/temporary-folder.test-helper";
 import { ServerLock } from "./database";
@@ -12,6 +12,7 @@ import { RunOptions, runServer } from "./run-server";
 
 // No test waits this long: one that did would run into its time limit.
 const ENDLESS_IN_MILLISECONDS = 60_000;
+const PORT_OF_THE_TOOL = 25367;
 
 /** Stands in for the process, and keeps what the server tells the person who started it. */
 class MadeUpProgram implements Program {
@@ -47,6 +48,18 @@ class MadeUpProgram implements Program {
     this.warned.push(message);
   }
 }
+
+// A mistake in the code could make a server of a test take the port at which a person uses the tool.
+beforeEach((): void => {
+  const listen: typeof NodeHttpServer.listen = NodeHttpServer.listen.bind(NodeHttpServer);
+  vi.spyOn(NodeHttpServer, "listen").mockImplementation((port: number): Promise<NodeHttpServer> => {
+    if (port === PORT_OF_THE_TOOL) {
+      throw new Error("A test never listens on the port of the tool.");
+    }
+
+    return listen(port);
+  });
+});
 
 afterEach((): void => {
   vi.restoreAllMocks();
@@ -84,7 +97,7 @@ test("a server that is asked to stop answers first and ends with success", async
 });
 
 test("the settings are read, warn about what is not known and give way to a port that is asked for", async (): Promise<void> => {
-  const homeFolder: string = homeFolderWithSettings('{ "port": 25367, "prot": 1 }');
+  const homeFolder: string = homeFolderWithSettings(`{ "port": ${PORT_OF_THE_TOOL}, "prot": 1 }`);
   const program = new MadeUpProgram();
 
   const run: Promise<void> = runServer(homeFolder, optionsWith(program));
@@ -92,7 +105,7 @@ test("the settings are read, warn about what is not known and give way to a port
   program.signal();
   await run;
 
-  expect(address).not.toContain("25367");
+  expect(address).not.toContain(String(PORT_OF_THE_TOOL));
   expect(program.warned).toEqual([expect.stringContaining('holds the setting "prot"')]);
 });
 
