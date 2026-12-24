@@ -3,7 +3,7 @@ id: "0003"
 title: Waiting for pull requests
 description: "How the script that waits for a pull request works, how the CodeRabbit process uses it, and how it is tested."
 createdAt: 2026-12-24T05:39:52Z
-updatedAt: 2026-12-24T06:31:28Z
+updatedAt: 2026-12-24T06:35:28Z
 ---
 
 # Waiting for pull requests
@@ -68,9 +68,7 @@ flowchart TD
     answered -->|"CodeRabbit pushes back"| replies
     answered -->|"all threads resolved, changes still requested"| asks["Agent asks CodeRabbit to approve and waits in the approved mode"]
     answered -->|"all threads resolved, no changes requested"| gate
-    answered -->|"CodeRabbit accepts a declined finding but leaves the thread open"| open["The thread has to be resolved first"]
-    open -->|"changes still requested"| asks
-    open -->|"no changes requested"| gate
+    answered -->|"CodeRabbit accepts a declined finding but leaves the thread open"| replies
     asks --> gate
     approves --> gate
     gate --> merge["Agent merges"]
@@ -78,7 +76,7 @@ flowchart TD
 
 The word `reviewing` means only that a review is coming, and the review itself arrives minutes later. The agent waits for it in the `checks` mode, because CodeRabbit has a check of its own that ends a few seconds after its review. That check was seen pending during the review of the pull request that added this script. The `answered` mode tells something only after the review has arrived and the agent has replied to its threads. Before that, it succeeds at once: there are no threads yet, or the last comment of each is still CodeRabbit's own.
 
-A wait in the `answered` mode can also end while a thread is still open. CodeRabbit may accept in words that a finding was declined, and leave the thread unresolved. The thread has to be resolved before the pull request can merge. After that, the path is the same as for threads that CodeRabbit resolved, including the request to approve if changes are still requested.
+A wait in the `answered` mode can also end while a thread is still open. CodeRabbit may accept in words that a finding was declined, and leave the thread unresolved. That counts as a round of the thread, like a pushback: the agent replies again and waits again in the `answered` mode. After the third round the agent replies that it bypasses the thread and resolves it. From there the path is the same as for threads that CodeRabbit resolved, including the request to approve if changes are still requested.
 
 A thread goes through the loop at most three times. After the third round, the agent replies that it bypasses the thread, resolves it and tells the Commander.
 

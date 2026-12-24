@@ -18,5 +18,5 @@ A question's priority says how urgently it needs an answer, and the priorities a
 
 | ID | Area | Question | Rank | Priority | Raised By | Created At |
 | --- | --- | --- | --- | --- | --- | --- |
-| [Q0002](questions/Q0002-saving-of-a-compaction.md) | Product | How does the tool work out what a compaction saved? | R3 | P3 | Scout | 2026-12-24T06:40:00Z |
-| [Q0003](questions/Q0003-cost-of-a-tool-call.md) | Product | What does a tool call cost when one API call holds several tool calls? | R3 | P4 | Scout | 2026-12-24T06:40:00Z |
+| [Q0002](questions/Q0002-saving-of-a-compaction.md) | Product | How does the tool work out what a compaction saved? | R3 | P3 | Scout | 2026-12-24T06:25:00Z |
+| [Q0003](questions/Q0003-cost-of-a-tool-call.md) | Product | What does a tool call cost when one API call holds several tool calls? | R3 | P4 | Scout | 2026-12-24T06:25:00Z |

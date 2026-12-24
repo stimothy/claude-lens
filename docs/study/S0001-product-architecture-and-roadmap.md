@@ -3,7 +3,7 @@ id: "S0001"
 title: Product architecture and roadmap
 description: "The architecture of claude-lens as a local tool that visualizes Claude Code sessions, the milestones it is built in, and the split of the first series into small changes."
 createdAt: 2026-12-24T05:43:10Z
-updatedAt: 2026-12-24T06:31:28Z
+updatedAt: 2026-12-24T06:35:28Z
 ---
 
 # Product architecture and roadmap
@@ -29,12 +29,12 @@ The decisions that settle the questions of this study are listed under [Question
 
 ### The repository
 
-The repository holds documentation, the War Table, the code conventions and one tool, the Markdown linter. There is no code, so nothing has to be migrated. The first series makes these documents untrue, and each change updates the ones it affects:
+The repository holds documentation, the War Table, the code conventions, the Markdown linter and one shell script with its tests, which waits for the checks and reviews of a pull request. There is no code of the tool itself, so nothing has to be migrated. The first series makes these documents untrue, and each change updates the ones it affects:
 
 - [0001 Architecture](../design/0001-architecture.md) is a stub that this work fills.
 - [README.md](../../README.md) and [CONTRIBUTING.md](../../CONTRIBUTING.md) say that there is nothing to install, build or run.
-- [CLAUDE.md](../../CLAUDE.md) names only the linter's commands and asks for Node.js 22, and `.gitignore` knows no build output, coverage report or `.venv`.
-- [0002 Markdown linting](../design/0002-markdown-linting.md) describes the only check there is.
+- [CLAUDE.md](../../CLAUDE.md) names only the commands of the linter and of the script tests and asks for Node.js 22, and `.gitignore` knows no build output, coverage report or `.venv`.
+- [0002 Markdown linting](../design/0002-markdown-linting.md) describes the only linter there is.
 
 The code conventions shape much of what follows, and the approach says where.
 
@@ -182,8 +182,9 @@ This makes the choice of the library small. Recharts draws a line of 1,000 point
 
 - `claude-lens start` runs the server in the terminal, and `claude-lens start --detached` runs it in the background with its output in a log file. `claude-lens stop`, `status` and `open` do what they say. The web app has a stop button.
 - Only one server runs at a time. It binds a fixed port on `127.0.0.1`, and a second start finds the first one and says so.
-- A `SessionStart` hook for `startup` and `resume` runs `claude-lens` as an asynchronous command. It prints nothing, because Claude Code would add its output to the conversation, and it always ends with success. If the server is not running, it starts it detached.
-- The server knows whether a page is open, because every page holds an event connection. After a start it waits a few seconds for pages that were already open to reconnect. Only when none does, it opens the default browser. A setting turns this off.
+- A `SessionStart` hook for `startup` and `resume` runs `claude-lens` as an asynchronous command. It prints nothing, because Claude Code would add its output to the conversation, and it always ends with success. If the server is not running, it starts it detached. If it is running, it asks it to open the browser, which the server does only when no page is open.
+- The server knows whether a page is open, because every page holds an event connection. When a session starts or resumes and no page is open, it opens the default browser. Right after its own start it first waits a few seconds for pages that were already open to reconnect. A setting turns the opening off.
+- The server runs until it is stopped. It does not stop by itself when no session runs.
 
 ### The maintenance scripts
 
@@ -212,7 +213,7 @@ Each milestone is a series that leaves the tool usable. They are listed in the s
 
 1. **Thin slice.** The monorepo, reading transcripts, the history, the API with live updates, a session list, one chart, and the CLI. The history stores everything the later milestones need.
 2. **Look, themes and settings.** The visual design, the logo in the header and the browser tab, the final header and footer, and the settings page with the theme and color vision. It shows the auto-compact settings and context windows that apply. It comes early because every later page builds on it.
-3. **A session in depth.** Growing and per-call charts for context, BITE, cost and tokens by kind. The three axes, the shared zoom, the slider rail and reset. The table of calls with their tokens and models, the compactions with their savings, API errors, the initial prompt and the recaps.
+3. **A session in depth.** Growing and per-call charts for context, BITE, cost and tokens by kind. The three axes, the shared zoom, the slider rail and reset. The table of calls with their tokens and models, the compactions with their savings, API errors, the initial prompt and the recaps. A separate line shows the background requests that the transcript does not list as calls, worked out from Claude Code's own total.
 4. **Beside Claude.** The hook that starts the server, opening the browser only when no page is open, and the 5-hour, weekly and Fable limits with a countdown to their reset.
 5. **Agents.** The tree of agents and their agents, the same figures for each agent and each subtree, and charts and lists that stay quick with hundreds of agents.
 6. **Statistics.** Figures and trends for one project, and over all projects and sessions.
@@ -263,9 +264,9 @@ The changes are numbered in the order they would merge.
 5. **More transcript rows.** The same for agents and their link to a parent, tool and skill calls, compactions, recaps, titles and Claude Code's own cost totals. Depends on 4.
 6. **Following files.** Finding the files, reading what was added, unfinished lines, replaced files, events and the sweep. Depends on 1.
 7. **Session store.** The tables, repositories and services of the `sessions` topic. Depends on 3.
-8. **Ingestion.** Connects 2, 5, 6 and 7, saves facts so that a repeat changes nothing, marks the running sessions, and reports what changed. Depends on those four.
+8. **Ingestion.** Connects 2, 5, 6 and 7, saves facts so that a repeat changes nothing, and reports what changed. Depends on those four.
 9. **Server.** The HTTP server with the checks on where a request comes from, health, stop, and serving the built web app. Depends on 3.
-10. **Session API and live events.** The session list, one session, its series in buckets, and the event stream. Fills the `contract` package. Depends on 8 and 9.
+10. **Session API and live events.** The session list, one session, its series in buckets, and the event stream. The API works out which sessions are running when it is asked. Fills the `contract` package. Depends on 8 and 9.
 11. **Command line.** `start`, `start --detached`, `stop`, `status`, `open` and the setup with `npm link`. The command makes a stale or missing build visible. Depends on 9.
 12. **Web app frame.** The React app with its eight theme sets and a switch, a plain header and footer, Storybook, and the check `Component tests`, which runs the stories as tests in CI. Depends on 1.
 13. **Session list page.** The list with its live updates and the running mark, and the stop button. Depends on 10 and 12.
@@ -312,7 +313,7 @@ The study raised 27 questions, numbered here as they were when it was written. A
 | 16 | How the hook is installed in Claude Code | [D0026](../decisions/2026-12-24.md#d0026-a-claude-code-plugin-installs-the-hook) |
 | 17 | How the tool tells that a session is running | [D0020](../decisions/2026-12-24.md#d0020-a-session-is-running-while-its-marker-file-names-a-live-process) |
 | 18 | What counts as a turn | [D0021](../decisions/2026-12-24.md#d0021-a-turn-is-claude-codes-own-turn) |
-| 19 | What a project is when sessions run in worktrees | [D0022](../decisions/2026-12-24.md#d0022-a-project-is-the-folder-a-session-started-in) |
+| 19 | What a project is when sessions run in worktrees | [D0022](../decisions/2026-12-24.md#d0022-a-project-is-the-repository-with-its-worktrees) |
 | 20 | Whether a price change alters the cost of past sessions | [D0023](../decisions/2026-12-24.md#d0023-a-price-change-leaves-past-sessions-alone) |
 | 23 | How requests are shown that the transcript does not list | [D0029](../decisions/2026-12-24.md#d0029-background-requests-are-a-line-of-their-own) |
 | 24 | Where the usage limits come from | [D0027](../decisions/2026-12-24.md#d0027-usage-limits-come-from-the-status-line) |
@@ -345,5 +346,5 @@ Two questions are open. Neither blocks the first series.
 - Publishing the tool on npm, which was not asked for and would be a decision of its own.
 - Changing, resuming or deleting Claude's sessions. The tool only reads them.
 - Sessions that run in Claude's cloud or on another computer, because they leave no transcript on this one.
-- The CodeRabbit process, which another change takes over.
+- The CodeRabbit process, which another change has taken over.
 - Supporting Windows. The formats were studied on macOS, and the request names no other system. Linux should work but was not tried.

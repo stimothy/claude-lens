@@ -5,7 +5,7 @@ question: "How does the tool work out what a compaction saved?"
 rank: R3
 priority: P3
 raisedBy: Scout
-createdAt: 2026-12-24T06:40:00Z
+createdAt: 2026-12-24T06:25:00Z
 ---
 
 # Saving of a compaction

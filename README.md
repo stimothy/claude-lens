@@ -1,10 +1,10 @@
 # claude-lens
 
-This project is at its very start. What it will do is still to be defined, and this page will describe it once that is settled.
+claude-lens is going to be a tool that runs on your own computer, beside Claude Code, and shows what your sessions do and cost: their context, their tokens and their cost over time, live and as a history. The project is at its very start, and none of this is built yet. The [design study](docs/study/S0001-product-architecture-and-roadmap.md) sets out what is planned.
 
 ## Status
 
-There is no software to install or run yet, and nothing has been released. How to build, test and run the project is still to be defined. For now the repository holds only documentation, project files and one script.
+There is no software to install or run yet, and nothing has been released. How to build, test and run the tool comes with its first changes. For now the repository holds only documentation, project files and one script.
 
 Two commands check a change:
 

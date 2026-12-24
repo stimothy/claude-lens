@@ -5,7 +5,7 @@ question: "What does a tool call cost when one API call holds several tool calls
 rank: R3
 priority: P4
 raisedBy: Scout
-createdAt: 2026-12-24T06:40:00Z
+createdAt: 2026-12-24T06:25:00Z
 ---
 
 # Cost of a tool call
