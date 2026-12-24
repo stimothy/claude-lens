@@ -3,7 +3,7 @@ id: "0010"
 title: Web app
 description: "How the web app is laid out and built, what its frame gives every page, how it fits a narrow screen, how its theme works, how it is kept from loading anything from outside, and how its stories are run as component tests."
 createdAt: 2026-12-24T11:24:00Z
-updatedAt: 2026-12-24T19:32:05Z
+updatedAt: 2026-12-24T20:20:17Z
 ---
 
 # Web app

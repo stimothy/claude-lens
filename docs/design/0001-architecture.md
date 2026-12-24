@@ -3,7 +3,7 @@ id: "0001"
 title: Architecture
 description: "What the project is, the parts it is made of and how they fit together. Start here."
 createdAt: 2026-12-22T21:14:21Z
-updatedAt: 2026-12-24T19:32:05Z
+updatedAt: 2026-12-24T20:20:17Z
 ---
 
 # Architecture

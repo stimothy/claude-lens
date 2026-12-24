@@ -3,7 +3,7 @@ id: "0006"
 title: Database and configuration
 description: "Where the tool keeps its files and who may read them, what the user can set, how only one server at a time uses the history, how the server opens its SQLite database, and how migrations bring the tables up to date."
 createdAt: 2026-12-24T08:04:10Z
-updatedAt: 2026-12-24T19:57:17Z
+updatedAt: 2026-12-24T20:20:17Z
 ---
 
 # Database and configuration
