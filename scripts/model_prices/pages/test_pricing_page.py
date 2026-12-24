@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import unittest
+from collections.abc import Sequence
 from dataclasses import replace
 from decimal import Decimal
 
@@ -18,7 +19,7 @@ SONATA_RATIOS = Ratios(
 OTHER_RATIOS = replace(SONATA_RATIOS, cache_read=Decimal("0.1"))
 OLD_SONATA = next(line for line in PRICING_PAGE.splitlines(keepends=True) if "Sonata 6.4" in line)
 SHORT_BALLAD, LONG_BALLAD, SHORT_BALLAD_BATCH, LONG_BALLAD_BATCH = (
-    line for line in PRICING_PAGE.splitlines(keepends=True) if "Ballad 7" in line
+    line for line in PRICING_PAGE.splitlines(keepends=True) if "| Claude Ballad 7" in line
 )
 SONATA_FAST = "| Claude Sonata 7.1 | $18 USD / MTok | $90 USD / MTok |\n"
 SONATA_BATCH = "| Claude Sonata 7.1 | $3 / MTok | $15 / MTok |\n"
@@ -26,6 +27,7 @@ US_SENTENCE = (
     "For Claude 6.5 and later models, specifying US-only inference through the `inference_geo` parameter incurs a "
     "1.2x multiplier on all token pricing categories"
 )
+LONG_PROMPTS = " On Claude Ballad 7, the multiplier also applies to the higher prices for prompts over 5,000 tokens."
 
 
 class PricingPageTest(unittest.TestCase):
@@ -60,7 +62,7 @@ class PricingPageTest(unittest.TestCase):
         for generation, expected in {"7.1": Decimal("1.2"), "7.2": None}.items():
             with self.subTest(generation):
                 page: PricingPage = read_pricing_page(
-                    changed(PRICING_PAGE, "For Claude 6.5", f"For Claude {generation}")
+                    changed(_page_without_long_prompts(), "For Claude 6.5", f"For Claude {generation}")
                 )
 
                 self.assertEqual(page.prices["Sonata 7.1"].multipliers.us_processing, expected)
@@ -80,18 +82,88 @@ class PricingPageTest(unittest.TestCase):
 
     def test_the_paragraph_on_the_place_can_say_more_that_is_known(self) -> None:
         tokens = ", including input tokens, output tokens, cache writes, and cache reads"
-        long_prompts = (
-            " On Claude Ballad 7, the multiplier also applies to the higher prices for prompts over 5,000 tokens"
-        )
-        link = " (see [Long context pricing](https://example.com/long))"
+        linked: str = LONG_PROMPTS[:-1] + " (see [Long context pricing](https://example.com/long))."
         default = " Global routing (the default) uses standard pricing."
-        for ending in (f"{tokens}.", f".{long_prompts}.", f".{default}", f"{tokens}.{long_prompts}{link}.{default}"):
+        for ending in (
+            f"{tokens}.{LONG_PROMPTS}",
+            f".{linked}",
+            f".{LONG_PROMPTS}{default}",
+            f"{tokens}.{linked}{default}",
+        ):
             with self.subTest(ending):
                 page: PricingPage = read_pricing_page(
-                    changed(PRICING_PAGE, f"{US_SENTENCE}.", f"{US_SENTENCE}{ending}\n\nIt is 1.2x or nothing.")
+                    changed(
+                        PRICING_PAGE,
+                        f"{US_SENTENCE}.{LONG_PROMPTS}",
+                        f"{US_SENTENCE}{ending}\n\nIt is 1.2x or nothing.",
+                    )
                 )
 
                 self.assertEqual(page, read_pricing_page(PRICING_PAGE))
+
+    def test_the_sentence_on_long_prompts_can_name_several_models(self) -> None:
+        cases = {
+            ("Epic 8",): ("Claude Ballad 7 and Claude Epic 8", "Claude Epic 8 and Claude Ballad 7"),
+            ("Epic 8", "Ode 6.5"): (
+                "Claude Ballad 7, Claude Epic 8, and Claude Ode 6.5",
+                "Claude Ode 6.5, Claude Ballad 7 and Claude Epic 8",
+            ),
+            ("Epic 8", "Ode 6.5", "Ode 7"): ("Claude Ballad 7, Claude Epic 8, Claude Ode 6.5, and Claude Ode 7",),
+        }
+        for others, lists in cases.items():
+            for names in lists:
+                with self.subTest(names):
+                    page: PricingPage = read_pricing_page(_page_with_long_prompts_of(others, names))
+
+                    factors = {page.prices[name].multipliers.us_processing for name in ("Ballad 7", *others)}
+                    self.assertEqual(factors, {Decimal("1.2")})
+
+    def test_a_sentence_on_long_prompts_that_does_not_fit_the_prices_is_refused(self) -> None:
+        both = "Claude Ballad 7 and Claude Epic 8"
+        cases = {
+            "a model before the first generation": _page_with_long_prompts_of(
+                ["Epic 6.4"], "Claude Ballad 7 and Claude Epic 6.4"
+            ),
+            "only a model before the first generation": changed(PRICING_PAGE, "For Claude 6.5", "For Claude 7.1"),
+            "a model that is left out": _page_with_long_prompts_of(["Epic 8"], "Claude Ballad 7"),
+            "another model that is left out": _page_with_long_prompts_of(["Epic 8"], "Claude Epic 8"),
+            "no sentence": changed(PRICING_PAGE, LONG_PROMPTS, ""),
+            "a sentence where no model has such a price": _page_without_long_prompts(LONG_PROMPTS),
+            "a model with one price for all prompts": _page_with_long_prompts_of(
+                [], "Claude Ballad 7 and Claude Sonata 7.1"
+            ),
+            "a model that is not on the page": _page_with_long_prompts_of([], both),
+            "a model that is named twice": _page_with_long_prompts_of([], "Claude Ballad 7 and Claude Ballad 7"),
+            "a model that is named twice in place of another": _page_with_long_prompts_of(
+                ["Epic 8"], "Claude Ballad 7 and Claude Ballad 7"
+            ),
+            "another limit": changed(PRICING_PAGE, "prices for prompts over 5,000", "prices for prompts over 6,000"),
+            "a second model with another limit": _page_with_long_prompts_of(["Epic 8"], both)
+            .replace("Epic 8 (for prompts up to 5,000", "Epic 8 (for prompts up to 6,000")
+            .replace("Epic 8 (for prompts over 5,000", "Epic 8 (for prompts over 6,000"),
+        }
+        for name, page in cases.items():
+            with (
+                self.subTest(name),
+                self.assertRaisesRegex(UnexpectedPageError, "Data residency pricing.*long prompts"),
+            ):
+                read_pricing_page(page)
+
+    def test_a_list_of_models_in_another_form_is_refused(self) -> None:
+        lists = [
+            "Claude Ballad 7, Claude Epic 8",
+            "Claude Ballad 7, and Claude Epic 8",
+            "Claude Ballad 7 or Claude Epic 8",
+            "Claude Ballad 7 and Epic 8",
+            "Claude Ballad 7 and Claude Epic 8 and later",
+            "Claude Ballad 7 and Claude Epic",
+            "Claude Ballad 7 and Claude Epic 8 (until March)",
+            "Claude Ballad 7, Claude Epic 8, but not Claude Sonata 7.1",
+            "Claude Ballad 7 Claude Epic 8",
+        ]
+        for names in lists:
+            with self.subTest(names), self.assertRaisesRegex(UnexpectedPageError, "US-only"):
+                read_pricing_page(_page_with_long_prompts_of(["Epic 8"], names))
 
     def test_a_model_whose_prices_do_not_make_one_price_is_refused(self) -> None:
         for_all_prompts = LONG_BALLAD.replace(" (for prompts over 5,000 tokens)", "")
@@ -160,17 +232,11 @@ class PricingPageTest(unittest.TestCase):
                 f"{US_SENTENCE}.\nFrom March 2030 it is more.",
                 "US-only",
             ),
-            "another factor for the place": (f"{US_SENTENCE}.", f"{US_SENTENCE}.\n\nOn Ballad 7, it is 1.5x.", "1.5"),
+            "another factor for the place": (LONG_PROMPTS, f"{LONG_PROMPTS}\n\nOn Ballad 7, it is 1.5x.", "1.5"),
             "a table for the place": (
                 f"{US_SENTENCE}.",
                 f"{US_SENTENCE}.\n\n| Model | Factor |\n| --- | --- |\n| Claude Ballad 7 | 2 |",
                 "Data residency pricing.*table",
-            ),
-            "other long prompts for the place": (
-                f"{US_SENTENCE}.",
-                f"{US_SENTENCE}. On Claude Ballad 7, the multiplier also applies to the higher prices for prompts over "
-                "6,000 tokens.",
-                "Ballad 7",
             ),
             "a mark at a batch price": ("$15 / MTok |", "$15 / MTok<sup>1</sup> |", "Batch processing.*footnote"),
             "a mark at a fast price": ("$90 USD / MTok", "$90 USD / MTok<sup>1</sup>", "Fast mode pricing.*footnote"),
@@ -205,3 +271,19 @@ class PricingPageTest(unittest.TestCase):
 
                 with self.assertRaisesRegex(UnexpectedPageError, message):
                     read_pricing_page(page)
+
+
+def _page_with_long_prompts_of(others: Sequence[str], named: str) -> str:
+    """Give other models the prices of Ballad 7, and name these models in the sentence on long prompts."""
+    rows = "".join((SHORT_BALLAD + LONG_BALLAD).replace("Ballad 7", name) for name in others)
+    page: str = changed(PRICING_PAGE, LONG_BALLAD, LONG_BALLAD + rows)
+
+    return changed(page, "On Claude Ballad 7,", f"On {named},")
+
+
+def _page_without_long_prompts(sentence: str = "") -> str:
+    page: str = changed(PRICING_PAGE, LONG_PROMPTS, sentence)
+    for row in (LONG_BALLAD, LONG_BALLAD_BATCH):
+        page = changed(page, row, "")
+
+    return page.replace(" (for prompts up to 5,000 tokens)", "")

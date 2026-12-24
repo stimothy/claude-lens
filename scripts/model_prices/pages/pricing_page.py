@@ -17,6 +17,7 @@ from model_prices.pages.markdown_page import (
     table_in,
 )
 from model_prices.pages.published_values import (
+    MODEL_NAME,
     ModelLabel,
     PromptRange,
     exact_ratio,
@@ -41,13 +42,15 @@ _PRICE_COLUMNS = [
 _BATCH_COLUMNS = ["Model", "Batch input", "Batch output"]
 _FAST_MODE_COLUMNS = ["Model", "Input", "Output"]
 
+# One name, two with "and" between them, or more with commas and an "and" before the last.
+_MODELS = rf"Claude {MODEL_NAME}(?:(?:(?:, Claude {MODEL_NAME})+,?)? and Claude {MODEL_NAME})?"
 # The page says only in this paragraph which models charge more for processing in the United States, and how much. All
 # that it can say is here, because any other word in it can be an exception or an end.
 _US_PROCESSING = re.compile(
     r"For Claude (?P<generation>[0-9]+\.[0-9]+) and later models, specifying US-only inference through the "
     r"`inference_geo` parameter incurs a (?P<factor>[0-9]+(?:\.[0-9]+)?)x multiplier on all "
     r"token pricing categories(?:, including input tokens, output tokens, cache writes, and cache reads)?\."
-    r"(?: On (?P<long>Claude [^,()]+), the multiplier also applies to the higher prices (?P<prompts>for prompts over "
+    rf"(?: On (?P<models>{_MODELS}), the multiplier also applies to the higher prices (?P<prompts>for prompts over "
     r"[0-9,]+ tokens)(?: \(see \[Long context pricing\]\([^()\s]+\)\))?\.)?"
     r"(?: Global routing \(the default\) uses standard pricing\.)?"
 )
@@ -78,13 +81,14 @@ def read_pricing_page(page: str) -> PricingPage:
     section: list[str] = section_of(page, _PRICES)
     table: list[list[str]] = table_in(section, _PRICES, _PRICE_COLUMNS)
     rows: dict[ModelLabel, _Row] = _price_rows(table)
+    by_name = {name: _with_large_prompt(name, rows) for name in dict.fromkeys(label.name for label in rows)}
     batch: dict[str, Decimal] = _factors(page, _BATCH, _BATCH_COLUMNS, rows)
     fast_mode: dict[str, Decimal] = _factors(page, _FAST_MODE, _FAST_MODE_COLUMNS, rows)
-    first_with_place, us_processing = _us_processing(page, rows)
+    large_prompts = {name: large.above_prompt_tokens for name, (_, large) in by_name.items() if large is not None}
+    first_with_place, us_processing = _us_processing(page, large_prompts)
 
     prices: dict[str, Price] = {}
-    for name in dict.fromkeys(label.name for label in rows):
-        row, large_prompt = _with_large_prompt(name, rows)
+    for name, (row, large_prompt) in by_name.items():
         multipliers = Multipliers(
             fast_mode=fast_mode.get(name),
             us_processing=us_processing if version_of(name) >= first_with_place else None,
@@ -158,7 +162,11 @@ def _labels_of(name: str, labels: dict[ModelLabel, _Row] | dict[ModelLabel, Deci
     return [label for label in labels if label.name == name]
 
 
-def _us_processing(page: str, rows: dict[ModelLabel, _Row]) -> tuple[tuple[int, int], Decimal]:
+def _us_processing(page: str, large_prompts: dict[str, int]) -> tuple[tuple[int, int], Decimal]:
+    """Read the first generation that offers the choice of the place, and the factor.
+
+    The large prompts are the limit of each model with a price for them. The page has to name exactly these models.
+    """
     section: list[str] = section_without_footnotes(page, _PLACE)
     if has_table(section):
         raise UnexpectedPageError(f"{_PLACE} has a table, which the script does not read there.")
@@ -168,14 +176,22 @@ def _us_processing(page: str, rows: dict[ModelLabel, _Row]) -> tuple[tuple[int, 
         raise UnexpectedPageError(f"{_PLACE} does not have the one paragraph on US-only inference that is expected.")
 
     match: re.Match[str] = matches[0]
-    if match["long"] is not None and read_model_label(f"{match['long']} ({match['prompts']})") not in rows:
-        raise UnexpectedPageError(f"{_PLACE} names long prompts of {match['long']} that {_PRICES} does not have.")
+    first: tuple[int, int] = version_of(match["generation"])
+    names: list[str] = re.findall(MODEL_NAME, match["models"] or "")
+    named = [read_model_label(f"Claude {name} ({match['prompts']})") for name in names]
+    priced = [ModelLabel(name, PromptRange("over", limit)) for name, limit in large_prompts.items()]
+    if len(named) != len(priced) or set(named) != set(priced) or any(version_of(name) < first for name in names):
+        raise UnexpectedPageError(
+            f"{_PLACE} names the long prompts of {', '.join(names) or 'no model'}, and {_PRICES} has a price for those of "
+            f"{', '.join(large_prompts) or 'no model'}. The models and their limit have to be the same, and none of them "
+            f"can be older than {match['generation']}."
+        )
     factor = Decimal(match["factor"])
     others = [text for paragraph in paragraphs for text in _FACTOR.findall(paragraph) if Decimal(text) != factor]
     if others:
         raise UnexpectedPageError(f"{_PLACE} names another factor than {factor}: {', '.join(others)}")
 
-    return version_of(match["generation"]), factor
+    return first, factor
 
 
 def _footnotes(section: list[str], marks: list[str]) -> tuple[str, ...]:

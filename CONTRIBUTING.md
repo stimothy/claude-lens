@@ -14,7 +14,7 @@ For anything larger than a small fix, open an issue first, so that the idea can 
 
 1. Fork the repository and create a branch in your fork.
 2. Make your change, and keep it to one topic. Update any documentation the change affects. Code follows the project's [code conventions](.claude/code-conventions/README.md), and documentation follows its [documentation rules](.claude/rules/documentation.md).
-3. Run the checks that your change affects, as [Checking a change](#checking-a-change) explains. The same checks run on every pull request, and the required ones must pass on a branch that contains the latest `master` before the pull request can merge.
+3. Run the checks that your change affects, as [Checking a change](#checking-a-change) explains. The same checks run on every pull request, and the required ones must pass on a branch that contains the latest `master` before the pull request can merge. The lint and the layout of the Python scripts are not required, but they have to pass too.
 4. Open a pull request against `master` and fill in the template. Write its title in the [Conventional Commits](https://www.conventionalcommits.org/) form, such as `docs: explain the setup`. Pull requests are squash merged, so the title becomes the commit message.
 5. Answer the review comments. Every review conversation must be resolved before the pull request can be merged.
 

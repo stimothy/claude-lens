@@ -3,7 +3,7 @@ id: "0012"
 title: Updating the prices
 description: "How the script that compares the catalog of models and prices with Claude's documentation is used, how it reads the two pages, what it writes, and what it leaves to a person."
 createdAt: 2026-12-24T18:03:15Z
-updatedAt: 2026-12-24T18:50:15Z
+updatedAt: 2026-12-24T19:03:58Z
 ---
 
 # Updating the prices
@@ -50,12 +50,19 @@ What comes from a page, a file or curl is printed without the characters that co
 
 The script reads the main price table, the tables for a batch and for fast mode and the section on processing in the United States from the pricing page. From the models page it reads the table of all models and that of the latest ones.
 
-Where one of these places says more than the script understands, it never goes on in silence, because the unknown part can limit a price, for example to a few months. One rule decides what happens then:
+Where one of these places says more than the script understands, it never goes on in silence, because the unknown part can limit a price, for example to a few months. One rule decides what happens then. When the script understood the pages, but a person has to decide something, it reports **an open point**. Most open points are answered with an option, and [What the comparison decides](#what-the-comparison-decides) names them all. Everything else is **a stop**: the script ends with exit code 1 and changes nothing.
 
-- **A stop** means that the script no longer understands the page. It ends with exit code 1, and the script is then changed to understand the page.
-- **An open point** means that it understood the page, but that a person has to decide something. Most open points are answered with an option. [What the comparison decides](#what-the-comparison-decides) names them all.
+A stop at what the pages say has one of three causes, and each asks for something else:
 
-Everything about how the pages are laid out and worded is therefore a stop:
+| Cause | What the person does |
+| --- | --- |
+| The script no longer understands a page, such as a new column or a sentence with other words. | Change the script so that it understands the page, together with a test for it. |
+| The two pages disagree, or one of them contradicts itself, such as a new model that only one page lists. | Change nothing. Look at the pages, and wait until they agree or report the mistake. |
+| The catalog cannot hold what the page says, such as a ratio with more than four decimals. | Decide first whether the rules of the catalog change. They belong to the server, so its TypeScript reader changes first, and the script follows. |
+
+A check is never loosened to get past a stop. A price that got through that way would be wrong without a sign.
+
+The script stops unless all of this holds:
 
 - **Sections:** each heading stands on the page exactly once, and no further heading divides the section.
 - **Tables:** a section has one table, with exactly the known columns. Only a blank line ends it, so a row that is indented or lacks its first `|` stops the script instead of being lost. The table of the latest models has a row for each feature, and an unknown feature stops the script as an unknown column does.
@@ -68,7 +75,7 @@ Everything about how the pages are laid out and worded is therefore a stop:
 | Name, base input price and ratios | The table of the model prices. A ratio is a price divided by the base price. |
 | Large prompt price | The two rows of one model, for prompts up to a limit and over it. Both need the same limit and the same ratios. |
 | Multipliers for a batch and for fast mode | The table of each. It has to change the input and the output in the same way. A model that is not in the table does not offer it. |
-| Multiplier for processing in the United States | One paragraph, which names the first generation that offers the choice and the factor. The script knows the whole paragraph, so any other word in it is a stop, as is another factor elsewhere in the section. |
+| Multiplier for processing in the United States | One paragraph, which names the first generation that offers the choice and the factor. The script knows the whole paragraph, so any other word in it is a stop, as is another factor elsewhere in the section. Its sentence on long prompts has to name exactly the models that have a large prompt price, with the same limit, and none that is older than the first generation. |
 | Context window | The table of all models on the models page. |
 | ID | The table of the latest models on the models page, without a date at its end. |
 

@@ -302,7 +302,7 @@ The [code workflow](../../.github/workflows/code.yml) runs on every pull request
 
 `End-to-end tests` builds the packages itself, downloads the browser and runs the tests of the whole flow. It waits for no other job and uploads nothing, also when it fails: what a failed test has to say stands in its log. Its limit is 10 minutes, so that both tests can reach their own limit and still tell what was wrong.
 
-The [test workflow](../../.github/workflows/test.yml) checks the scripts in two jobs, which both begin with `npm run scripts:install`. `Script tests` runs `npm run test:scripts`. `Script lint` runs the linter and the check of the layout, and the ruleset does not require it. Both use the Python that GitHub's runner brings along.
+The [test workflow](../../.github/workflows/test.yml) checks the scripts in three jobs, which all begin with `npm run scripts:install`. `Script tests` runs `npm run test:scripts`, `Script lint` runs `npm run lint:scripts`, and `Script format` runs `npm run format:scripts`. The ruleset requires only the first. All three use the Python that GitHub's runner brings along.
 
 As with the Markdown linter, the jobs have no path filter and do not run on `master`, for the reasons that [Markdown linting](0002-markdown-linting.md#one-version-and-one-configuration) gives.
 

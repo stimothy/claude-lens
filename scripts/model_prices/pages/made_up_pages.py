@@ -21,7 +21,7 @@ PRICING_PAGE = """# Prices of poems
 
 ### Data residency pricing
 
-For Claude 6.5 and later models, specifying US-only inference through the `inference_geo` parameter incurs a 1.2x multiplier on all token pricing categories.
+For Claude 6.5 and later models, specifying US-only inference through the `inference_geo` parameter incurs a 1.2x multiplier on all token pricing categories. On Claude Ballad 7, the multiplier also applies to the higher prices for prompts over 5,000 tokens.
 
 ### Fast mode pricing
 
