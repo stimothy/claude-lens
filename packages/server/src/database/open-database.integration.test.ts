@@ -131,7 +131,7 @@ test.each([sqliteError("disk I/O error", SQLITE_IOERR), new Error("something els
 
 test("a database whose first migration was cut off is recovered and opened", (): void => {
   const databaseFile: string = join(temporaryFolder(), "history.db");
-  leaveInterruptedMigration(databaseFile);
+  leaveInterruptedWrite(databaseFile);
 
   const database: DatabaseSync = openUntilTheTestEnds(databaseFile);
 
@@ -158,6 +158,17 @@ test("a newer database is refused as such while the newer server writes to it", 
   newerServer.exec("BEGIN IMMEDIATE");
 
   expect((): DatabaseSync => openDatabase(databaseFile)).toThrow(DatabaseNewerThanCodeError);
+});
+
+test("a newer database whose last write was cut off is recovered and refused", (): void => {
+  const databaseFile: string = join(temporaryFolder(), "history.db");
+  leaveInterruptedWrite(databaseFile, `CREATE TABLE label (id INTEGER); PRAGMA user_version = ${NEWER_VERSION}`);
+
+  expect((): DatabaseSync => openDatabase(databaseFile)).toThrow(DatabaseNewerThanCodeError);
+
+  const database: DatabaseSync = connectUntilTheTestEnds(databaseFile);
+  expect(database.prepare("PRAGMA user_version").get()).toEqual({ user_version: NEWER_VERSION });
+  expect(database.prepare("SELECT name FROM sqlite_schema").all()).toEqual([{ name: "label" }]);
 });
 
 test("a database that is refused is closed", (): void => {
@@ -262,10 +273,11 @@ function leaveNewerDatabaseWithLog(databaseFile: string): void {
   running.close();
 }
 
-/** Leaves the files of a server that was killed while it wrote a new database, with the journal that undoes it. */
-function leaveInterruptedMigration(databaseFile: string): void {
+/** Leaves the files of a server that was killed while it added a table, with the journal that undoes this. */
+function leaveInterruptedWrite(databaseFile: string, earlierStatements: string = ""): void {
   const runningFile: string = join(temporaryFolder(), "running.db");
   const running = new DatabaseSync(runningFile);
+  running.exec(earlierStatements);
   // With so little memory, SQLite writes to the file before the transaction ends.
   running.exec("PRAGMA cache_size = 1; BEGIN IMMEDIATE; CREATE TABLE parcel (label TEXT)");
   running.prepare("INSERT INTO parcel VALUES (?)").run("x".repeat(100_000));

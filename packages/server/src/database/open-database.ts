@@ -13,8 +13,9 @@ const SQLITE_BUSY = 5;
  *
  * @throws {@link DatabaseNewerThanCodeError} if a newer version of the tool has changed the database. The database file
  * and its log then stay as they were, but SQLite may create or rewrite the `-shm` file beside them and leave an empty
- * `-wal` file. If the newer version changes the database only during this call, SQLite may also move the log into the
- * database file.
+ * `-wal` file. There are two exceptions. If the newer version changes the database only during this call, or a lock hides
+ * the version at first, SQLite may also move the log into the database file. If a write was cut off before write-ahead
+ * logging was on, SQLite first undoes that write, so the database is as it was before it.
  * @throws {@link MigrationError} if the tables cannot be brought up to date.
  */
 export function openDatabase(databaseFile: string): DatabaseSync {
@@ -51,7 +52,7 @@ function refuseNewerDatabase(databaseFile: string): void {
     }
   } catch (error: unknown) {
     // Any other failure is for the normal opening to decide, which reads the version again. It creates a missing file and
-    // recovers one whose first migration was cut off, and this connection can do neither.
+    // recovers one with a write that was cut off, and this connection can do neither.
     if (error instanceof DatabaseNewerThanCodeError) {
       throw error;
     }

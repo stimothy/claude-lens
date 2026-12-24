@@ -3,7 +3,7 @@ id: "0001"
 title: Architecture
 description: "What the project is, the parts it is made of and how they fit together. Start here."
 createdAt: 2026-12-22T21:14:21Z
-updatedAt: 2026-12-24T08:36:01Z
+updatedAt: 2026-12-24T09:37:26Z
 ---
 
 # Architecture
@@ -34,7 +34,7 @@ There are three topics so far:
 
 ## Where the history is kept
 
-The tool is going to keep its history in an SQLite database in a folder of its own in the user's home folder, which only the user can read. The server refuses a database that a newer version of the tool has changed. [Database and configuration](0006-database-and-configuration.md) explains both, and how the tables change over time.
+The tool is going to keep its history in an SQLite database in a folder of its own in the user's home folder, which only the user can read. On Windows the folder keeps the access that Windows gives it. The server refuses a database that a newer version of the tool has changed. [Database and configuration](0006-database-and-configuration.md) explains both, and how the tables change over time.
 
 ## What a call costs
 

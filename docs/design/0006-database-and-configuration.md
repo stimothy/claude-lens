@@ -3,7 +3,7 @@ id: "0006"
 title: Database and configuration
 description: "Where the tool keeps its files and who may read them, how the server opens its SQLite database, and how migrations bring the tables up to date."
 createdAt: 2026-12-24T08:04:10Z
-updatedAt: 2026-12-24T09:25:19Z
+updatedAt: 2026-12-24T09:37:26Z
 ---
 
 # Database and configuration
@@ -33,7 +33,7 @@ flowchart TD
     first -->|"database is not newer, or could not be read"| open["openDatabase opens or creates the file for writing"]
     open --> lock["migrate turns foreign keys off, starts a transaction and reads the version again"]
     lock --> compare{"migrate compares the versions"}
-    compare -->|"database is newer by now"| refuse["migrate refuses, and openDatabase closes the file"]
+    compare -->|"database is newer after all"| refuse["migrate refuses, and openDatabase closes the file"]
     compare -->|"database is older"| run["migrate runs the missing migrations and checks the references"]
     compare -->|"same version"| commit["migrate ends the transaction and turns foreign keys on"]
     run --> commit
@@ -52,9 +52,12 @@ flowchart TD
 
 The installed tool is a checkout of this repository, so an older version can meet a database that a newer one has already changed. `openDatabase` then throws a `DatabaseNewerThanCodeError`, which names both versions and asks the user to update the tool and build it again.
 
-A refused database keeps every table, row and setting, and neither `history.db` nor its log changes by a single byte. This holds also when the newer server was killed and its last changes are only in the log. A connection that can write would move them into `history.db` when it closes. The version is therefore read first through a connection that cannot write. Such a connection does not wait for a server that is writing, so the user gets this error and not one about a lock. SQLite may still create or rewrite `history.db-shm`, which holds no data, and leave an empty `history.db-wal`. The next server that uses the database and stops normally removes both.
+A refused database keeps every table, row and setting. Neither `history.db` nor its log changes by a single byte, except in the two rare cases at the end of this section. The bytes stay the same also when the newer server was killed and its last changes are only in the log. A connection that can write would move them into `history.db` when it closes. The version is therefore read first through a connection that cannot write. Such a connection does not wait for a server that is writing, so the user gets this error and not one about a lock. SQLite may still create or rewrite `history.db-shm`, which holds no data, and leave an empty `history.db-wal`. The next server that uses the database and stops normally removes both.
 
-The first look never stops a start by failing. It cannot open a file that does not exist yet, and it cannot recover a database whose first migration was cut off when the server was killed. The normal opening does both, and then checks the version again inside its transaction. That second check also catches a newer server that migrates the database between the two. In this rare case the database is closed by a connection that can write, so SQLite may move the log into `history.db`. No table, row or setting changes then either.
+The first look never stops a start by failing. It cannot open a file that does not exist yet, and it cannot recover a database when a write was cut off before write-ahead logging was on, such as its first migration. The normal opening does both, and then checks the version again inside its transaction. This second check refuses a newer database that the first look let pass, and the bytes of the files can then change:
+
+- **A newer server migrates the database between the two looks, or a lock keeps the first look from reading it.** The database is closed by a connection that can write, so SQLite may move the log into `history.db`. No table, row or setting changes.
+- **A write of the newer server was cut off before write-ahead logging was on.** SQLite first recovers the database, as any opening that can write does, and then it is refused. The tables, rows, settings and version are those from before the write that was cut off.
 
 ## Migrations
 
