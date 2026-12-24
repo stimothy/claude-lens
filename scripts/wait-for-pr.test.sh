@@ -711,7 +711,8 @@ refuse() {
   exit 1
 }
 
-# Refuses the call unless the query asks for each argument in these words.
+# Refuses the call unless the query asks for each argument in these words. Every run of white
+# space in the query, line breaks included, counts as one space.
 require_in_query() {
   for fragment in "$@"; do
     case $query in
@@ -741,7 +742,7 @@ query=
 while [ "$#" -gt 0 ]; do
   case $1 in
     --jq) jq_filter=$2 ;;
-    query=*) query=$1 ;;
+    query=*) query=$(printf '%s' "$1" | tr -s '[:space:]' ' ') ;;
   esac
   shift
 done
@@ -783,7 +784,8 @@ case $command in
     esac
     require_in_query reviewDecision mergeStateStatus isResolved 'author{login} body}' 'author{login} body state' \
       'opener:comments(first:1){nodes{author{login}' 'latest:comments(last:1){nodes{author{login}' \
-      'nodes{user{login}}'
+      'nodes{user{login}}' 'comments(first:100){pageInfo{hasNextPage}' 'reviews(first:100){pageInfo{hasNextPage}' \
+      'reviewThreads(first:100){ pageInfo{hasNextPage}' 'reactions(first:50){pageInfo{hasNextPage}'
     answer=$(next_answer pull-request)
     if [ "$answer" = "failure" ]; then
       echo "HTTP 502" >&2
