@@ -3,7 +3,7 @@ id: "0003"
 title: Waiting for pull requests
 description: "How the script that waits for a pull request works, how the CodeRabbit process uses it, and how it is tested."
 createdAt: 2026-12-24T05:39:52Z
-updatedAt: 2026-12-24T06:02:17Z
+updatedAt: 2026-12-24T06:28:33Z
 ---
 
 # Waiting for pull requests
@@ -76,7 +76,7 @@ flowchart TD
     gate --> merge["Agent merges"]
 ```
 
-The word `reviewing` means only that a review is coming, and the review itself arrives minutes later. The agent waits for it in the `checks` mode, because CodeRabbit has a check of its own that ends a few seconds after its review. The start and end times of that check suggest that it is pending while CodeRabbit reviews, though this has not been watched during a review. The `answered` mode tells something only after the review has arrived and the agent has replied to its threads. Before that, it succeeds at once: there are no threads yet, or the last comment of each is still CodeRabbit's own.
+The word `reviewing` means only that a review is coming, and the review itself arrives minutes later. The agent waits for it in the `checks` mode, because CodeRabbit has a check of its own that ends a few seconds after its review. That check was seen pending during the review of the pull request that added this script. The `answered` mode tells something only after the review has arrived and the agent has replied to its threads. Before that, it succeeds at once: there are no threads yet, or the last comment of each is still CodeRabbit's own.
 
 A wait in the `answered` mode can also end while a thread is still open. CodeRabbit may accept in words that a finding was declined, and leave the thread unresolved. The thread has to be resolved before the pull request can merge. After that, the path is the same as for threads that CodeRabbit resolved, including the request to approve if changes are still requested.
 
