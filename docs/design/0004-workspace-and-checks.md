@@ -3,7 +3,7 @@ id: "0004"
 title: Workspace and checks
 description: "How the monorepo is laid out and built, how its imports resolve, and how the type check, the linter, the formatter, the tests and the coverage mark hold the code to its conventions."
 createdAt: 2026-12-24T06:52:18Z
-updatedAt: 2026-12-24T07:17:18Z
+updatedAt: 2026-12-24T07:29:23Z
 ---
 
 # Workspace and checks
@@ -122,20 +122,22 @@ Vitest runs the tests of all packages from one configuration, [vitest.config.mjs
 
 | Name | Kind | Run by |
 | --- | --- | --- |
-| `<file>.test.ts` | Unit test, which mocks every edge | `test:unit` and `test:coverage` |
-| `<file>.integration.test.ts` | Integration test, which uses a real edge such as a database | `test:coverage` |
+| `<file>.test.ts` | Unit test, which mocks every edge | `test:unit` |
+| `<file>.integration.test.ts` | Integration test, which uses a real edge such as a database | Nothing yet |
 | `<name>.test-helper.ts` | Not a test, but a helper that several tests share | |
 
 Both kinds of test end in `.test.ts`, so one pattern finds every test. A test under another name, such as `<file>.spec.ts`, would never run. The linter therefore refuses to import Vitest, or the test runner built into Node.js, in any other file of a package, and refuses the functions that declare a test in a test helper. The tests of the configuration at the root end in `.test.mjs` and run with the unit tests.
 
-There is no integration test yet, and the first one brings a command and a check of its own. Until then the coverage run already runs any that is added.
+There is no integration test yet. The change that adds the first one also adds the command that runs them and a check of their own, so `test:unit` leaves them out from the start.
 
 ### The coverage mark
 
-`npm run test:coverage` runs all the tests and fails when they run less than 80% of the lines of a package. Each package is held to the mark alone, so a well-tested one cannot hide another. The configuration finds the packages by itself, so a new one is held to the mark from its first line of code. Every source file counts, also one that no test loads. Only the tests and their helpers do not count, and neither does the configuration at the root, which belongs to no package.
+`npm run test:unit` measures which lines the tests run, and fails when they run less than 80% of the lines of a package. The unit tests are all the tests there are, so the mark is held on a run of all the tests, and no test has to run a second time for it. Each package is held to the mark alone, so a well-tested one cannot hide another. The configuration finds the packages by itself, so a new one is held to the mark from its first line of code. Every source file counts, also one that no test loads. Only the tests and their helpers do not count, and neither does the configuration at the root, which belongs to no package.
+
+It is decided how this goes on once there are integration tests. Each check that runs tests then records its own coverage, and a final check named `Coverage` adds the reports up and holds the mark without running a test.
 
 ## The checks in CI
 
-The [code workflow](../../.github/workflows/code.yml) runs on every pull request and has one job for each kind of check: `Type check`, `Lint`, `Format`, `Unit tests` and `Coverage`. Each is a required check that the repository's ruleset knows by its name, so the names never change. `Type check` also builds the packages, so that a build that fails is noticed. As with the Markdown linter, the jobs have no path filter and do not run on `master`, for the reasons that [Markdown linting](0002-markdown-linting.md#one-version-and-one-configuration) gives.
+The [code workflow](../../.github/workflows/code.yml) runs on every pull request and has one job for each kind of check: `Type check`, `Lint`, `Format` and `Unit tests`. Each is a required check that the repository's ruleset knows by its name, so the names never change. `Type check` also builds the packages, so that a build that fails is noticed. As with the Markdown linter, the jobs have no path filter and do not run on `master`, for the reasons that [Markdown linting](0002-markdown-linting.md#one-version-and-one-configuration) gives.
 
 The versions of all tools are exact, and [Dependabot](../../.github/dependabot.yml) proposes newer ones. TypeScript stays below version 7 until typescript-eslint supports it.

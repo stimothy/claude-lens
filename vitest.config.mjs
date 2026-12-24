@@ -17,10 +17,8 @@ const packageFolders = globSync("packages/*/package.json", { cwd: import.meta.di
 
 export default defineConfig({
   test: {
-    projects: [
-      { test: { name: "unit", include: [TESTS, CONFIGURATION_TESTS], exclude: [INTEGRATION_TESTS] } },
-      { test: { name: "integration", include: [INTEGRATION_TESTS] } },
-    ],
+    include: [TESTS, CONFIGURATION_TESTS],
+    exclude: [INTEGRATION_TESTS],
     coverage: {
       provider: "v8",
       include: ["packages/*/src/**/*.{ts,tsx}"],
