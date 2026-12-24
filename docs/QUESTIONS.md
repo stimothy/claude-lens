@@ -21,3 +21,6 @@ A question's priority says how urgently it needs an answer, and the priorities a
 | [Q0002](questions/Q0002-saving-of-a-compaction.md) | Product | How does the tool work out what a compaction saved? | R3 | P3 | Scout | 2026-12-24T06:25:00Z |
 | [Q0003](questions/Q0003-cost-of-a-tool-call.md) | Product | What does a tool call cost when one API call holds several tool calls? | R3 | P4 | Scout | 2026-12-24T06:25:00Z |
 | [Q0008](questions/Q0008-left-over-copies-of-removed-text.md) | Security | Should the history also remove the rare copies of a removed text that SQLite's `secure_delete` leaves behind in the database file? | R1 | P4 | Forgemaster | 2026-12-24T15:24:23Z |
+| [Q0009](questions/Q0009-python-for-the-checks-of-the-scripts.md) | Dependencies | Which Python do the checks of the Python scripts use, and how does it get onto a machine? | R1 | P2 | Forgemaster | 2026-12-24T18:37:23Z |
+| [Q0010](questions/Q0010-required-checks-for-the-python-scripts.md) | Checks | Are the lint and the format check of the Python scripts a required check of their own? | R1 | P2 | Forgemaster | 2026-12-24T18:37:23Z |
+| [Q0011](questions/Q0011-type-checker-for-the-python-scripts.md) | Dependencies | Does a type checker check the Python scripts? | R1 | P4 | Forgemaster | 2026-12-24T18:37:23Z |
