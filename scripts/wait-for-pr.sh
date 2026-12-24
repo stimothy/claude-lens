@@ -5,8 +5,9 @@
 #
 # Modes:
 #   coderabbit  Wait until CodeRabbit has posted a comment or review on the PR.
-#               Prints "rate-limited" or "reviewing". CodeRabbit's notice that it does not
-#               review a draft does not count. Default timeout: 1800 seconds.
+#               Prints "rate-limited" when CodeRabbit posted its notice that a limit is
+#               reached, else "reviewing". Its notice that it does not review a draft does not
+#               count. Default timeout: 1800 seconds.
 #   checks      Wait until no check is pending. Prints "pass", or "fail" and the names
 #               of the failing checks. Default timeout: 3600 seconds.
 #   answered    Wait until every review thread that CodeRabbit opened is answered: the
@@ -17,9 +18,13 @@
 #               is APPROVED. A plain comment review from CodeRabbit does not change that.
 #               Prints "approved". Use it after posting `@coderabbitai approve`.
 #               Default timeout: 3600 seconds.
-#   ready       Wait until the PR passes the merge gate: no unresolved review threads,
+#   ready       Wait until the PR passes the merge gate: not a draft, no unresolved review threads,
 #               review decision not CHANGES_REQUESTED, all checks passing and merge state
-#               CLEAN. Prints "ready". Default timeout: 3600 seconds.
+#               CLEAN. Prints "ready", or "draft" at once for a draft, because waiting does
+#               not make it ready for review. Default timeout: 3600 seconds.
+#
+# A mode whose condition is not met ends at once when the PR is merged or closed: it prints
+# "merged" or "closed" and exits 1. The ready mode does so before it looks at anything else.
 #
 # Polling starts at 5 seconds, doubles after each poll and stops growing at 60 seconds.
 # A short status line is printed to stderr on every poll; the result goes to stdout.
@@ -36,7 +41,8 @@
 #
 # Exit codes:
 #   0  The awaited condition was met (checks: all pass or skipped).
-#   1  A check failed or was cancelled (checks, ready); or the usage, the PR or the lookups
+#   1  A check failed or was cancelled (checks, ready); or the PR is merged or closed and the
+#      condition was not met; or the PR is a draft (ready); or the usage, the PR or the lookups
 #      were invalid; or a list was too long to read.
 #   2  The timeout elapsed first. Prints "timeout". If the most recent lookup had failed, it
 #      prints that error and exits 1 instead, so a failing lookup is never read as a result.
@@ -82,6 +88,8 @@ fi
 QUERY='query($owner:String!,$repo:String!,$pr:Int!){
   repository(owner:$owner,name:$repo){
     pullRequest(number:$pr){
+      state
+      isDraft
       reviewDecision
       mergeStateStatus
       comments(first:100){pageInfo{hasNextPage} nodes{author{login} body}}
@@ -98,19 +106,24 @@ QUERY='query($owner:String!,$repo:String!,$pr:Int!){
   }
 }'
 
-# Every result starts with four flags: whether the comments, the reviews and the review
-# threads have more than one page, and whether the reactions on the last comment
-# of any unanswered thread that CodeRabbit opened do. The mode's own jq expression follows them.
-FLAGS_JQ='"\(.comments.pageInfo.hasNextPage) \(.reviews.pageInfo.hasNextPage) \(.reviewThreads.pageInfo.hasNextPage) \([.reviewThreads.nodes[] | select(.opener.nodes[0].author.login == "coderabbitai") | select(.isResolved | not) | select(.latest.nodes[0].author.login != "coderabbitai") | .latest.nodes[0].reactions.pageInfo.hasNextPage] | any) "'
+# Every result starts with the state of the pull request and four flags: whether the comments,
+# the reviews and the review threads have more than one page, and whether the reactions on the
+# last comment of any unanswered thread that CodeRabbit opened do. The mode's own jq expression
+# follows them.
+PREFIX_JQ='"\(.state) \(.comments.pageInfo.hasNextPage) \(.reviews.pageInfo.hasNextPage) \(.reviewThreads.pageInfo.hasNextPage) \([.reviewThreads.nodes[] | select(.opener.nodes[0].author.login == "coderabbitai") | select(.isResolved | not) | select(.latest.nodes[0].author.login != "coderabbitai") | .latest.nodes[0].reactions.pageInfo.hasNextPage] | any) "'
 
 # Prints "<number of CodeRabbit comments and reviews> <1 if any is a rate-limit notice, else 0>".
 # The notice that a draft is not reviewed is skipped, because no review follows it. CodeRabbit
 # replaces its text once the pull request is ready for review.
+# Both notices are recognized by their form: only HTML comments come before the alert mark and
+# the heading. A review can mention a draft or a limit, or quote a notice further down.
 # shellcheck disable=SC2016
 CODERABBIT_JQ='
+  def opens_with($mark; $heading):
+    (.body // "") | test("\\A(\\s|<!--[^\\n]*-->)*> \\[!\($mark)\\]\\n> ## (\($heading))");
   [(.comments.nodes[], .reviews.nodes[]) | select(.author.login == "coderabbitai")
-    | select((.body // "") | contains("> ## Draft PR not reviewed") | not)] as $mine
-  | "\($mine | length) \([$mine[] | select((.body // "") | test("rate limit|review limit reached"; "i"))] | length | if . > 0 then 1 else 0 end)"'
+    | select(opens_with("IMPORTANT"; "Draft PR not reviewed") | not)] as $mine
+  | "\($mine | length) \([$mine[] | select(opens_with("WARNING"; "Rate limit exceeded|Review limit reached"))] | length | if . > 0 then 1 else 0 end)"'
 
 # Prints "<CodeRabbit threads> <threads not yet answered>".
 # GitHub names CodeRabbit "coderabbitai" as an author, but "coderabbitai[bot]" on a reaction.
@@ -126,19 +139,22 @@ ANSWERED_JQ='
 # A plain comment review does not change the approval, so it is skipped.
 APPROVED_JQ='([.reviews.nodes[] | select(.author.login == "coderabbitai" and .state != "COMMENTED") | .state] | last // "NONE")'
 
-# Prints "<unresolved threads> <review decision> <merge state>".
-GATE_JQ='"\([.reviewThreads.nodes[] | select(.isResolved | not)] | length) \(.reviewDecision // "NONE") \(.mergeStateStatus)"'
+# Prints "<whether it is a draft> <unresolved threads> <review decision> <merge state>".
+GATE_JQ='"\(.isDraft) \([.reviewThreads.nodes[] | select(.isResolved | not)] | length) \(.reviewDecision // "NONE") \(.mergeStateStatus)"'
 
-# The fetch functions set RAW (the mode's values) or CHK and return 1 when the lookup failed.
+# The fetch functions set STATE and RAW (the mode's values), or CHK. They return 1 when the
+# lookup failed.
 
 # Fetch the pull request data. $1 is the jq expression for the mode's values.
 fetch_pr() {
   out=$(gh api graphql -f query="$QUERY" -f owner="$OWNER" -f repo="$REPO" -F pr="$PR" \
-    --jq ".data.repository.pullRequest | $FLAGS_JQ + ($1)" 2>/dev/null) || return 1
+    --jq ".data.repository.pullRequest | $PREFIX_JQ + ($1)" 2>/dev/null) || return 1
   case $out in
-    "true "* | "false "*) ;;
+    "OPEN "* | "CLOSED "* | "MERGED "*) ;;
     *) return 1 ;;
   esac
+  STATE=${out%% *}
+  out=${out#* }
   FLAG_COMMENTS=${out%% *}
   out=${out#* }
   FLAG_REVIEWS=${out%% *}
@@ -148,6 +164,22 @@ fetch_pr() {
   FLAG_REACTIONS=${out%% *}
   RAW=${out#* }
   return 0
+}
+
+# Exit 1 when the pull request is merged or closed, because no wait on it has an end.
+require_open() {
+  case $STATE in
+    MERGED) echo "merged"; exit 1 ;;
+    CLOSED) echo "closed"; exit 1 ;;
+  esac
+}
+
+# Exit 1 when the pull request is a draft, because waiting does not make it ready for review.
+# Only for the values of GATE_JQ.
+require_no_draft() {
+  case $RAW in
+    "true "*) echo "draft"; exit 1 ;;
+  esac
 }
 
 # Exit 1 when a list that the mode depends on is truncated. Arguments: items to check.
@@ -241,6 +273,7 @@ case $MODE in
           fi
           exit 0
         fi
+        require_open
         log "no CodeRabbit comment yet"
       else
         lookup_failed
@@ -250,7 +283,8 @@ case $MODE in
     ;;
   checks)
     while :; do
-      if fetch_checks; then
+      # The state of the pull request matters only while a check is pending.
+      if fetch_checks && { [ "${CHK%% *}" = "0" ] || fetch_pr '""'; }; then
         lookup_ok
         if [ "${CHK%% *}" = "0" ]; then
           rest=${CHK#* }
@@ -262,6 +296,7 @@ case $MODE in
           echo "pass"
           exit 0
         fi
+        require_open
         log "checks pending"
       else
         lookup_failed
@@ -281,6 +316,7 @@ case $MODE in
           echo "coderabbit-threads=$total unanswered=0"
           exit 0
         fi
+        require_open
         log "coderabbit-threads=$total unanswered=$open"
       else
         lookup_failed
@@ -297,6 +333,7 @@ case $MODE in
           echo "approved"
           exit 0
         fi
+        require_open
         log "CodeRabbit's latest approval state: $RAW"
       else
         lookup_failed
@@ -306,9 +343,11 @@ case $MODE in
     ;;
   ready)
     while :; do
-      if fetch_pr "$GATE_JQ" && fetch_checks; then
+      # A PR that cannot be ready ends the wait before the checks are read, whose lookup can fail.
+      if fetch_pr "$GATE_JQ" && require_open && require_no_draft && fetch_checks; then
         lookup_ok
         require_complete threads
+        RAW=${RAW#* }
         threads=${RAW%% *}
         rest=${RAW#* }
         decision=${rest%% *}

@@ -16,14 +16,11 @@ An item's priority reflects how important it is and how much it affects the proj
 
 | ID | Area | Defect | Priority | Found By | Created At |
 | --- | --- | --- | --- | --- | --- |
-| [B0001](backlog/B0001-rate-limit-words-read-as-a-rate-limit.md) | Checks | The `coderabbit` mode of `scripts/wait-for-pr.sh` prints `rate-limited` for any comment by CodeRabbit that contains the words "rate limit", also when the comment is a review of a change about rate limits. | C3 | Forgemaster | 2026-12-24T05:41:56Z |
 
 ## Gaps
 
 | ID | Area | Gap | Priority | Found By | Created At |
 | --- | --- | --- | --- | --- | --- |
-| [G0001](backlog/G0001-waits-on-a-pull-request-that-is-not-open.md) | Checks | The `ready` and `approved` modes of `scripts/wait-for-pr.sh` do not notice that a pull request is merged or closed. They wait out their whole timeout and print `timeout`. | C4 | Recruit | 2026-12-24T06:38:19Z |
-| [G0002](backlog/G0002-no-commands-for-review-threads.md) | Checks | The CodeRabbit process asks an agent to read, answer and resolve review threads, but no document gives a command for it, and `gh pr view --comments` leaves out the inline comments. | C4 | Recruit | 2026-12-24T06:38:19Z |
 | [G0003](backlog/G0003-no-backup-before-a-migration.md) | Database | No backup is taken before a migration, so a migration that succeeds and is wrong cannot be undone, and history older than 30 days cannot be read again from the transcripts. | C3 | Forgemaster | 2026-12-24T09:26:06Z |
 | [G0004](backlog/G0004-older-server-goes-on-writing.md) | Database | A server that is already running goes on writing when a newer server migrates the database, because it checks the version of the tables only when it opens the file. | C3 | Raider | 2026-12-24T10:59:26Z |
 | [G0005](backlog/G0005-turn-index-after-a-rewind.md) | Product | Nobody knows which turn index Claude Code gives a prompt after a rewind. If it gives an earlier index again, the store drops that prompt and counts its calls towards the old turn. | C3 | Raider | 2026-12-24T10:59:26Z |

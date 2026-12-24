@@ -56,6 +56,7 @@ Git remotes and pull requests belong to the Quartermaster: it pushes, and it ope
 **Merge gate.** Merge your own pull request only when all of these hold:
 
 - you are acting for the Commander;
+- the pull request is not a draft;
 - every check passes or is skipped, also one that the ruleset does not require yet;
 - every review thread is resolved;
 - the review decision is not a change request;
