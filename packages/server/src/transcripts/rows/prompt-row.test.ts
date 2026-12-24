@@ -49,14 +49,14 @@ test("a prompt of a later turn says which turn and who sent it, but not its text
   const row: MadeUpRow = promptRow({
     origin: { kind: "peer", name: "SECRET", body: "SECRET" },
     promptSource: "system",
-    turnPosition: { turnIndex: 5, promptIndex: 1 },
+    turnPosition: { turnIndex: 2, promptIndex: 1 },
     message: { role: "user", content: "SECRET" },
   });
 
   const reading: RowReading = readRow(rowLine(row));
 
   expect(reading).toMatchObject({
-    fact: { turnPosition: { turnIndex: 5, promptIndex: 1 }, origin: "peer", promptSource: "system", initialText: null },
+    fact: { turnPosition: { turnIndex: 2, promptIndex: 1 }, origin: "peer", promptSource: "system", initialText: null },
   });
   expect(JSON.stringify(reading)).not.toContain("SECRET");
 });

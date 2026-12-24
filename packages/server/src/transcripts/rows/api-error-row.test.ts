@@ -46,6 +46,13 @@ test.each([
   ["a digit", "key_7"],
   ["an underscore in front", "_limit"],
   ["too many letters", "a".repeat(65)],
+  ["a line break", "overloaded\nwarm"],
+  ["a slash", "oven/key"],
+  ["the signs of an address", "oven@bakery.example"],
+  ["an at sign", "oven@bakery"],
+  ["a dot", "oven.key"],
+  ["a colon", "oven:key"],
+  ["a hyphen", "oven-key"],
   ["fields of its own", { text: "closed" }],
 ])(
   "an error with %s is no short code, so it is reported as unknown and not carried on",

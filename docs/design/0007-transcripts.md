@@ -3,7 +3,7 @@ id: "0007"
 title: Transcripts
 description: "What the rows of Claude Code's transcripts look like, which typed facts the server reads from them, and what happens to a row or a field that it does not know or cannot read."
 createdAt: 2026-12-24T08:07:27Z
-updatedAt: 2026-12-24T09:00:46Z
+updatedAt: 2026-12-24T09:28:17Z
 ---
 
 # Transcripts
@@ -156,6 +156,6 @@ The fact of a worktree names the folder that the session was in before it first 
 
 ## Rows for tests
 
-The helper `rows/row-builders.test-helper.ts` makes made-up rows for the tests of every topic. Each function makes a whole row. Those for the main conversation have every field that the real rows of their kind always have. A test changes only the fields that it is about. A field that is set to `undefined` is left out. The function `rowLine` turns a row into its line.
+The helper `rows/row-builders.test-helper.ts` makes made-up rows for the tests of every topic. Most of its functions make a whole row, and a few make a part of one. Those for the main conversation have every field that the real rows of their kind always have. A test changes only the fields that it is about. A field that is set to `undefined` is left out. The function `rowLine` turns a row into its line.
 
 No test reads a real transcript, so no check notices when the format of Claude Code moves away from the made-up rows. The unknown rows, the unknown parts and the unreadable rows are what shows it.
