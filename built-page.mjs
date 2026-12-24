@@ -1,0 +1,98 @@
+// Says what the built page of the web app may hold: the few elements and attributes that it is known to need, and only
+// addresses of files of the build. Everything else is refused, so that nothing has to be foreseen.
+// docs/design/0010-web-app.md explains it.
+
+import { CONTENT_SECURITY_POLICY } from "./packages/web/content-security-policy.mjs";
+
+// The policy holds only for what stands below it, and a browser ignores one outside the head. The first script has no
+// type, defer or async, because the browser then waits for it before it paints.
+const START =
+  /^<!doctype html>\s*<html lang="en">\s*<head>\s*<meta http-equiv="Content-Security-Policy" content="([^"]*)">\s*<script src="(\/assets\/first-[\w-]+\.js)"><\/script>/;
+
+// What may stand below the start.
+const ATTRIBUTES_OF_ELEMENT = new Map([
+  ["meta", ["charset", "name", "content"]],
+  ["script", ["type", "crossorigin", "src"]],
+  ["link", ["rel", "crossorigin", "href"]],
+  ["body", []],
+  ["div", ["id"]],
+]);
+const ATTRIBUTES_WITH_ADDRESS = ["src", "href"];
+
+// A comment in its plainest form, or everything from one < to the next >.
+const COMMENT_OR_TAG = /<!--(?:[^<>-]|-(?!-))*-->|<[^>]*>?/g;
+const COMMENT_OR_CLOSING_TAG = /^<(?:!--.*--|\/[a-z]+)>$/s;
+const OPENING_TAG = /^<([a-z]+)((?:\s+[a-z-]+(?:="[^"<]*")?)*)\s*\/?>$/;
+const ATTRIBUTE = /([a-z-]+)(?:="([^"]*)")?/g;
+
+// A comment, a url() with or without quotes, or a quoted string anywhere else, such as in @import or image-set().
+const COMMENT_ADDRESS_OR_STRING =
+  /\/\*.*?\*\/|url\(\s*(?:"((?:[^"\\\n]|\\.)*)"|'((?:[^'\\\n]|\\.)*)'|([^\s"')]+))|"((?:[^"\\\n]|\\.)*)"|'((?:[^'\\\n]|\\.)*)'/gis;
+const COULD_BE_ADDRESS = /[/\\:]|\.\w/;
+
+/**
+ * Checks the built page and its styles.
+ *
+ * @param {object} build What Vite has built.
+ * @param {string} build.html The page.
+ * @param {[string, string][]} build.styles The path and the content of each style sheet.
+ * @param {string[]} build.files The path of every file of the build, from the root of the site, such as /index.html.
+ * @throws {Error} If the page or a style sheet holds anything that is not known to be harmless.
+ */
+export function checkBuiltPage({ html, styles, files }) {
+  const [start, policy, firstScript] = START.exec(html) ?? [];
+  if (policy?.replaceAll("&#39;", "'") !== CONTENT_SECURITY_POLICY) {
+    throw new Error(
+      `The built page has to start with its content security policy and the first script, above everything else. The policy is: ${CONTENT_SECURITY_POLICY}`,
+    );
+  }
+  if (!styles.some(([, content]) => content.includes("light-dark("))) {
+    throw new Error("The built styles have to keep light-dark(), because the stories test the theme as it is written.");
+  }
+
+  checkAddresses("The page", [firstScript, ...addressesInHtml(html.slice(start.length))], files);
+  for (const [file, content] of styles) {
+    checkAddresses(file, addressesInStyles(content), files);
+  }
+}
+
+function addressesInHtml(html) {
+  return [...html.matchAll(COMMENT_OR_TAG)]
+    .map(([part]) => part)
+    .filter((part) => !COMMENT_OR_CLOSING_TAG.test(part))
+    .flatMap(addressesInTag);
+}
+
+function addressesInTag(tag) {
+  const [, element, written = ""] = OPENING_TAG.exec(tag) ?? [];
+  const attributes = [...written.matchAll(ATTRIBUTE)].map(([, name, value = ""]) => [name, value]);
+  const known = ATTRIBUTES_OF_ELEMENT.get(element);
+  if (known === undefined || attributes.some(([name]) => !known.includes(name))) {
+    throw new Error(
+      `The built page holds ${tag}, which is not known to be harmless. A new element or attribute is added to the list in built-page.mjs knowingly.`,
+    );
+  }
+  if (element === "script" && !attributes.some(([name]) => name === "src")) {
+    throw new Error("The built page holds a script without a src, which its content security policy refuses.");
+  }
+
+  return attributes.filter(([name]) => ATTRIBUTES_WITH_ADDRESS.includes(name)).map(([, value]) => value);
+}
+
+function addressesInStyles(styles) {
+  return [...styles.matchAll(COMMENT_ADDRESS_OR_STRING)]
+    .flatMap(([, quoted, singleQuoted, bare, ...strings]) => [
+      ...[quoted, singleQuoted, bare].filter((address) => address !== undefined),
+      ...strings.filter((string) => string !== undefined && COULD_BE_ADDRESS.test(string)),
+    ])
+    .filter((address) => !address.startsWith("#")); // Such an address points into the page itself.
+}
+
+function checkAddresses(place, addresses, files) {
+  for (const address of addresses) {
+    // Every address is written from the root, because the same page answers addresses of every depth.
+    if (!files.includes(address.replace(/[?#].*$/s, ""))) {
+      throw new Error(`${place} of the built web app names ${address}, which is no file of the build.`);
+    }
+  }
+}

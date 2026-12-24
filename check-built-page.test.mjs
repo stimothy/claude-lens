@@ -4,102 +4,162 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import process from "node:process";
 import { promisify } from "node:util";
-import { afterEach, beforeEach, expect, test } from "vitest";
+import { expect, test } from "vitest";
 
-import { CONTENT_SECURITY_POLICY } from "./packages/web/content-security-policy.mjs";
+import { checkBuiltPage } from "./built-page.mjs";
 
 const PROGRAM = join(import.meta.dirname, "check-built-page.mjs");
-const POLICY = `<meta http-equiv="Content-Security-Policy" content="${CONTENT_SECURITY_POLICY.replaceAll("'", "&#39;")}">`;
-const FIRST_SCRIPT = '<script src="/assets/first-abc_12-.js"></script>';
-const APP = '<script type="module" src="/assets/app.js?v=1"></script><link rel="stylesheet" href="/assets/theme.css">';
+const FILES = ["/index.html", "/assets/first-a_1-.js", "/assets/app.js", "/assets/theme.css", "/assets/a.svg"];
+
+const POLICY_TEXT =
+  "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'";
+const POLICY = `<meta http-equiv="Content-Security-Policy" content="${POLICY_TEXT.replaceAll("'", "&#39;")}">`;
+const FIRST_SCRIPT = '<script src="/assets/first-a_1-.js"></script>';
+const APP = `<meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- A comment, which loads nothing. -->
+    <script type="module" crossorigin src="/assets/app.js?v=1"></script>
+    <link rel="stylesheet" crossorigin href="/assets/theme.css">`;
+const BODY = '<body>\n    <div id="root"></div>\n  </body>';
+const PAGE = pageOf(POLICY + FIRST_SCRIPT + APP, BODY);
 const THEME = ":root{--color-page:light-dark(#fff,#000)}";
 
-let project;
+test("a page that loads only files of the build passes", () => {
+  const styles = `${THEME} /* See https://example.com/ and url(https://example.com/). */
+    @import "/assets/theme.css"; @import url("/assets/theme.css"); a::before { content: "Loading..."; }
+    a { background: url( /assets/a.svg#icon ); fill: url(#b); mask: image-set("/assets/a.svg" 1x, url('/assets/a.svg') 2x); }`;
 
-beforeEach(() => {
-  project = mkdtempSync(join(tmpdir(), "claude-lens-built-page-"));
-  write("index.html", POLICY + FIRST_SCRIPT + APP);
-  write("assets/first-abc_12-.js", "");
-  write("assets/app.js", 'const namespace = "http://www.w3.org/2000/svg";');
-  write("assets/theme.css", THEME);
-});
-
-afterEach(() => {
-  rmSync(project, { recursive: true });
-});
-
-test("a page that loads only files of the build passes", async () => {
-  write("index.html", `${POLICY}${FIRST_SCRIPT}${APP}<a href="#top">Up</a>`);
-  write(
-    "assets/page.css",
-    `@import "/assets/theme.css"; @import url("/assets/theme.css");
-    a { background: url(/assets/a.svg#icon); fill: url("#b"); }`,
-  );
-  write("assets/a.svg", "");
-
-  await expect(checkBuiltPage()).resolves.toContain("loads only its own files");
-});
-
-test("a missing page is refused", async () => {
-  rmSync(join(project, "packages/web/dist/index.html"));
-
-  await expect(checkBuiltPage()).rejects.toThrow("Run npm run build first");
+  expect(() => check({ styles })).not.toThrow();
 });
 
 test.each([
-  ["no policy", FIRST_SCRIPT + APP],
-  ["a policy that allows one more address", POLICY.replace("img-src", "img-src https://example.com") + FIRST_SCRIPT],
-  ["a policy that lacks a part", POLICY.replace("; form-action &#39;none&#39;", "") + FIRST_SCRIPT],
-  ["the policy below a script", FIRST_SCRIPT + POLICY],
-  ["the policy below a style sheet", `<link rel="stylesheet" href="/assets/theme.css">${POLICY}${FIRST_SCRIPT}`],
-])("a page with %s is refused", async (_name, html) => {
-  write("index.html", html);
+  ["no policy", pageOf(FIRST_SCRIPT + APP)],
+  ["a policy that allows more", PAGE.replace("img-src", "img-src https://example.com")],
+  ["a policy that lacks a part", PAGE.replace("; form-action &#39;none&#39;", "")],
+  ["the policy in a comment", pageOf(`<!-- ${POLICY} -->${FIRST_SCRIPT}${APP}`)],
+  ["the policy in the body", pageOf(FIRST_SCRIPT + APP, `<body>${POLICY}</body>`)],
+  ["the policy below a script", pageOf(FIRST_SCRIPT + POLICY + APP)],
+  ["the policy below an object", pageOf(`<object data="/assets/a.svg"></object>${POLICY}${FIRST_SCRIPT}${APP}`)],
+  ["the policy below a text, which starts the body", pageOf(`Text${POLICY}${FIRST_SCRIPT}${APP}`)],
+  ["something above the page", `<script src="/assets/app.js"></script>${PAGE}`],
+  ["no language", PAGE.replace(' lang="en"', "")],
+  ["no first script", pageOf(POLICY + APP)],
+  ["the first script below the app", pageOf(POLICY + APP + FIRST_SCRIPT)],
+  ["a first script that waits for the page", PAGE.replace("<script src", "<script defer src")],
+  ["a first script that nothing waits for", PAGE.replace('.js"></script>', '.js" async></script>')],
+  ["a module as the first script", PAGE.replace("<script src", '<script type="module" src')],
+])("a page with %s is refused", (_name, html) => {
+  expect(() => check({ html })).toThrow("has to start with its content security policy and the first script");
+});
 
-  await expect(checkBuiltPage()).rejects.toThrow("content security policy");
+test("a page whose first script is no file of the build is refused", () => {
+  const files = FILES.filter((file) => !file.includes("first"));
+
+  expect(() => check({ files })).toThrow("/assets/first-a_1-.js, which is no file of the build");
 });
 
 test.each([
-  ["no first script", APP],
-  ["the first script below the app", APP + FIRST_SCRIPT],
-  ["a first script that waits for the page", FIRST_SCRIPT.replace("src", "defer src") + APP],
-  ["a first script that nothing waits for", FIRST_SCRIPT.replace("></", " async></") + APP],
-  ["a module as the first script", FIRST_SCRIPT.replace("src", 'type="module" src') + APP],
-])("a page with %s is refused", async (_name, html) => {
-  write("index.html", POLICY + html);
-
-  await expect(checkBuiltPage()).rejects.toThrow("before anything is painted");
-});
-
-test("styles whose pairs of colors were rewritten for older browsers are refused", async () => {
-  write("assets/theme.css", ":root{--color-page:var(--lightningcss-light,#fff)var(--lightningcss-dark,#000)}");
-
-  await expect(checkBuiltPage()).rejects.toThrow("light-dark()");
+  ["code", '<script>console.log("inline")</script>', "a script without a src"],
+  ["a module of code", '<script type="module">import "/assets/app.js"</script>', "a script without a src"],
+  ["a style", "<style>a { color: red; }</style>", "<style>"],
+  ["a style attribute", '<div style="color: red"></div>', '<div style="color: red">'],
+  ["an event attribute", '<div onclick="start()"></div>', '<div onclick="start()">'],
+  ["an event attribute without quotes", "<div onclick=start()></div>", "<div onclick=start()>"],
+  ["another base", '<base href="https://example.com/">', "<base"],
+  ["a refresh", '<meta http-equiv="refresh" content="0; url=https://example.com/">', "<meta http-equiv"],
+  ["a second policy", POLICY, "<meta http-equiv"],
+  ["an image", '<img src="/assets/a.svg">', "<img"],
+  ["a set of images", '<img srcset="https://example.com/a.png 2x">', "<img"],
+  ["a video", '<video poster="https://example.com/a.png"></video>', "<video"],
+  ["an object", '<object data="https://example.com/a.svg"></object>', "<object"],
+  ["a frame", '<iframe srcdoc="<script src=https://example.com/a.js></script>"></iframe>', "<iframe"],
+  ["a form", '<form action="https://example.com/"></form>', "<form"],
+  ["a title, which would hide the one of each page", "<title>claude-lens</title>", "<title>"],
+  ["a slash in place of a space", '<script async/src="https://example.com/a.js"></script>', "<script async/src"],
+  ["an unknown attribute of a known element", '<script async src="/assets/app.js"></script>', "<script async"],
+  ["an address without quotes", "<script src=https://example.com/a.js></script>", "<script src=https"],
+  ["single quotes", "<script src='https://example.com/a.js'></script>", "<script src='https"],
+  ["capital letters", '<SCRIPT SRC="https://example.com/a.js"></SCRIPT>', "<SCRIPT"],
+  ["a comment that ends early", '<!--> <img src="https://example.com/a.png"> -->', "<!-->"],
+  ["a comment that starts in an attribute", '<div id="<!-- " onclick="start()" title=" -->"></div>', '<div id="<!-- "'],
+  ["a comment that ends in another way", '<!-- --!> <img src="https://example.com/a.png"> -->', "<!-- --!>"],
+])("a page with %s is refused", (_name, part, named) => {
+  expect(() => check({ html: PAGE.replace("</body>", `${part}</body>`) })).toThrow(named);
+  expect(() => check({ html: PAGE.replace("</head>", `${part}</head>`) })).toThrow(named);
 });
 
 test.each([
-  ["index.html", '<script src="https://example.com/app.js"></script>', "https://example.com/app.js"],
-  ["index.html", '<script src="//example.com/app.js"></script>', "//example.com/app.js"],
-  ["index.html", "<link href='/assets/missing.css'>", "/assets/missing.css"],
-  ["index.html", '<script src="assets/app.js"></script>', "assets/app.js"],
-  ["index.html", "<IMG SRC=/missing.png>", "/missing.png"],
-  ["index.html", '<img src="data:image/png;base64,AAAA">', "data:image/png"],
-  ["assets/page.css", "a { background: url(https://example.com/a.png); }", "https://example.com/a.png"],
-  ["assets/page.css", 'a { src: url( "//example.com/a.woff2" ); }', "//example.com/a.woff2"],
-  ["assets/page.css", "a { background: URL('data:image/png;base64,AAAA'); }", "data:image/png"],
-  ["assets/page.css", '@import "https://example.com/a.css";', "https://example.com/a.css"],
-])("%s with %s is refused", async (file, content, address) => {
-  write(file, file === "index.html" ? POLICY + FIRST_SCRIPT + content : content);
-
-  await expect(checkBuiltPage()).rejects.toThrow(address);
+  ['<script src="https://example.com/a.js"></script>', "https://example.com/a.js"],
+  ['<script src="//example.com/a.js"></script>', "//example.com/a.js"],
+  ['<script src="//assets/app.js"></script>', "//assets/app.js"],
+  ['<script src="/\\assets/app.js"></script>', "/\\assets/app.js"],
+  ['<script src="assets/app.js"></script>', "assets/app.js"],
+  ['<script src=""></script>', "names , which"],
+  ['<script src="#top"></script>', "#top"],
+  ['<script src="data:text/javascript,start()"></script>', "data:text/javascript"],
+  ['<link rel="preconnect" href="https://example.com">', "https://example.com"],
+  ['<link rel="stylesheet" href="/assets/missing.css">', "/assets/missing.css"],
+])("a page with %s is refused", (part, address) => {
+  expect(() => check({ html: PAGE.replace("</head>", `${part}</head>`) })).toThrow(address);
 });
 
-function write(file, content) {
+test.each([
+  ["a { background: url(https://example.com/a.png); }", "https://example.com/a.png"],
+  ["a { background: url(//assets/theme.css); }", "//assets/theme.css"],
+  ["a { background: URL( https://example.com/a.png ); }", "https://example.com/a.png"],
+  ["a { background: url(/assets/missing.png); }", "/assets/missing.png"],
+  ["a { background: url(data:image/png;base64,AAAA); }", "data:image/png"],
+  ["a { background: url('data:image/png;base64,AAAA'); }", "data:image/png"],
+  ['a { src: url( "//example.com/a.woff2" ); }', "//example.com/a.woff2"],
+  ['a { background: image-set("https://example.com/a.png" 1x); }', "https://example.com/a.png"],
+  ['a { background: image-set("/missing.png" 1x); }', "/missing.png"],
+  ["a { background: image-set('missing.png' 1x); }", "missing.png"],
+  ['@import "https://example.com/a.css";', "https://example.com/a.css"],
+  ['@import"https://example.com/a.css";', "https://example.com/a.css"],
+  ['@import "\\68ttps\\3a\\2f\\2f example.com";', "\\68ttps"],
+  ['a::before { content: "\\"https://example.com"; }', "https://example.com"],
+  ['a { content: "/*"; background: url(https://example.com/a.png); content: "*/"; }', "/*"],
+])("styles with %s are refused", (part, address) => {
+  expect(() => check({ styles: `${THEME}\n${part}` })).toThrow(address);
+});
+
+test("styles whose pairs of colors were rewritten for older browsers are refused", () => {
+  const styles = ":root{--color-page:var(--lightningcss-light,#fff)var(--lightningcss-dark,#000)}";
+
+  expect(() => check({ styles })).toThrow("light-dark()");
+});
+
+test("the program reads the page, its styles and the names of the files from the build", async () => {
+  const project = mkdtempSync(join(tmpdir(), "claude-lens-built-page-"));
+
+  try {
+    await expect(runIn(project)).rejects.toThrow("Run npm run build first");
+    FILES.forEach((file) => write(project, file, ""));
+    write(project, "/index.html", PAGE);
+    write(project, "/assets/theme.css", THEME);
+    await expect(runIn(project)).resolves.toContain("loads only its own files");
+    write(project, "/assets/other.css", 'a { src: url("https://example.com/a.woff2"); }');
+    await expect(runIn(project)).rejects.toThrow("/assets/other.css");
+  } finally {
+    rmSync(project, { recursive: true });
+  }
+});
+
+function pageOf(head, body = BODY) {
+  return `<!doctype html>\n<html lang="en">\n  <head>\n    ${head}\n  </head>\n  ${body}\n</html>\n`;
+}
+
+function check({ html = PAGE, styles = THEME, files = FILES }) {
+  checkBuiltPage({ html, styles: [["/assets/theme.css", styles]], files });
+}
+
+function write(project, file, content) {
   const path = join(project, "packages/web/dist", file);
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, content);
 }
 
-async function checkBuiltPage() {
+async function runIn(project) {
   const { stdout } = await promisify(execFile)(process.execPath, [PROGRAM], { cwd: project });
 
   return stdout;
