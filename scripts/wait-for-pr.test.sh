@@ -17,7 +17,7 @@
 
 set -u
 
-SCRIPT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/wait-for-pr.sh"
+SCRIPT="$(CDPATH='' cd -- "$(dirname "${BASH_SOURCE[0]}")" && pwd)/wait-for-pr.sh"
 
 # Usage
 
@@ -128,6 +128,14 @@ test_coderabbit_waits_past_the_notice_that_a_draft_is_not_reviewed() {
   assert_waits "5"
 }
 
+test_coderabbit_counts_a_comment_that_only_mentions_drafts() {
+  given_pull_request '.comments.nodes = [comment("coderabbitai"; "This change does not touch Draft PR handling.")]'
+
+  run_script 7 coderabbit
+
+  assert_result 0 "reviewing"
+}
+
 test_coderabbit_refuses_truncated_comments() {
   given_pull_request '.comments.pageInfo.hasNextPage = true'
 
@@ -172,6 +180,14 @@ test_checks_name_every_check_that_failed_or_was_cancelled() {
   run_script 7 checks
 
   assert_result 1 $'fail\nMarkdown lint,Script tests'
+}
+
+test_checks_fail_when_a_check_was_only_cancelled() {
+  given_checks "Build=pass" "Script tests=cancel"
+
+  run_script 7 checks
+
+  assert_result 1 $'fail\nScript tests'
 }
 
 test_checks_wait_for_a_pending_check_even_after_a_failure() {
@@ -231,7 +247,7 @@ test_answered_accepts_a_last_comment_by_coderabbit() {
 }
 
 test_answered_accepts_a_reaction_by_coderabbit() {
-  given_pull_request '.reviewThreads.nodes = [thread("coderabbitai"; "someone") | with_reaction_by("coderabbitai")]'
+  given_pull_request '.reviewThreads.nodes = [thread("coderabbitai"; "someone") | with_reaction_by("coderabbitai[bot]")]'
 
   run_script 7 answered
 
@@ -512,6 +528,15 @@ test_a_timeout_right_after_a_failed_lookup_is_an_error() {
   assert_error_output_contains "error: the timeout elapsed and the last lookup of PR #7 had failed"
 }
 
+test_a_timeout_after_a_recovered_lookup_is_a_timeout() {
+  given_a_failed_checks_lookup
+  given_checks "Build=pending"
+
+  run_script 7 checks 5
+
+  assert_result 2 "timeout"
+}
+
 test_every_mode_that_reads_the_pull_request_stops_after_three_failed_lookups() {
   given_a_failed_pull_request_lookup
   given_checks "Build=pass"
@@ -669,10 +694,22 @@ CLOCK
   cat >"$FAKES/gh" <<'GH'
 #!/bin/sh
 # Answers the calls that wait-for-pr.sh makes, for pull request 7 of example-owner/example-repo.
+# It refuses a call that does not ask for the main fields the script reads, because the prepared
+# answers hold those fields either way.
 
 refuse() {
   echo "fake gh: unexpected call" >&2
   exit 1
+}
+
+# Refuses the call unless the query asks for each argument in these words.
+require_in_query() {
+  for fragment in "$@"; do
+    case $query in
+      *"$fragment"*) ;;
+      *) refuse ;;
+    esac
+  done
 }
 
 # Prints the next answer of the kind in $1, or the last one again when there is no next.
@@ -689,9 +726,14 @@ call=$*
 command="$1 $2"
 number=$3
 
+# The query is kept apart from the rest of the call, because the jq filter names the same fields.
 jq_filter=
+query=
 while [ "$#" -gt 0 ]; do
-  [ "$1" = "--jq" ] && jq_filter=$2
+  case $1 in
+    --jq) jq_filter=$2 ;;
+    query=*) query=$1 ;;
+  esac
   shift
 done
 
@@ -711,7 +753,7 @@ case $command in
     ;;
   "pr checks")
     case $call in
-      "pr checks 7 --repo example-owner/example-repo "*) ;;
+      "pr checks 7 --repo example-owner/example-repo --json name,bucket "*) ;;
       *) refuse ;;
     esac
     answer=$(next_answer checks)
@@ -730,6 +772,8 @@ case $command in
       *" -f owner=example-owner -f repo=example-repo -F pr=7 "*) ;;
       *) refuse ;;
     esac
+    require_in_query reviewDecision mergeStateStatus isResolved 'author{login} body}' 'body state' \
+      'opener:comments(first:1)' 'latest:comments(last:1)' 'nodes{user{login}}'
     answer=$(next_answer pull-request)
     if [ "$answer" = "failure" ]; then
       echo "HTTP 502" >&2

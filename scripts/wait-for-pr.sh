@@ -113,12 +113,13 @@ CODERABBIT_JQ='
   | "\($mine | length) \([$mine[] | select((.body // "") | test("rate limit|review limit reached"; "i"))] | length | if . > 0 then 1 else 0 end)"'
 
 # Prints "<CodeRabbit threads> <threads not yet answered>".
+# GitHub names CodeRabbit "coderabbitai" as an author, but "coderabbitai[bot]" on a reaction.
 # shellcheck disable=SC2016
 ANSWERED_JQ='
   [.reviewThreads.nodes[] | select(.opener.nodes[0].author.login == "coderabbitai")] as $mine
   | [$mine[] | select(.isResolved | not)
       | select((.latest.nodes[0].author.login == "coderabbitai") | not)
-      | select(([.latest.nodes[0].reactions.nodes[] | select(.user.login == "coderabbitai")] | length) == 0)] as $open
+      | select(([.latest.nodes[0].reactions.nodes[] | select(.user.login == "coderabbitai[bot]")] | length) == 0)] as $open
   | "\($mine | length) \($open | length)"'
 
 # Prints the state of CodeRabbit's latest approving or change-requesting review, or NONE.
