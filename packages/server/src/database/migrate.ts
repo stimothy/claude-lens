@@ -3,6 +3,7 @@ import { DatabaseSync } from "node:sqlite";
 import { DatabaseNewerThanCodeError } from "./database-newer-than-code-error";
 import { Migration } from "./migration";
 import { MigrationError } from "./migration-error";
+import { inWriteTransaction } from "./write-transaction";
 
 /**
  * Runs the migrations that a database has not been through yet, all of them or none.
@@ -18,7 +19,8 @@ export function migrate(database: DatabaseSync, migrations: readonly Migration[]
   // SQLite ignores this setting inside a transaction.
   database.exec("PRAGMA foreign_keys = OFF");
   try {
-    migrateInOneTransaction(database, migrations);
+    // Another server that starts at the same time waits here, and then finds the database up to date.
+    inWriteTransaction(database, (): void => runMissingMigrations(database, migrations));
   } finally {
     database.exec("PRAGMA foreign_keys = ON");
   }
@@ -38,23 +40,11 @@ export function knownVersionOf(database: DatabaseSync, migrations: readonly Migr
   return version;
 }
 
-function migrateInOneTransaction(database: DatabaseSync, migrations: readonly Migration[]): void {
-  // Another server that starts at the same time waits here, and then finds the database up to date.
-  database.exec("BEGIN IMMEDIATE");
-  try {
-    // Read under the lock, because another server may have migrated the database while this one waited.
-    const version: number = knownVersionOf(database, migrations);
-    if (version < migrations.length) {
-      runMigrationsAfter(version, database, migrations);
-    }
-    database.exec("COMMIT");
-  } catch (error: unknown) {
-    // SQLite has already undone the transaction itself after some errors, such as a full disk.
-    if (database.isTransaction) {
-      database.exec("ROLLBACK");
-    }
-
-    throw error;
+function runMissingMigrations(database: DatabaseSync, migrations: readonly Migration[]): void {
+  // Read under the lock, because another server may have migrated the database while this one waited.
+  const version: number = knownVersionOf(database, migrations);
+  if (version < migrations.length) {
+    runMigrationsAfter(version, database, migrations);
   }
 }
 
