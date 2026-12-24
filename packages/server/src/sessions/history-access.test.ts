@@ -30,13 +30,16 @@ test.each<FailureCase>([
   expect(String(thrown)).toBe(`HistoryUnavailableError: ${failure.message}`);
 });
 
-test.each<[string, Error]>([
+test.each<[string, unknown]>([
   ["a value that is too big", sqliteError(18, "string or blob too big")],
   ["a broken constraint", sqliteError(1299, "constraint failed")],
   ["a value of the wrong type", sqliteError(20, "datatype mismatch")],
   ["a value that cannot be bound", errorWith({ code: "ERR_INVALID_ARG_TYPE" })],
   ["a mistake in the code", new TypeError("SECRET")],
-])("a refusal for %s is passed on as it is", (_case: string, error: Error): void => {
+  ["an error whose number is a text", errorWith({ errcode: "5", errstr: "database is locked" })],
+  ["an error without the words of SQLite", errorWith({ errcode: 5 })],
+  ["a text that was thrown", "SECRET"],
+])("what is no failure of the database is passed on as it is: %s", (_case: string, error: unknown): void => {
   const thrown: unknown = errorOf(error);
 
   expect(thrown).toBe(error);
@@ -48,7 +51,7 @@ test("what the history answers is passed on", (): void => {
   expect(answer).toBe(7);
 });
 
-function errorOf(failure: Error): unknown {
+function errorOf(failure: unknown): unknown {
   try {
     reachHistory((): never => {
       throw failure;
