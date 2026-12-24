@@ -1,0 +1,57 @@
+# The settings of the two tools that check the Python scripts. The scripts are no package, and running one needs nothing
+# from here. docs/design/0004-workspace-and-checks.md explains the choices.
+
+[tool.ruff]
+# The oldest Python that a script has to run on, which is older than the one that the tools need.
+target-version = "py39"
+line-length = 120
+cache-dir = ".venv/ruff-cache"
+
+[tool.ruff.lint]
+select = [
+  "A",   # names that hide a built-in one
+  "ANN", # a parameter or a return value without a written type, and Any
+  "ARG", # arguments that nothing uses
+  "B",   # likely mistakes
+  "BLE", # an except that catches everything
+  "C4",  # needless steps around a comprehension
+  "D",   # docstrings
+  "DTZ", # times without a time zone
+  "E",   # layout and likely mistakes
+  "ERA", # code in comments
+  "F",   # names that are missing or that nothing uses
+  "I",   # the order of the imports
+  "N",   # the naming style of the language
+  "PIE", # needless code
+  "PTH", # paths as text
+  "RET", # needless steps around a return
+  "RUF", # likely mistakes
+  "SIM", # code that can be simpler
+  "SLF", # private names of another part
+  "TRY", # how errors are raised and caught
+  "UP",  # old ways of writing something
+  "W",   # layout
+]
+ignore = [
+  "E501",   # The formatter breaks code at 120 characters. It leaves a long text alone, such as a row of a table.
+  "TRY003", # A message that is written where the error is raised says there what went wrong.
+]
+
+[tool.ruff.lint.pydocstyle]
+convention = "pep257"
+
+[tool.ruff.lint.per-file-ignores]
+# The name of a test says what it holds.
+"**/test_*.py" = ["D"]
+
+[tool.coverage.run]
+source = ["scripts"]
+omit = ["scripts/.venv/*", "*/test_*.py", "*/made_up_pages.py"]
+data_file = "scripts/.venv/coverage-data"
+
+[tool.coverage.report]
+fail_under = 80
+show_missing = true
+# Without a pattern, no comment takes code out of the count.
+exclude_lines = []
+partial_branches = []

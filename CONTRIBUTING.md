@@ -37,6 +37,14 @@ npm run browser:install
 
 It fetches Chromium without its window, about 230 MB on disk, and puts it where Playwright keeps its browsers, by default in your home folder. The variable `PLAYWRIGHT_BROWSERS_PATH` names another folder, for this command and for the tests.
 
+The scripts in `scripts/` run without any setup. The tools that check them need Python 3.11 or later and go into a folder of their own, `scripts/.venv`:
+
+```sh
+npm run scripts:install
+```
+
+The command looks for a Python that is new enough among those on your computer and installs none.
+
 To run your build, link the command once with `npm link` and use it as the [README](README.md#using-it) describes. It reads your real sessions and saves its history in your home folder. To try a change without touching that, name another home folder and let the system choose a port:
 
 ```sh
@@ -68,7 +76,9 @@ Then open `http://localhost:6006` in your browser. Only your own computer can re
 | `npm run test:build` | That what `npm run build` made can be loaded, that the built web app loads nothing from outside, that the built server starts, answers and stops, and that the command `claude-lens` runs it, in the terminal and in the background; run the build first | |
 | `npm run test:end-to-end` | That what `npm run build` made works as a whole, from the files of a session to the pages in the browser; run the build first; needs the browser | |
 | `npm run lint:md` | The Markdown files | `npm run lint:md:fix` |
-| `npm run test:scripts` | The script in `scripts/`; needs bash and [jq](https://jqlang.org/) | |
+| `npm run test:scripts` | The scripts in `scripts/`, and that the tests ran at least 80% of the lines of the Python ones; needs bash, [jq](https://jqlang.org/) and `npm run scripts:install` | |
+| `npm run lint:scripts` | The Python scripts against the project's conventions; needs `npm run scripts:install` | `npm run lint:scripts:fix` |
+| `npm run format:scripts` | The layout of the Python scripts; needs `npm run scripts:install` | `npm run format:scripts:fix` |
 
 While you work on one test, `npx vitest run <file>` runs only that file and leaves the mark of 80% out. For a component test, it is `npx vitest run --config vitest.component.config.mjs <file>`, and for a test of the whole flow `npx playwright test <file>`.
 

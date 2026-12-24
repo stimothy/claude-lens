@@ -154,7 +154,7 @@ const documentedKinds = [
 ];
 
 export default defineConfig([
-  globalIgnores(["**/dist/", "**/coverage/", ".claude/"]),
+  globalIgnores(["**/dist/", "**/coverage/", ".claude/", "scripts/.venv/"]),
   javascript.configs.recommended,
   {
     // No comment in the code turns off a check. A comment for the linter itself has no effect, and rules below refuse the

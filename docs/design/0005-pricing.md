@@ -34,7 +34,7 @@ The cost covers tokens only. A charge that comes without tokens, such as the one
 
 ## The catalog
 
-The catalog is a JSON file, [claude-models.json](../../packages/server/src/pricing/catalog/claude-models.json), so that a script can write it and a person can read what changed. At its top it names the page the prices come from and the day that page was last read. Below that, it lists every model with its ID, its name, the size of its context window and its prices. This is one of them:
+The catalog is a JSON file, [claude-models.json](../../packages/server/src/pricing/catalog/claude-models.json), so that [a script](0012-updating-the-prices.md) can write it and a person can read what changed. At its top it names the page the prices come from and the day that page was last read. Below that, it lists every model with its ID, its name, the size of its context window and its prices. This is one of them:
 
 ```json
 {
@@ -81,7 +81,7 @@ Each price is complete. When only one figure changes, the new price repeats the 
 
 The first prices are the ones that the page showed on the day the file was first written. The page does not say since when they apply, so an earlier price that nobody has added goes unnoticed.
 
-What to do with the list depends on what happened:
+The script of [Updating the prices](0012-updating-the-prices.md) adds a price that has just changed. Every other correction is made by hand. What to do with the list depends on what happened:
 
 - **A price changes.** Add the new price with its date at the end of the model's list, and leave the older ones alone.
 - **A change was missed, and the list holds the figures from before it.** The price that the list gives for the day before the change is then right. Insert the new figures after it, with the date of the change.

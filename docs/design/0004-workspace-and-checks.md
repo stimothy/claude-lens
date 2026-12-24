@@ -1,14 +1,14 @@
 ---
 id: "0004"
 title: Workspace and checks
-description: "How the monorepo is laid out and built, how its imports resolve, and how the type check, the linter, the formatter, the tests and the coverage mark hold the code to its conventions."
+description: "How the monorepo is laid out and built, how its imports resolve, and how the type check, the linter, the formatter, the tests and the coverage mark hold the code to its conventions, the Python scripts included."
 createdAt: 2026-12-24T06:52:18Z
 updatedAt: 2026-12-26T08:24:09Z
 ---
 
 # Workspace and checks
 
-The code of the project is a TypeScript monorepo of npm workspaces. This document explains how it is built and which checks hold it to the [code conventions](../../.claude/code-conventions/README.md). [Markdown linting](0002-markdown-linting.md) covers the check of the documentation, and [Contributing](../../CONTRIBUTING.md#checking-a-change) lists the commands.
+The code of the project is a TypeScript monorepo of npm workspaces, with a few scripts beside it. This document explains how it is built and which checks hold it to the [code conventions](../../.claude/code-conventions/README.md). [Markdown linting](0002-markdown-linting.md) covers the check of the documentation, and [Contributing](../../CONTRIBUTING.md#checking-a-change) lists the commands.
 
 ## The packages
 
@@ -276,6 +276,24 @@ This fourth program also ends a server in the background that is left when somet
 
 The tests of all four programs run with the unit tests. Those of the third use made-up servers with one fault each, and those of the fourth made-up commands.
 
+## The Python scripts
+
+The scripts in `scripts/` that maintain the repository may be written in Python, such as the one that [updates the prices](0012-updating-the-prices.md). A script runs on Python 3.9 or later with the standard library alone, so running one needs no installation. Python 3.9 is what macOS brings along.
+
+Two tools check them: [ruff](https://docs.astral.sh/ruff/) is their linter and formatter, and [coverage](https://coverage.readthedocs.io/) counts the lines that their tests run. `npm run scripts:install` puts both into `scripts/.venv`, which Git ignores and no other check looks into. [requirements.txt](../../scripts/requirements.txt) names their exact versions with the hash of every file, and a file with another hash is refused. The tools need Python 3.11 or later. [install_tools.py](../../scripts/checks/install_tools.py) is the one place that says which Python they get: the first command in its list that is new enough. It never installs a Python.
+
+| Command | What it does |
+| --- | --- |
+| `npm run test:scripts` | Runs the tests of the bash script, and then those of the Python scripts. It fails when these ran less than 80% of the lines, counted for all Python scripts together and apart from the TypeScript packages. |
+| `npm run lint:scripts` | Holds the code to the conventions that ruff can see, such as written types, docblocks and the order of the imports. |
+| `npm run format:scripts` | Checks the layout. |
+
+The settings of both tools are in [pyproject.toml](../../scripts/pyproject.toml). ruff sees whether a parameter and a return value have a written type, but nothing checks that the types are right.
+
+The tests use Python's own `unittest`. They sit beside the code in `test_<file>.py`, and [run_tests.py](../../scripts/checks/run_tests.py) runs them. It fails when a test is skipped or expected to fail, and when it finds none. `unittest` sets no time limit, so the runner sets one of two minutes for all tests together, which normally take a few seconds. Past it, the run ends and shows the line at which it hung. No test reaches the internet, and a test that starts a program gives it a timeout.
+
+As in the TypeScript code, no comment turns off a check. ruff is told to ignore such comments, and the settings of coverage leave it no comment to react to. The formatter cannot be told, so a test refuses a comment for any of these tools. The same test finds a file that uses `unittest` where the runner would not look for it. [source_rules.py](../../scripts/checks/source_rules.py) holds both rules.
+
 ## The checks in CI
 
 The [code workflow](../../.github/workflows/code.yml) runs on every pull request and has one job for each kind of check: `Type check`, `Lint`, `Format`, `Unit tests`, `Integration tests`, `Component tests`, `Coverage` and `End-to-end tests`. The repository's ruleset requires a check by the name of its job, so the names never change. `Type check` also builds the packages and runs the check of the build, so that a build that fails or does not load is noticed.
@@ -283,6 +301,8 @@ The [code workflow](../../.github/workflows/code.yml) runs on every pull request
 `Unit tests`, `Integration tests` and `Component tests` each upload their report as an artifact of the run, which GitHub keeps for one day. A missing report fails the job. `Unit tests` may take 15 minutes and not 5 like most jobs, because a made-up flow [that hangs](#what-they-leave-behind) is stopped only after 10, and the job has to go on until the error has said so. `Component tests` first downloads its browser with `npm run browser:install`. `Coverage` waits for the three jobs, downloads the reports and runs `npm run test:coverage`. When one of them fails, `Coverage` is skipped. GitHub lets a skipped check pass, but the job that failed blocks the merge.
 
 `End-to-end tests` builds the packages itself, downloads the browser and runs the tests of the whole flow. It waits for no other job and uploads nothing, also when it fails: what a failed test has to say stands in its log. Its limit is 10 minutes, so that both tests can reach their own limit and still tell what was wrong.
+
+The [test workflow](../../.github/workflows/test.yml) checks the scripts in two jobs, which both begin with `npm run scripts:install`. `Script tests` runs `npm run test:scripts`. `Script lint` runs the linter and the check of the layout, and the ruleset does not require it. Both use the Python that GitHub's runner brings along.
 
 As with the Markdown linter, the jobs have no path filter and do not run on `master`, for the reasons that [Markdown linting](0002-markdown-linting.md#one-version-and-one-configuration) gives.
 

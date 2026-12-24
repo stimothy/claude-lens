@@ -33,6 +33,7 @@ CLAUDE.local.md
 
 # Dependencies
 node_modules/
+scripts/.venv/
 
 # Build output and coverage reports
 dist/
@@ -40,3 +41,4 @@ dist/
 coverage/
 test-reports/
 test-results/
+__pycache__/
