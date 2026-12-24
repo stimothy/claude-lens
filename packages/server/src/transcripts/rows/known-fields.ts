@@ -1,4 +1,4 @@
-import { RawRow } from "./raw-row";
+import { shortNameOrWithheld } from "./row-name";
 
 /**
  * The names of the fields that an object of a transcript is known to have.
@@ -17,29 +17,37 @@ export function knownByName(...names: string[]): KnownFields {
 }
 
 /**
- * Finds the fields of a row that are not known, and names each once by its path.
+ * Finds the fields of an object that are not known, and names each once by its path.
  *
  * A field inside a list has the path `list[].field`, so the same field has the same path wherever in the list it stands.
+ * A list inside a list is not searched. A field whose name is no short name is withheld, but still counts as unknown.
  */
-export function unknownFields(row: RawRow, known: KnownFields): string[] {
-  return [...new Set(unknownFieldsIn(row, known, ""))];
+export function unknownFields(object: object, known: KnownFields): string[] {
+  return [...new Set(unknownFieldsIn(object, known, ""))];
 }
 
-function unknownFieldsIn(value: unknown, known: KnownFields, path: string): string[] {
-  if (Array.isArray(value)) {
-    return value.flatMap((entry: unknown): string[] => unknownFieldsIn(entry, known, `${path}[]`));
-  }
-  if (typeof value !== "object" || value === null) {
-    return [];
-  }
-
-  return Object.entries(value).flatMap(([name, inner]: [string, unknown]): string[] => {
-    const fieldPath: string = path === "" ? name : `${path}.${name}`;
+function unknownFieldsIn(object: object, known: KnownFields, path: string): string[] {
+  return Object.entries(object).flatMap(([name, value]: [string, unknown]): string[] => {
+    const safeName: string = shortNameOrWithheld(name);
+    const fieldPath: string = path === "" ? safeName : `${path}.${safeName}`;
     if (!Object.hasOwn(known, name)) {
       return [fieldPath];
     }
     const knownInside: KnownFields | null = known[name] ?? null;
 
-    return knownInside === null ? [] : unknownFieldsIn(inner, knownInside, fieldPath);
+    if (knownInside === null) {
+      return [];
+    }
+    if (Array.isArray(value)) {
+      return value.filter(isObject).flatMap((entry: object): string[] => {
+        return unknownFieldsIn(entry, knownInside, `${fieldPath}[]`);
+      });
+    }
+
+    return isObject(value) ? unknownFieldsIn(value, knownInside, fieldPath) : [];
   });
+}
+
+function isObject(value: unknown): value is object {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }

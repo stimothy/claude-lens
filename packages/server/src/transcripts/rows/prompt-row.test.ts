@@ -43,18 +43,18 @@ test("the text of a first prompt with an image is what its text blocks say", ():
   expect(reading).toHaveProperty("fact.initialText", "Bake this.\nTwice.");
 });
 
-test("a later prompt says which turn it starts and who sent it, but not its text", (): void => {
+test("a prompt of a later turn says which turn and who sent it, but not its text", (): void => {
   const row: MadeUpRow = promptRow({
     origin: { kind: "peer", name: "SECRET", body: "SECRET" },
     promptSource: "system",
-    turnPosition: { turnIndex: 5, promptIndex: 2 },
+    turnPosition: { turnIndex: 5, promptIndex: 1 },
     message: { role: "user", content: "SECRET" },
   });
 
   const reading: RowReading = readRow(rowLine(row));
 
   expect(reading).toMatchObject({
-    fact: { turnPosition: { turnIndex: 5, promptIndex: 2 }, origin: "peer", promptSource: "system", initialText: null },
+    fact: { turnPosition: { turnIndex: 5, promptIndex: 1 }, origin: "peer", promptSource: "system", initialText: null },
   });
   expect(JSON.stringify(reading)).not.toContain("SECRET");
 });
@@ -114,7 +114,16 @@ test("an agent's prompt never hands on its text, even when it names the first tu
 });
 
 test("the result of a tool is no prompt", (): void => {
-  const row: MadeUpRow = toolResultRow({ promptId: "prompt-7" });
+  const row: MadeUpRow = toolResultRow({
+    promptId: "prompt-7",
+    message: {
+      role: "user",
+      content: [
+        { type: "tool_result", tool_use_id: "toolu_made_up_1", content: "12 rolls" },
+        { type: "text", text: "They are done." },
+      ],
+    },
+  });
 
   const reading: RowReading = readRow(rowLine(row));
 

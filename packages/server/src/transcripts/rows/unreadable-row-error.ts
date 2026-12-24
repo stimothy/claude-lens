@@ -1,7 +1,8 @@
 /**
  * Says that a row cannot be read, because it is no JSON object or because a field that matters is missing or malformed.
  *
- * It holds names only. A transcript can hold secrets, so no value of the row may reach a log or a page through an error.
+ * It holds names only. A transcript can hold secrets, so no other value of the row may reach a log or a page through an
+ * error, and a name that is no short name is withheld.
  */
 export class UnreadableRowError extends Error {
   /** The kind of the row, or `null` when the row does not even say that. */

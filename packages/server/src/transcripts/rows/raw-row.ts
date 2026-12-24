@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { shortNameOrWithheld } from "./row-name";
 import { UnreadableRowError } from "./unreadable-row-error";
 
 /** Checks a text that a row may leave out or set to `null`, which both become `null`. */
@@ -42,9 +43,11 @@ export function rawRowFrom(line: string): RawRow {
   return row.data;
 }
 
-/** Names the kind of a row by its type and, where it has one, its subtype. */
+/** Names the kind of a row by its type and, where it has one, its subtype. A part that is no short name is withheld. */
 export function rowTypeOf(row: RawRow): string {
-  return typeof row.subtype === "string" ? `${row.type}/${row.subtype}` : row.type;
+  const type: string = shortNameOrWithheld(row.type);
+
+  return typeof row.subtype === "string" ? `${type}/${shortNameOrWithheld(row.subtype)}` : type;
 }
 
 /**

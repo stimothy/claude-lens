@@ -2,8 +2,8 @@ import { z } from "zod";
 
 import { KnownFields, knownByName, unknownFields } from "./known-fields";
 import { checkedRow, COUNT, OPTIONAL_TEXT, RawRow, rowTypeOf } from "./raw-row";
-import { contextOf, CONVERSATION_FIELDS } from "./row-context";
-import { FactReading, NoFactReading, RowContext } from "./row-reading";
+import { ContextReading, CONVERSATION_FIELDS, readContext } from "./row-context";
+import { FactReading, NoFactReading } from "./row-reading";
 import { TurnPosition } from "./transcript-fact";
 
 const PROMPT_FIELDS: KnownFields = {
@@ -82,10 +82,10 @@ interface PromptRow {
  * @throws {@link UnreadableRowError} if a field is missing or malformed.
  */
 export function readUserRow(row: RawRow): FactReading | NoFactReading {
-  const context: RowContext = contextOf(row);
+  const { context, missingParts }: ContextReading = readContext(row);
   const { content }: { content: string | ContentBlock[] } = checkedRow(row, USER_ROW).message;
   if (holdsToolResult(content)) {
-    return { outcome: "noFact", rowType: rowTypeOf(row), context, unknownParts: [] };
+    return { outcome: "noFact", rowType: rowTypeOf(row), context, unknownParts: missingParts };
   }
   const prompt: PromptRow = checkedRow(row, PROMPT_ROW);
   // The row of a summary repeats the position of an earlier turn and the origin of the one that is running.
@@ -105,7 +105,7 @@ export function readUserRow(row: RawRow): FactReading | NoFactReading {
       initialText: isInitial ? textOf(content) : null,
     },
     context,
-    unknownParts: unknownFields(row, PROMPT_FIELDS),
+    unknownParts: [...missingParts, ...unknownFields(row, PROMPT_FIELDS)],
   };
 }
 

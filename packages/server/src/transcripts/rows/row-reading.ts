@@ -12,7 +12,8 @@ export interface FactReading {
   /** Where the row belongs, or `null` for a kind of row that does not say. */
   context: RowContext | null;
   /**
-   * The parts of the row that the reading does not know, each by its path, such as `message.usage.new_field`.
+   * The parts of the row that the reading does not know, each by its path, such as `message.usage.new_field`. A field
+   * that every known row has and this one lacks is among them, and its value is `null` in the fact or the context.
    *
    * The fact holds without them, but may lack something that they say. A path names fields and never holds a value, so
    * the same part of many rows can be counted as one.
@@ -28,7 +29,7 @@ export interface NoFactReading {
   rowType: string;
   /** Where the row belongs, or `null` for a kind of row that does not say. */
   context: RowContext | null;
-  /** Always empty, because the fields of such a row are not compared with the known ones. */
+  /** The fields that the context lacks. The other fields of such a row are not compared with the known ones. */
   unknownParts: string[];
 }
 
@@ -56,12 +57,12 @@ export interface RowContext {
   time: Date;
   /** The folder that the session was in. */
   folder: string;
-  /** The Git branch that was checked out in the folder. */
-  branch: string;
+  /** What Claude Code names as the Git branch of the folder. It can be `HEAD`, which names no branch. */
+  branch: string | null;
   /** The version of Claude Code. */
-  version: string;
+  version: string | null;
   /** How Claude Code was started, such as `cli`. */
-  entrypoint: string;
+  entrypoint: string | null;
   /** The kind of session in Claude Code's own words, such as `bg`. */
   sessionKind: string | null;
 }

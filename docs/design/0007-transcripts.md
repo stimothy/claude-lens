@@ -3,12 +3,12 @@ id: "0007"
 title: Transcripts
 description: "What the rows of Claude Code's transcripts look like, which typed facts the server reads from them, and what happens to a row or a field that it does not know or cannot read."
 createdAt: 2026-12-24T08:07:27Z
-updatedAt: 2026-12-24T08:08:27Z
+updatedAt: 2026-12-24T08:29:40Z
 ---
 
 # Transcripts
 
-Claude Code writes each session as a transcript, a file with one JSON object on each line. Everything that claude-lens shows comes from these rows. The topic `transcripts` in `packages/server/src/transcripts/` turns one row into a typed fact. It opens no file and saves nothing: it gets a line and answers with what the line says.
+Claude Code writes the main conversation of a session as a transcript, a file with one JSON object on each line. Every agent of the session has a transcript of its own. Everything that claude-lens shows comes from these rows. The topic `transcripts` in `packages/server/src/transcripts/` turns one row into a typed fact. It opens no file and saves nothing: it gets a line and answers with what the line says.
 
 The format is internal to Claude Code and changes between versions. What this document says of it was read from the transcripts of versions 2.1.351 to 2.1.358. Every example is made up.
 
@@ -28,13 +28,15 @@ flowchart TD
     checked -->|no| error
     checked -->|yes| holds{"Does this type of row hold a fact?"}
     holds -->|yes| fact["readRow returns the fact, its context and its unknown parts"]
-    holds -->|no| nofact["readRow returns noFact with the context"]
+    holds -->|no| nofact["readRow returns noFact with the context, if the row has one"]
 ```
 
 - **A fact** is what the history needs of the row. The section [The facts](#the-facts) lists them.
 - **No fact** means that the type is known and nothing is read from it. Some of these rows hold things that the tool does not read yet, among them the titles, the recaps, the compactions, the tool results and Claude Code's own cost totals. They are recognized and nothing more.
 - **An unknown row** is an ordinary outcome, because a new version of Claude Code can add a type at any time.
-- **An unreadable row** is a failure, so it is thrown. The caller can count it and go on with the next row, because every row is read on its own.
+- **An unreadable row** is a failure, so it is thrown. The caller can count it and go on with the next row, because every row is read on its own. No line makes `readRow` throw anything else.
+
+A row that is refused today may be readable by a later version of the reading. A later version may also read more from a row that is read today. The change that follows the files therefore has to be able to read a file again when the reading has changed.
 
 The checks use the package zod. Each file in `rows/` holds the schema of one kind of row, the names of the fields that such a row is known to have, and the function that turns it into its fact.
 
@@ -44,19 +46,29 @@ A row that gives a fact can have a field that the reading does not know. The fac
 
 An unknown part is named by its path, such as `message.usage.iterations[].new_field`, and never by its value. The brackets stand for any place in a list. The same new field therefore has the same name in every row, and a caller that counts by name sees one new field and not thousands of problems.
 
+A field that every known row has can also be missing without making the row useless. It is then `null`, and its path is listed among the unknown parts too. This holds for the branch, the version and the entry point of a context, for the block index of a call and for the branch of a worktree.
+
 Two known fields of the usage are also listed when they hold something that was never seen, because it may be billed apart from the token counts: `iterations` with more than one entry or with another type than `message`, and `fallback_credit` with anything in it. Such a call is still read.
+
+What is unknown in the usage puts the price of a call in doubt. The fact of a call therefore carries these paths itself, in `unknownUsageParts`, so that they can be stored with the call.
 
 When Claude Code adds a field, the reading reports it until its name is added to the known ones in the file of that row.
 
 ### What leaves a row
 
-A transcript can hold secrets, and the history outlives it. A fact therefore carries figures, names and paths, and only one text of the session: the initial prompt. What Claude writes, what a tool returns and what every later prompt says stays behind in `readRow`.
+A transcript can hold secrets, and the history outlives it. A fact therefore carries figures, names and paths, and only one kind of text: that of a prompt of turn 1 of the main conversation. What Claude writes, what a tool returns and what the prompt of a later turn says stays behind in `readRow`. [Prompts and turns](#prompts-and-turns) says what the caller has to do so that only the initial prompt is kept.
 
-This also holds for errors. `UnreadableRowError` names the type of the row and the paths of the fields that could not be read, but no value. For a line that is not JSON it hands on no cause, because the error of the JSON parser quotes the line.
+This also holds for errors. `UnreadableRowError` names the type of the row and the paths of the fields that could not be read, but no other value. For a line that is not JSON it hands on no cause, because the error of the JSON parser quotes the line.
+
+The type of a row, its subtype and the name of an unknown field come from the row as well, so a text could stand there. Each is handed on only when it is a short name: at most 64 letters, digits, underscores, hyphens and dots. Otherwise `<withheld>` takes its place. This stops sentences, but not a secret that itself looks like a short name.
 
 ## The context of a row
 
-A row of the conversation says where it belongs: its session, its agent, its time, the folder, the Git branch and the version of Claude Code. It also names itself and the row that it follows. This context is handed out beside the fact, and for a known row without a fact too. In the transcript of a main conversation, the first row with a folder is one without a fact, and the folder in which a session started is what its project is worked out from.
+A row of the conversation says where it belongs: its session, its agent, its time, the folder, the Git branch, the version of Claude Code and how that was started. It also names itself, by its `uuid`, and the row that it follows. The session, the `uuid`, the time and the folder have to be there, or the row is unreadable, also when it holds no fact. The branch, the version and the entry point may be missing.
+
+The branch is what Claude Code writes, and that is often `HEAD`, which names no branch.
+
+This context is handed out beside the fact, and for a known row without a fact too. In the transcript of a main conversation, the first row with a folder is one without a fact, and the folder in which a session started is what its project is worked out from.
 
 Requests and worktree rows are not part of the conversation. They have no context, and their facts name the session themselves.
 
@@ -67,7 +79,7 @@ Requests and worktree rows are not part of the conversation. They have no contex
 | Call | `assistant` | An API call that was answered, with its tokens and all else that its price depends on |
 | Request | `api-request` | A request that was sent, whether or not an answer came |
 | API error | `assistant` with `isApiErrorMessage` | That the API answered a request with an error, and which |
-| Prompt | `user`, unless it holds a tool result | Who sent a prompt, how it came in and which turn it starts |
+| Prompt | `user`, unless it holds a tool result | Who sent a prompt, how it came in and which turn Claude Code gave it |
 | Worktree | `worktree-state` | Which worktree the session works in, or that it works in none |
 
 ### Calls
@@ -102,9 +114,11 @@ A shortened row of a call looks like this:
 }
 ```
 
-Claude Code writes one call as several rows, one for each block of the answer, and each repeats the usage of the whole call. Facts with the same `messageId` are the same call, so their figures must never be added up. Only the block and the time differ between them.
+Claude Code writes one call as several rows, one for each block of the answer, and each repeats the usage of the whole call. Facts with the same `messageId` are the same call, so their figures must never be added up. Only the block and the time differ between them. The change that puts the rows of a call together has to take the earliest time among them as the time of the call, and never that of the row that it happens to see first.
 
-The token counts have to be there, and the two kinds of cache write have to add up to their total. Otherwise the row is unreadable, because a call that is missing and counted as a problem does less harm than one with a wrong number. A call that wrote nothing to the cache may leave the two kinds out, since both are then zero.
+The ID of the call and its model have to be there. The stop reason and the ID of the request are `null` when the row does not say them, and so is the block index, which is then also reported as unknown. A call is not refused for lacking its block index, because no money depends on it.
+
+The token counts have to be there, and the two kinds of cache write have to add up to their total. Otherwise the row is unreadable, because a call that is missing and counted as a problem does less harm than one with a wrong number. A call that wrote nothing to the cache may leave the two kinds out, since both are then zero. When the sum fails, the error also names the unknown fields beside the two kinds, because a new kind of cache write is the likeliest cause.
 
 The speed, the place of processing, the service tier, the number of web searches, the effort and the thinking tokens are `null` when the row does not say them. A value that was never seen is passed on as it is. Whether a call can be priced with it is for the topic `pricing` to say.
 
@@ -112,29 +126,34 @@ The speed, the place of processing, the service tier, the number of web searches
 
 A request and the call that answers it share an ID: the `id` of the one is the `requestRef` of the other, and both facts call it `requestId`. A request that no call answers has failed, was stopped or is still running. One row cannot tell this, so the facts only carry the link.
 
-The row of an API error is an assumption. No such row was among those that were read. According to public reports, it is an `assistant` row with `isApiErrorMessage` set to `true`, the model `<synthetic>` and a short name in the field `error`. The reading follows these reports, and it has to be checked against a real row once one appears. Until then, two rules keep a wrong assumption from doing harm:
+The row of an API error is an assumption. No such row was among those that were read. According to public reports, it is an `assistant` row with `isApiErrorMessage` set to `true`, the model `<synthetic>` and a short name in the field `error`. The reading follows these reports, and it has to be checked against a real row once one appears. Until then, three rules keep a wrong assumption from doing harm:
 
 - Such a row never counts as a call. Neither does another `assistant` row with the model `<synthetic>`, which is reported as an unknown row of the type `assistant/<synthetic>`.
-- The name of the error is taken only when it consists of lower-case letters and underscores. Anything else is reported as the unknown part `error`, because it may be a message with words of the session in it.
+- The name of the error is taken only when it consists of lower-case letters and underscores, starts with a letter and has at most 64 characters. Anything else is reported as the unknown part `error`, because it may be a message with words of the session in it.
+- The fact has no place for tokens. When a count in its usage is anything but zero, `message.usage` is reported as an unknown part, and the row stays an API error.
 
 `system` rows about errors were not seen either and are reported as unknown.
 
 ### Prompts and turns
 
-Claude Code numbers the turns of a main conversation itself, in the field `turnPosition` of the prompt that starts one. A prompt without that field, such as a notification that arrives while Claude works, belongs to the running turn. The summary that Claude Code writes after a compaction has the field too, but there it repeats the number of an earlier turn. The fact of a summary therefore has no turn position, so that no turn can start at it by mistake.
+Claude Code numbers the turns of a main conversation itself, in the field `turnPosition` of a prompt. A prompt without that field, such as a notification that arrives while Claude works, belongs to the running turn. The summary that Claude Code writes after a compaction has the field too, but there it repeats the number of an earlier turn. The fact of a summary therefore has no turn position, so that no turn can start at it by mistake.
 
 The transcript of an agent has no turn positions. What starts a turn there follows from the origin of the prompt, from what wrote the row and from the row that it follows, and the fact and its context carry all three.
 
 The origin is Claude Code's own word, such as `human`, `peer` or `task-notification`. Where a prompt has no origin of its own, the fact takes the one that Claude Code gives to the turn.
 
-The text is carried only for the prompt that starts turn 1 of the main conversation.
+Several prompts can have the same position. This was seen once, with two prompts that arrived within milliseconds of each other. One row cannot show whether it is the first of them. The change that puts the rows together therefore has three duties:
+
+- It knows a turn by its `turnIndex`, and never counts the facts that have a position.
+- It lets the first prompt of a turn, in the order of the file, start that turn.
+- It keeps only the first `initialText` of a session, in the order of the file, and drops every other before anything is saved or shown. The fact carries this text for every prompt of turn 1 of the main conversation, and the history may keep only the initial prompt.
 
 ### Worktrees
 
-The fact of a worktree names the folder that the session was in before it first entered one, beside the path, the name and the branch of the worktree. It takes that folder from `preEnterOriginalCwd`. The field `originalCwd` looks alike, but can itself be a worktree when a session moves from one to the next.
+The fact of a worktree names the folder that the session was in before it first entered one, beside the path, the name and the branch of the worktree. It takes that folder from `preEnterOriginalCwd`. The branch is `null` when the row names none, and it is then reported as unknown, because the link to the project matters more. The other three have to be there. The field `originalCwd` looks alike, but can itself be a worktree when a session moves from one to the next.
 
 ## Rows for tests
 
-The helper `rows/row-builders.test-helper.ts` makes made-up rows for the tests of every topic. Each function makes a whole row, with every field that the real rows of its kind always have, and a test changes only the fields that it is about. A field that is set to `undefined` is left out. The function `rowLine` turns a row into its line.
+The helper `rows/row-builders.test-helper.ts` makes made-up rows for the tests of every topic. Each function makes a whole row. Those for the main conversation have every field that the real rows of their kind always have. A test changes only the fields that it is about. A field that is set to `undefined` is left out. The function `rowLine` turns a row into its line.
 
 No test reads a real transcript, so no check notices when the format of Claude Code moves away from the made-up rows. The unknown rows, the unknown parts and the unreadable rows are what shows it.

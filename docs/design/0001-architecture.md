@@ -35,7 +35,7 @@ There are four topics so far:
 
 ## What a session leaves behind
 
-Claude Code writes every session as a file of JSON rows, its transcript. The topic `transcripts` turns one such row into a **fact**: a small typed object that says which call was answered, which request was sent, which error came back, which prompt came in or which worktree the session is in. The format of the rows belongs to Claude Code and changes between its versions. A row or a field that the topic does not know is therefore reported and never guessed. A fact carries figures and names, and of the texts of a session only the initial prompt.
+Claude Code writes the main conversation of a session as a file of JSON rows, its transcript, and every agent of the session has a transcript of its own. The topic `transcripts` turns one such row into a **fact**: a small typed object that says which call was answered, which request was sent, which error came back, which prompt came in or which worktree the session is in. The format of the rows belongs to Claude Code and changes between its versions. A row or a field that the topic does not know is therefore reported and never guessed. A fact carries figures and names, and of the texts of a session only that of a prompt of the first turn, of which the history is to keep the initial prompt alone.
 
 [Transcripts](0007-transcripts.md) describes the rows, the facts and what happens to a row that cannot be read.
 

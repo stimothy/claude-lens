@@ -120,6 +120,7 @@ export function apiErrorRow(changes: MadeUpRow = {}): MadeUpRow {
       cache_creation_input_tokens: 0,
       cache_read_input_tokens: 0,
       output_tokens: 0,
+      output_tokens_details: { thinking_tokens: 0 },
       cache_creation: { ephemeral_5m_input_tokens: 0, ephemeral_1h_input_tokens: 0 },
       iterations: [],
     },

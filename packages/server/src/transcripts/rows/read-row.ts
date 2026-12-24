@@ -5,7 +5,7 @@ import { readCallRow } from "./call-row";
 import { readUserRow } from "./prompt-row";
 import { RawRow, rawRowFrom, rowTypeOf } from "./raw-row";
 import { readRequestRow } from "./request-row";
-import { contextOf } from "./row-context";
+import { ContextReading, readContext } from "./row-context";
 import { RowReading } from "./row-reading";
 import { readWorktreeRow } from "./worktree-row";
 
@@ -50,7 +50,8 @@ const SYNTHETIC_ROW: z.ZodType = z.object({ message: z.object({ model: z.literal
  * Turns one line of a transcript into what it says.
  *
  * The format of the rows belongs to Claude Code and changes between its versions. A row or a field that is not known is
- * therefore an ordinary outcome and says so. No text of the session leaves the row except the initial prompt.
+ * therefore an ordinary outcome and says so. No text of the session leaves the row except that of a prompt of turn 1.
+ * Several prompts can belong to that turn, and the caller keeps only the first one of a session.
  *
  * @throws {@link UnreadableRowError} if the line is no JSON object with a type, or if a row of a known type lacks a field
  * that its fact or its context needs or has it in another form. The rows after it can still be read.
@@ -86,7 +87,9 @@ function readAssistantRow(row: RawRow): RowReading {
 function readRowWithoutFact(row: RawRow): RowReading {
   const rowType: string = rowTypeOf(row);
   if (CONVERSATION_ROWS_WITHOUT_A_FACT.has(rowType)) {
-    return { outcome: "noFact", rowType, context: contextOf(row), unknownParts: [] };
+    const { context, missingParts }: ContextReading = readContext(row);
+
+    return { outcome: "noFact", rowType, context, unknownParts: missingParts };
   }
   if (OTHER_ROWS_WITHOUT_A_FACT.has(rowType)) {
     return { outcome: "noFact", rowType, context: null, unknownParts: [] };

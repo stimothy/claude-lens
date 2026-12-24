@@ -3,8 +3,8 @@ import { z } from "zod";
 import { TokenCounts } from "../../pricing";
 import { KnownFields, knownByName, unknownFields } from "./known-fields";
 import { checkedRow, COUNT, OPTIONAL_TEXT, RawRow } from "./raw-row";
-import { contextOf, CONVERSATION_FIELDS } from "./row-context";
-import { FactReading, RowContext } from "./row-reading";
+import { ContextReading, CONVERSATION_FIELDS, readContext } from "./row-context";
+import { FactReading } from "./row-reading";
 
 const CACHE_WRITE_FIELDS: KnownFields = knownByName("ephemeral_1h_input_tokens", "ephemeral_5m_input_tokens");
 
@@ -81,7 +81,8 @@ const FAMILIAR_ITERATIONS: z.ZodType = z
   .nullish();
 
 const CACHE_WRITES: z.ZodType<CacheWrites | null> = z
-  .object({ ephemeral_5m_input_tokens: COUNT, ephemeral_1h_input_tokens: COUNT })
+  // Keeps the fields that are not known, because the error of a sum that fails names them.
+  .looseObject({ ephemeral_5m_input_tokens: COUNT, ephemeral_1h_input_tokens: COUNT })
   .nullable()
   .default(null);
 
@@ -107,15 +108,14 @@ const USAGE: z.ZodType<Usage> = z
     fallback_credit: z.unknown().optional(),
   })
   .superRefine((usage: Usage, check: z.RefinementCtx<Usage>): void => {
-    const field: string | null = fieldThatDoesNotAddUp(usage);
-    if (field !== null) {
-      check.addIssue({ code: "custom", path: [field] });
+    for (const path of fieldsThatDoNotAddUp(usage)) {
+      check.addIssue({ code: "custom", path });
     }
   });
 
 const CALL_ROW: z.ZodType<CallRow> = z.object({
   requestRef: OPTIONAL_TEXT,
-  apiBlockIndex: COUNT,
+  apiBlockIndex: COUNT.nullable().default(null),
   effort: OPTIONAL_TEXT,
   message: z.object({ id: z.string(), model: z.string(), stop_reason: OPTIONAL_TEXT, usage: USAGE }),
 });
@@ -142,7 +142,7 @@ interface Usage {
 
 interface CallRow {
   requestRef: string | null;
-  apiBlockIndex: number;
+  apiBlockIndex: number | null;
   effort: string | null;
   message: { id: string; model: string; stop_reason: string | null; usage: Usage };
 }
@@ -150,12 +150,19 @@ interface CallRow {
 /**
  * Reads one of the rows that an answered call is written as.
  *
- * @throws {@link UnreadableRowError} if a field is missing or malformed, or if the token counts do not add up.
+ * @throws {@link UnreadableRowError} if the row does not say which call it belongs to, which model answered or what the
+ * call used, if the token counts do not add up, or if a field that is there is malformed.
  */
 export function readCallRow(row: RawRow): FactReading {
-  const context: RowContext = contextOf(row);
+  const { context, missingParts }: ContextReading = readContext(row);
   const { apiBlockIndex, effort, message, requestRef }: CallRow = checkedRow(row, CALL_ROW);
   const { usage }: { usage: Usage } = message;
+  const unknownParts: string[] = [
+    ...missingParts,
+    ...(apiBlockIndex === null ? ["apiBlockIndex"] : []),
+    ...unknownFields(row, ASSISTANT_FIELDS),
+    ...unfamiliarUsage(usage),
+  ];
 
   return {
     outcome: "fact",
@@ -174,9 +181,10 @@ export function readCallRow(row: RawRow): FactReading {
       processingPlace: usage.inference_geo,
       serviceTier: usage.service_tier,
       webSearches: usage.server_tool_use?.web_search_requests ?? null,
+      unknownUsageParts: unknownParts.filter((part: string): boolean => part.startsWith("message.usage.")),
     },
     context,
-    unknownParts: [...unknownFields(row, ASSISTANT_FIELDS), ...unfamiliarUsage(usage)],
+    unknownParts,
   };
 }
 
@@ -191,15 +199,26 @@ function tokenCounts(usage: Usage): TokenCounts {
   };
 }
 
-function fieldThatDoesNotAddUp(usage: Usage): keyof Usage | null {
+function fieldsThatDoNotAddUp(usage: Usage): string[][] {
   const total: number = usage.cache_creation_input_tokens;
   if (usage.cache_creation === null) {
-    return total === 0 ? null : "cache_creation";
+    return total === 0 ? [] : [["cache_creation"]];
   }
   const { ephemeral_5m_input_tokens: fiveMinutes, ephemeral_1h_input_tokens: oneHour }: CacheWrites =
     usage.cache_creation;
 
-  return fiveMinutes + oneHour === total ? null : "cache_creation_input_tokens";
+  if (fiveMinutes + oneHour === total) {
+    return [];
+  }
+
+  // A kind of cache write that is not known yet is the likeliest cause, so the error points at it.
+  return [
+    ["cache_creation_input_tokens"],
+    ...unknownFields(usage.cache_creation, CACHE_WRITE_FIELDS).map((name: string): string[] => [
+      "cache_creation",
+      name,
+    ]),
+  ];
 }
 
 function unfamiliarUsage(usage: Usage): string[] {

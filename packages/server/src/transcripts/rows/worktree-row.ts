@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { KnownFields, knownByName, unknownFields } from "./known-fields";
-import { checkedRow, RawRow } from "./raw-row";
+import { checkedRow, OPTIONAL_TEXT, RawRow } from "./raw-row";
 import { FactReading } from "./row-reading";
 
 const WORKTREE_FIELDS: KnownFields = {
@@ -27,7 +27,7 @@ const WORKTREE_ROW: z.ZodType<WorktreeRow> = z.object({
       preEnterOriginalCwd: z.string(),
       worktreePath: z.string(),
       worktreeName: z.string(),
-      worktreeBranch: z.string(),
+      worktreeBranch: OPTIONAL_TEXT,
     })
     .nullable(),
 });
@@ -36,7 +36,7 @@ interface WorktreeSession {
   preEnterOriginalCwd: string;
   worktreePath: string;
   worktreeName: string;
-  worktreeBranch: string;
+  worktreeBranch: string | null;
 }
 
 interface WorktreeRow {
@@ -47,10 +47,12 @@ interface WorktreeRow {
 /**
  * Reads the row that says which worktree the session works in.
  *
- * @throws {@link UnreadableRowError} if a field is missing or malformed.
+ * @throws {@link UnreadableRowError} if a field is malformed, or if one other than the branch is missing.
  */
 export function readWorktreeRow(row: RawRow): FactReading {
   const { sessionId, worktreeSession }: WorktreeRow = checkedRow(row, WORKTREE_ROW);
+
+  const missingParts: string[] = worktreeSession?.worktreeBranch === null ? ["worktreeSession.worktreeBranch"] : [];
 
   return {
     outcome: "fact",
@@ -66,6 +68,6 @@ export function readWorktreeRow(row: RawRow): FactReading {
       },
     },
     context: null,
-    unknownParts: unknownFields(row, WORKTREE_FIELDS),
+    unknownParts: [...missingParts, ...unknownFields(row, WORKTREE_FIELDS)],
   };
 }

@@ -25,6 +25,9 @@ export const CONVERSATION_FIELDS: KnownFields = knownByName(
   "version",
 );
 
+// What a row can lack and still say where it belongs. Its absence is reported, so that a new format does not go unnoticed.
+const REPORTED_WHEN_MISSING = ["gitBranch", "version", "entrypoint"] as const;
+
 const CONVERSATION_ROW: z.ZodType<ConversationRow> = z.object({
   sessionId: z.string(),
   agentId: OPTIONAL_TEXT,
@@ -33,11 +36,19 @@ const CONVERSATION_ROW: z.ZodType<ConversationRow> = z.object({
   promptId: OPTIONAL_TEXT,
   timestamp: TIME,
   cwd: z.string(),
-  gitBranch: z.string(),
-  version: z.string(),
-  entrypoint: z.string(),
+  gitBranch: OPTIONAL_TEXT,
+  version: OPTIONAL_TEXT,
+  entrypoint: OPTIONAL_TEXT,
   sessionKind: OPTIONAL_TEXT,
 });
+
+/** The context of a row, with what the row leaves out of it. */
+export interface ContextReading {
+  /** Where the row belongs. */
+  context: RowContext;
+  /** The fields that say where the row belongs and that it lacks, although every known row has them. */
+  missingParts: string[];
+}
 
 interface ConversationRow {
   sessionId: string;
@@ -47,21 +58,22 @@ interface ConversationRow {
   promptId: string | null;
   timestamp: Date;
   cwd: string;
-  gitBranch: string;
-  version: string;
-  entrypoint: string;
+  gitBranch: string | null;
+  version: string | null;
+  entrypoint: string | null;
   sessionKind: string | null;
 }
 
 /**
  * Reads where a row of the conversation belongs.
  *
- * @throws {@link UnreadableRowError} if one of the fields that say so is missing or malformed.
+ * @throws {@link UnreadableRowError} if the session, the row's own ID, the time or the folder is missing, or if any field
+ * of the context is malformed.
  */
-export function contextOf(row: RawRow): RowContext {
+export function readContext(row: RawRow): ContextReading {
   const checked: ConversationRow = checkedRow(row, CONVERSATION_ROW);
 
-  return {
+  const context: RowContext = {
     sessionId: checked.sessionId,
     agentId: checked.agentId,
     uuid: checked.uuid,
@@ -74,4 +86,9 @@ export function contextOf(row: RawRow): RowContext {
     entrypoint: checked.entrypoint,
     sessionKind: checked.sessionKind,
   };
+  const missingParts: string[] = REPORTED_WHEN_MISSING.filter(
+    (name: (typeof REPORTED_WHEN_MISSING)[number]): boolean => checked[name] === null,
+  );
+
+  return { context, missingParts };
 }

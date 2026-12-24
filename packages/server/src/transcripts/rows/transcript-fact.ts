@@ -17,8 +17,8 @@ export interface CallFact {
   /** The `requestId` of the {@link RequestFact} that this call answers. */
   requestId: string | null;
   /** Which block of the answer the row holds, counted from 0. */
-  blockIndex: number;
-  /** When Claude Code wrote the row, which differs between the rows of one call. */
+  blockIndex: number | null;
+  /** When Claude Code wrote the row. The rows of one call differ in it, and the earliest is the time of the call. */
   time: Date;
   /** The model that answered, under the name that the API gives it. */
   model: string;
@@ -38,6 +38,12 @@ export interface CallFact {
   serviceTier: string | null;
   /** How many web searches the call made, each of which is billed beside the tokens. */
   webSearches: number | null;
+  /**
+   * The parts of the usage that the reading does not know, each by its path, such as `message.usage.new_field`.
+   *
+   * The call may have cost more or less than its figures say when there are any.
+   */
+  unknownUsageParts: string[];
 }
 
 /**
@@ -76,7 +82,12 @@ export interface ApiErrorFact {
 export interface PromptFact {
   /** Marks a prompt. */
   kind: "prompt";
-  /** The turn that the prompt starts, or `null` when the row marks no start of a turn. */
+  /**
+   * The turn that Claude Code sent the prompt with, or `null` when the row names none.
+   *
+   * Several prompts can have the same position. The turn is known by its `turnIndex`, and the first of its prompts in the
+   * order of the file starts it.
+   */
   turnPosition: TurnPosition | null;
   /** Whether the row holds the summary that follows a compaction, which starts no turn. */
   isCompactionSummary: boolean;
@@ -86,7 +97,12 @@ export interface PromptFact {
   promptSource: string | null;
   /** What wrote the row, in Claude Code's own words, such as `harness` for a note of Claude Code itself. */
   rowSource: string | null;
-  /** The text of the prompt that starts the first turn of the main conversation, and `null` for every other prompt. */
+  /**
+   * The text of a prompt of turn 1 of the main conversation, and `null` for every other prompt.
+   *
+   * One row cannot tell whether it is the first of its turn. The caller therefore keeps only the first text of a session
+   * in the order of the file, and drops every other before anything is saved or shown.
+   */
   initialText: string | null;
 }
 
@@ -116,6 +132,6 @@ export interface Worktree {
   path: string;
   /** The name that Claude Code gave the worktree. */
   name: string;
-  /** The branch that the worktree was entered with. */
-  branch: string;
+  /** The branch that the worktree was entered with, or `null` when the row names none. */
+  branch: string | null;
 }

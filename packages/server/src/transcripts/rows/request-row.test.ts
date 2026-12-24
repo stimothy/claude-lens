@@ -24,7 +24,6 @@ test("the row of a request says who asked which model and when", (): void => {
       requestId: "request-7",
       sessionId: SESSION_ID,
       agentId: AGENT_ID,
-      account: undefined,
       time: new Date("2026-01-15T10:30:00.250Z"),
       model: "claude-example-7",
       source: "agent:custom:baker",

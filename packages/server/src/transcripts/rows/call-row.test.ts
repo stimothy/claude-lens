@@ -41,6 +41,7 @@ test("the row of a call says what the call is, what it used and what its price d
     processingPlace: "us",
     serviceTier: "priority",
     webSearches: 3,
+    unknownUsageParts: [],
   });
 });
 
@@ -83,6 +84,25 @@ test("what a call does not say of its price, effort, thinking and request stays 
   );
 });
 
+test("details of the usage that say nothing leave the thinking and the web searches open", (): void => {
+  const row: MadeUpRow = callRow({ usage: { output_tokens_details: {}, server_tool_use: {} } });
+
+  const reading: RowReading = readRow(rowLine(row));
+
+  expect(reading).toMatchObject({ fact: { thinkingTokens: null, webSearches: null } });
+});
+
+test("a call without the index of its block is read, and the missing index is reported as unknown", (): void => {
+  const row: MadeUpRow = callRow({ row: { apiBlockIndex: undefined } });
+
+  const reading: RowReading = readRow(rowLine(row));
+
+  expect(reading).toMatchObject({
+    fact: { kind: "call", blockIndex: null, unknownUsageParts: [] },
+    unknownParts: ["apiBlockIndex"],
+  });
+});
+
 test("fields that the reading does not know are reported by their path at every level that it looks at", (): void => {
   const row: MadeUpRow = callRow({
     row: { ovenLight: "on" },
@@ -90,7 +110,9 @@ test("fields that the reading does not know are reported by their path at every 
     usage: {
       flour_tokens: 5,
       cache_creation: { ephemeral_5m_input_tokens: 400, ephemeral_1h_input_tokens: 100, ephemeral_1d_input_tokens: 0 },
-      iterations: [callIteration({ yeast: 1 })],
+      iterations: [callIteration({ yeast: 1, cache_creation: { salt_tokens: 1 } })],
+      output_tokens_details: { crumb_tokens: 1 },
+      server_tool_use: { oven_requests: 1 },
     },
   });
 
@@ -99,13 +121,27 @@ test("fields that the reading does not know are reported by their path at every 
   expect(reading).toMatchObject({
     outcome: "fact",
     unknownParts: [
+      "message.usage.output_tokens_details.crumb_tokens",
+      "message.usage.server_tool_use.oven_requests",
       "message.usage.cache_creation.ephemeral_1d_input_tokens",
+      "message.usage.iterations[].cache_creation.salt_tokens",
       "message.usage.iterations[].yeast",
       "message.usage.flour_tokens",
       "message.crust",
       "message.constructor",
       "ovenLight",
     ],
+  });
+});
+
+test("a call carries the unknown parts of its usage and only those, because they put its price in doubt", (): void => {
+  const row: MadeUpRow = callRow({ message: { usage_note: 1 }, usage: { flour_tokens: 5, fallback_credit: 1 } });
+
+  const reading: RowReading = readRow(rowLine(row));
+
+  expect(reading).toMatchObject({
+    fact: { unknownUsageParts: ["message.usage.flour_tokens", "message.usage.fallback_credit"] },
+    unknownParts: ["message.usage.flour_tokens", "message.usage_note", "message.usage.fallback_credit"],
   });
 });
 
@@ -152,19 +188,69 @@ test("a call that wrote to the cache is refused without the split of its cache w
   );
 });
 
-test("a call is refused when the parts of its cache writes do not add up to their total", (): void => {
-  const line: string = rowLine(callRow({ usage: { cache_creation_input_tokens: 501 } }));
+test.each([499, 501])(
+  "a call is refused when the parts of its cache writes add up to 500 and not to their total of %i",
+  (total: number): void => {
+    const line: string = rowLine(callRow({ usage: { cache_creation_input_tokens: total } }));
+
+    expect((): RowReading => readRow(line)).toThrow(
+      new UnreadableRowError("assistant", ["message.usage.cache_creation_input_tokens"]),
+    );
+  },
+);
+
+test("the error of a sum that fails also names the unknown kinds of cache write, but no value", (): void => {
+  const split: MadeUpRow = {
+    ephemeral_5m_input_tokens: 400,
+    ephemeral_1h_input_tokens: 100,
+    ephemeral_1d_input_tokens: 50,
+    "SECRET kind": 1,
+  };
+  const line: string = rowLine(callRow({ usage: { cache_creation_input_tokens: 550, cache_creation: split } }));
 
   expect((): RowReading => readRow(line)).toThrow(
-    new UnreadableRowError("assistant", ["message.usage.cache_creation_input_tokens"]),
+    new UnreadableRowError("assistant", [
+      "message.usage.cache_creation_input_tokens",
+      "message.usage.cache_creation.ephemeral_1d_input_tokens",
+      "message.usage.cache_creation.<withheld>",
+    ]),
   );
 });
 
-test("a call is refused when token counts are missing, negative, fractional or no numbers", (): void => {
+test("a call is refused when it lacks its ID, its model, a token count or a kind of cache write", (): void => {
   const line: string = rowLine(
     callRow({
+      message: { id: undefined, model: undefined },
       usage: {
         input_tokens: undefined,
+        output_tokens: undefined,
+        cache_read_input_tokens: undefined,
+        cache_creation_input_tokens: undefined,
+        cache_creation: {},
+      },
+    }),
+  );
+
+  expect((): RowReading => readRow(line)).toThrow(
+    new UnreadableRowError("assistant", [
+      "message.id",
+      "message.model",
+      "message.usage.input_tokens",
+      "message.usage.output_tokens",
+      "message.usage.cache_read_input_tokens",
+      "message.usage.cache_creation_input_tokens",
+      "message.usage.cache_creation.ephemeral_5m_input_tokens",
+      "message.usage.cache_creation.ephemeral_1h_input_tokens",
+    ]),
+  );
+});
+
+test("a call is refused when token counts are negative, fractional or no numbers, or its block has no whole index", (): void => {
+  const line: string = rowLine(
+    callRow({
+      row: { apiBlockIndex: 0.5 },
+      usage: {
+        input_tokens: null,
         output_tokens: -1,
         cache_read_input_tokens: "8000",
         output_tokens_details: { thinking_tokens: 0.5 },
@@ -174,6 +260,7 @@ test("a call is refused when token counts are missing, negative, fractional or n
 
   expect((): RowReading => readRow(line)).toThrow(
     new UnreadableRowError("assistant", [
+      "apiBlockIndex",
       "message.usage.input_tokens",
       "message.usage.output_tokens",
       "message.usage.output_tokens_details.thinking_tokens",

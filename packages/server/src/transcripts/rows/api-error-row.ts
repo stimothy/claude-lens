@@ -3,8 +3,8 @@ import { z } from "zod";
 import { ASSISTANT_FIELDS } from "./call-row";
 import { KnownFields, knownByName, unknownFields } from "./known-fields";
 import { checkedRow, OPTIONAL_TEXT, RawRow } from "./raw-row";
-import { contextOf } from "./row-context";
-import { FactReading, RowContext } from "./row-reading";
+import { ContextReading, readContext } from "./row-context";
+import { FactReading } from "./row-reading";
 
 const API_ERROR_FIELDS: KnownFields = { ...ASSISTANT_FIELDS, ...knownByName("error", "isApiErrorMessage") };
 
@@ -14,6 +14,19 @@ const ERROR_CODE: z.ZodType<string> = z.string().regex(/^[a-z][a-z_]{0,63}$/);
 // ASSUMPTION: no real row of this kind was seen. The shape rests on public reports of Claude Code's users, which show an
 // assistant row with isApiErrorMessage set to true, the model <synthetic> and a short name in the field error.
 const API_ERROR_ROW: z.ZodType<ApiErrorRow> = z.object({ requestRef: OPTIONAL_TEXT, error: z.unknown().optional() });
+
+const NOTHING: z.ZodType = z.literal(0).nullish();
+const USAGE_OF_NOTHING: z.ZodType = z
+  .object({
+    input_tokens: NOTHING,
+    output_tokens: NOTHING,
+    cache_read_input_tokens: NOTHING,
+    cache_creation_input_tokens: NOTHING,
+    cache_creation: z.object({ ephemeral_5m_input_tokens: NOTHING, ephemeral_1h_input_tokens: NOTHING }).nullish(),
+    server_tool_use: z.object({ web_search_requests: NOTHING }).nullish(),
+  })
+  .nullish();
+const MESSAGE_WITH_USAGE: z.ZodType<{ usage?: unknown }> = z.object({ usage: z.unknown().optional() });
 
 interface ApiErrorRow {
   requestRef: string | null;
@@ -28,10 +41,12 @@ export function isApiErrorRow(row: RawRow): boolean {
 /**
  * Reads the row of a request that the API answered with an error.
  *
- * @throws {@link UnreadableRowError} if a field that the fact or the context needs is malformed.
+ * Usage in such a row was never seen. It is reported as an unknown part, because the fact has no place for it.
+ *
+ * @throws {@link UnreadableRowError} if the row does not say where it belongs, or if the link to its request is malformed.
  */
 export function readApiErrorRow(row: RawRow): FactReading {
-  const context: RowContext = contextOf(row);
+  const { context, missingParts }: ContextReading = readContext(row);
   const { error, requestRef }: ApiErrorRow = checkedRow(row, API_ERROR_ROW);
   const errorCode: string | null = ERROR_CODE.safeParse(error).data ?? null;
   const isErrorUnknown: boolean = errorCode === null && error !== undefined && error !== null;
@@ -40,6 +55,17 @@ export function readApiErrorRow(row: RawRow): FactReading {
     outcome: "fact",
     fact: { kind: "apiError", requestId: requestRef, errorCode },
     context,
-    unknownParts: [...unknownFields(row, API_ERROR_FIELDS), ...(isErrorUnknown ? ["error"] : [])],
+    unknownParts: [
+      ...missingParts,
+      ...unknownFields(row, API_ERROR_FIELDS),
+      ...(isErrorUnknown ? ["error"] : []),
+      ...(saysItUsedSomething(row) ? ["message.usage"] : []),
+    ],
   };
+}
+
+function saysItUsedSomething(row: RawRow): boolean {
+  const usage: unknown = MESSAGE_WITH_USAGE.safeParse(row.message).data?.usage;
+
+  return !USAGE_OF_NOTHING.safeParse(usage).success;
 }

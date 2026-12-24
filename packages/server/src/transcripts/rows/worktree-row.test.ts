@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
 import { readRow } from "./read-row";
-import { MadeUpRow, noWorktreeRow, rowLine, SESSION_ID, worktreeRow } from "./row-builders.test-helper";
+import { FOLDER, MadeUpRow, noWorktreeRow, rowLine, SESSION_ID, worktreeRow } from "./row-builders.test-helper";
 import { RowReading } from "./row-reading";
 import { UnreadableRowError } from "./unreadable-row-error";
 
@@ -39,6 +39,25 @@ test("a session that leaves its worktree says that it is in none", (): void => {
   const reading: RowReading = readRow(rowLine(row));
 
   expect(reading).toMatchObject({ fact: { kind: "worktree", worktree: null } });
+});
+
+test("a worktree without a branch is read, and the missing branch is reported as unknown", (): void => {
+  const row: MadeUpRow = worktreeRow({ worktreeBranch: undefined });
+
+  const reading: RowReading = readRow(rowLine(row));
+
+  expect(reading).toMatchObject({
+    fact: { worktree: { folderBeforeEntering: FOLDER, branch: null } },
+    unknownParts: ["worktreeSession.worktreeBranch"],
+  });
+});
+
+test("an unknown field of a worktree is reported by its path", (): void => {
+  const row: MadeUpRow = worktreeRow({ ovenLight: "on" });
+
+  const reading: RowReading = readRow(rowLine(row));
+
+  expect(reading).toMatchObject({ outcome: "fact", unknownParts: ["worktreeSession.ovenLight"] });
 });
 
 test("a worktree without the folder that the session came from is refused", (): void => {
