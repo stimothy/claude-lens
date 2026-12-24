@@ -3,9 +3,14 @@ import { z } from "zod";
 
 import { inWriteTransaction } from "../database";
 import { ApiCall } from "./calls/api-call";
-import { SAVE_CALL, SAVE_ERROR, SAVE_REQUEST } from "./calls/call-statements";
+import { FIND_CALL_IN_DOUBT, SAVE_CALL, SAVE_ERROR, SAVE_REQUEST } from "./calls/call-statements";
 import { ToolResult } from "./calls/tool-call";
-import { SAVE_TOOL_CALL, SAVE_TOOL_RESULT, TAKE_OVER_TOOL_RESULT } from "./calls/tool-call-statements";
+import {
+  SAVE_TOOL_CALL,
+  SAVE_TOOL_RESULT,
+  TAKE_OVER_TOOL_CALLS,
+  TAKE_OVER_TOOL_RESULT,
+} from "./calls/tool-call-statements";
 import { Compaction } from "./conversation/compaction";
 import { ConversationFact, RunningTurn } from "./conversation/conversation-fact";
 import {
@@ -161,10 +166,17 @@ export class DatabaseSessionRepository implements SessionRepository {
   }
 
   private saveCalls(section: TranscriptSection, saving: Saving): void {
+    const sessionsWithTakeover = new Set<number>();
     for (const call of section.calls) {
+      if (this.isTakeover(call, saving)) {
+        sessionsWithTakeover.add(this.ownerKeys(call.owner, saving).sessionKey);
+      }
       this.saveCall(call, saving);
     }
-    // They follow the calls, whose owners they take.
+    // The tool calls follow the calls, whose owners they take: first those that were saved earlier, then the new ones.
+    for (const sessionKey of sessionsWithTakeover) {
+      this.write(TAKE_OVER_TOOL_CALLS, { sessionKey });
+    }
     for (const { toolUseId, messageId, name, skill, inputSize } of section.toolCalls) {
       this.write(SAVE_TOOL_CALL, { toolUseId, messageId, name, skill, inputSize });
     }
@@ -233,6 +245,13 @@ export class DatabaseSessionRepository implements SessionRepository {
   private saveCall({ owner, turn, time, tokens, unknownUsageParts, ...call }: ApiCall, saving: Saving): void {
     const values: StatementValues = { ...call, ...tokens, unknownUsageParts: JSON.stringify(unknownUsageParts) };
     this.saveActivity(SAVE_CALL, { owner, turn, time }, values, saving);
+  }
+
+  /** Tells whether a call belongs to the unknown agent so far and goes over to its owner once it is saved. */
+  private isTakeover({ owner, messageId }: ApiCall, saving: Saving): boolean {
+    const { sessionKey }: OwnerKeys = this.ownerKeys(owner, saving);
+
+    return owner.isKnown && this.statement(FIND_CALL_IN_DOUBT).get({ messageId, sessionKey }) !== undefined;
   }
 
   private saveToolResult({ owner, time, isError, otherParts, ...result }: ToolResult, saving: Saving): void {

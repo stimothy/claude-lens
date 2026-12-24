@@ -1,8 +1,10 @@
 import { DatabaseSync } from "node:sqlite";
 import { expect, test } from "vitest";
 
+import { ApiCall } from "../calls/api-call";
+import { ToolCall, ToolResult } from "../calls/tool-call";
 import { FactOwner } from "../fact-owner";
-import { contentsOf, emptyStore, Row, rowsOf, Store } from "../history.test-helper";
+import { contentsOf, emptyStore, parentOf, Row, rowsOf, Store } from "../history.test-helper";
 import {
   aCall,
   AGENT,
@@ -14,24 +16,19 @@ import {
   aToolResult,
   aTurn,
   MAIN,
+  mainOf,
   UNKNOWN,
 } from "../transcript-section.test-helper";
 import { AgentFile, AgentStart } from "./agent-start";
 
-// The parent of agent-1, as docs/design/0009-session-store.md describes how to find it.
-const FIND_PARENT = `
-  SELECT parent.id IS NOT NULL AS is_known, parent.claude_agent_id AS parent
-  FROM agent AS child
-  LEFT JOIN tool_call ON tool_call.name = 'Agent' AND (
-    tool_call.tool_use_id = child.started_by_tool_use_id
-    OR (child.started_by_tool_use_id IS NULL AND tool_call.started_claude_agent_id = child.claude_agent_id)
-  )
-  LEFT JOIN agent AS parent ON parent.id = tool_call.agent_id AND parent.claude_agent_id IS NOT '<unknown>'
-  WHERE child.claude_agent_id = 'agent-1'
-`;
+const AGENT_0: FactOwner = agentOf("session-1", "agent-0");
 
-const MAIN_IS_PARENT: Row = { is_known: 1, parent: null };
-const NOT_KNOWN: Row = { is_known: 0, parent: null };
+/** A tool call with the call that asked for it and its result. */
+interface ToolCallOfTest {
+  call: ApiCall;
+  toolCall: ToolCall;
+  toolResult: ToolResult;
+}
 
 test.each([
   ["an earlier start", [anotherStart(999)], anotherStart(999)],
@@ -160,37 +157,77 @@ test("small files are saved all together or not at all", (): void => {
   expect(contentsOf(database)).toEqual(contentsBefore);
 });
 
-test.each<[string, (store: Store) => void, Row]>([
-  ["the main conversation, by the small file", (store: Store): void => saveParent(store, MAIN, "file"), MAIN_IS_PARENT],
-  ["the main conversation, by the result", (store: Store): void => saveParent(store, MAIN, "result"), MAIN_IS_PARENT],
-  [
-    "another agent",
-    (store: Store): void => saveParent(store, agentOf("session-1", "agent-0"), "file"),
-    { is_known: 1, parent: "agent-0" },
-  ],
+test.each<[string, (store: Store) => void, Row | undefined]>([
+  ["the main conversation, by the small file", startedBy(MAIN, "file"), { parent: null }],
+  ["the main conversation, by the result", startedBy(MAIN, "result"), { parent: null }],
+  ["another agent", startedBy(agentOf("session-1", "agent-0"), "file"), { parent: "agent-0" }],
   [
     "not known, when the tool call is not",
     (store: Store): void => store.repository.saveAgentFiles([anAgentFile()]),
-    NOT_KNOWN,
+    undefined,
   ],
   [
     "not known, when nothing names the tool call",
     (store: Store): void => store.repository.save(aSection({ agentId: "agent-1" })),
-    NOT_KNOWN,
+    undefined,
   ],
-  [
-    "not known, when the tool is another one",
-    (store: Store): void => saveParent(store, MAIN, "result", "Bash"),
-    NOT_KNOWN,
-  ],
-  ["not known, when its owner is in doubt", (store: Store): void => saveParent(store, UNKNOWN, "file"), NOT_KNOWN],
-])("the parent of an agent is %s", (_case: string, saveFacts: (store: Store) => void, expected: Row): void => {
+  ["not known, when the tool is another one", startedBy(MAIN, "result", { name: "Bash" }), undefined],
+  ["not known, when its owner is in doubt", startedBy(UNKNOWN, "file"), { parent: "<unknown>" }],
+  ["not known, when another session has the result", startedBy(mainOf("session-2"), "result"), undefined],
+  ["not known, when another session has the tool call", startedBy(mainOf("session-2"), "file"), undefined],
+])(
+  "the parent of an agent is %s",
+  (_case: string, saveFacts: (store: Store) => void, expected: Row | undefined): void => {
+    const store: Store = emptyStore();
+    store.repository.save(aSection({ agentId: "agent-1" }));
+    saveFacts(store);
+
+    const parent: Row | undefined = parentOf(store.database, "session-1", "agent-1");
+
+    expect(parent).toEqual(expected);
+  },
+);
+
+test.each<[string, ToolCallOfTest[]]>([
+  ["the earliest of two", [startingCall(1, 1000, AGENT_0), startingCall(2, 2000, MAIN)]],
+  ["the earliest of two, saved last", [startingCall(1, 2000, MAIN), startingCall(2, 1000, AGENT_0)]],
+  ["one of the tool Agent", [startingCall(1, 100, MAIN, "TaskOutput"), startingCall(2, 1000, AGENT_0)]],
+  ["one of its own session", [startingCall(1, 100, mainOf("session-2")), startingCall(2, 1000, AGENT_0)]],
+])(
+  "when several results name an agent, its parent is told by %s",
+  (_case: string, toolCalls: ToolCallOfTest[]): void => {
+    const { database, repository }: Store = emptyStore();
+    repository.save(aSection({ agentId: "agent-1" }));
+    for (const { call, toolCall, toolResult } of toolCalls) {
+      repository.save(aSection({ calls: [call], toolCalls: [toolCall], toolResults: [toolResult] }));
+    }
+
+    const parent: Row | undefined = parentOf(database, "session-1", "agent-1");
+
+    expect(parent).toEqual({ parent: "agent-0" });
+  },
+);
+
+test("the tool call that the small file names tells the parent, whatever other results name the agent", (): void => {
+  const { database, repository }: Store = emptyStore();
+  const { call, toolCall, toolResult }: ToolCallOfTest = startingCall(2, 100, MAIN);
+  startedBy(AGENT_0, "file")({ database, repository });
+  repository.save(aSection({ toolResults: [aToolResult({ owner: AGENT_0, time: new Date(4300) })] }));
+
+  repository.save(aSection({ calls: [call], toolCalls: [toolCall], toolResults: [toolResult] }));
+
+  expect(parentOf(database, "session-1", "agent-1")).toEqual({ parent: "agent-0" });
+});
+
+test("agents of two sessions that have the same ID have parents of their own", (): void => {
   const store: Store = emptyStore();
-  saveFacts(store);
+  store.repository.save(aSection({ agentId: "agent-1", sessionId: "session-2" }));
+  store.repository.save(aSection({ agentId: "agent-1" }));
 
-  const parent: unknown = store.database.prepare(FIND_PARENT).get();
+  startedBy(MAIN, "result")(store);
 
-  expect(parent).toEqual(expected);
+  expect(parentOf(store.database, "session-1", "agent-1")).toEqual({ parent: null });
+  expect(parentOf(store.database, "session-2", "agent-1")).toBeUndefined();
 });
 
 /** A start that differs from {@link aStart} in every value. */
@@ -226,14 +263,27 @@ function saveFileTwice({ repository }: Store): void {
 }
 
 /** Saves the tool call that started agent-1, and the link to it from only one of the two places that name it. */
-function saveParent({ repository }: Store, owner: FactOwner, link: "file" | "result", tool: string = "Agent"): void {
-  repository.save(aSection({ agentId: "agent-1" }));
-  repository.save(aSection({ calls: [aCall({ owner, turn: null })], toolCalls: [aToolCall({ name: tool })] }));
-  if (link === "file") {
-    repository.saveAgentFiles([anAgentFile()]);
-  } else {
-    repository.save(aSection({ toolResults: [aToolResult({ owner })] }));
-  }
+function startedBy(owner: FactOwner, link: "file" | "result", changes: Partial<ToolCall> = {}): (store: Store) => void {
+  return ({ repository }: Store): void => {
+    repository.save(aSection({ calls: [aCall({ owner, turn: null })], toolCalls: [aToolCall(changes)] }));
+    if (link === "file") {
+      repository.saveAgentFiles([anAgentFile()]);
+    } else {
+      repository.save(aSection({ toolResults: [aToolResult({ owner })] }));
+    }
+  };
+}
+
+/** A tool call whose result names agent-1. */
+function startingCall(number: number, time: number, owner: FactOwner, name: string = "Agent"): ToolCallOfTest {
+  const messageId: string = `message-${number}`;
+  const toolUseId: string = `tool-${number}`;
+
+  return {
+    call: aCall({ owner, messageId, turn: null }),
+    toolCall: aToolCall({ messageId, toolUseId, name }),
+    toolResult: aToolResult({ owner, toolUseId, time: new Date(time) }),
+  };
 }
 
 function agentOneOf(database: DatabaseSync): Row | undefined {

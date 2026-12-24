@@ -26,7 +26,7 @@ export const SAVE_MESSAGE = `
     $followsRowUuid
   )
   ON CONFLICT (row_uuid) DO UPDATE
-  SET agent_id = excluded.agent_id, turn_index = excluded.turn_index, kind = excluded.kind, sent_at = excluded.sent_at,
+  SET agent_id = excluded.agent_id, turn_index = coalesce(excluded.turn_index, turn_index), kind = excluded.kind, sent_at = excluded.sent_at,
     origin = excluded.origin, prompt_source = excluded.prompt_source, row_source = excluded.row_source,
     own_turn_index = excluded.own_turn_index, own_prompt_index = excluded.own_prompt_index,
     follows_row_uuid = excluded.follows_row_uuid
@@ -38,7 +38,7 @@ export const SAVE_TURN_END = `
   INSERT INTO turn_end (row_uuid, agent_id, turn_index, ended_at, duration_in_milliseconds)
   VALUES ($rowUuid, $agentKey, $turnIndex, $time, $durationInMilliseconds)
   ON CONFLICT (row_uuid) DO UPDATE
-  SET agent_id = excluded.agent_id, turn_index = excluded.turn_index, ended_at = excluded.ended_at,
+  SET agent_id = excluded.agent_id, turn_index = coalesce(excluded.turn_index, turn_index), ended_at = excluded.ended_at,
     duration_in_milliseconds = excluded.duration_in_milliseconds
   WHERE ${OWNER_MAY_CHANGE_ROW}
 `;
@@ -54,7 +54,7 @@ export const SAVE_COMPACTION = `
     $durationInMilliseconds, $wasPrepared
   )
   ON CONFLICT (row_uuid) DO UPDATE
-  SET agent_id = excluded.agent_id, turn_index = excluded.turn_index, occurred_at = excluded.occurred_at,
+  SET agent_id = excluded.agent_id, turn_index = coalesce(excluded.turn_index, turn_index), occurred_at = excluded.occurred_at,
     set_off_by = excluded.set_off_by, tokens_before = excluded.tokens_before, tokens_after = excluded.tokens_after,
     dropped_tokens_so_far = excluded.dropped_tokens_so_far,
     duration_in_milliseconds = excluded.duration_in_milliseconds, was_prepared = excluded.was_prepared
@@ -66,7 +66,7 @@ export const SAVE_RECAP = `
   INSERT INTO recap (row_uuid, agent_id, turn_index, written_at, text)
   VALUES ($rowUuid, $agentKey, $turnIndex, $time, $text)
   ON CONFLICT (row_uuid) DO UPDATE
-  SET agent_id = excluded.agent_id, turn_index = excluded.turn_index, written_at = excluded.written_at,
+  SET agent_id = excluded.agent_id, turn_index = coalesce(excluded.turn_index, turn_index), written_at = excluded.written_at,
     text = excluded.text
   WHERE ${OWNER_MAY_CHANGE_ROW}
 `;

@@ -3,7 +3,7 @@ id: "0009"
 title: Session store
 description: "Which tables hold the history of the sessions and what each value means, how saving the same thing again changes nothing, and what the queries over the history have to watch for."
 createdAt: 2026-12-24T10:15:28Z
-updatedAt: 2026-12-24T14:07:26Z
+updatedAt: 2026-12-24T14:35:16Z
 ---
 
 # Session store
@@ -22,6 +22,7 @@ erDiagram
     agent ||--o{ turn : has
     agent ||--o{ message : "was sent"
     agent ||--o{ api_call : made
+    agent ||--o{ tool_call : used
     agent ||--o{ api_request : sent
     agent ||--o{ api_error : met
     agent ||--o{ turn_end : finished
@@ -49,7 +50,7 @@ erDiagram
 - **`turn`** holds the prompt that started a turn: its time, its source and the ID of its row, but not its text.
 - **`message`** holds every prompt, every summary after a compaction and every queued message, without a text. A prompt that starts a turn is here too, so a prompt that starts none is one whose `row_uuid` no turn names.
 - **`api_call`** holds the answered calls. A call keeps everything that its price depends on, the skill that Claude was following and the paths of the parts of its usage that the reader did not know. Its BITE and its cost are not stored, because [they are worked out](0005-pricing.md) from the call and the catalog each time.
-- **`tool_call`** holds a tool call and its result in one row: the name of the tool, the sizes of the input and of the result, and whether the tool failed, but not what it was given or gave back. A row without `answered_at` has no result yet, and one without `api_call_id` is a result whose tool call was not saved.
+- **`tool_call`** holds a tool call and its result in one row: the name of the tool, the sizes of the input and of the result, and whether the tool failed, but not what it was given or gave back. A row without `answered_at` has no result yet, and one without `api_call_id` is a result whose tool call was not saved. It has an owner of its own, so that such a result belongs to somebody too.
 - **`api_request`** holds every request that was sent, and **`api_error`** every error that came back.
 - **`turn_end`**, **`compaction`** and **`recap`** hold what their names say. Only the main conversation says when a turn ended.
 - **`session_worktree`** holds each worktree that a session has worked in. That a session left one is not kept.
@@ -81,11 +82,14 @@ The type of an agent comes from the rows of its transcript, and the last one in 
 
 The parent is not stored as such, because the two places that name it can be read long before the tool call that they name. `agent.started_by_tool_use_id` comes from the small file, and `tool_call.started_claude_agent_id` from the result of the tool call. A query finds the parent like this:
 
-1. Take the tool call that the agent names. When it names none, take the one whose result names the agent, and the earliest when several do.
-2. Trust it only when its name is `Agent`, because another tool could give back a field of the same name.
-3. The owner of the tool call is the parent. When its `claude_agent_id` is `NULL`, the main conversation started the agent.
+1. Take the tool call that the agent names. When it names none, take those whose results name the agent.
+2. Of these, keep only the ones with the name `Agent`, because another tool could give back a field of the same name, and only those that belong to the agent's own session, because two sessions can have agents of the same ID.
+3. When several are left, take the one with the earliest result.
+4. The owner of this tool call is the parent. When its `claude_agent_id` is `NULL`, the main conversation started the agent.
 
-When there is no such tool call, or its owner is `<unknown>`, **the parent is not known**. This is never the same as the main conversation being the parent. The column `depth` says how many agents deep the agent was started, and 1 means by the main conversation, also when the tool call was never read.
+The tests hold this query as SQL, in [history.test-helper.ts](../../packages/server/src/sessions/history.test-helper.ts).
+
+When no tool call is left, or its owner is `<unknown>`, **the parent is not known**. This also holds when the only tool call that names the agent belongs to another session. This is never the same as the main conversation being the parent. The column `depth` says how many agents deep the agent was started, and 1 means by the main conversation, also when the tool call was never read.
 
 What the reader did not understand of a small file is not kept.
 
@@ -149,7 +153,11 @@ The session is always the one that the row names. A fact about a session as a wh
 
 **The unknown agent** is stored with the ID `<unknown>`. It keeps calls that were paid for in the sums of their session, without taking them for calls of the main conversation. It has no turns, since nobody can say whose they would be. No such row was seen so far.
 
-**The first owner of a row stays**, with one exception: a row of the unknown agent goes over to an agent of the same session as soon as one claims it, and never back. This is the same for every table with rows of a conversation. The tool calls have a rule of their own, because their two halves come from different rows. The owner of its call decides who owns a tool call, whenever the call is saved. The owner of the result counts only until then.
+**The first owner of a row stays**, with one exception: a row of the unknown agent goes over to an agent of the same session as soon as one claims it, and never back. This is the same for every table whose rows have an ID of their own. Turns are known by their agent instead, so [a copy can have its own](#copies-of-a-transcript).
+
+**A tool call follows its call.** Its two halves come from different rows, so the owner of its call decides who owns it, whether the tool call or its result is saved first. The owner of the result counts only until the tool call is known. When a call goes over from the unknown agent, its tool calls go with it, also those that an earlier section saved. A result counts only when it comes from the session that owns the row. Should a call of another owner ask for a tool under an ID that is taken, the first tool call stays and the second is lost. No such ID was seen.
+
+**What a row in doubt says counts only until a certain one is read.** Read before the certain row of the same call, it gives the call its time if that is earlier, and each value that the certain row lacks. Read after it, it changes nothing.
 
 When a row goes over, the agent `<unknown>` stays in the table and so does the time at which it was last active.
 
@@ -160,11 +168,11 @@ A transcript can be read twice, a newer version of the tool can read it better, 
 | What | Known by | When it comes again |
 | --- | --- | --- |
 | Call | Its `message.id` | The earliest time stays. The model, the token counts and the unknown parts are replaced. Any other value is replaced too, but never by a missing one |
-| Tool call | Its ID | The half that comes again is replaced as a whole: what was asked, or the result. Either can come first. Of two results, the later one by time holds |
+| Tool call | Its ID | The half that comes again is replaced as a whole: what was asked, or the result. Either can come first. Of two results, the later one by time holds. A call of another owner and a result of another session change nothing |
 | Turn | Agent and index | The prompt that started it replaces it, and an earlier prompt takes it over. Any other prompt changes nothing |
 | Initial prompt | Its session | Each reading of the prompt that starts turn 1 of the main conversation replaces it, and so does an earlier prompt that takes the turn over. No other prompt writes it |
-| Request | Its ID | It is replaced as a whole, also by missing values |
-| Error, message, end of a turn, compaction, recap | The ID of the row | It is replaced as a whole, also by missing values |
+| Request | Its ID | It is replaced, also by missing values, but its turn never by a missing one |
+| Error, message, end of a turn, compaction, recap | The ID of the row | It is replaced, also by missing values, but its turn never by a missing one |
 | Start of an agent | The agent | An earlier start or the same one replaces it, and a later one does not |
 | Type of an agent | The agent | One with a greater position or the same one replaces it. A row without a type erases nothing |
 | Small file of an agent | The agent | Its values are replaced, but never by a missing one |
@@ -174,7 +182,7 @@ A transcript can be read twice, a newer version of the tool can read it better, 
 | Cost total | Session and start of the count, and for its parts the model | Each figure keeps the greatest that was saved |
 | Problems of a file | The file | They are replaced together with the progress |
 
-The rules do not depend on the order in which files are read, except where this document says so. What comes from a single row is replaced as a whole, so that a reader that holds a value back takes it away from the history too.
+The rules do not depend on the order in which files are read, except where this document says so. What comes from a single row is replaced also by missing values, so that a reader that holds a value back takes it away from the history too. The turn is the exception, because it comes from the place in the file and not from the row: a copy that lacks the prompt of the turn does not know it.
 
 The rows of a call are saved in the order of the file, so the last one has the last word on its figures. In about 10,000 real calls, no two rows of a call had different figures.
 
@@ -188,13 +196,15 @@ When a transcript was rewritten, such as to take a secret out of its first promp
 
 **Titles after a replaced file.** When a transcript is [replaced](0008-following-transcripts.md#replaced-files), such as by a shorter one, its last title can begin before the position of the stored one. The old title then stays until a title is written past that position, also when the user had removed it. The same holds for the type of an agent and the origins of a session.
 
+**Titles in a copy.** The positions of a title in two files are compared as if they were places in one. When a [copy](#copies-of-a-transcript) still names the original session in its rows, an old title in the copy can stand further down than the newest one in the original. The old title then holds, in whichever order the two are read, until the original writes one past that position. Types and origins can be held back in the same way. No such copy was seen.
+
 **Cost totals.** Claude Code writes the whole total again each time, and a count only grows, so the greatest figure is the newest, whichever total is read first. A total with another start is a count of its own. One that does not say when its count began is stored with the start -1, so that it is one total and not another one each time. A reader that corrects a figure downwards does not get through. Whoever saves a total has to leave out a model whose name the reader withheld: two such models would be taken for one. Their cost is still in the total of the session, so it shows there as a rest that no model explains.
 
 ### Copies of a transcript
 
 A copy of a transcript, such as Claude Code makes when a session is branched, repeats the rows of the original in the file of another session. **A row belongs to the session that it names, and not to that of its file.** A copied row that still names the original is therefore saved for the original, whichever of the two files is read first, and it is never counted twice.
 
-It is not known whether a copy keeps the session of the original in its rows. No copy was among the transcripts that this design was checked against: each of their rows named the session of its own file, and no ID of a row, a call or a tool call stood in two files. If Claude Code writes the new session into the copied rows, they look like rows of the copy. Each row then stays with the session that it was first saved for, so the order of reading decides, and the calls can be split between the two sessions. The sum over all sessions is still right.
+It is not known whether a copy keeps the session of the original in its rows. No copy was among the transcripts that this design was checked against: each of their rows named the session of its own file, and no ID of a row, a call or a tool call stood in two files. If Claude Code writes the new session into the copied rows, they look like rows of the copy. Each row then stays with the session that it was first saved for, so the order of reading decides, and the calls can be split between the two sessions. The sum over all sessions is still right. What is known by its session or its agent and not by the ID of a row, the copy gets for itself: the start, the turns and the initial prompt, and it counts as active at the times of these turns. Whoever counts turns over all sessions then counts the copied ones twice. Their `prompt_row_uuid` is the same.
 
 Where a copy branched off is not kept either. If a later version of the reader learns this from the rows, it helps only for what is saved from then on.
 
@@ -208,7 +218,7 @@ Saving a progress replaces the one of the same file, whatever its path was. It a
 
 **A file that is read from its start has no running turn yet.** The follower [says so](0008-following-transcripts.md#what-the-caller-has-to-do) with `fromStart`, also when a progress of the file is stored, because its content was replaced. The store does not notice this. Whoever reads the file must then begin without the stored running turn, number of rows and problems. Otherwise its first rows would count towards a turn of the old content, and the counts would hold the old rows as well.
 
-`resumeFrom` tells where to go on. It answers with `null`, which means from the start, when nothing of the file was read or when an older version of the reader read it. A newer reader may read more from the same rows. A file that was read by a newer reader than the current one is not started over: the reading goes on where the newer reader stopped, so what was added since is still read.
+`resumeFrom` tells where to go on. It answers with `null`, which means from the start, when nothing of the file was read or when an older version of the reader read it. A newer reader may read more from the same rows. A progress that was saved before the second migration comes back without a running turn and with no rows read. The code that first saves real transcripts must therefore begin with a reader version above any that could have saved a progress before. A file that was read by a newer reader than the current one is not started over: the reading goes on where the newer reader stopped, so what was added since is still read.
 
 ## Querying
 
@@ -225,6 +235,7 @@ A query over the history has to watch for the following:
 - **Numbers are bound as decimal numbers.** `node:sqlite` binds every number of JavaScript as `REAL`. Comparing and storing are not affected, but `(answered_at - ?) / 50000` then no longer divides whole numbers, and every call lands in a bucket of its own. Write `CAST(? AS INTEGER)`.
 - **SQLite can choose a slow order.** It read every call to find those of 50 sessions, which took over 4 seconds the first time. `CROSS JOIN` keeps the tables in the order they are written in: the sessions first, then their agents, then the calls.
 - **A list of sessions has to come in pages**, because the sums of all sessions take too long for a page that is loaded often.
+- **Most tables have no index for the rows of one agent.** SQLite reads the whole table to find them in `message`, `tool_call`, `api_request`, `api_error`, `turn_end`, `compaction` and `recap`. The same holds for the tool calls of one call. The change that first shows such rows adds the index it needs, with a migration.
 - **Failed requests have no index.** A failed request is one that no call has the ID of. Finding those of a session fast needs an index over the agent and the time of `api_request` and one over the `request_id` of `api_call`. In the trial the two took another 190 MB, so they are left to the change that shows failures.
 
 ## Size and time
@@ -241,6 +252,8 @@ Saving a section takes two waits, and both grow with the history. While the sect
 | 10,000 | 1.8 s | 3.0 to 3.3 s | 1.5 to 1.8 s | 4.6 to 5.0 s |
 
 The two figures of a range come from two runs. How busy the machine is counts for as much as the size: the slowest section of 2,500 calls took 5.7 s to save, against 0.8 s in the other run. Another connection that wants to write [waits 5 seconds](0006-database-and-configuration.md#opening-the-database) and then gets an error. The limit of a section keeps the usual wait short, and guarantees nothing.
+
+A section in which a call goes over from the unknown agent waits longer. No index leads from a call to its tool calls, so one statement reads the whole table for all calls of a session that go over. In a trial with 2 million tool calls it took 0.17 s for one call and 0.3 to 1.1 s for 2,500. No call was seen that would need it. An index on `api_call_id` belongs to the change that first shows tool calls, and took about 2 s to add to such a table.
 
 ## How it is tested
 

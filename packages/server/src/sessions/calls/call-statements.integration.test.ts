@@ -102,7 +102,7 @@ test("a request and an error that are read again are changed in their place", ()
     {
       request_id: "request-1",
       agent_id: 1,
-      turn_index: null,
+      turn_index: 1,
       sent_at: 3001,
       model: "claude-example-2",
       source: "compact",
@@ -112,7 +112,7 @@ test("a request and an error that are read again are changed in their place", ()
     {
       row_uuid: "error-1",
       agent_id: 1,
-      turn_index: null,
+      turn_index: 1,
       request_id: "request-9",
       occurred_at: 5001,
       error_code: null,

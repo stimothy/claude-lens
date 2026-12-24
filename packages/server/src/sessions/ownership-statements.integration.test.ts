@@ -100,6 +100,24 @@ test.each(CLAIMED_FACTS)(
   },
 );
 
+test.each(CLAIMED_FACTS)(
+  "a row of %s keeps its turn when a reading knows none, and changes to another one that a reading knows",
+  (table: Table, factOf: (claim: Claim) => Partial<TranscriptSection>): void => {
+    const known: TranscriptSection = aSection({
+      turns: [aTurn(), aTurn({ turnIndex: 2, promptRowUuid: "prompt-2" })],
+      ...factOf({ owner: MAIN, turn: FIRST_TURN }),
+    });
+    const notKnown: TranscriptSection = aSection(factOf({ owner: MAIN, turn: null }));
+    const another: TranscriptSection = aSection(factOf({ owner: MAIN, turn: { owner: MAIN, turnIndex: 2 } }));
+
+    const afterNone: Row[] = rowsAfterSaving(table, [known, notKnown]);
+    const afterAnother: Row[] = rowsAfterSaving(table, [known, another]);
+
+    expect(afterNone).toEqual([expect.objectContaining({ turn_index: 1 })]);
+    expect(afterAnother).toEqual([expect.objectContaining({ turn_index: 2 })]);
+  },
+);
+
 test("a prompt whose owner is not known starts no turn, and nothing after it is in that turn", (): void => {
   const { database, repository }: Store = emptyStore();
   const turn: RunningTurn = { owner: UNKNOWN, turnIndex: 1 };

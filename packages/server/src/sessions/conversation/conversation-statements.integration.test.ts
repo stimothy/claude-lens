@@ -129,7 +129,7 @@ test.each<[string, Table, Partial<TranscriptSection>, Partial<TranscriptSection>
     {
       row_uuid: "prompt-1",
       agent_id: 1,
-      turn_index: null,
+      turn_index: 1,
       kind: "queuedMessage",
       sent_at: 2001,
       origin: null,
@@ -145,7 +145,7 @@ test.each<[string, Table, Partial<TranscriptSection>, Partial<TranscriptSection>
     "turn_end",
     { turnEnds: [aTurnEnd()] },
     { turnEnds: [aTurnEnd({ turn: null, time: new Date(4501), durationInMilliseconds: null })] },
-    { row_uuid: "end-1", agent_id: 1, turn_index: null, ended_at: 4501, duration_in_milliseconds: null },
+    { row_uuid: "end-1", agent_id: 1, turn_index: 1, ended_at: 4501, duration_in_milliseconds: null },
   ],
   [
     "compaction",
@@ -168,7 +168,7 @@ test.each<[string, Table, Partial<TranscriptSection>, Partial<TranscriptSection>
     {
       row_uuid: "compaction-1",
       agent_id: 1,
-      turn_index: null,
+      turn_index: 1,
       occurred_at: 4401,
       set_off_by: null,
       tokens_before: null,
@@ -183,10 +183,10 @@ test.each<[string, Table, Partial<TranscriptSection>, Partial<TranscriptSection>
     "recap",
     { recaps: [aRecap()] },
     { recaps: [aRecap({ turn: null, time: new Date(9001), text: null })] },
-    { row_uuid: "recap-1", agent_id: 1, turn_index: null, written_at: 9001, text: null },
+    { row_uuid: "recap-1", agent_id: 1, turn_index: 1, written_at: 9001, text: null },
   ],
 ])(
-  "a %s that is read again is replaced as a whole, also by what the reader now holds back",
+  "a %s that is read again is replaced also by what the reader now holds back, except for its turn",
   (
     _case: string,
     table: Table,

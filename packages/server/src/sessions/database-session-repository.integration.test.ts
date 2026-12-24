@@ -234,16 +234,14 @@ test("a copy and its original leave the same history in whichever order they are
   expect(copyFirst).toEqual(originalFirst);
 });
 
-test("a copy whose rows name its own session takes nothing from the original and is not active", (): void => {
+test("a copy whose rows name its own session takes nothing from the original, and starts turns of its own", (): void => {
   const { database, repository }: Store = emptyStore();
   repository.save(aSection(conversationOf("session-1")));
   const contentsBefore: Record<string, Row[]> = contentsOf(database);
-  const { turns, ...rows }: Partial<TranscriptSection> = conversationOf("session-2");
 
-  repository.save(aSection({ sessionId: "session-2", ...rows, progress: progressOfFile("42") }));
+  repository.save(aSection({ sessionId: "session-2", ...conversationOf("session-2"), progress: progressOfFile("42") }));
 
   const contents: Record<string, Row[]> = contentsOf(database);
-  expect(turns).toHaveLength(1);
   for (const table of [
     "message",
     "turn_end",
@@ -256,9 +254,18 @@ test("a copy whose rows name its own session takes nothing from the original and
   ]) {
     expect(contents[table]).toEqual(contentsBefore[table]);
   }
+  expect(contents.turn).toEqual([
+    expect.objectContaining({ agent_id: 1, turn_index: 1, prompt_row_uuid: "prompt-1" }),
+    expect.objectContaining({ agent_id: 2, turn_index: 1, prompt_row_uuid: "prompt-1" }),
+  ]);
+  expect(contents.session?.map((session: Row): unknown => session.initial_prompt)).toEqual([
+    "Bake a cake",
+    "Bake a cake",
+  ]);
+  // Only its turn counts for the copy, and not the call or the error that came later.
   expect(contents.agent).toEqual([
     ...(contentsBefore.agent ?? []),
-    expect.objectContaining({ session_id: 2, last_active_at: null }),
+    expect.objectContaining({ session_id: 2, started_at: 1000, last_active_at: 2000 }),
   ]);
 });
 

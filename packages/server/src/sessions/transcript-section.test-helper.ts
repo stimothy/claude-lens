@@ -20,10 +20,7 @@ export const MAIN: FactOwner = mainOf("session-1");
 export const AGENT: FactOwner = agentOf("session-1", "agent-1");
 
 /** The unknown agent of the same session. */
-export const UNKNOWN: FactOwner = FactOwner.ofConversationRow(
-  { sessionId: "session-1", agentId: null, isSidechain: null, isAgentInDoubt: false },
-  { sessionId: "session-1", agentId: null },
-);
+export const UNKNOWN: FactOwner = unknownOf("session-1");
 
 /** Turn 1 of the main conversation, which {@link aTurn} starts. */
 export const FIRST_TURN: RunningTurn = { owner: MAIN, turnIndex: 1 };
@@ -32,6 +29,14 @@ export const FIRST_TURN: RunningTurn = { owner: MAIN, turnIndex: 1 };
 export function mainOf(sessionId: string): FactOwner {
   return FactOwner.ofConversationRow(
     { sessionId, agentId: null, isSidechain: false, isAgentInDoubt: false },
+    { sessionId, agentId: null },
+  );
+}
+
+/** The unknown agent of a session. */
+export function unknownOf(sessionId: string): FactOwner {
+  return FactOwner.ofConversationRow(
+    { sessionId, agentId: null, isSidechain: null, isAgentInDoubt: false },
     { sessionId, agentId: null },
   );
 }

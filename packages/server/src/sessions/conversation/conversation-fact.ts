@@ -7,7 +7,8 @@ export interface ConversationFact {
   /**
    * The turn that was running at its place in the file, or `null` before the first one.
    *
-   * It counts only when the owner of the fact started that turn. A copied row or one whose agent is in doubt has none.
+   * It counts only when the owner of the fact started that turn. A copied row has one too, when the prompt that started it
+   * was copied as well, and a row whose agent is in doubt has none. `null` takes no turn away that is known already.
    */
   turn: RunningTurn | null;
   /** When it happened. */

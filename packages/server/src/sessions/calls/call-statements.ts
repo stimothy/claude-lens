@@ -1,4 +1,4 @@
-import { OWNER_MAY_CHANGE_ROW } from "../ownership-statements";
+import { FIND_UNKNOWN_AGENT, OWNER_MAY_CHANGE_ROW } from "../ownership-statements";
 
 /** Saves an answered call. It is put together from several rows, so a row that lacks a value does not take it away. */
 export const SAVE_CALL = `
@@ -35,12 +35,17 @@ export const SAVE_CALL = `
   WHERE ${OWNER_MAY_CHANGE_ROW}
 `;
 
+/** Finds a call that belongs to the unknown agent, so that it goes over to the known one that is about to be saved. */
+export const FIND_CALL_IN_DOUBT = `
+  SELECT id FROM api_call WHERE message_id = $messageId AND agent_id = (${FIND_UNKNOWN_AGENT})
+`;
+
 /** Saves a request that was sent. */
 export const SAVE_REQUEST = `
   INSERT INTO api_request (request_id, agent_id, turn_index, sent_at, model, source)
   VALUES ($requestId, $agentKey, $turnIndex, $time, $model, $source)
   ON CONFLICT (request_id) DO UPDATE
-  SET agent_id = excluded.agent_id, turn_index = excluded.turn_index, sent_at = excluded.sent_at,
+  SET agent_id = excluded.agent_id, turn_index = coalesce(excluded.turn_index, turn_index), sent_at = excluded.sent_at,
     model = excluded.model, source = excluded.source
   WHERE ${OWNER_MAY_CHANGE_ROW}
 `;
@@ -50,7 +55,7 @@ export const SAVE_ERROR = `
   INSERT INTO api_error (row_uuid, agent_id, turn_index, request_id, occurred_at, error_code)
   VALUES ($rowUuid, $agentKey, $turnIndex, $requestId, $time, $errorCode)
   ON CONFLICT (row_uuid) DO UPDATE
-  SET agent_id = excluded.agent_id, turn_index = excluded.turn_index, request_id = excluded.request_id,
+  SET agent_id = excluded.agent_id, turn_index = coalesce(excluded.turn_index, turn_index), request_id = excluded.request_id,
     occurred_at = excluded.occurred_at, error_code = excluded.error_code
   WHERE ${OWNER_MAY_CHANGE_ROW}
 `;
