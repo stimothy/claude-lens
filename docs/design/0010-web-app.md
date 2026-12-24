@@ -1,9 +1,9 @@
 ---
 id: "0010"
 title: Web app
-description: "How the web app is laid out and built, what its frame gives every page, how its theme works, how it is kept from loading anything from outside, and how its stories are run as component tests."
+description: "How the web app is laid out and built, what its frame gives every page, how it fits a narrow screen, how its theme works, how it is kept from loading anything from outside, and how its stories are run as component tests."
 createdAt: 2026-12-24T11:24:00Z
-updatedAt: 2026-12-24T15:33:47Z
+updatedAt: 2026-12-24T15:42:42Z
 ---
 
 # Web app
@@ -37,6 +37,14 @@ React Router decides by the address which page is shown. The addresses are real 
 `framedRoutes` in the topic `frame` takes the pages and puts them into the frame. The frame stays when a page fails: an error page takes the place of the page, and the browser's console holds the error. An address that belongs to no page gets a page that says so.
 
 To add a page, write a component in the folder of its topic and give it an address in `routes.tsx`. The component renders exactly one `Page`, which takes the title and sets both the main heading and the title of the browser's tab. The file `index.html` holds no title, because the browser would show that one instead.
+
+## Narrow screens
+
+Every page works in a window that is 320 CSS pixels wide, on a phone as well as beside other windows on a monitor. Nothing scrolls sideways and nothing is cut off, neither at that width nor at any above it. A box inside a page does not scroll sideways either.
+
+The styles are written for the narrow window first. What stands side by side moves onto more lines when it lacks the room, so the frame needs no break point. A word or an address that is longer than its line breaks, which the frame sets for everything inside it. `index.html` tells a phone to show the page as wide as its screen.
+
+Every story is held to this, as [Both widths](#both-widths) explains, so a new page needs no test of its own for it. It needs a story that shows it.
 
 ## The theme
 
@@ -126,6 +134,7 @@ A story passes when all of these hold:
 
 - The component renders without an error.
 - The accessibility check finds no problem. The addon alone would only warn, so `.storybook/preview.ts` makes a problem a failure. It also turns on the rule on the least size of what is pressed, which the check leaves out by itself.
+- Everything fits into the window, as [Both widths](#both-widths) explains.
 - Its `play` function passes, if it has one. This function uses the component as a user would and checks what happens. A component that does something needs such a story, which is left to the review.
 
 The linter refuses what would weaken a story: the tag `!test`, any setting of the accessibility check, and the lists that hide a story from Storybook.
@@ -133,6 +142,31 @@ The linter refuses what would weaken a story: the tag `!test`, any setting of th
 The stories of one file share a page. The preview takes back what a story changed on the root element, and a story keeps a choice of theme in memory. A play function makes what it changes itself, such as a router or a store of choices, and hands it to `mount`, so that a story can run again on the same page. Only two stories use the real `localStorage`, and they empty it before and after.
 
 Every story runs twice on one page, and both runs have to pass. State that is made once, when the file loads, is as the first run left it when the second one starts, so a story that depends on it fails. This is no second chance: it can only add a failure, and one in the first run stays a failure.
+
+### Both widths
+
+In the first run of a story the window is 1200 pixels wide, and in the second one 320. The whole story runs at both widths, with its `play` function and the accessibility check, so **a `play` function has to work at both.** The message of a failure begins with the width of the window. A failure in the second run alone comes either from the narrow window or from something that the first run left behind.
+
+At the end of each run, the check first makes sure that the window has the width of that run. Then it looks at every element of the page and refuses three things:
+
+- an element whose content is wider than itself, such as a text that does not break or a box that scrolls sideways;
+- an element that reaches past the left or the right edge of the window;
+- an element that hides the lower part of its content because it is too low.
+
+A field for text may hold more than it shows, because what the user writes scrolls inside it. This is the only exception. The list in [window-fit.ts](../../packages/web/.storybook/window-fit.ts) holds it. A change that needs another one, such as for a wide table, brings that to the Quartermaster first and then adds it there with its reason. To hide something until it has the focus, use `clip-path`, as the first button of the frame does. An element of one pixel or one outside the window fails.
+
+The check does not notice these, which are left to the review:
+
+- a `select` that is narrower than the choice it shows;
+- a shape that is cut off at the edge of its SVG;
+- a text that runs out of a box that is too low, onto what follows;
+- one thing that lies over another;
+- what fits at 320 and at 1200 pixels but not at a width between them, which takes a break point;
+- what a story shows only for a while, such as a menu that its `play` function closes again. A story that ends with the menu open shows it to the check.
+
+[both-widths.ts](../../packages/web/.storybook/both-widths.ts) does this for the component tests, which load it before the stories. Storybook sets a width of its own when a test starts, so the preview has to set that of the run afterwards. It does so only when `both-widths.ts` has asked for it. In Storybook's interface nobody does, and there the user sets the width. The stories in [window-fit.stories.tsx](../../packages/web/src/window-fit.stories.tsx) test the check itself, with made-up elements, and are left out of the interface.
+
+### The packages that the browser loads
 
 The configuration lists the installed packages that the browser loads, in `LOADED_PACKAGES`. Vite would otherwise find them during the first run and load the page anew, which breaks the tests that are running. The option `noDiscovery` keeps it from doing so. A package that is missing in the list therefore never breaks only some runs: either the stories fail in every run, or they pass without it.
 

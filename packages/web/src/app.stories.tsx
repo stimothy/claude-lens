@@ -3,7 +3,7 @@ import { createMemoryRouter, DataRouter, RouteObject } from "react-router";
 import { expect, userEvent } from "storybook/test";
 
 import { App, AppProps } from "./app";
-import { framedRoutes } from "./frame";
+import { framedRoutes, Page } from "./frame";
 import { appRoutes } from "./routes";
 import { ThemeChoicesInMemory } from "./theme/theme-choices.test-helper";
 
@@ -15,6 +15,9 @@ export const FirstPage: StoryObj<typeof App> = { play: walkThroughByKeyboard };
 
 /** An address without a page, inside the frame. A link leads back to the first page, and the focus follows to it. */
 export const UnknownAddress: StoryObj<typeof App> = { play: returnToFirstPage };
+
+/** A page with a word and an address that are longer than a narrow window. They break instead of widening the page. */
+export const LongWords: StoryObj<typeof App> = { play: showLongWords };
 
 /** A page that fails, inside the frame, which stays. */
 export const FailingPage: StoryObj<typeof App> = { play: expectErrorInFrame };
@@ -64,6 +67,21 @@ async function returnToFirstPage({ canvas, mount }: StoryContext<AppProps>): Pro
 
   await expect(await canvas.findByRole("heading", { level: 1, name: "Sessions" })).toBeVisible();
   await expect(canvas.getByRole("main")).toHaveFocus();
+}
+
+// Whether they fit is left to the check that follows every story.
+async function showLongWords({ canvas, mount }: StoryContext<AppProps>): Promise<void> {
+  const word: string = "word".repeat(75);
+  const page: React.ReactElement = (
+    <Page title={word}>
+      <p>https://example.com/{word}</p>
+    </Page>
+  );
+  const routes: RouteObject[] = framedRoutes([{ index: true, element: page }], new ThemeChoicesInMemory());
+
+  await mount(<App router={routerAt("/", routes)} />);
+
+  await expect(canvas.getByRole("heading", { level: 1 })).toHaveTextContent(word);
 }
 
 async function expectErrorInFrame({ canvas, mount }: StoryContext<AppProps>): Promise<void> {
