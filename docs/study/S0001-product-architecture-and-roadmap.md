@@ -3,7 +3,7 @@ id: "S0001"
 title: Product architecture and roadmap
 description: "The architecture of claude-lens as a local tool that visualizes Claude Code sessions, the milestones it is built in, and the split of the first series into small changes."
 createdAt: 2026-12-24T05:43:10Z
-updatedAt: 2026-12-24T07:36:43Z
+updatedAt: 2026-12-24T08:26:35Z
 ---
 
 # Product architecture and roadmap
@@ -189,7 +189,7 @@ This makes the choice of the library small. Recharts draws a line of 1,000 point
 
 ### The maintenance scripts
 
-The study suggests Python for them. The price script has to read Markdown tables, compare them with the catalog and write JSON, which is error-prone in bash and needs only Python's standard library. The pricing page and the models page are both available as plain Markdown. The script writes the catalog file and prints what changed, and Claude checks the result and opens a pull request.
+The study suggests Python for them. The price script has to read Markdown tables, compare them with the catalog and write JSON, which is error-prone in bash and needs only Python's standard library. The pricing page and the models page are both available as plain Markdown. The script writes the catalog file in the layout that [Pricing](../design/0005-pricing.md#the-rules-of-the-file) asks for, and prints what changed, and Claude checks the result and opens a pull request.
 
 A `.venv` would live at `scripts/.venv`, ignored by Git, and hold only the tools that check the scripts. Running a script needs no `.venv`. The tools are `ruff` and `coverage`, and the tests use Python's own `unittest`.
 
@@ -321,7 +321,7 @@ The study raised 27 questions, numbered here as they were when it was written. A
 | 25 | What the tool looks like, and its logo | [D0030](../decisions/2026-12-24.md#d0030-the-commander-picks-the-look-from-drafts) |
 | 27 | When the tool opens the browser, and when the server stops | [D0028](../decisions/2026-12-24.md#d0028-the-browser-opens-when-no-page-is-open) |
 
-The first change needed further decisions, which the [ledger of 2026-12-24](../decisions/2026-12-24.md) records as D0033 to D0044.
+The first change needed further decisions, which the [ledger of 2026-12-24](../decisions/2026-12-24.md) records as D0033 to D0044. The model catalog needed D0045 and D0046.
 
 Two questions are open. Neither blocks the first series.
 

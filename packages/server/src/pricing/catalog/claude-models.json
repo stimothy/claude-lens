@@ -1,0 +1,492 @@
+{
+  "source": "https://platform.claude.com/docs/en/about-claude/pricing.md",
+  "readOn": "2026-12-24",
+  "models": [
+    {
+      "id": "claude-fable-5-2",
+      "name": "Fable 5.2",
+      "contextWindowInTokens": 1000000,
+      "prices": [
+        {
+          "appliesFrom": null,
+          "baseInputPriceInDollarsPerMillionTokens": 8,
+          "ratios": {
+            "output": 5,
+            "fiveMinuteCacheWrite": 1.25,
+            "oneHourCacheWrite": 2,
+            "cacheRead": 0.025
+          },
+          "multipliers": {
+            "fastMode": 2,
+            "usProcessing": 1.1,
+            "batch": 0.5
+          }
+        }
+      ]
+    },
+    {
+      "id": "claude-fable-5-1",
+      "name": "Fable 5.1",
+      "contextWindowInTokens": 1000000,
+      "prices": [
+        {
+          "appliesFrom": null,
+          "baseInputPriceInDollarsPerMillionTokens": 10,
+          "ratios": {
+            "output": 5,
+            "fiveMinuteCacheWrite": 1.25,
+            "oneHourCacheWrite": 2,
+            "cacheRead": 0.025
+          },
+          "multipliers": {
+            "usProcessing": 1.1,
+            "batch": 0.5
+          }
+        }
+      ]
+    },
+    {
+      "id": "claude-fable-5",
+      "name": "Fable 5",
+      "contextWindowInTokens": 1000000,
+      "prices": [
+        {
+          "appliesFrom": null,
+          "baseInputPriceInDollarsPerMillionTokens": 10,
+          "ratios": {
+            "output": 5,
+            "fiveMinuteCacheWrite": 1.25,
+            "oneHourCacheWrite": 2,
+            "cacheRead": 0.1
+          },
+          "multipliers": {
+            "usProcessing": 1.1,
+            "batch": 0.5
+          }
+        }
+      ]
+    },
+    {
+      "id": "claude-mythos-5-2",
+      "name": "Mythos 5.2",
+      "contextWindowInTokens": 1000000,
+      "prices": [
+        {
+          "appliesFrom": null,
+          "baseInputPriceInDollarsPerMillionTokens": 8,
+          "ratios": {
+            "output": 5,
+            "fiveMinuteCacheWrite": 1.25,
+            "oneHourCacheWrite": 2,
+            "cacheRead": 0.025
+          },
+          "multipliers": {
+            "fastMode": 2,
+            "usProcessing": 1.1,
+            "batch": 0.5
+          }
+        }
+      ]
+    },
+    {
+      "id": "claude-mythos-5-1",
+      "name": "Mythos 5.1",
+      "contextWindowInTokens": 1000000,
+      "prices": [
+        {
+          "appliesFrom": null,
+          "baseInputPriceInDollarsPerMillionTokens": 10,
+          "ratios": {
+            "output": 5,
+            "fiveMinuteCacheWrite": 1.25,
+            "oneHourCacheWrite": 2,
+            "cacheRead": 0.025
+          },
+          "multipliers": {
+            "usProcessing": 1.1,
+            "batch": 0.5
+          }
+        }
+      ]
+    },
+    {
+      "id": "claude-mythos-5",
+      "name": "Mythos 5",
+      "contextWindowInTokens": 1000000,
+      "prices": [
+        {
+          "appliesFrom": null,
+          "baseInputPriceInDollarsPerMillionTokens": 10,
+          "ratios": {
+            "output": 5,
+            "fiveMinuteCacheWrite": 1.25,
+            "oneHourCacheWrite": 2,
+            "cacheRead": 0.1
+          },
+          "multipliers": {
+            "usProcessing": 1.1,
+            "batch": 0.5
+          }
+        }
+      ]
+    },
+    {
+      "id": "claude-opus-5-6",
+      "name": "Opus 5.6",
+      "contextWindowInTokens": 1000000,
+      "prices": [
+        {
+          "appliesFrom": null,
+          "baseInputPriceInDollarsPerMillionTokens": 4,
+          "ratios": {
+            "output": 5,
+            "fiveMinuteCacheWrite": 1.25,
+            "oneHourCacheWrite": 2,
+            "cacheRead": 0.05
+          },
+          "multipliers": {
+            "fastMode": 2,
+            "usProcessing": 1.1,
+            "batch": 0.5
+          }
+        }
+      ]
+    },
+    {
+      "id": "claude-opus-5-5",
+      "name": "Opus 5.5",
+      "contextWindowInTokens": 1000000,
+      "prices": [
+        {
+          "appliesFrom": null,
+          "baseInputPriceInDollarsPerMillionTokens": 4,
+          "ratios": {
+            "output": 5,
+            "fiveMinuteCacheWrite": 1.25,
+            "oneHourCacheWrite": 2,
+            "cacheRead": 0.05
+          },
+          "multipliers": {
+            "fastMode": 2,
+            "usProcessing": 1.1,
+            "batch": 0.5
+          }
+        }
+      ]
+    },
+    {
+      "id": "claude-opus-5",
+      "name": "Opus 5",
+      "contextWindowInTokens": 1000000,
+      "prices": [
+        {
+          "appliesFrom": null,
+          "baseInputPriceInDollarsPerMillionTokens": 5,
+          "ratios": {
+            "output": 5,
+            "fiveMinuteCacheWrite": 1.25,
+            "oneHourCacheWrite": 2,
+            "cacheRead": 0.1
+          },
+          "multipliers": {
+            "fastMode": 2,
+            "usProcessing": 1.1,
+            "batch": 0.5
+          }
+        }
+      ]
+    },
+    {
+      "id": "claude-opus-4-8",
+      "name": "Opus 4.8",
+      "contextWindowInTokens": 1000000,
+      "prices": [
+        {
+          "appliesFrom": null,
+          "baseInputPriceInDollarsPerMillionTokens": 5,
+          "ratios": {
+            "output": 5,
+            "fiveMinuteCacheWrite": 1.25,
+            "oneHourCacheWrite": 2,
+            "cacheRead": 0.1
+          },
+          "multipliers": {
+            "usProcessing": 1.1,
+            "batch": 0.5
+          }
+        }
+      ]
+    },
+    {
+      "id": "claude-opus-4-7",
+      "name": "Opus 4.7",
+      "contextWindowInTokens": 1000000,
+      "prices": [
+        {
+          "appliesFrom": null,
+          "baseInputPriceInDollarsPerMillionTokens": 5,
+          "ratios": {
+            "output": 5,
+            "fiveMinuteCacheWrite": 1.25,
+            "oneHourCacheWrite": 2,
+            "cacheRead": 0.1
+          },
+          "multipliers": {
+            "usProcessing": 1.1,
+            "batch": 0.5
+          }
+        }
+      ]
+    },
+    {
+      "id": "claude-opus-4-6",
+      "name": "Opus 4.6",
+      "contextWindowInTokens": 1000000,
+      "prices": [
+        {
+          "appliesFrom": null,
+          "baseInputPriceInDollarsPerMillionTokens": 5,
+          "ratios": {
+            "output": 5,
+            "fiveMinuteCacheWrite": 1.25,
+            "oneHourCacheWrite": 2,
+            "cacheRead": 0.1
+          },
+          "multipliers": {
+            "usProcessing": 1.1,
+            "batch": 0.5
+          }
+        }
+      ]
+    },
+    {
+      "id": "claude-opus-4-5",
+      "name": "Opus 4.5",
+      "contextWindowInTokens": 200000,
+      "prices": [
+        {
+          "appliesFrom": null,
+          "baseInputPriceInDollarsPerMillionTokens": 5,
+          "ratios": {
+            "output": 5,
+            "fiveMinuteCacheWrite": 1.25,
+            "oneHourCacheWrite": 2,
+            "cacheRead": 0.1
+          },
+          "multipliers": {
+            "batch": 0.5
+          }
+        }
+      ]
+    },
+    {
+      "id": "claude-opus-4-1",
+      "name": "Opus 4.1",
+      "contextWindowInTokens": 200000,
+      "prices": [
+        {
+          "appliesFrom": null,
+          "baseInputPriceInDollarsPerMillionTokens": 15,
+          "ratios": {
+            "output": 5,
+            "fiveMinuteCacheWrite": 1.25,
+            "oneHourCacheWrite": 2,
+            "cacheRead": 0.1
+          },
+          "multipliers": {
+            "batch": 0.5
+          }
+        }
+      ]
+    },
+    {
+      "id": "claude-opus-4",
+      "name": "Opus 4",
+      "contextWindowInTokens": 200000,
+      "prices": [
+        {
+          "appliesFrom": null,
+          "baseInputPriceInDollarsPerMillionTokens": 15,
+          "ratios": {
+            "output": 5,
+            "fiveMinuteCacheWrite": 1.25,
+            "oneHourCacheWrite": 2,
+            "cacheRead": 0.1
+          },
+          "multipliers": {
+            "batch": 0.5
+          }
+        }
+      ]
+    },
+    {
+      "id": "claude-sonnet-5-6",
+      "name": "Sonnet 5.6",
+      "contextWindowInTokens": 1000000,
+      "prices": [
+        {
+          "appliesFrom": null,
+          "baseInputPriceInDollarsPerMillionTokens": 2,
+          "ratios": {
+            "output": 5,
+            "fiveMinuteCacheWrite": 1.25,
+            "oneHourCacheWrite": 2,
+            "cacheRead": 0.05
+          },
+          "multipliers": {
+            "usProcessing": 1.1,
+            "batch": 0.5
+          }
+        }
+      ]
+    },
+    {
+      "id": "claude-sonnet-5-5",
+      "name": "Sonnet 5.5",
+      "contextWindowInTokens": 1000000,
+      "prices": [
+        {
+          "appliesFrom": null,
+          "baseInputPriceInDollarsPerMillionTokens": 2,
+          "ratios": {
+            "output": 5,
+            "fiveMinuteCacheWrite": 1.25,
+            "oneHourCacheWrite": 2,
+            "cacheRead": 0.05
+          },
+          "multipliers": {
+            "usProcessing": 1.1,
+            "batch": 0.5
+          }
+        }
+      ]
+    },
+    {
+      "id": "claude-sonnet-5",
+      "name": "Sonnet 5",
+      "contextWindowInTokens": 1000000,
+      "prices": [
+        {
+          "appliesFrom": null,
+          "baseInputPriceInDollarsPerMillionTokens": 2,
+          "ratios": {
+            "output": 5,
+            "fiveMinuteCacheWrite": 1.25,
+            "oneHourCacheWrite": 2,
+            "cacheRead": 0.1
+          },
+          "multipliers": {
+            "usProcessing": 1.1,
+            "batch": 0.5
+          }
+        }
+      ]
+    },
+    {
+      "id": "claude-sonnet-4-6",
+      "name": "Sonnet 4.6",
+      "contextWindowInTokens": 1000000,
+      "prices": [
+        {
+          "appliesFrom": null,
+          "baseInputPriceInDollarsPerMillionTokens": 3,
+          "ratios": {
+            "output": 5,
+            "fiveMinuteCacheWrite": 1.25,
+            "oneHourCacheWrite": 2,
+            "cacheRead": 0.1
+          },
+          "multipliers": {
+            "usProcessing": 1.1,
+            "batch": 0.5
+          }
+        }
+      ]
+    },
+    {
+      "id": "claude-sonnet-4-5",
+      "name": "Sonnet 4.5",
+      "contextWindowInTokens": 200000,
+      "prices": [
+        {
+          "appliesFrom": null,
+          "baseInputPriceInDollarsPerMillionTokens": 3,
+          "ratios": {
+            "output": 5,
+            "fiveMinuteCacheWrite": 1.25,
+            "oneHourCacheWrite": 2,
+            "cacheRead": 0.1
+          },
+          "multipliers": {
+            "batch": 0.5
+          }
+        }
+      ]
+    },
+    {
+      "id": "claude-sonnet-4",
+      "name": "Sonnet 4",
+      "contextWindowInTokens": 200000,
+      "prices": [
+        {
+          "appliesFrom": null,
+          "baseInputPriceInDollarsPerMillionTokens": 3,
+          "ratios": {
+            "output": 5,
+            "fiveMinuteCacheWrite": 1.25,
+            "oneHourCacheWrite": 2,
+            "cacheRead": 0.1
+          },
+          "multipliers": {
+            "batch": 0.5
+          }
+        }
+      ]
+    },
+    {
+      "id": "claude-haiku-5-5",
+      "name": "Haiku 5.5",
+      "contextWindowInTokens": 1000000,
+      "prices": [
+        {
+          "appliesFrom": null,
+          "baseInputPriceInDollarsPerMillionTokens": 0.1,
+          "largePrompt": {
+            "abovePromptTokens": 100000,
+            "baseInputPriceInDollarsPerMillionTokens": 0.5
+          },
+          "ratios": {
+            "output": 5,
+            "fiveMinuteCacheWrite": 1.25,
+            "oneHourCacheWrite": 2,
+            "cacheRead": 0.1
+          },
+          "multipliers": {
+            "usProcessing": 1.1,
+            "batch": 0.5
+          }
+        }
+      ]
+    },
+    {
+      "id": "claude-haiku-4-5",
+      "name": "Haiku 4.5",
+      "contextWindowInTokens": 200000,
+      "prices": [
+        {
+          "appliesFrom": null,
+          "baseInputPriceInDollarsPerMillionTokens": 1,
+          "ratios": {
+            "output": 5,
+            "fiveMinuteCacheWrite": 1.25,
+            "oneHourCacheWrite": 2,
+            "cacheRead": 0.1
+          },
+          "multipliers": {
+            "batch": 0.5
+          }
+        }
+      ]
+    }
+  ]
+}

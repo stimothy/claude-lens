@@ -39,6 +39,7 @@ There is no tool to run yet.
 | `npm run lint` | The code against the project's conventions | `npm run lint:fix` |
 | `npm run format` | The layout of every file except Markdown | `npm run format:fix` |
 | `npm run test:unit` | The unit tests, that they run at least 80% of the lines of each package, and the import boundaries of the linter | |
+| `npm run test:build` | That what `npm run build` made can be loaded; run the build first | |
 | `npm run lint:md` | The Markdown files | `npm run lint:md:fix` |
 | `npm run test:scripts` | The script in `scripts/`; needs bash and [jq](https://jqlang.org/) | |
 
