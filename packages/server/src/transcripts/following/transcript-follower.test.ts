@@ -518,6 +518,24 @@ test("a transcript that a sweep finds gone before its gathering time is over is 
   expect(files.reads).toEqual([GARDEN]);
 });
 
+test("a partly read transcript that is away for a moment is read on by the next sweep", async (): Promise<void> => {
+  const files = new MadeUpTranscriptFiles();
+  files.write(BAKERY, `${fileOfSteps(2)}the last line\n`);
+  files.beforeRead = (): void => {
+    if (files.reads.length === 2) {
+      files.move(BAKERY, GARDEN);
+    }
+  };
+  const history = new History();
+  const clock: MadeUpClock = await follow(files, history);
+
+  files.move(GARDEN, BAKERY);
+  await clock.pass(LISTING_PAUSE);
+
+  expect(history.texts.at(-1)).toBe("the last line");
+  expect(history.problems).toEqual([]);
+});
+
 test("a problem of the list is reported when it begins and again when it comes back", async (): Promise<void> => {
   const files = new MadeUpTranscriptFiles();
   const problem: FollowingProblem = { path: "bakery", reason: "unreadableFolder", code: "EACCES" };
@@ -823,6 +841,11 @@ class History {
 
     return Promise.resolve();
   }
+}
+
+/** A text of lines that are each half a step long, together the given number of steps. */
+function fileOfSteps(steps: number): string {
+  return `${"x".repeat(STEP_LENGTH / 2 - 1)}\n`.repeat(steps * 2);
 }
 
 /** Runs a follower until the test ends, and waits until it has read all that is there. */

@@ -1,4 +1,4 @@
-import { BigIntStats, constants, Dirent, realpathSync, watch } from "node:fs";
+import { BigIntStats, constants, Dirent, watch } from "node:fs";
 import { FileHandle, lstat, open, readdir } from "node:fs/promises";
 import { join } from "node:path";
 
@@ -18,7 +18,7 @@ const GONE: ReadonlySet<string> = new Set(["ENOENT", "ENOTDIR", "ELOOP"]);
 /** The part of the `watch` of Node.js that is used, so that a test can put another one in its place. */
 export type WatchFolder = (
   folder: string,
-  options: { recursive: true; ignore: (path: string) => boolean },
+  options: { recursive: true },
   onEvent: (event: string, path: string | null) => void,
 ) => WatchedFolder;
 
@@ -37,7 +37,7 @@ export class NodeTranscriptFiles implements TranscriptFiles {
   private readonly watchFolder: WatchFolder;
 
   /** Takes the folder of all projects, which may itself be a link, and the platform that the server runs on. */
-  constructor(root: string, platform: NodeJS.Platform, watchFolder: WatchFolder = watchBehindLink) {
+  constructor(root: string, platform: NodeJS.Platform, watchFolder: WatchFolder = watch) {
     this.root = root;
     this.platform = platform;
     this.watchFolder = watchFolder;
@@ -71,7 +71,8 @@ export class NodeTranscriptFiles implements TranscriptFiles {
   }
 
   /**
-   * Watches the whole tree on macOS, and nothing on any other platform.
+   * Watches the whole tree on macOS, and nothing on any other platform. An event about a file that lies among the
+   * transcripts of agents or beside their folder, and that is not followed, is no hint.
    *
    * @throws {@link UnreadablePathError} if the folder is missing or cannot be watched.
    */
@@ -83,8 +84,12 @@ export class NodeTranscriptFiles implements TranscriptFiles {
     try {
       const watched: WatchedFolder = this.watchFolder(
         this.root,
-        { recursive: true, ignore: (path: string): boolean => !mayLeadToTranscripts(path) },
-        (_event: string, path: string | null): void => onHint(path),
+        { recursive: true },
+        (_event: string, path: string | null): void => {
+          if (path === null || isWorthALook(path)) {
+            onHint(path);
+          }
+        },
       );
       watched.on("error", (error: Error): void => onFailure(new UnreadablePathError(codeOf(error), { cause: error })));
 
@@ -151,6 +156,22 @@ export class NodeTranscriptFiles implements TranscriptFiles {
 }
 
 /**
+ * Tells whether an event about a path has to be followed up. Claude Code also adds to files that are not followed, and each
+ * of these additions would ask for a new list. Below the folder of the agents, a name with a dot is taken for a file. If it
+ * is a folder after all, the next sweep finds what is in it.
+ */
+function isWorthALook(path: string): boolean {
+  if (!mayLeadToTranscripts(path)) {
+    return false;
+  }
+
+  const [, , , ...belowAgents]: string[] = path.split("/");
+  const isNamedLikeFile: boolean = belowAgents.at(-1)?.includes(".") ?? false;
+
+  return !isNamedLikeFile || followedFileAt(path) !== null;
+}
+
+/**
  * Runs what reaches a file and answers with `null` when the file is gone.
  *
  * @throws {@link UnreadablePathError} if the system refuses for another reason.
@@ -169,20 +190,20 @@ async function unlessGone<Result>(reach: () => Promise<Result>): Promise<Result 
 }
 
 /**
- * Names the failure of the system.
+ * Names the failure of the system. Node.js gives its own errors a code too, such as for an argument that makes no sense,
+ * but only a failed call of the system names that call.
  *
  * @throws the error itself if it does not come from the system, because it is then a mistake in the code.
  */
 function codeOf(error: unknown): string {
-  if (error instanceof Error && "code" in error && typeof error.code === "string") {
+  if (error instanceof UnreadablePathError) {
+    return error.code;
+  }
+  if (error instanceof Error && "syscall" in error && "code" in error && typeof error.code === "string") {
     return error.code;
   }
 
   throw error;
-}
-
-function watchBehindLink(...[folder, options, onEvent]: Parameters<WatchFolder>): WatchedFolder {
-  return watch(realpathSync(folder), options, onEvent);
 }
 
 function stateFrom(stats: BigIntStats): FileState {

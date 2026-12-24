@@ -29,6 +29,7 @@ test.each([
 test.each([
   "session-1.jsonl",
   "bakery/.jsonl",
+  "bakery/agent-7.jsonl",
   "bakery/session-1.json",
   "bakery/session-1.jsonl.record",
   "bakery/session-1/agent-7.jsonl",

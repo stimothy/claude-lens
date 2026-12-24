@@ -55,12 +55,14 @@ test("a file is listed in the state it is in", async (): Promise<void> => {
 test("a file of rows in an unexpected place is reported", async (): Promise<void> => {
   const root: string = temporaryFolder();
   write(root, "bakery/session-1/subagents/calls.jsonl", "{}\n");
+  write(root, "bakery/agent-7.jsonl", "{}\n");
   write(root, "stray.jsonl", "{}\n");
 
   const listing: TranscriptListing = await new NodeTranscriptFiles(root, "darwin").list();
 
   expect(listing.files).toEqual([]);
   expect(sorted(listing.problems)).toEqual([
+    { path: "bakery/agent-7.jsonl", reason: "unknownFile", code: null },
     { path: "bakery/session-1/subagents/calls.jsonl", reason: "unknownFile", code: null },
     { path: "stray.jsonl", reason: "unknownFile", code: null },
   ]);
@@ -178,6 +180,26 @@ test.each([
   const part: FilePart | null = await new NodeTranscriptFiles(root, "darwin").read(BAKERY, 0, 100);
 
   expect(part).toBeNull();
+});
+
+test.each([Number.NaN, 0.5, -5])(
+  "an offset of %s, which only a mistake in the code can give, is no refusal of the system",
+  async (offset: number): Promise<void> => {
+    const root: string = temporaryFolder();
+    write(root, BAKERY, "flour\n");
+
+    await expect(new NodeTranscriptFiles(root, "darwin").read(BAKERY, offset, 3)).rejects.toThrow(RangeError);
+  },
+);
+
+test("a file that may only be read is read", async (): Promise<void> => {
+  const root: string = temporaryFolder();
+  write(root, BAKERY, "flour\n");
+  chmodSync(join(root, BAKERY), 0o400);
+
+  const part: FilePart | null = await new NodeTranscriptFiles(root, "darwin").read(BAKERY, 0, 100);
+
+  expect(part?.bytes.toString("utf8")).toBe("flour\n");
 });
 
 test("a file whose folder was replaced by a file is read as missing", async (): Promise<void> => {

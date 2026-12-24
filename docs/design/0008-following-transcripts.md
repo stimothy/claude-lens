@@ -3,7 +3,7 @@ id: "0008"
 title: Following transcripts
 description: "How the server finds Claude Code's transcripts, reads what is added to them without disturbing a session, tells a replaced file from a grown one, and hands each complete line on."
 createdAt: 2026-12-24T10:23:46Z
-updatedAt: 2026-12-24T10:23:46Z
+updatedAt: 2026-12-24T11:59:26Z
 ---
 
 # Following transcripts
@@ -20,7 +20,7 @@ The files belong to Claude Code, and a fault of this tool must not reach a sessi
 
 - It opens a file only to read it, for one step at a time, and holds no file open in between. It takes no lock.
 - The port `TranscriptFiles`, through which it reaches the files, has no function that could change, move or delete anything.
-- It is given the folder `projects` and looks at and watches nothing above it. That folder may itself be a symbolic link. A link below it is never followed, because it could lead anywhere.
+- It is given the folder `projects` and looks at and watches nothing above it. That folder may itself be a symbolic link, which Node.js resolves by itself, for the reading as for the watching. A link below it is never followed, because it could lead anywhere.
 - It watches files only on macOS, for the reason that [Events and sweeps](#events-and-sweeps) gives.
 
 ## Which files are followed
@@ -31,7 +31,11 @@ The files belong to Claude Code, and a fault of this tool must not reach a sessi
 | `<project>/<session>/subagents/agent-<agent>.jsonl` | The transcript of an agent |
 | `<project>/<session>/subagents/agent-<agent>.meta.json` | The small file that describes the agent |
 
-The files of an agent are also found in folders further below `subagents/`, although none was seen there. The session and the agent are taken from the path. The names agreed with the rows in every file that was compared.
+The files of an agent are also found in folders further below `subagents/`, although none was seen there. Below a session, only `subagents/` is looked into, so what lies in another folder, such as the stored results of tools, is neither read nor reported.
+
+A file named `agent-<agent>.jsonl` directly in a project folder is not followed, because its path does not tell its session. It is reported like any other `.jsonl` file in an unexpected place.
+
+The session and the agent are taken from the path. The names agreed with the rows in every file that was compared.
 
 A transcript does not stay where it is. When a session enters a worktree, Claude Code can move its transcript and the folder of its agents to another project folder. The file keeps its identity then.
 
@@ -87,9 +91,13 @@ Lines that were handed on before stay valid. The calls in them were made and pai
 
 ## Events and sweeps
 
-A **sweep** lists all followed files and reads those whose length or time has changed. It opens no other file. It runs at the start and then 30 seconds after the last one has ended. For 417 transcripts and as many files about agents, listing them took about 30 milliseconds of processor time.
+A **sweep** lists all followed files and reads those whose length or time has changed. It opens no other file. It runs at the start and then 30 seconds after the last one has ended. Listing 838 files took about 30 milliseconds of processor time.
 
-On macOS, **events** of the file system also say at once when to look. They are gathered for 100 milliseconds, so that several additions become one step. An event about a file that is not known, or about a folder, asks for a new list after one second. Events are only hints: when they are late, missing or wrong, the next sweep finds the change. macOS, for one, reports nothing about a file that a program holds open until it closes it. In a trial of eight minutes, Claude Code never worked in that way: each of 77 additions had its event within about a tenth of a second.
+On macOS, **events** of the file system also say at once when to look. They are gathered for 100 milliseconds, so that several additions become one step. An event about a file that is not known, or about a folder, asks for a new list after one second.
+
+Claude Code also adds to files that are not followed, and an event about one of them must not ask for a new list each time. The adapter therefore leaves out the events about two kinds of path: whatever lies in another folder of a session than `subagents/`, and a name with a dot below `subagents/` that is not the name of a followed file. If such a name belongs to a new folder, the next sweep finds what is in it. An event about any other file directly in `projects/` or in a project folder still asks for a list. The adapter does this itself and not through the option `ignore` of `fs.watch`, which the first versions of Node.js 24 do not have and would silently pass over.
+
+Events are only hints: when they are late, missing or wrong, the next sweep finds the change. macOS, for one, reports nothing about a file that a program holds open until it closes it. In a trial of eight minutes, Claude Code never worked in that way: each of 77 additions had its event within about a tenth of a second.
 
 On every other platform nothing is watched, and only the sweeps find new lines. Node.js 24 cannot have Linux watch a whole tree. It walks through the tree instead, while everything else in the server waits, and puts a watch on every single file. These watches come from a limited number that Claude Code itself uses, so the tool could take them away from a session. The start-up code chooses the pause between two sweeps and the gathering time, and can shorten the pause on such a platform. The follower reports once that nothing is watched.
 
@@ -103,10 +111,11 @@ The file that changed last is read first, so that the sessions of the day appear
 
 ## What the caller has to do
 
-The follower calls back, and four rules hold for the code behind it:
+The follower calls back, and five rules hold for the code behind it:
 
 - **Keep the lines and their position together.** `onLines` gets both, and the next step waits for its promise. When they are saved in one transaction, a crash loses nothing. `positionOf` has to find each position again by its `fileId`, also while the follower runs, because a moved file is found through it.
 - **Catch the fault of a single row.** An error that a callback throws ends the whole run, for all files, and `run` passes it on. A failed save has to end it, because the lines would otherwise be lost. A row that cannot be read must not.
+- **Always settle the promise.** The follower waits for the promise of `onLines` and of `onAgentFile` without a limit. One that is never settled holds `run` for ever: no other file is read any more, and `stop` does not end the run either.
 - **Rely on no order of files.** An agent can arrive before the conversation that started it. The lines of one file do arrive in their order. When `fromStart` is set, what the caller remembers of the earlier lines of that file no longer holds.
 - **Expect repetition.** The same lines and the same file about an agent can come more than once.
 
@@ -122,13 +131,13 @@ A problem with one file or folder never stops the others. It is handed to `onPro
 | `unreadableFile` | A file could not be read | Each sweep tries again |
 | `lineTooLong` | A line has more than 32 MiB | The line is passed over |
 | `agentFileTooLong` | The file about an agent has more than 1 MiB | It is looked at again when it changes |
-| `unknownFile` | A `.jsonl` file lies where no transcript is expected | It is not read |
-| `symbolicLink` | A link lies where a transcript or its folder is expected | It is not followed |
+| `unknownFile` | A `.jsonl` file lies where no transcript is expected, directly in `projects/` or in a project folder, or below `subagents/` | It is not read |
+| `symbolicLink` | A link lies where a transcript or its folder can lie. Any link directly in `projects/` or in a project folder counts, whatever its name | It is not followed |
 | `notWatched` | The watch failed, or without a code: the platform is not watched | A failed watch is started again by each sweep |
 
 A lasting problem is reported when it begins and not again by every sweep. A file that disappears between two looks is no problem, because Claude Code moves and deletes files.
 
-Any other error is a mistake in the code. It is not turned into a problem but ends the run.
+Any other error is a mistake in the code, also one with which Node.js refuses an argument, such as an offset that was stored wrongly. It is not turned into a problem but ends the run.
 
 ## How it is tested
 

@@ -25,7 +25,7 @@ export const LONGEST_AGENT_FILE: number = 1024 * 1024;
 
 // A step never reads more than the longest line and its line break.
 const LONGEST_STEP: number = LONGEST_LINE + 1;
-// A hint about something unknown, such as a new file or a folder, asks for a new list. This many together ask for one.
+// A hint about something unknown, such as a new file or a folder, asks for a new list. All hints within this time ask for one list.
 const PAUSE_BEFORE_LISTING_IN_MILLISECONDS = 1000;
 const ALL_PROJECTS = ".";
 
@@ -342,7 +342,6 @@ export class TranscriptFollower {
     const step: LineStep = linesAfter(position, part, transcript);
     switch (step.outcome) {
       case "nothing":
-        progress.stepLength = STEP_LENGTH;
         break;
       case "longerLine":
         if (progress.stepLength < LONGEST_STEP) {
@@ -352,7 +351,6 @@ export class TranscriptFollower {
         break;
       case "replaced":
         progress.position = startOfFile(path, progress.fileId);
-        progress.stepLength = STEP_LENGTH;
         this.next.add(path);
         break;
       case "added":
@@ -382,7 +380,9 @@ export class TranscriptFollower {
       return null;
     }
     if (part?.state.fileId !== progress.fileId) {
-      // The file was removed, moved or replaced after it was listed. The next list shows what is there now.
+      // The file was removed, moved or replaced after it was listed. The next list shows what is there now. It may be this
+      // file again, with a part that is still unread.
+      progress.seen = null;
       this.listing.set();
 
       return null;

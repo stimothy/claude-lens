@@ -33,7 +33,8 @@ export function followedFileAt(path: string): FollowedFile | null {
   const segments: string[] = path.split("/");
   const [, session = "", folder]: (string | undefined)[] = segments;
   if (segments.length === 2) {
-    const sessionId: string | null = nameWithout(TRANSCRIPT_ENDING, session);
+    // An agent has no place here, and the path does not tell its session.
+    const sessionId: string | null = session.startsWith(AGENT_PREFIX) ? null : nameWithout(TRANSCRIPT_ENDING, session);
 
     return sessionId === null ? null : { kind: "transcript", path, transcript: { path, sessionId, agentId: null } };
   }
