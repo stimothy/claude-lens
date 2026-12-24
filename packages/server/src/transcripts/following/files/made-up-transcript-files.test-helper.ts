@@ -47,12 +47,17 @@ export class MadeUpTranscriptFiles implements TranscriptFiles {
     return this.runningWatch !== null;
   }
 
-  /** Writes a file from its start. A file that is there keeps its identity, unless another one is given. */
+  /**
+   * Writes a file from its start. A file that is there keeps its identity, unless another one is given.
+   *
+   * Bytes are kept as they are and not copied, because a copy of a very long line takes long on a busy machine. A test
+   * must not change them afterwards.
+   */
   write(path: string, content: string | Buffer, fileId?: string): void {
     this.changes += this.isTimeStandingStill ? 0n : 1n;
     this.files.set(path, {
       fileId: fileId ?? this.files.get(path)?.fileId ?? this.newFileId(),
-      content: Buffer.from(content),
+      content: typeof content === "string" ? Buffer.from(content) : content,
       modifiedAt: this.changes,
     });
   }

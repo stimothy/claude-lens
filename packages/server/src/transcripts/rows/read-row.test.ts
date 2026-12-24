@@ -22,6 +22,10 @@ import {
 import { RowReading } from "./row-reading";
 import { UnreadableRowError } from "./unreadable-row-error";
 
+const DEPTH = 100_000;
+const NESTED_LISTS: string = "[".repeat(DEPTH) + "]".repeat(DEPTH);
+const NESTED_OBJECTS: string = '{"a":'.repeat(DEPTH) + "1" + "}".repeat(DEPTH);
+
 test("a row of the conversation without a fact still says where it belongs", (): void => {
   const row: MadeUpRow = attachmentRow({
     uuid: "row-7",
@@ -288,31 +292,48 @@ test("the name of an unknown field that is no short name is withheld", (): void 
   expect(JSON.stringify(reading)).not.toContain("SECRET");
 });
 
-test("lists and objects that are nested without end are read like any other unknown part", (): void => {
-  const depth = 100_000;
-  const nested: string = "[".repeat(depth) + "]".repeat(depth);
-  const call: string = rowLine(callRow({ usage: { iterations: "NESTED" } })).replace('"NESTED"', nested);
-  const apiError: string = rowLine(apiErrorRow({ message: "NESTED" })).replace('"NESTED"', nested);
+// Each of these rows is a test of its own, because they take long together on a busy machine and a test has a time limit.
+test.each([
+  {
+    place: "the usage of a call",
+    row: callRow({ usage: { iterations: "NESTED" } }),
+    nested: NESTED_LISTS,
+    expected: { fact: { kind: "call" }, unknownParts: ["message.usage.iterations"] },
+  },
+  {
+    place: "the message of an error of the API",
+    row: apiErrorRow({ message: "NESTED" }),
+    nested: NESTED_LISTS,
+    expected: { fact: { kind: "apiError" }, unknownParts: [] },
+  },
+  {
+    place: "the input of a tool call",
+    row: callRow({ message: { content: [toolCallBlock({ input: "NESTED" })] } }),
+    nested: NESTED_LISTS,
+    expected: { fact: { kind: "call", toolCalls: [{ inputSize: null }] }, unknownParts: ["message.content[].input"] },
+  },
+  {
+    place: "the result of a tool",
+    row: toolResultRow({ toolUseResult: "NESTED" }),
+    nested: NESTED_LISTS,
+    expected: { fact: { kind: "toolResults" }, unknownParts: [] },
+  },
+  {
+    place: "the content of a call",
+    row: callRow({ message: { content: "NESTED" } }),
+    nested: NESTED_OBJECTS,
+    expected: { fact: { kind: "call" }, unknownParts: ["message.content"] },
+  },
+])(
+  "lists or objects that are nested without end in $place are read like any other unknown part",
+  ({ row, nested, expected }: NestedCase): void => {
+    const line: string = rowLine(row).replace('"NESTED"', nested);
 
-  const toolCall: string = rowLine(callRow({ message: { content: [toolCallBlock({ input: "NESTED" })] } })).replace(
-    '"NESTED"',
-    nested,
-  );
-  const toolResult: string = rowLine(toolResultRow({ toolUseResult: "NESTED" })).replace('"NESTED"', nested);
+    const reading: RowReading = readRow(line);
 
-  const objects: string = '{"a":'.repeat(depth) + "1" + "}".repeat(depth);
-  const content: string = rowLine(callRow({ message: { content: "NESTED" } })).replace('"NESTED"', objects);
-
-  const readings: RowReading[] = [call, apiError, toolCall, toolResult, content].map(readRow);
-
-  expect(readings).toMatchObject([
-    { fact: { kind: "call" }, unknownParts: ["message.usage.iterations"] },
-    { fact: { kind: "apiError" }, unknownParts: [] },
-    { fact: { kind: "call", toolCalls: [{ inputSize: null }] }, unknownParts: ["message.content[].input"] },
-    { fact: { kind: "toolResults" }, unknownParts: [] },
-    { fact: { kind: "call" }, unknownParts: ["message.content"] },
-  ]);
-});
+    expect(reading).toMatchObject(expected);
+  },
+);
 
 test("no text of a tool, a queued message, an attachment or a compaction leaves its row", (): void => {
   const rows: MadeUpRow[] = [
@@ -332,6 +353,12 @@ test("no text of a tool, a queued message, an attachment or a compaction leaves 
 
   expect(JSON.stringify(readings)).not.toContain("SECRET");
 });
+
+interface NestedCase {
+  row: MadeUpRow;
+  nested: string;
+  expected: MadeUpRow;
+}
 
 function malformed(fields: string[]): MadeUpRow {
   return Object.fromEntries(fields.map((field: string): [string, number] => [field, 7]));

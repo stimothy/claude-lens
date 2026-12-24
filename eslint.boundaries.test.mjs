@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import typescript from "typescript-eslint";
-import { afterAll, beforeAll, expect, test } from "vitest";
+import { afterAll, expect, test } from "vitest";
 
 import { boundaryRules, boundarySettings } from "./eslint.boundaries.mjs";
 
@@ -36,21 +36,21 @@ const IMPORTED_FILES = [
   "packages/web/src/sessions/sessions-page.tsx",
 ];
 
-let project;
-let linter;
-
-beforeAll(() => {
-  project = realpathSync(mkdtempSync(join(tmpdir(), "claude-lens-boundaries-")));
-  for (const file of IMPORTED_FILES) {
-    mkdirSync(dirname(join(project, file)), { recursive: true });
-    writeFileSync(join(project, file), "export {};\n");
-  }
-  linter = linterOf(project);
-});
+const project = realpathSync(mkdtempSync(join(tmpdir(), "claude-lens-boundaries-")));
 
 afterAll(() => {
   rmSync(project, { recursive: true });
 });
+
+for (const file of IMPORTED_FILES) {
+  mkdirSync(dirname(join(project, file)), { recursive: true });
+  writeFileSync(join(project, file), "export {};\n");
+}
+const linter = linterOf(project);
+
+// The first run loads the parser and prepares the rules. It happens here and not in a test, because a test has a time
+// limit that a busy machine can exceed.
+await refusalsOf("packages/web/src/page.ts", 'import { loadSessions } from "./api";');
 
 test.each([
   // Packages

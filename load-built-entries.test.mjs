@@ -4,50 +4,50 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import process from "node:process";
 import { promisify } from "node:util";
-import { afterEach, beforeEach, expect, test } from "vitest";
+import { expect, test } from "vitest";
 
 const PROGRAM = join(import.meta.dirname, "load-built-entries.mjs");
 
-let project;
+// The program starts three times, which happens here and not in a test, because a test has a time limit that a busy
+// machine can exceed.
+const withTwoEntries = await runWith({
+  "packages/server/dist/pricing/index.js": 'console.log("The server ran.");',
+  "packages/cli/dist/index.js": 'console.log("The command line ran.");',
+});
+const withLateModule = await runWith({
+  "packages/server/dist/pricing/slow.mjs": "await Promise.resolve();",
+  "packages/server/dist/pricing/index.js": 'require("./slow.mjs");',
+});
+const withoutEntry = await runWith({ "packages/server/dist/pricing/call-cost.js": "" });
 
-beforeEach(() => {
-  project = mkdtempSync(join(tmpdir(), "claude-lens-built-entries-"));
+test("every built entry file of every package is loaded", () => {
+  expect(withTwoEntries).toEqual({ failed: false, output: expect.stringContaining("The server ran.") });
+  expect(withTwoEntries.output).toContain("The command line ran.");
 });
 
-afterEach(() => {
-  rmSync(project, { recursive: true });
+test("an entry file that needs a module with an await outside a function is refused", () => {
+  expect(withLateModule).toEqual({ failed: true, output: expect.stringContaining("ERR_REQUIRE_ASYNC_MODULE") });
 });
 
-test("every built entry file of every package is loaded", async () => {
-  write("packages/server/dist/pricing/index.js", 'console.log("The server ran.");');
-  write("packages/cli/dist/index.js", 'console.log("The command line ran.");');
-
-  const output = await loadBuiltEntries();
-
-  expect(output).toContain("The server ran.");
-  expect(output).toContain("The command line ran.");
+test("a build without an entry file is refused", () => {
+  expect(withoutEntry).toEqual({ failed: true, output: expect.stringContaining("no built entry file") });
 });
 
-test("an entry file that needs a module with an await outside a function is refused", async () => {
-  write("packages/server/dist/pricing/slow.mjs", "await Promise.resolve();");
-  write("packages/server/dist/pricing/index.js", 'require("./slow.mjs");');
+// Says whether the program ended with an error, because only that makes npm run test:build fail, and what it said.
+async function runWith(files) {
+  const project = mkdtempSync(join(tmpdir(), "claude-lens-built-entries-"));
 
-  await expect(loadBuiltEntries()).rejects.toThrow("ERR_REQUIRE_ASYNC_MODULE");
-});
+  try {
+    for (const [file, content] of Object.entries(files)) {
+      mkdirSync(dirname(join(project, file)), { recursive: true });
+      writeFileSync(join(project, file), content);
+    }
 
-test("a build without an entry file is refused", async () => {
-  write("packages/server/dist/pricing/call-cost.js", "");
-
-  await expect(loadBuiltEntries()).rejects.toThrow("no built entry file");
-});
-
-function write(file, content) {
-  mkdirSync(dirname(join(project, file)), { recursive: true });
-  writeFileSync(join(project, file), content);
-}
-
-async function loadBuiltEntries() {
-  const { stdout } = await promisify(execFile)(process.execPath, [PROGRAM], { cwd: project });
-
-  return stdout;
+    return await promisify(execFile)(process.execPath, [PROGRAM], { cwd: project }).then(
+      ({ stdout }) => ({ failed: false, output: stdout }),
+      (error) => ({ failed: true, output: error.message }),
+    );
+  } finally {
+    rmSync(project, { recursive: true });
+  }
 }

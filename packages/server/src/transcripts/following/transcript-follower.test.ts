@@ -19,6 +19,15 @@ const LISTING_PAUSE = 1000;
 const STEP_LENGTH = 262_144;
 const LONGEST_LINE = 33_554_432;
 const LONGEST_AGENT_FILE = 1_048_576;
+// These two files are made here and not in a test, because a test has a time limit, and making so many bytes takes long
+// on a busy machine.
+const ENDED_LONG_LINE: Buffer = Buffer.concat([Buffer.alloc(LONGEST_LINE + 1, "x"), Buffer.from("\nwater\n")]);
+const END_OF_THE_LONG_LINE = "the rest of it\nwater\n";
+const LONG_LINE_THAT_ENDS_LATE: Buffer = Buffer.concat([
+  Buffer.from("flour\n"),
+  Buffer.alloc(LONGEST_LINE + STEP_LENGTH, "x"),
+  Buffer.from(END_OF_THE_LONG_LINE),
+]);
 
 test("every complete line is handed on with its transcript and its place", async (): Promise<void> => {
   const files = new MadeUpTranscriptFiles();
@@ -439,7 +448,7 @@ test("a line that is longer than a step is handed on whole", async (): Promise<v
 
 test("a line just beyond the greatest length is passed over even though it has ended", async (): Promise<void> => {
   const files = new MadeUpTranscriptFiles();
-  files.write(BAKERY, Buffer.concat([Buffer.alloc(LONGEST_LINE + 1, "x"), Buffer.from("\nwater\n")]));
+  files.write(BAKERY, ENDED_LONG_LINE);
   const history = new History();
 
   await follow(files, history);
@@ -466,11 +475,11 @@ test("a file that gives fewer bytes than its length says is left until the next 
 
 test("a line that is too long is passed over and reported once, also when it ends after a restart", async (): Promise<void> => {
   const files = new MadeUpTranscriptFiles();
-  files.write(BAKERY, Buffer.concat([Buffer.from("flour\n"), Buffer.alloc(LONGEST_LINE + STEP_LENGTH, "x")]));
+  files.write(BAKERY, LONG_LINE_THAT_ENDS_LATE.subarray(0, -END_OF_THE_LONG_LINE.length));
   const history = new History();
   await follow(files, history);
 
-  files.append(BAKERY, "the rest of it\nwater\n");
+  files.write(BAKERY, LONG_LINE_THAT_ENDS_LATE);
   await follow(files, history);
 
   expect(history.texts).toEqual(["flour", "water"]);
