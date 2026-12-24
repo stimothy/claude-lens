@@ -4,7 +4,7 @@ import { KnownFields, knownByName, unknownFields } from "../known-fields";
 import { checkedRow, COUNT, OPTIONAL_TEXT, RawRow, rowTypeOf } from "../raw-row";
 import { ContextReading, CONVERSATION_FIELDS, readContext } from "../row-context";
 import { FactReading, NoFactReading } from "../row-reading";
-import { TurnPosition } from "../transcript-fact";
+import { TurnPosition } from "./conversation-facts";
 
 const PROMPT_FIELDS: KnownFields = {
   ...CONVERSATION_FIELDS,
