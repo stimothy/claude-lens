@@ -20,6 +20,5 @@ A question's priority says how urgently it needs an answer, and the priorities a
 | --- | --- | --- | --- | --- | --- | --- |
 | [Q0002](questions/Q0002-saving-of-a-compaction.md) | Product | How does the tool work out what a compaction saved? | R3 | P3 | Scout | 2026-12-24T06:25:00Z |
 | [Q0003](questions/Q0003-cost-of-a-tool-call.md) | Product | What does a tool call cost when one API call holds several tool calls? | R3 | P4 | Scout | 2026-12-24T06:25:00Z |
-| [Q0005](questions/Q0005-description-of-an-agent.md) | Product | Does the history keep the short description that Claude writes for each agent it starts? | R1 | P3 | Forgemaster | 2026-12-24T10:59:26Z |
-| [Q0006](questions/Q0006-overwriting-deleted-content.md) | Security | Does the database overwrite what it deletes, so that a removed text does not stay in unused parts of its file? | R1 | P3 | Forgemaster | 2026-12-24T10:59:26Z |
 | [Q0007](questions/Q0007-interface-of-storybook.md) | Security | May Storybook's own interface be used on this project, although it fetches news from its makers and writes to the home folder? | R1 | P3 | Forgemaster | 2026-12-24T13:20:25Z |
+| [Q0008](questions/Q0008-left-over-copies-of-removed-text.md) | Security | Should the history also remove the rare copies of a removed text that SQLite's `secure_delete` leaves behind in the database file? | R1 | P4 | Forgemaster | 2026-12-24T15:24:23Z |

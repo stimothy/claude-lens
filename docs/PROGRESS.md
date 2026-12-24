@@ -9,16 +9,15 @@ It is not a changelog or a history.
 
 This section lists work being done now.
 
-- The first series of the product is being built: a thin slice from a transcript on disk to a chart on the screen, in the fifteen changes that study [S0001](study/S0001-product-architecture-and-roadmap.md) lists. The workspace with its checks, the model catalog, the database, the reading of transcript rows, the session store, the following of transcript files and the frame of the web app have landed. The place in the history for the further facts is being built.
+- The first series of the product is being built: a thin slice from a transcript on disk to a chart on the screen, in the fifteen changes that study [S0001](study/S0001-product-architecture-and-roadmap.md) lists. The workspace with its checks, the model catalog, the database, the reading of transcript rows, the session store with its second migration, the following of transcript files and the frame of the web app have landed. The ingestion, which connects the reader of the transcripts and the store, is next.
 
 ## Waiting on the Commander
 
 This section lists work that needs a decision or input from the Commander.
 
-- Question [Q0005](questions/Q0005-description-of-an-agent.md) asks whether the history keeps the description that Claude writes for each agent. The change that first saves sessions needs the answer, because what is not stored is lost when Claude Code deletes a transcript.
-- Question [Q0006](questions/Q0006-overwriting-deleted-content.md) asks whether the database overwrites what it deletes, and whether a stored prompt may be replaced. The change that first saves sessions needs the answer.
-
 - Question [Q0007](questions/Q0007-interface-of-storybook.md) asks whether Storybook's own interface may be used, although it fetches news from its makers and writes to the home folder. The second milestone needs the answer, because its drafts are to be shown there.
+- Question [Q0008](questions/Q0008-left-over-copies-of-removed-text.md) asks whether the history also removes the rare copies of a removed text that stay in the database file. Nothing waits for the answer.
+- The history has never read a copied transcript, a rewind or an agent that started an agent. Before the tool first saves real sessions, the Commander is asked to make one of each in a throwaway session: branch a session, rewind one, and have an agent start an agent. Gaps [G0005](backlog/G0005-turn-index-after-a-rewind.md) and [G0010](backlog/G0010-copies-of-a-transcript.md) wait for what these show.
 
 ## Up next
 
