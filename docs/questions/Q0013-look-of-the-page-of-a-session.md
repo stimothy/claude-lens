@@ -63,5 +63,5 @@ An answer can be as short as "1A, 2A, 3B".
    - **A. A link "All sessions" below the heading.**
    - **B. Only the name of the tool in the header,** and "Back" of the browser.
 5. **The tokens.**
-   - **A. A table with every digit,** by kind, for all calls and for the last call. In a place narrower than 24rem, the kind stands on its own line above its two numbers, because a row with the kind and two long numbers does not fit a narrow window in every font.
+   - **A. A table with every digit,** by kind, for all calls and for the last call. In a window narrower than 24rem, the kind stands on its own line above its two numbers, because a row with the kind and two long numbers does not fit a narrow window in every font.
    - **B. Short figures among the facts,** without the kinds of the last call.
