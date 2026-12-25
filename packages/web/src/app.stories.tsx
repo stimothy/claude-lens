@@ -236,7 +236,8 @@ async function stopTheServer({ canvas, mount }: StoryContext<AppProps>): Promise
 async function expectPlaceToBeKept({ canvas, mount }: StoryContext<AppProps>): Promise<void> {
   const api = new ApiInMemory();
   const router: DataRouter = routerAt("/", routesTo(api));
-  const sessions: SessionSummary[] = Array.from({ length: 50 }, (_: unknown, index: number): SessionSummary =>
+  // Enough to be longer than the window, and no more: a long list is slow to draw while the waits below look at it.
+  const sessions: SessionSummary[] = Array.from({ length: 10 }, (_: unknown, index: number): SessionSummary =>
     aSession({ id: `made-up-${index}`, title: `Session ${index}` }),
   );
   await mount(<App router={router} />);
