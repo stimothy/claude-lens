@@ -13,11 +13,13 @@ export class TemporaryHome {
 
   private readonly commandFile: string;
   private readonly proxyAddress: string;
-  // The process of a test can end without the clean-up of the test. A server that has just been told to end can still write
-  // a file, so the folder is given more than one try.
+  // The process of a test can end without the clean-up of the test. It can also end after it: nothing stops the code of an
+  // interrupted test, which goes on beside the clean-up and can make the folder again or start a server. This therefore
+  // stays to the end of the process, when no other code runs any more. Most of the time the folder is gone by then. A server
+  // that has just been told to end can still write a file, so the folder is given more than one try.
   private readonly removeAtExit = (): void => {
     this.killAll();
-    rmSync(this.folder, { recursive: true, maxRetries: 5 });
+    rmSync(this.folder, { recursive: true, force: true, maxRetries: 5 });
   };
 
   /** Makes the folder and starts nothing yet. */
@@ -50,7 +52,6 @@ export class TemporaryHome {
     this.killAll();
     await Promise.all(this.commands.map(({ ended }: RunningCommand): Promise<number | null> => ended));
     rmSync(this.folder, { recursive: true });
-    process.off("exit", this.removeAtExit);
   }
 
   private killAll(): void {

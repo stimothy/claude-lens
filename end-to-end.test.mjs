@@ -1,29 +1,33 @@
 // Tests what the tests of the whole flow rest on, without a browser and without a build: that no server is left when one of
-// them ends, that their proxy hears what is asked of it, and that only a stream of events counts as one.
+// them ends, that their proxy hears what is asked of it, also by a server, and that only a stream of events counts as one.
 
 import { spawn } from "node:child_process";
 import { EventEmitter, once } from "node:events";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { connect } from "node:net";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import process from "node:process";
 import { text } from "node:stream/consumers";
-import { setTimeout as wait } from "node:timers/promises";
+import { clearTimeout, setTimeout } from "node:timers";
+import { setImmediate as lookLater, setTimeout as wait } from "node:timers/promises";
 import { URL } from "node:url";
 import { expect, test } from "vitest";
 
 import { OpenStreams } from "./end-to-end/open-streams.test-helper.ts";
 import { RunningCommand } from "./end-to-end/running-command.test-helper.ts";
 import { SilentProxy } from "./end-to-end/silent-proxy.test-helper.ts";
+import { TemporaryHome } from "./end-to-end/temporary-home.test-helper.ts";
 import config from "./playwright.config.mjs";
 
 const RUNNER = join(import.meta.dirname, "node_modules/@playwright/test/cli.js");
 const HELPER = join(import.meta.dirname, "end-to-end/whole-flow.test-helper");
 const CONFIG = join(import.meta.dirname, "playwright.config.mjs");
-// Only guards against a program that hangs, far longer than any of them takes on a very busy machine.
-const LONGEST_RUN_IN_MILLISECONDS = 120_000;
-const LONGEST_END_IN_MILLISECONDS = 60_000;
+// Only guards against a program that hangs. No test rests on it: whatever a program does is waited for until it happens or
+// the program ends, because a busy machine can make every one of them slow.
+const LONGEST_RUN_IN_MILLISECONDS = 600_000;
+// A clean-up that is broken shows only by what is still there after a while.
+const LONGEST_CLEAN_UP_IN_MILLISECONDS = 60_000;
 const PAUSE_IN_MILLISECONDS = 50;
 
 const SAYS_ADDRESS = 'console.log("claude-lens listens on http://127.0.0.1:4000");';
@@ -43,7 +47,12 @@ ${SAYS_ADDRESS}
 `;
 const FAILS = 'throw new Error("The oven is cold.");';
 const ENDS_ITS_PROCESS = "process.exit(1);";
+// The clean-up runs beside a flow that is interrupted, and nothing stops the flow. This one then makes its folder again.
 const GOES_ON = `writeFileSync(join(__dirname, "goes-on"), "");
+  while (existsSync(home.folder)) {
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+  mkdirSync(home.folder);
   await new Promise(() => undefined);`;
 
 // The runs start here and not in a test, because a test has a time limit that a busy machine can exceed.
@@ -54,10 +63,16 @@ const [failed, exited, ...interrupted] = await Promise.all([
 ]);
 const spoken = await Promise.all([
   hear(SAYS_ADDRESS),
-  hear(`console.error("This is an old build."); ${SAYS_ADDRESS}`),
+  // Written to one stream and at once, because nothing tells which of two streams is read first.
+  hear('process.stderr.write("This is an old build.\\nclaude-lens listens on http://127.0.0.1:4000\\n");'),
   hear('process.stdout.write("The oven is on."); process.exitCode = 1;'),
   // Written at once, so that no part of it can come later than the test looks.
   hear('process.stdout.write("claude-lens listens on http://127.0.0.1:4000\\nThe oven is on.\\n");'),
+]);
+const [askedPlainly, askedSecurely, endOfSilentCommands] = await Promise.all([
+  whoHears("http"),
+  whoHears("https"),
+  leaveSilentCommand(),
 ]);
 
 test("a flow that fails leaves no server and no folder, and tells what the servers wrote", () => {
@@ -101,6 +116,19 @@ test.each([
   ["says more than its address", spoken[3], "claude-lens listens on http://127.0.0.1:4000\nThe oven is on."],
 ])("a command that %s fails the flow, with its own words", (_, { error }, words) => {
   expect(error.message).toContain(`claude-lens did not only write its address:\n${words}`);
+});
+
+test("a command that never says anything is ended too", () => {
+  // Without a code, because a signal ended it.
+  expect(endOfSilentCommands).toEqual([null]);
+});
+
+test.each([
+  ["http", askedPlainly],
+  ["https", askedSecurely],
+])("what a server asks of an %s address goes to the proxy and not to the address", (_, { address, proxy, target }) => {
+  expect(proxy).toEqual([expect.stringContaining(address)]);
+  expect(target).toEqual([]);
 });
 
 test("the proxy notes what is asked of it, answers nothing and tells each request once", async () => {
@@ -150,25 +178,78 @@ test("the runner and the browser come from the same version of Playwright", () =
 
 /** Starts a made-up command and tells which address it has said, or why it has none. */
 async function hear(code) {
-  const homeFolder = mkdtempSync(join(tmpdir(), "claude-lens-end-to-end-test-"));
-  const file = join(homeFolder, "command.mjs");
-  writeFileSync(file, `setTimeout(() => {}, 1000); ${code}`);
-  const command = new RunningCommand({ file, homeFolder, port: 0, proxyAddress: "http://127.0.0.1:9" });
-  try {
-    await Promise.race([
-      command.hasSpoken(),
-      wait(LONGEST_END_IN_MILLISECONDS, undefined, { ref: false }).then(() => {
-        throw new Error("The flow still waits for the command.");
-      }),
-    ]);
+  return withCommand(`setTimeout(() => {}, 1000); ${code}`, "http://127.0.0.1:9", async (command) => {
+    const waitedInVain = command.ended.then(lookLater).then(() => {
+      throw new Error("The flow still waits for a command that has ended.");
+    });
+    try {
+      await Promise.race([command.hasSpoken(), waitedInVain]);
 
-    return { address: command.address };
-  } catch (error) {
-    return { error };
+      return { address: command.address };
+    } catch (error) {
+      return { error };
+    }
+  });
+}
+
+/**
+ * Has a made-up command ask an address, as a server would, and tells what its proxy and the address itself have heard. The
+ * address is one of the test on this computer and never a name, so nothing leaves the computer when the proxy is not used.
+ */
+async function whoHears(scheme) {
+  const [proxy, target] = [new SilentProxy(), new SilentProxy()];
+  const address = new URL(await target.address()).host;
+
+  return withCommand(`await fetch("${scheme}://${address}/");`, await proxy.address(), async (command) => {
+    const heard = { address, proxy: [], target: [] };
+    let hasEnded = false;
+    command.ended.then(() => (hasEnded = true));
+    while (!hasEnded && heard.proxy.length + heard.target.length === 0) {
+      await wait(PAUSE_IN_MILLISECONDS);
+      heard.proxy.push(...proxy.takeRequests());
+      heard.target.push(...target.takeRequests());
+    }
+
+    return heard;
+  });
+}
+
+/** Cleans up while a flow still waits for the first word of its command, and tells how each command ended. */
+async function leaveSilentCommand() {
+  return withCommandFile("setTimeout(() => {}, 1000);", async (file) => {
+    const home = new TemporaryHome(file, "http://127.0.0.1:9");
+    void home.start();
+    await home.remove();
+
+    return Promise.all(home.commands.map(({ ended }) => ended));
+  });
+}
+
+/** Starts a made-up command, hands it on and ends it. */
+async function withCommand(code, proxyAddress, use) {
+  return withCommandFile(code, async (file) => {
+    const command = new RunningCommand({ file, homeFolder: dirname(file), port: 0, proxyAddress });
+    const guard = setTimeout(() => command.kill(), LONGEST_RUN_IN_MILLISECONDS);
+    try {
+      return await use(command);
+    } finally {
+      clearTimeout(guard);
+      command.kill();
+      await command.ended;
+    }
+  });
+}
+
+/** Writes the file of a made-up command into a folder of its own, hands it on and removes the folder. */
+async function withCommandFile(code, use) {
+  const folder = mkdtempSync(join(tmpdir(), "claude-lens-end-to-end-test-"));
+  try {
+    const file = join(folder, "command.mjs");
+    writeFileSync(file, code);
+
+    return await use(file);
   } finally {
-    command.kill();
-    await command.ended;
-    rmSync(homeFolder, { recursive: true });
+    rmSync(folder, { recursive: true });
   }
 }
 
@@ -200,14 +281,17 @@ async function runFlow(ending, signal) {
     const words = text(runner.stdout);
     const closed = once(runner, "close");
     if (signal !== undefined) {
-      await waitUntil(() => existsSync(join(folder, "goes-on")) || runner.exitCode !== null);
+      await waitUntilItGoesOn(folder, runner, words);
       runner.kill(signal);
     }
-    const [code] = await closed;
+    const [code, endingSignal] = await closed;
+    if (endingSignal === "SIGKILL" && signal !== "SIGKILL") {
+      throw new Error(`The runner of a made-up flow hung until it was stopped. It wrote:\n${await words}`);
+    }
     const leftFolders = () => readdirSync(temporaryFolder).filter((name) => name.startsWith("claude-lens-"));
     // A runner that ends at once leaves the clean-up to the process of the test. That one goes on for a moment, and writes
     // into the folder as its last act, so the folder can be removed only after its end.
-    await waitUntil(() => leftFolders().length === 0 && programsOf(folder).length === 0);
+    await waitForCleanUp(() => leftFolders().length === 0 && programsOf(folder).length === 0);
 
     return { code, words: await words, servers: serversOf(folder), leftFolders: leftFolders() };
   } finally {
@@ -228,7 +312,7 @@ export default {
   use: { ...config.use, commandFile: import.meta.dirname + "/command.mjs" },
 };
 `,
-    "made-up.end-to-end.test.ts": `import { writeFileSync } from "node:fs";
+    "made-up.end-to-end.test.ts": `import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from ${JSON.stringify(HELPER)};
 test("a made-up flow", async ({ home }) => {
@@ -269,10 +353,26 @@ function isAlive(processId) {
   }
 }
 
-/** Waits until something holds, or for as long as it may take. */
-async function waitUntil(holds) {
-  const end = Date.now() + LONGEST_END_IN_MILLISECONDS;
-  while (!holds() && Date.now() < end) {
+/**
+ * Waits until the made-up flow has started its servers and goes on.
+ *
+ * @throws {@link Error} if its runner ends before, which says whether it ended by itself or hung.
+ */
+async function waitUntilItGoesOn(folder, runner, words) {
+  while (!existsSync(join(folder, "goes-on"))) {
+    // A runner that a signal has ended has no exit code.
+    if (runner.exitCode !== null || runner.signalCode !== null) {
+      const end = runner.signalCode === null ? `ended with code ${runner.exitCode}` : "hung until it was stopped";
+      throw new Error(`The runner ${end} before its made-up flow went on. It wrote:\n${await words}`);
+    }
+    await wait(PAUSE_IN_MILLISECONDS);
+  }
+}
+
+/** Waits until a clean-up is done, or for as long as it may take. */
+async function waitForCleanUp(isDone) {
+  const end = Date.now() + LONGEST_CLEAN_UP_IN_MILLISECONDS;
+  while (!isDone() && Date.now() < end) {
     await wait(PAUSE_IN_MILLISECONDS);
   }
 }

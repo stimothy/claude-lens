@@ -3,7 +3,7 @@ id: "0004"
 title: Workspace and checks
 description: "How the monorepo is laid out and built, how its imports resolve, and how the type check, the linter, the formatter, the tests and the coverage mark hold the code to its conventions."
 createdAt: 2026-12-24T06:52:18Z
-updatedAt: 2026-12-25T15:45:40Z
+updatedAt: 2026-12-25T18:03:46Z
 ---
 
 # Workspace and checks
@@ -201,7 +201,7 @@ They stand in `end-to-end/` at the root and not in `packages/`, because nothing 
 
 **Nothing real is touched.** Each test has a home folder of its own in the temporary folder of the system. The command gets a short list of variables and not the environment of the person who runs the test, in which one such as `CLAUDE_CONFIG_DIR` could lead the server to real sessions. The port comes from the system.
 
-**Nothing leaves the computer.** The browser is started with a proxy for every address but `127.0.0.1`, and the server gets the same one. The proxy is part of the test. It notes what is asked of it and answers nothing, so not even a name is looked up. After each test there may be no note, and no page may have asked another address than that of the server. Then the test opens a page at a made-up name, which has to be noted. An upgrade that drops the setting would otherwise pass by hearing nothing. One way past the proxy is not noticed: a server that opens a connection by itself, such as with `node:net`, instead of sending a request with `fetch`.
+**Nothing leaves the computer.** The browser is started with a proxy for every address but `127.0.0.1`, and the server gets the same one. The proxy is part of the test. It notes what is asked of it and answers nothing, so not even a name is looked up. After each test there may be no note, and no page may have asked another address than that of the server. Then the test opens a page at a made-up name, which has to be noted. An upgrade that drops the setting would otherwise pass by hearing nothing. This control is about the browser. For the server, a unit test starts a made-up command in the same way and has it ask an address of this computer, which the proxy has to hear and the address may not. One way past the proxy is not noticed: a server that opens a connection by itself, such as with `node:net`, instead of sending a request with `fetch`.
 
 **Nothing goes wrong unseen.** A test also fails when a server writes more than its address, at an error that nothing catches in a page, and at anything that the [content security policy](0010-web-app.md#what-the-policy-means-for-the-code) refuses. As a control, each page that is still open at the end gets an element with a `style` attribute, which the browser has to report.
 
@@ -222,9 +222,11 @@ The longest wait is by design: on Linux the server finds a new row only with its
 
 #### What they leave behind
 
-Every server is ended and its folder removed after the test, also when the test fails or is interrupted. When the process of the test ends without its clean-up, a last step at its end does the same. [end-to-end.test.mjs](../../end-to-end.test.mjs) runs made-up flows with a made-up command to hold this. It also tests the proxy, and that only a stream of events counts as an open stream. It needs neither a build nor a browser and runs with the unit tests.
+Every server is ended and its folder removed after the test, also when the test fails or is interrupted. The clean-up of a test that is interrupted runs beside the test, whose code goes on and can make the folder again. When the process of the test ends, a last step therefore does the same once more. It is also the only clean-up when the process ends without the one of the test. When a signal ends the runner at once, that process goes on for some seconds before it is done.
 
-One case stays open: when the process in which a test runs is itself killed at once, its server goes on and its folder stays. A person finds the server by its command line, which holds `claude-lens.mjs start --port`, and the folder by its name, which begins with `claude-lens-end-to-end-`. A server that a person has started with `--port` has the same command line, so make sure that the process has its files open in such a folder before you end it.
+[end-to-end.test.mjs](../../end-to-end.test.mjs) runs made-up flows with a made-up command to hold this. It waits until such a flow is ready or has ended, however long a busy computer takes for that. Only a flow that hangs is stopped, after 10 minutes, and the error then says so. The file also tests the proxy, and that only a stream of events counts as an open stream. It needs neither a build nor a browser and runs with the unit tests.
+
+One case stays open: when the process in which a test runs is itself killed at once, its server goes on, and its folder and that of the browser stay. A person finds the server by its command line, which holds `claude-lens.mjs start --port`, and the folders in the temporary folder of the system by their names: that of the test begins with `claude-lens-end-to-end-`, and that of the browser with `playwright_chromiumdev_profile-`. A server that a person has started with `--port` has the same command line, so make sure that the process has its files open in such a folder before you end it.
 
 ### The coverage mark
 
