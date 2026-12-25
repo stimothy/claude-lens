@@ -113,14 +113,20 @@ test.each<[string, Partial<ServerHealth>, string, string]>([
   },
 );
 
-test.each<[string, Finding, [string, string], number]>([
-  ["status", { state: "absent" }, ["say", "claude-lens does not run."], 1],
-  ["status", SILENT, ["warn", SILENCE], 1],
-  ["stop", { state: "absent" }, ["say", "claude-lens does not run."], 0],
-  ["stop", SILENT, ["warn", `${SILENCE} It was not asked to stop.`], 1],
+test.each<[string, string, Finding, [string, string], number]>([
+  ["status", "is not there", { state: "absent" }, ["say", "claude-lens does not run."], 1],
+  ["status", "is silent", SILENT, ["warn", SILENCE], 1],
+  ["stop", "is not there", { state: "absent" }, ["say", "claude-lens does not run."], 0],
+  ["stop", "is silent", SILENT, ["warn", `${SILENCE} It was not asked to stop.`], 1],
 ])(
-  "claude-lens %s tells of a server that is $1.state",
-  async (command: string, finding: Finding, line: [string, string], expectedCode: number): Promise<void> => {
+  "claude-lens %s tells of a server that %s",
+  async (
+    command: string,
+    _name: string,
+    finding: Finding,
+    line: [string, string],
+    expectedCode: number,
+  ): Promise<void> => {
     const surroundings = new MadeUpSurroundings(new MadeUpServers(finding));
 
     const code: number = await runCommand([command], surroundings);
