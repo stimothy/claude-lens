@@ -3,7 +3,7 @@ id: "0001"
 title: Architecture
 description: "What the project is, the parts it is made of and how they fit together. Start here."
 createdAt: 2026-12-22T21:14:21Z
-updatedAt: 2026-12-25T00:14:00Z
+updatedAt: 2026-12-25T02:46:41Z
 ---
 
 # Architecture
@@ -18,7 +18,7 @@ The code is a TypeScript monorepo, in which every folder in `packages/` is a pac
 
 `packages/contract` holds these types, such as what the server tells about a session and how it answers when something is wrong. It holds nothing else, no value and no code that runs, and imports nothing. The web app checks every answer of the server against these types.
 
-`packages/server` is the backend. It is an HTTP server that serves the web app to the user's own browser, tells what the history holds of the sessions, tells its health and can be stopped. No command starts it yet, only the check of the build does. The package also follows the files in which Claude Code keeps its sessions, reads their rows, turns these into what the history keeps and saves that in the database. It also holds the prices of Claude's models and works out what an API call costs. The server reads the history and the prices, but nothing starts the reading of the transcripts yet, so its history stays empty.
+`packages/server` is the backend. It is an HTTP server that serves the web app to the user's own browser, tells what the history holds of the sessions and when that changes, tells its health and can be stopped. While it runs, it follows the files in which Claude Code keeps its sessions, reads their rows, turns these into what the history keeps and saves that in the database. It also holds the prices of Claude's models and works out what an API call costs. No command starts it yet, only the check of the build does.
 
 `packages/web` is the web app. It lists the sessions of the history, in a frame with a theme that the user can switch. The list does not update by itself yet, and the page of a single session is not built. Its code is divided into topics like that of the server, without layers, and only its topic `api` talks to the server, which it does through a port. It loads nothing from the internet, and the built page forbids it. [Web app](0010-web-app.md) explains it.
 
@@ -32,22 +32,23 @@ A **topic** is what a piece of code is about, and each has a folder of its own i
 
 Inside a topic, code that answers requests, applies the rules of the product or stores data belongs to a **layer**. Each layer uses the one below it: a controller answers a request and calls a service, a service applies the rules and calls a repository, and only a repository reaches the stored data. Code that does none of this, such as a plain calculation, belongs to no layer, and every layer may use it.
 
-There are eight topics so far:
+There are nine topics so far:
 
 - `configuration` works out where the tool keeps its files and reads the settings of the user. It has no layers.
 - `database` opens the SQLite database, brings its tables up to date and lets only one server at a time use it. It is the layer below the repositories.
 - `disclosure` says what may be shown and logged of an error and of a name that comes from elsewhere, so that neither quotes a session. It has no layers, and it knows no other topic.
 - `http-server` answers requests: it refuses those that do not come from the user's own pages and programs, serves the web app and holds what every controller needs. The types of its answers stand in `packages/contract`. It has controllers, and no service yet.
-- `ingestion` runs the reading: it has `transcripts` follow the files, turns their rows into what `sessions` keeps and has that saved. It is the only topic that knows both the rows and what the history keeps of them. It has a service, and the rest of it only calculates.
+- `ingestion` runs the reading: it has `transcripts` follow the files, turns their rows into what `sessions` keeps and has that saved. It is the only topic that knows both the rows and what the history keeps of them. It has a service and a controller that tells the pages how the reading goes, and the rest of it only calculates.
+- `live` tells the open pages at once that something has changed, and that they should ask for it. It has a controller and no other layer, because it keeps nothing. Of `sessions` and `transcripts` it takes only types, among them the ports for the running sessions and for the clock.
 - `pricing` works out what an API call costs. It has no layers, because it only calculates, from the call it is given and from a catalog that is part of the code.
 - `sessions` keeps the history of the sessions and tells the pages about them. It has all layers, and takes from `pricing` what a call costs.
 - `transcripts` follows the files of the sessions and turns a row of them into a fact. It also reads which sessions run now. `sessions` owns the port for this, and `transcripts` imports `sessions` for its type alone. It has no layers, because it only reads and saves nothing. From `pricing` it takes the type that splits the tokens of a call by what they are billed as.
 
-The files directly in `packages/server/src/` belong to no topic. They are the start-up code, which creates the parts, connects them, and ends them in order.
+The files directly in `packages/server/src/` belong to no topic. They are the start-up code, which creates the parts, connects them, and ends them in order. It also holds the one place through which the server writes to the terminal.
 
 ## The local server
 
-The server listens on an address that only the user's own computer reaches. Every page that is open in the browser could still send requests to it, so it looks at where a request comes from before it does anything else, and answers only its own pages, programs that are no browser, and links that open a page. Only one server at a time can use the history, whatever its version. [HTTP server](0012-http-server.md) explains the start, the stop and these checks.
+The server listens on an address that only the user's own computer reaches. Every page that is open in the browser could still send requests to it, so it looks at where a request comes from before it does anything else, and answers only its own pages, programs that are no browser, and links that open a page. Only one server at a time can use the history, whatever its version. What it writes to the terminal quotes nothing of a session, not even in an error. [HTTP server](0012-http-server.md) explains the start, the stop, these checks and what is written.
 
 ## What a session leaves behind
 
@@ -63,7 +64,7 @@ The tool keeps its history in an SQLite database in a folder of its own in the u
 
 The topic `sessions` saves what was read into tables. They hold the sessions, their agents and what started each, the turns, the messages, the calls with their tool calls, the requests and errors, the compactions, the titles and recaps, the worktrees and what Claude Code itself says a session has cost. They also hold how far each transcript was read and what was not understood in it. Everything is stored under a key that stays the same, so reading a transcript twice counts nothing twice. A row that was copied from another session is saved for the session that it names, and a row that leaves its agent open is never taken for one of the main conversation. The topic knows nothing of the format of the transcripts, and `transcripts` knows nothing of the tables. [Session store](0009-session-store.md) explains the tables and the rules of saving.
 
-The topic `ingestion` stands between the two. It takes the lines that were added to a transcript and makes of them what is saved in one go, together with the place that the reading has reached. It counts the turns of an agent, which has no numbers for them, and what was not understood. It remembers no content of a file, so a reading can stop at any line and go on later with the same result.
+The topic `ingestion` stands between the two, and runs for as long as the server does. It takes the lines that were added to a transcript and makes of them what is saved in one go, together with the place that the reading has reached. It counts the turns of an agent, which has no numbers for them, and what was not understood. It remembers no content of a file, so a reading can stop at any line and go on later with the same result.
 
 When something fails, it holds up as little as it can. A row that cannot be read is counted, a transcript that cannot be saved is set aside, and when the database cannot be used, the reading pauses and tries again. Its status tells whether it has caught up and what went wrong, without quoting a session. [Ingestion](0011-ingestion.md) explains which row becomes what, the failures and the status.
 
@@ -73,4 +74,4 @@ The topic `pricing` works out two figures for one API call. Its **BITE**, the Ba
 
 ## What the pages are told
 
-The server answers three questions about the history: which sessions there are, what one of them has done and used, and how that grew over time. It prices the calls when it is asked and remembers the sums of a session until something is saved for it. Whether a session runs now, it reads from the small files that Claude Code writes for its running programs. No answer holds a text of a session but its title. [Session API](0013-session-api.md) explains the routes, the figures and what a page has to keep to.
+The server answers three questions about the history: which sessions there are, what one of them has done and used, and how that grew over time. It also tells how the reading goes and whether it knows of something in a session that the history lacks. An open page listens to a stream of events, each of which says only what has changed, and asks again for that. It prices the calls when it is asked and remembers the sums of a session until something is saved for it. Whether a session runs now, it reads from the small files that Claude Code writes for its running programs. No answer holds a text of a session but its title. [Session API](0013-session-api.md) explains the routes, the events, the figures and what a page has to keep to.

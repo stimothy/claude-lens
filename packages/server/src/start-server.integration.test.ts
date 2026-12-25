@@ -1,34 +1,31 @@
-import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 import { connect, Socket } from "node:net";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { text } from "node:stream/consumers";
 import { afterEach, expect, Mock, MockInstance, onTestFinished, test, vi } from "vitest";
 
-import { Configuration, readConfiguration } from "./configuration";
+import { Configuration } from "./configuration";
 import { temporaryFolder } from "./configuration/temporary-folder.test-helper";
-import { openDatabase, ServerLock } from "./database";
+import { ServerLock } from "./database";
+import { ErrorReport } from "./disclosure";
 import { NodeHttpServer, readWebApp } from "./http-server";
 import { buildIdOf } from "./http-server/build/build-id";
 import { builtWebApp, PAGE } from "./http-server/web-app/built-web-app.test-helper";
-import { claudeModelCatalog } from "./pricing";
-import { ApiCall, FactOwner, TranscriptSection } from "./sessions";
-import { DatabaseSessionRepository } from "./sessions/database-session-repository";
+import { ApiCall, HistoryUnavailableError } from "./sessions";
 import { CallSlice } from "./sessions/figures/call-repository";
 import { DatabaseCallRepository } from "./sessions/figures/database-call-repository";
+import { aCall, mainOf } from "./sessions/transcript-section.test-helper";
+import { RunningServer, startServer } from "./start-server";
 import {
-  aCall,
-  anAgentFile,
-  aProgress,
-  aRecap,
-  aSection,
-  aStart,
-  aTitle,
-  aTurn,
-  aWorktree,
-  mainOf,
-} from "./sessions/transcript-section.test-helper";
-import { RunningServer, StartOptions, startServer } from "./start-server";
+  configurationOfTheTest,
+  expectLockToBeFree,
+  filesThatAreClosed,
+  haveSection,
+  haveSession,
+  optionsOfTheTest,
+  startUntilTheTestEnds,
+} from "./started-server.test-helper";
 import { SessionModel } from "@claude-lens/contract";
 
 // The tests run the source, which has no ID, so they can only see what the ID is made from.
@@ -37,19 +34,11 @@ vi.mock("./http-server/build/build-id", { spy: true });
 const NEWER_VERSION = 1_000_000;
 const MANY_SLICES = 20_000;
 
-interface Stops {
-  stop: (this: NodeHttpServer, grace: number) => Promise<void>;
-}
-
 /** Slices that a test can count while the server reads them. */
 interface EndlessSlices {
   slices: () => number;
   /** Ends when the first slice is read. */
   hasBegun: Promise<undefined>;
-}
-
-interface Closes {
-  close: (this: DatabaseSync) => void;
 }
 
 afterEach((): void => {
@@ -209,10 +198,10 @@ test("the addresses of the sessions answer nothing else and change nothing", asy
   ]);
 });
 
-test("a history that breaks while the server runs answers 503, and a mistake is logged without what it quotes", async (): Promise<void> => {
+test("a history that breaks while the server runs answers 503, and both that and a mistake are reported", async (): Promise<void> => {
   const configuration: Configuration = configurationOfTheTest();
-  const log: MockInstance<typeof console.error> = vi.spyOn(console, "error").mockReturnValue(undefined);
-  const server: RunningServer = await startUntilTheTestEnds(configuration);
+  const report: Mock<ErrorReport> = vi.fn();
+  const server: RunningServer = await startUntilTheTestEnds(configuration, { report });
   const other = new DatabaseSync(configuration.databaseFile);
   onTestFinished((): void => other.close());
 
@@ -227,7 +216,7 @@ test("a history that breaks while the server runs answers 503, and a mistake is 
 
   expect([mistaken.status, await mistaken.json()]).toEqual([500, { error: "internal-error" }]);
   expect([broken.status, await broken.json()]).toEqual([503, { error: "history-unavailable" }]);
-  expect(log).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/^RangeError: <withheld>\n {4}at /));
+  expect(report.mock.calls).toEqual([[new RangeError("SECRET")], [expect.any(HistoryUnavailableError)]]);
 });
 
 test.each<[string, string, string]>([
@@ -330,26 +319,6 @@ test("a start that fails with the database open closes it before it gives the lo
   await expectLockToBeFree(configuration);
 });
 
-test("a stop ends the requests, then the database and the lock last", async (): Promise<void> => {
-  const configuration: Configuration = configurationOfTheTest();
-  const server: RunningServer = await startServer(configuration, optionsOfTheTest());
-  const ended: string[] = filesThatAreClosed();
-  const requests: Stops = NodeHttpServer.prototype;
-  const stop: Stops["stop"] = requests.stop;
-  vi.spyOn(NodeHttpServer.prototype, "stop").mockImplementation(async function (
-    this: NodeHttpServer,
-    grace: number,
-  ): Promise<void> {
-    await stop.call(this, grace);
-    ended.push("requests");
-  });
-
-  await server.stop();
-
-  expect(ended).toEqual(["requests", expect.stringMatching(/history\.db$/), expect.stringMatching(/server\.lock$/)]);
-  await expect(fetch(server.address)).rejects.toThrow("fetch failed");
-});
-
 test("open requests have two seconds to finish unless a stop says otherwise", async (): Promise<void> => {
   const server: RunningServer = await startServer(configurationOfTheTest(), optionsOfTheTest());
   const stop: MockInstance<NodeHttpServer["stop"]> = vi.spyOn(NodeHttpServer.prototype, "stop");
@@ -394,42 +363,6 @@ test("a stop while a start takes the port ends it before it touches the database
   await expectLockToBeFree(configuration);
 });
 
-function configurationOfTheTest(): Configuration {
-  return { ...readConfiguration(temporaryFolder()), port: 0 };
-}
-
-function optionsOfTheTest(): StartOptions {
-  return { requestStop: (): void => undefined, webAppFolder: builtWebApp(), lockPatience: { longestWait: 0 } };
-}
-
-async function startUntilTheTestEnds(
-  configuration: Configuration,
-  options: Partial<StartOptions> = {},
-): Promise<RunningServer> {
-  const server: RunningServer = await startServer(configuration, { ...optionsOfTheTest(), ...options });
-  onTestFinished((): Promise<void> => server.stop());
-
-  return server;
-}
-
-async function expectLockToBeFree({ lockFile }: Configuration): Promise<void> {
-  const lock: ServerLock = await ServerLock.take(lockFile, { longestWait: 0 });
-  lock.release();
-}
-
-/** Gives a list to which the file of every database that is closed from now on is added. */
-function filesThatAreClosed(): string[] {
-  const files: string[] = [];
-  const connections: Closes = DatabaseSync.prototype;
-  const close: Closes["close"] = connections.close;
-  vi.spyOn(DatabaseSync.prototype, "close").mockImplementation(function (this: DatabaseSync): void {
-    files.push(String(this.location()));
-    close.call(this);
-  });
-
-  return files;
-}
-
 /** Gives every session so many slices of calls that nobody waits for the last one. An end keeps a mistake from hanging. */
 function haveAlmostEndlessSlices(): EndlessSlices {
   let count = 0;
@@ -442,49 +375,6 @@ function haveAlmostEndlessSlices(): EndlessSlices {
   });
 
   return { slices: (): number => count, hasBegun: begin.promise };
-}
-
-/** Saves a session with everything that the history can hold, and gives it a marker if it runs. */
-function haveSession(configuration: Configuration, sessionId: string, { running }: { running: boolean }): void {
-  const { claudeFolder }: Configuration = configuration;
-  const owner: FactOwner = mainOf(sessionId);
-  haveSection(configuration, {
-    sessionId,
-    starts: [aStart({ owner })],
-    turns: [aTurn({ owner })],
-    recaps: [aRecap({ owner, turn: null, rowUuid: `recap of ${sessionId}` })],
-    calls: [aPricedCall(owner)],
-    worktrees: [aWorktree({ sessionId })],
-    titles: [aTitle({ sessionId })],
-    progress: aProgress({ fileId: sessionId, path: `/made-up/${sessionId}.jsonl` }),
-  });
-  if (running) {
-    mkdirSync(join(claudeFolder, "sessions"), { recursive: true });
-    writeFileSync(join(claudeFolder, "sessions", `${process.pid}.json`), JSON.stringify({ sessionId }));
-  }
-}
-
-/** Saves a section, and what the small file of an agent of its session says. */
-function haveSection({ dataFolder, databaseFile }: Configuration, changes: Partial<TranscriptSection>): void {
-  mkdirSync(dataFolder, { recursive: true });
-  const section: TranscriptSection = aSection(changes);
-  const database: DatabaseSync = openDatabase(databaseFile);
-  const repository = new DatabaseSessionRepository(database);
-  repository.save(section);
-  repository.saveAgentFiles([anAgentFile({ sessionId: section.sessionId })]);
-  database.close();
-}
-
-/** A call whose BITE is 1,000, because it read nothing but 1,000 tokens that were not in the cache. */
-function aPricedCall(owner: FactOwner): ApiCall {
-  return aCall({
-    owner,
-    turn: null,
-    messageId: `call of ${owner.sessionId}`,
-    model: claudeModelCatalog().models[0]?.id ?? "",
-    tokens: { uncachedInput: 1000, output: 0, fiveMinuteCacheWrite: 0, oneHourCacheWrite: 0, cacheRead: 0 },
-    serviceTier: "standard",
-  });
 }
 
 /** Gives a list to which every server that takes a port from now on is added. */

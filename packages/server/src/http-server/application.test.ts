@@ -1,7 +1,7 @@
 import { Context, Hono } from "hono";
-import { afterEach, expect, MockInstance, test, vi } from "vitest";
+import { expect, test } from "vitest";
 
-import { disclosureOf } from "../disclosure";
+import { disclosureOf, textOfError } from "../disclosure";
 import { createApplication } from "./application";
 import { WebApp } from "./web-app/web-app";
 import { WebAppController } from "./web-app/web-app-controller";
@@ -12,6 +12,8 @@ const PAGE_POLICY = "default-src 'none'; script-src 'self'; frame-ancestors 'non
 const CLOSED_POLICY = "default-src 'none'; frame-ancestors 'none'";
 const JSON_TYPE: Record<string, string> = { "Content-Type": "application/json" };
 const LARGEST_BODY = 65_536;
+// What the application reported, in the form in which the server writes it.
+const log: string[] = [];
 
 class QuietError extends Error {}
 
@@ -21,10 +23,6 @@ class UnreadableError extends Error {
     throw new UnreadableError();
   }
 }
-
-afterEach((): void => {
-  vi.restoreAllMocks();
-});
 
 test.each(["/", "/sessions/1", "/sessions/a.b", "/robots.txt", "/apiary", "/assets", "//evil.example/", "/index.html"])(
   "the path %s shows the page, with its policy as a header, and is not kept by the browser",
@@ -88,8 +86,6 @@ test.each<[string, RequestInit, number, string]>([
 ])(
   "%s with %o answers %i and says only %s",
   async (path: string, request: RequestInit, status: number, error: string): Promise<void> => {
-    vi.spyOn(console, "error").mockReturnValue(undefined);
-
     const answer: Response = await ask(path, request);
 
     expect(answer.status).toBe(status);
@@ -110,14 +106,13 @@ test.each<[string, string, string]>([
 ])(
   "%s is written to the log without anything that could quote a session",
   async (_case: string, path: string, beginning: string): Promise<void> => {
-    const log: MockInstance<typeof console.error> = vi.spyOn(console, "error").mockReturnValue(undefined);
+    log.length = 0;
 
     await ask(path);
 
-    expect(log).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/^ {4}at /m));
-    const written: string = String(log.mock.calls[0]?.[0]);
-    expect(written.startsWith(beginning)).toBe(true);
-    expect(written).not.toContain("SECRET");
+    expect(log).toEqual([expect.stringMatching(/^ {4}at /m)]);
+    expect(log[0]?.startsWith(beginning)).toBe(true);
+    expect(log[0]).not.toContain("SECRET");
   },
 );
 
@@ -232,7 +227,9 @@ function application(webApp: WebApp | null = madeUpWebApp()): Hono {
     port: PORT,
     mounts: [{ path: "/api", routes }],
     pages: new WebAppController(webApp).routes(),
-    discloseError: disclosureOf([QuietError]),
+    report: (error: unknown): void => {
+      log.push(textOfError(disclosureOf([QuietError])(error)));
+    },
   });
 }
 

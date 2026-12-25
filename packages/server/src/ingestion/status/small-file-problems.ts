@@ -29,13 +29,20 @@ export interface CountedSmallFileProblem extends SmallFileProblem {
 export class SmallFileProblems {
   private readonly problemsOfFiles = new Map<string, Map<string, SmallFileProblem>>();
 
-  /** Takes what the latest reading of a file met, in place of what an earlier one did. */
-  replace({ sessionId, agentId }: TranscriptFile, problems: readonly SmallFileProblem[]): void {
-    this.problemsOfFiles.set(
-      // The path would not do, because a file that is moved comes again under another one.
-      JSON.stringify([sessionId, agentId]),
-      new Map(problems.map((problem: SmallFileProblem): [string, SmallFileProblem] => [keyOf(problem), problem])),
+  /**
+   * Takes what the latest reading of a file met, in place of what an earlier one did, and tells whether that is something
+   * else.
+   */
+  replace({ sessionId, agentId }: TranscriptFile, problems: readonly SmallFileProblem[]): boolean {
+    // The path would not do, because a file that is moved comes again under another one.
+    const file: string = JSON.stringify([sessionId, agentId]);
+    const before: ReadonlyMap<string, SmallFileProblem> = this.problemsOfFiles.get(file) ?? new Map<string, never>();
+    const now = new Map(
+      problems.map((problem: SmallFileProblem): [string, SmallFileProblem] => [keyOf(problem), problem]),
     );
+    this.problemsOfFiles.set(file, now);
+
+    return now.size !== before.size || [...now.keys()].some((key: string): boolean => !before.has(key));
   }
 
   /** Each problem with the number of files that have it now. */

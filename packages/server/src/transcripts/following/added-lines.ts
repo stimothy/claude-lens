@@ -50,13 +50,13 @@ export interface ByteRange {
  * What one step found.
  *
  * - `added`: there are new lines, or a part of a line that is too long was passed over. `more` says whether the file has
- *   bytes that the step did not reach, and `lineTooLong` whether such a line begins here.
+ *   bytes that the step did not reach.
  * - `replaced`: the file no longer holds what was read from it, so it has to be read from the start.
  * - `longerLine`: the step was too short for the next line and has to be repeated with more bytes.
  * - `nothing`: no complete line was added.
  */
 export type LineStep =
-  | { outcome: "added"; added: AddedLines; more: boolean; lineTooLong: boolean }
+  | { outcome: "added"; added: AddedLines; more: boolean }
   | { outcome: "replaced" }
   | { outcome: "longerLine" }
   | { outcome: "nothing" };
@@ -105,7 +105,6 @@ export function linesAfter(position: ReadPosition, part: FilePart, file: Transcr
     outcome: "added",
     added: { file, startOffset: position.offset, fromStart: position.offset === 0, lines, position: newPosition },
     more,
-    lineTooLong: passesOver && !position.insideSkippedLine,
   };
 }
 

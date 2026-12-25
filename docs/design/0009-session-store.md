@@ -3,7 +3,7 @@ id: "0009"
 title: Session store
 description: "Which tables hold the history of the sessions and what each value means, how saving the same thing again changes nothing, and what the queries over the history have to watch for."
 createdAt: 2026-12-24T10:15:28Z
-updatedAt: 2026-12-24T22:56:56Z
+updatedAt: 2026-12-25T00:15:00Z
 ---
 
 # Session store
@@ -269,7 +269,7 @@ Saving a section takes two waits, and both grow with the history. While the sect
 | 5,000 | 0.6 s | 1.5 to 8.7 s | 0.9 to 1.9 s | 2.4 to 10.6 s |
 | 10,000 | 1.8 s | 3.0 to 3.3 s | 1.5 to 1.8 s | 4.6 to 5.0 s |
 
-The two figures of a range come from two runs. How busy the machine is counts for as much as the size: the slowest section of 2,500 calls took 5.7 s to save, against 0.8 s in the other run. Another connection that wants to write [waits 5 seconds](0006-database-and-configuration.md#opening-the-database) and then gets an error. The limit of a section keeps the usual wait short, and guarantees nothing.
+The two figures of a range come from two runs. How busy the machine is counts for as much as the size: the slowest section of 2,500 calls took 5.7 s to save, against 0.8 s in the other run. Another connection that wants to write [waits 250 milliseconds](0006-database-and-configuration.md#opening-the-database) and then gets an error. The limit of a section keeps the usual wait short, and guarantees nothing.
 
 These figures are from before the database [overwrote what is removed](0006-database-and-configuration.md#what-is-removed). That costs nothing that could be measured. In a later trial with 500,000 calls, on a machine with little other work, a new section of 2,500 calls took 0.67 to 0.70 s to save with overwriting and 0.71 to 0.72 s without. Saving the same section again took 0.37 to 0.38 s, and the checkpoint 0.37 to 0.39 s, both with and without it.
 

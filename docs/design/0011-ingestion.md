@@ -3,26 +3,28 @@ id: "0011"
 title: Ingestion
 description: "How the server reads the transcripts into its history: which row becomes what, how turns and problems are counted, what happens when something fails, what the status tells, and when a file is read again."
 createdAt: 2026-12-24T16:01:57Z
-updatedAt: 2026-12-24T22:56:56Z
+updatedAt: 2026-12-25T00:15:00Z
 ---
 
 # Ingestion
 
 The topic `transcripts` [follows the files](0008-following-transcripts.md) of Claude Code and [reads single rows](0007-transcripts.md). The topic `sessions` [keeps the history](0009-session-store.md) and knows nothing of rows. The topic `ingestion` in `packages/server/src/ingestion/` stands between the two and is the only one that knows both the rows and what the history keeps of them. `transcripts` imports `sessions` for one thing: the port through which it tells [which sessions run](0013-session-api.md#whether-a-session-runs).
 
-It has two parts. The function `sectionsFrom` turns the lines of one step of the follower into the sections that the history saves, and only calculates. The class `IngestionService` runs the follower, saves these sections, and knows what to do when something fails. Nothing starts the service yet outside the tests.
+It has two parts. The function `sectionsFrom` turns the lines of one step of the follower into the sections that the history saves, and only calculates. The class `IngestionService` runs the follower, saves these sections, and knows what to do when something fails. The [local server](0012-http-server.md#the-start) starts it with every start and ends it with every stop.
 
 ## The service
 
-The start-up code hands the `IngestionService` everything that it needs: the history, the files, a clock, how often to look, the function that [closes an error](0012-http-server.md#what-is-logged-of-an-error) before anything of it is shown, and two functions that listen. It has three functions of its own:
+The start-up code hands the `IngestionService` everything that it needs: the history, the files, a clock, how often to look, the function that [closes an error](0012-http-server.md#what-is-logged-of-an-error) before anything of it is shown, and two functions that listen. It has these functions of its own:
 
 - `run` follows the files until the service is stopped. It does not end because of a failure. A service runs once.
-- `stop` ends the run as soon as the section that is being saved is saved, also in the middle of a long step or of a pause. `run` has ended when its promise is fulfilled.
+- `stop` ends the run as soon as the section that is being saved is saved, also in the middle of a long step or of a pause. The service looks before each section and each small file whether a stop was asked for. `run` has ended when its promise is fulfilled.
 - `status` tells [how the reading goes](#the-status).
 
 The service makes the follower itself, because a follower runs only once and [a failure](#when-something-fails) can call for another.
 
-**Whoever listens hears two things.** `onSaved` gets the IDs of the sessions that a section or the small file of an agent says something about, each time that one was saved. A section can name other sessions than that of its file, and `sessionsNamedIn` of the topic `sessions` finds them all. The same session can come many times in a second, and holding that back is left to whoever listens. `onProblem` gets the [problems of the follower](0008-following-transcripts.md#problems).
+It also tells with `incompleteSessions` which sessions [lack rows that were written](#sessions-that-are-incomplete).
+
+**Whoever listens hears two things.** `onSessionsChanged` gets the IDs of the sessions that a section or the small file of an agent says something about, each time that one was saved, and those that have become incomplete or whole again. A section can name other sessions than that of its file, and `sessionsNamedIn` of the topic `sessions` finds them all. `onStatusChanged` says that `status` tells something else than before, and carries nothing. Both can come many times in a second, and holding that back is left to whoever listens, which is what [the events](0013-session-api.md#the-events) do.
 
 ## From a step to a section
 
@@ -184,22 +186,29 @@ stateDiagram-v2
 
 The first pause takes 5 seconds, and each further one twice as long, up to 5 minutes. **The length goes back to 5 seconds only when a follower has caught up**, and not when something was saved. One file can fail each time while others are still saved, and every new follower lists and looks at all files again.
 
-The service starts the next follower only after the `run` of the last one has settled, so two never work at once. A new follower reports the problems that last once more.
+The service starts the next follower only after the `run` of the last one has settled, so two never work at once. A new follower finds anew what cannot be followed.
 
 A stored progress that cannot be understood is no failure of the run. The service answers the follower that there is none, so the file is read from its start and its progress is replaced.
 
 ### An error of whoever listens
 
-When `onSaved` or `onProblem` throws an error, the service notes it in the status and goes on. What the listener was told has already happened. If the error reached the follower, the history would take in one section for each pause.
+When `onSessionsChanged` or `onStatusChanged` throws an error, the service notes it in the status and goes on. What the listener was told has already happened. If the error reached the follower, the history would take in one section for each pause. An error of `onStatusChanged` changes the status itself, and the listener is not called again for that, because it could fail for ever.
+
+### Sessions that are incomplete
+
+The figures of a session are too low when rows of it were written that the history does not have. The service knows of this for two reasons: a transcript of the session is [set aside](#a-file-that-is-set-aside), or it [cannot be opened](0008-following-transcripts.md#problems), which is also so when the folder of its agents cannot be listed. The second counts only when the path tells the session. The small file of an agent does not count, because no figure comes from it.
+
+The service keeps this in memory and stores none of it. After a start or a pause, a session therefore counts as whole until the reading has met the obstacle again.
 
 ## The status
 
-`status` gives a picture of the moment it is called. Nothing is announced when it changes.
+`status` gives a picture of the moment it is called. A page is shown [a part of it](0013-session-api.md#the-state-of-the-reading), without a path.
 
 | Value | What it tells |
 | --- | --- |
-| `activity` | `reading` until nothing that the follower found is waiting to be read any more, then `following`. A file that could not be read was reported to `onProblem` and does not hold this up. `paused` with the failure and its time. `stopped` before the run and after it |
+| `activity` | `reading` until nothing that the follower found is waiting to be read any more, then `following`. A file that could not be read is among the `followingProblems` and does not hold this up. `paused` with the failure and its time. `stopped` before the run and after it |
 | `filesSetAside` | Each transcript that is set aside, with its path, its session, its agent and the failure |
+| `followingProblems` | What the follower [cannot follow now](0008-following-transcripts.md#problems), each with the time since when |
 | `smallFileProblems` | What was not understood in the small files of agents, and the class of an error that kept one from being saved, each with the number of files |
 | `listenerFailure` | The last error of a listener, and how many there were |
 
@@ -207,7 +216,7 @@ While the status is `reading`, a session can be in the history by half, and its 
 
 One file that is set aside points to that file. Many with the same class of error point to a fault that they share, such as tables that do not fit the code.
 
-**A failure shows the class and the code of its error, and its message only when that is known to quote nothing.** The status will end on a page and perhaps in a log, and the message of an unforeseen error can quote what a session says. Three messages are seen here: that the history is unavailable, that it refuses a section, and that lines do not fit the stored place. The start-up code hands in the function that closes an error, which is [the one for everything that the server logs](0012-http-server.md#what-is-logged-of-an-error). Its list of classes is the only one. The status leaves out where the error was thrown and what caused it.
+**A failure shows the class and the code of its error, and its message only when that is known to quote nothing.** The status ends on a page, and the message of an unforeseen error can quote what a session says. Three messages are seen here: that the history is unavailable, that it refuses a section, and that lines do not fit the stored place. The start-up code hands in the function that closes an error, which is [the one for everything that the server logs](0012-http-server.md#what-is-logged-of-an-error). Its list of classes is the only one. The status leaves out where the error was thrown and what caused it.
 
 ## The thread and the write lock
 
@@ -215,16 +224,15 @@ The service works on the main thread of the server. While it reads the rows of a
 
 **The first run is not the only long one.** Everything is read again when the [reader version](#when-a-file-is-read-again) is raised, and when the number of the disk changes, because the files then count as new. The history is full by then, so each step takes longer. In a trial with 2 million stored calls, reading 170 MB took 16 seconds, so a folder of several hundred megabytes takes one to a few minutes, in short steps.
 
-**A locked database blocks the whole server.** SQLite waits [up to 5 seconds](0006-database-and-configuration.md#opening-the-database) for the write lock, and `node:sqlite` waits on the thread that asks. The wait belongs to the connection, so it is the same for everything that uses it. In a trial, the server stood still for 5.4 seconds at each attempt. The growing pause makes these attempts rare.
+**A locked database blocks the whole server.** SQLite waits [up to 250 milliseconds](0006-database-and-configuration.md#opening-the-database) for the write lock, and `node:sqlite` waits on the thread that asks. The wait belongs to the connection, so it is the same for everything that uses it. The service pauses and tries again anyway, so a longer wait would gain nothing, and the growing pause makes the attempts rare.
+
+**The log is moved often.** SQLite moves its log into the database file [after 200 pages](0006-database-and-configuration.md#opening-the-database) instead of the usual 1,000. In a trial, this cut the longest step to between a third and three quarters, and the whole run took no longer.
 
 A second program that writes to the history has to hold [the lock on the data folder](0006-database-and-configuration.md#one-server-at-a-time), so it can do so only while no server runs. Within the server, whatever else writes over a connection of its own has to do as the service does. When it does not get the write lock, it undoes its attempt, waits and repeats the whole transaction. It never writes without the lock.
 
-Two changes could shorten the time for which the server stands still. Neither is made, because no wait was felt so far, and they are for the change that starts the service with the server to weigh:
-
-- **A shorter wait for the lock**, as a parameter of `openDatabase`. The service pauses and tries again anyway.
-- **Moving the log more often**, with the setting `wal_autocheckpoint`. In a trial, 200 pages instead of the usual 1,000 cut the longest step to between a third and three quarters, and the whole run took no longer.
-
 ## Time
+
+The first two trials ran the service alone, before the log was moved as often as now.
 
 **Real transcripts.** The service read 474 transcripts with 607 MB and 460 small files into an empty database on disk. The machine was busy with other work.
 
@@ -246,6 +254,8 @@ Nothing was set aside, and every row and every small file was understood. The th
 | One row, as in a live session, second run | 0.6 ms | 0.8 ms | 1.1 ms | 31 ms |
 
 The longest steps are those after which SQLite moves its log into the database file.
+
+**In the server.** The built server read 400 made-up transcripts with 622 MB and 80,000 calls into an empty history, while a page listened to its events and asked for the list of sessions after each. The computer had little other work. The reading took 18 seconds, and nothing blocked the thread for longer than 28 ms. A request sent meanwhile waited 20 ms at most, and the list 63 ms. After a restart, the server had looked at all files 0.6 seconds after its process began.
 
 ## How it is tested
 

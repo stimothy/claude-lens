@@ -46,14 +46,26 @@ test("a new database keeps what is stored in it until it is opened again", (): v
   expect(secondTime.prepare("SELECT id FROM parcel").all()).toEqual([{ id: 7 }]);
 });
 
-test("an open database can be read while it is written, waits for a lock and enforces foreign keys", (): void => {
+test("an open database can be read while it is written, waits a moment for a lock and enforces foreign keys", (): void => {
   const databaseFile: string = join(temporaryFolder(), "history.db");
 
   const database: DatabaseSync = openUntilTheTestEnds(databaseFile);
 
   expect(database.prepare("PRAGMA journal_mode").get()).toEqual({ journal_mode: "wal" });
-  expect(lockWaitOf(database)).toBe(5000);
+  expect(lockWaitOf(database)).toBe(250);
   expect(database.prepare("PRAGMA foreign_keys").get()).toEqual({ foreign_keys: 1 });
+});
+
+test("the caller can set how long an open database waits for a lock", (): void => {
+  const database: DatabaseSync = openUntilTheTestEnds(join(temporaryFolder(), "history.db"), 7);
+
+  expect(lockWaitOf(database)).toBe(7);
+});
+
+test("the log is moved into the database file in small parts, which each hold the server up only shortly", (): void => {
+  const database: DatabaseSync = openUntilTheTestEnds(join(temporaryFolder(), "history.db"));
+
+  expect(database.prepare("PRAGMA wal_autocheckpoint").get()).toEqual({ wal_autocheckpoint: 200 });
 });
 
 test.each<[string, (databaseFile: string) => void]>([
@@ -131,7 +143,7 @@ test("the switch to write-ahead logging waits for another connection's lock for 
   const database: DatabaseSync = openUntilTheTestEnds(databaseFile);
 
   expect(waits).toEqual([5000, 4000, 3000]);
-  expect(lockWaitOf(database)).toBe(5000);
+  expect(lockWaitOf(database)).toBe(250);
   expect(database.prepare("PRAGMA journal_mode").get()).toEqual({ journal_mode: "wal" });
 });
 
@@ -250,8 +262,8 @@ test("a database that is refused during the opening keeps its settings", (): voi
   expect(database.prepare("PRAGMA journal_mode").get()).toEqual({ journal_mode: "delete" });
 });
 
-function openUntilTheTestEnds(databaseFile: string): DatabaseSync {
-  const database: DatabaseSync = openDatabase(databaseFile);
+function openUntilTheTestEnds(databaseFile: string, lockWait?: number): DatabaseSync {
+  const database: DatabaseSync = openDatabase(databaseFile, lockWait);
   onTestFinished((): void => database.close());
 
   return database;

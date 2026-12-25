@@ -1,4 +1,4 @@
-import { TranscriptFile } from "../../transcripts";
+import { LastingProblem, TranscriptFile } from "../../transcripts";
 import { IngestionFailure } from "./ingestion-failure";
 import { CountedSmallFileProblem } from "./small-file-problems";
 
@@ -39,6 +39,11 @@ export interface IngestionStatus {
   activity: IngestionActivity;
   /** The transcripts that are set aside. Many with the same class of error point to a fault that is not in the files. */
   filesSetAside: FileSetAside[];
+  /**
+   * What the follower cannot follow now, such as a file that it may not open. After a pause it is found anew. A line that is
+   * too long is not among them, because the history counts it with the rows that were not understood.
+   */
+  followingProblems: LastingProblem[];
   /** What was not understood in the small files of agents. The history does not keep it. */
   smallFileProblems: CountedSmallFileProblem[];
   /** What went wrong in the listeners, or `null` when nothing did. It holds nothing up. */

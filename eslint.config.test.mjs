@@ -14,6 +14,7 @@ import { everyStoryIsATest } from "./eslint.stories.mjs";
 const linter = new ESLint({ cwd: import.meta.dirname });
 const story = await linter.calculateConfigForFile("packages/web/src/frame/footer.stories.tsx");
 const component = await linter.calculateConfigForFile("packages/web/src/frame/frame.tsx");
+const server = await linter.calculateConfigForFile("packages/server/src/live/event-hub.ts");
 const contract = await linter.calculateConfigForFile("packages/contract/src/index.ts");
 const contractHelper = await linter.calculateConfigForFile("packages/contract/src/session.test-helper.ts");
 
@@ -30,6 +31,10 @@ test("the web app reaches the server only through its adapters", () => {
     2,
     ...networkRules.rules["no-restricted-globals"].slice(1),
   ]);
+});
+
+test("the server writes nothing to the console", () => {
+  expect(server.rules["no-console"][0]).toBe(2);
 });
 
 test.each([

@@ -17,6 +17,7 @@ interface MadeUpParts {
   sessions?: SessionFacts[];
   running?: RunningSessionsReading;
   extent?: Partial<SessionExtent>;
+  incomplete?: string[];
   /** The calls of every session. */
   calls?: RecordedCall[];
 }
@@ -42,8 +43,20 @@ test("a session is told with its title, its project, its times and its figures",
         callsWithoutPrice: 0,
         callsInDoubt: 0,
       },
+      isIncomplete: false,
     },
   ]);
+});
+
+test("a session with rows that the history lacks is marked in the list and by itself", async (): Promise<void> => {
+  const parts: MadeUpParts = { sessions: [facts()], incomplete: ["session-1"] };
+
+  const [list, details]: [SessionList, SessionDetails | null] = [
+    await listOf(parts),
+    await serviceFor(parts).details("session-1", NEVER),
+  ];
+
+  expect([list.sessions[0]?.isIncomplete, details?.isIncomplete]).toEqual([true, true]);
 });
 
 test.each<[string, Partial<SessionFacts>, Partial<SessionSummary>]>([
@@ -157,6 +170,7 @@ function serviceFor({
   sessions = [],
   running = NOBODY_RUNS,
   extent = {},
+  incomplete = [],
   calls = [aRecordedCall()],
 }: MadeUpParts): OverviewService {
   return new OverviewService({
@@ -176,6 +190,7 @@ function serviceFor({
     ),
     running: { now: (): Promise<RunningSessionsReading> => Promise.resolve(running) },
     catalog: CATALOG,
+    incompleteSessions: (): ReadonlySet<string> => new Set(incomplete),
   });
 }
 

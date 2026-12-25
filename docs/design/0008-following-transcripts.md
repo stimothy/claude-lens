@@ -3,14 +3,14 @@ id: "0008"
 title: Following transcripts
 description: "How the server finds Claude Code's transcripts, reads what is added to them without disturbing a session, tells a replaced file from a grown one, and hands each complete line on."
 createdAt: 2026-12-24T10:23:46Z
-updatedAt: 2026-12-24T18:55:13Z
+updatedAt: 2026-12-25T00:15:00Z
 ---
 
 # Following transcripts
 
 Claude Code adds rows to its transcripts while a session runs. The server has to notice this, read only what is new and hand each complete line on. This is the work of the `TranscriptFollower` in `packages/server/src/transcripts/following/`. It does not look into a line: [Transcripts](0007-transcripts.md) describes what the rows say and how one is read.
 
-The [ingestion](0011-ingestion.md) runs the follower and saves what it hands on. Nothing starts the ingestion yet outside the tests.
+The [ingestion](0011-ingestion.md) runs the follower in the local server and saves what it hands on.
 
 What this document says of Claude Code's files was seen in about 420 transcripts of the versions 2.1.351 to 2.1.358 on macOS. Every example is made up.
 
@@ -57,7 +57,7 @@ flowchart TD
     hand --> keep["The caller keeps both, and only then the next step begins"]
 ```
 
-A step reads 256 KiB. When the next line is longer than that, the step is repeated with twice the length until the line fits. A line of more than 32 MiB is not held in memory: it is passed over up to its end and reported. The longest line that was seen had 188 KB.
+A step reads 256 KiB. When the next line is longer than that, the step is repeated with twice the length until the line fits. A line of more than 32 MiB is not held in memory: it is passed over up to its end, and the [position](#the-position) says so meanwhile, by which the caller can count it. The longest line that was seen had 188 KB.
 
 A line is handed on as text without its line break, with the byte at which it begins. The bytes are read as UTF-8, and nothing else about a line is checked. An empty or a broken line is handed on too, and it is for the reader of the rows to refuse it. With the lines comes the byte at which the step began. The caller can compare it with the place it has kept, also for a step without a line and for one whose first line follows the rest of a line that is passed over.
 
@@ -99,7 +99,7 @@ Something else can take the place of a file or of a folder after it was listed. 
 - **Before the list goes down into a folder**, that folder and those above it are checked in the same way.
 - **The file is opened** without waiting, and what was opened has to be a file. The system is also told to refuse a link in the place of the file. Node.js has neither of these two flags on Windows, so only the checks hold there, which could not be tried.
 
-What is refused is reported, and a new list follows. The checks cost a few short calls of the system for each step and each folder, and none for an event. In a trial with 848 made-up files they made a list take about a quarter longer, and reading 256 MB took 0.7 seconds instead of 0.5. The other figures in this document were measured without them.
+What is refused [becomes a problem](#problems), and a new list follows. The checks cost a few short calls of the system for each step and each folder, and none for an event. In a trial with 848 made-up files they made a list take about a quarter longer, and reading 256 MB took 0.7 seconds instead of 0.5. The other figures in this document were measured without them.
 
 They make it unlikely that a link is followed, and not impossible. Node.js cannot open a path relative to a folder that is already open. Whoever swaps a folder for a link between the check and the access can therefore still lead the follower elsewhere, and on Windows whoever swaps the file itself can too. Only somebody who can already write below `projects/` as the user can do this.
 
@@ -113,7 +113,7 @@ Claude Code also adds to files that are not followed, and an event about one of 
 
 Events are only hints: when they are late, missing or wrong, the next sweep finds the change. macOS, for one, reports nothing about a file that a program holds open until it closes it. In a trial of eight minutes, Claude Code never worked in that way: each of 77 additions had its event within about a tenth of a second.
 
-On every other platform nothing is watched, and only the sweeps find new lines. Node.js 24 cannot have Linux watch a whole tree. It walks through the tree instead, while everything else in the server waits, and puts a watch on every single file. These watches come from a limited number that Claude Code itself uses, so the tool could take them away from a session. The start-up code chooses the pause between two sweeps and the gathering time, and can shorten the pause on such a platform. The follower reports once that nothing is watched.
+On every other platform nothing is watched, and only the sweeps find new lines. Node.js 24 cannot have Linux watch a whole tree. It walks through the tree instead, while everything else in the server waits, and puts a watch on every single file. These watches come from a limited number that Claude Code itself uses, so the tool could take them away from a session. The start-up code chooses the pause between two sweeps and the gathering time, and can shorten the pause on such a platform. That nothing is watched is then one of the [problems](#problems).
 
 The follower was tried on macOS only. On Windows, it is also not known whether a file keeps its `fileId`.
 
@@ -123,7 +123,7 @@ At the first start there can be hundreds of megabytes to read. Two things keep t
 
 The file that changed last is read first, so that the sessions of the day appear before the old ones. A file that an event names goes ahead of the waiting ones, and one that is only partly read takes turns with it. This order serves the user and is no promise.
 
-The caller can hear when the follower has caught up, through `onCaughtUp`. It is called each time that nothing that was found is waiting to be read any more: once after the first import, and again after each later look. This does not mean that every file was read. One that could not be read was [reported](#problems) and comes again with a later look.
+The caller can hear when the follower has caught up, through `onCaughtUp`. It is called each time that nothing that was found is waiting to be read any more: once after the first import, and again after each later look. This does not mean that every file was read. One that could not be read is [among the problems](#problems) and comes again with a later look.
 
 ## What the caller has to do
 
@@ -139,20 +139,21 @@ A file without a position is read from its start. This is also how files are rea
 
 ## Problems
 
-A problem with one file or folder never stops the others. It is handed to `onProblem` with its path, a reason from the table and the code of the operating system, if there is one. It never holds anything of what a file says.
+A problem with one file or folder never stops the others. The follower keeps a list of those that hold now, and `problems` hands it out. Each has its path, a reason from the table, the code of the operating system, if there is one, and the time at which it was first met. It also has the session, if the path tells one, and says whether rows of that session are out of reach because of it. It never holds anything of what a file says.
 
 | Reason | What happened | What follows |
 | --- | --- | --- |
 | `unreadableFolder` | A folder could not be listed, or `projects` is missing | Each sweep tries again |
 | `unreadableFile` | A file could not be read | Each sweep tries again |
-| `lineTooLong` | A line has more than 32 MiB | The line is passed over |
 | `agentFileTooLong` | The file about an agent has more than 1 MiB | It is looked at again when it changes |
 | `unknownFile` | A `.jsonl` file lies where no transcript is expected: directly in `projects/`, in a project folder or in the folder of a session, or below `subagents/` | It is not read |
 | `symbolicLink` | A link lies where a transcript or its folder can lie, or has taken the place of one. Any link directly in `projects/`, in a project folder or below `subagents/` counts, whatever its name. Directly in the folder of a session, only a link named `subagents` or ending in `.jsonl` does | It is not followed |
 | `notAFile` | Something else, such as a named pipe, has taken the place of a file since that was listed | It is not read |
 | `notWatched` | The watch failed, or without a code: the platform is not watched | A failed watch is started again by each sweep |
 
-A lasting problem is reported when it begins and not again by every sweep. A file that disappears between two looks is no problem, because Claude Code moves and deletes files.
+A problem leaves the list as soon as a look shows that it is over: when the file can be read, when the next list of the files no longer meets it, or when the watch runs again. Its time stays the same for as long as it lasts. `onProblemsChanged` is called each time that a problem comes or goes. It carries nothing, because whoever listens can ask for the list. A line that is too long is not in it, because it is never over. The caller sees it in the position and [counts it](0011-ingestion.md#what-was-not-understood).
+
+A file that disappears between two looks is no problem, because Claude Code moves and deletes files.
 
 Any other error is a mistake in the code, also one with which Node.js refuses an argument, such as an offset that was stored wrongly. It is not turned into a problem but ends the run.
 

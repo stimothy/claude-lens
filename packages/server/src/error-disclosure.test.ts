@@ -1,11 +1,14 @@
 import { expect, test } from "vitest";
 
 import { readSettings } from "./configuration/settings";
-import { ClosedError, QuietErrorClass, textOfError } from "./disclosure";
-import { discloseError, QUIET_ERRORS } from "./error-disclosure";
+import { ClosedError, textOfError } from "./disclosure";
+import { discloseError, QUIET_ERRORS, QuietError, reasonAfter } from "./error-disclosure";
+import { HistoryRefusalError } from "./sessions";
+
+const SECRET = new TypeError("SECRET");
 
 test("exactly these errors are known to quote nothing of a session", (): void => {
-  const names: string[] = QUIET_ERRORS.map(({ name }: QuietErrorClass): string => name);
+  const names: string[] = QUIET_ERRORS.map(({ errorClass }: QuietError): string => errorClass.name);
 
   expect(names).toEqual([
     "ConfigurationError",
@@ -19,6 +22,28 @@ test("exactly these errors are known to quote nothing of a session", (): void =>
     "ProgressMismatchError",
     "ServerAlreadyRunningError",
   ]);
+});
+
+test("only a failed migration is told with its causes", (): void => {
+  const names: string[] = QUIET_ERRORS.filter(({ needsCauses }: QuietError): boolean => needsCauses).map(
+    ({ errorClass }: QuietError): string => errorClass.name,
+  );
+
+  expect(names).toEqual(["MigrationError"]);
+});
+
+test.each<[string, Error, RegExp]>([
+  [
+    "one line for an error whose message says it all",
+    new HistoryRefusalError("a", "1", { cause: SECRET }),
+    /^It ends\. The history refuses .*\.$/,
+  ],
+  ["the closed form for any other error", SECRET, /^It ends\.\nTypeError: <withheld>\n {4}at /],
+])("the reason of an end is %s", (_case: string, error: Error, expected: RegExp): void => {
+  const reason: string = reasonAfter("It ends.", error);
+
+  expect(reason).toMatch(expected);
+  expect(reason).not.toContain("SECRET");
 });
 
 test("settings that are no JSON are told with their file and without the words of the parser, which quote them", (): void => {

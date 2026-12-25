@@ -43,6 +43,12 @@ export interface SessionSummary {
   calls: number;
   /** What these calls have used. */
   usage: SessionUsage;
+  /**
+   * Whether the server knows that rows of the session are missing here, so that every figure can be too low. That is so
+   * for one of two reasons: a part of a transcript could not be saved, or a transcript cannot be opened. It says nothing
+   * of rows that are still to be read, which `activity` of the reading tells. While the reading has not caught up after a start, it can still be `false`.
+   */
+  isIncomplete: boolean;
 }
 
 /** One page of the sessions, the one that was active last first. */

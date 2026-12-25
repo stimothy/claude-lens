@@ -9,6 +9,7 @@ import { disclosureOf } from "../disclosure";
 import { HistoryRefusalError, HistoryUnavailableError } from "../sessions";
 import { emptyStore, namedContentsOf, Row, rowsOf, Store, storeIn } from "../sessions/history.test-helper";
 import { savingService } from "../sessions/session-service.test-helper";
+import { Clock } from "../transcripts";
 import { agentFileContent } from "../transcripts/agents/agent-file.test-helper";
 import { everythingIsDone } from "../transcripts/following/made-up-clock.test-helper";
 import {
@@ -23,7 +24,7 @@ import {
   writtenByAgent,
 } from "../transcripts/rows/row-builders.test-helper";
 import { transcriptsOnDisk } from "../transcripts/transcripts-on-disk.test-helper";
-import { IngestionClock, IngestionService } from "./ingestion-service";
+import { IngestionService } from "./ingestion-service";
 import { IngestionStatus } from "./status/ingestion-status";
 
 const MAIN = `bakery/${SESSION_ID}.jsonl`;
@@ -202,7 +203,7 @@ class Ingestion {
 
   constructor(root: string, store: Store) {
     this.store = store;
-    const clock: IngestionClock = {
+    const clock: Clock = {
       after: (milliseconds: number, ring: () => void): (() => void) => this.after(milliseconds, ring),
       giveWay: (): Promise<void> =>
         new Promise((resolve: () => void): void => {
@@ -215,11 +216,11 @@ class Ingestion {
       files: transcriptsOnDisk(root),
       clock,
       discloseError: disclosureOf([HistoryRefusalError, HistoryUnavailableError]),
-      onSaved: (sessionIds: string[]): void => {
+      onSessionsChanged: (sessionIds: string[]): void => {
         this.saved.push(sessionIds);
         this.onSaved();
       },
-      onProblem: (): void => undefined,
+      onStatusChanged: (): void => undefined,
     });
   }
 
