@@ -3,7 +3,7 @@ id: "0004"
 title: Workspace and checks
 description: "How the monorepo is laid out and built, how its imports resolve, and how the type check, the linter, the formatter, the tests and the coverage mark hold the code to its conventions."
 createdAt: 2026-12-24T06:52:18Z
-updatedAt: 2026-12-25T21:50:52Z
+updatedAt: 2026-12-25T22:33:31Z
 ---
 
 # Workspace and checks
@@ -105,7 +105,7 @@ Every import is refused unless a policy allows it. There are three levels, and a
 | `web` | `contract` |
 | `cli` | `contract` and `server` |
 
-**Topics.** Each folder directly in `packages/server/src/` is a topic. A topic imports another one only through that topic's entry file, `index.ts`. The list `SERVER_TOPICS` in the configuration puts the topics in an order, and a topic may import only those above it. This makes a circle of topics impossible. A folder that is not in the list can import no topic and be imported by none, so a new topic has to be given its place. The list was written with the topics that the [design study](../study/S0001-product-architecture-and-roadmap.md) planned at that time, and a change that brings another topic adds it.
+**Topics.** Each folder directly in `packages/server/src/` is a topic. A topic imports another one only through that topic's entry file, `index.ts`. The list `SERVER_TOPICS` in the configuration puts the topics in an order, and a topic may import only those above it. This makes a circle of topics impossible. A folder that is not in the list can import no topic and be imported by none, so a new topic has to be given its place.
 
 **Layers.** The end of a file's name tells its layer: `-controller`, `-service` or `-repository`. The topic `database` is the data layer. The following diagram shows which layer imports which.
 

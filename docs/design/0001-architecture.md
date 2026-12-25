@@ -3,14 +3,14 @@ id: "0001"
 title: Architecture
 description: "What the project is, the parts it is made of and how they fit together. Start here."
 createdAt: 2026-12-22T21:14:21Z
-updatedAt: 2026-12-25T14:49:33Z
+updatedAt: 2026-12-25T22:33:31Z
 ---
 
 # Architecture
 
-claude-lens is going to be a tool that runs on your own computer, beside Claude Code, and shows what your sessions do and cost: their context, their tokens and their cost over time, live and as a history.
+claude-lens is a tool that runs on your own computer, beside Claude Code, and shows what your sessions do and cost, live and as a history. It is built in milestones, and the first of them is done.
 
-This document describes only what is built. The rest is planned in the [design study](../study/S0001-product-architecture-and-roadmap.md), and each part joins this document with the change that builds it.
+This document describes only what is built. The [Roadmap](0017-roadmap.md) says what comes next, and each part joins this document with the change that builds it.
 
 ## The parts
 
