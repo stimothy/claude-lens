@@ -3,7 +3,7 @@ id: "0010"
 title: Web app
 description: "How the web app is laid out and built, what its frame gives every page, how it lists the sessions and asks the server for them, how it fits a narrow screen, how its theme works, how it is kept from loading anything from outside, and how its stories are run as component tests."
 createdAt: 2026-12-24T11:24:00Z
-updatedAt: 2026-12-25T04:33:52Z
+updatedAt: 2026-12-25T07:34:07Z
 ---
 
 # Web app
@@ -216,6 +216,8 @@ A story passes when all of these hold:
 The linter refuses what would weaken a story: the tag `!test`, any setting of the accessibility check, and the lists that hide a story from Storybook.
 
 The stories of one file share a page. The preview takes back what a story changed on the root element, and a story keeps a choice of theme in memory. A play function makes what it changes itself, such as a router or a store of choices, and hands it to `mount`, so that a story can run again on the same page. Only two stories use the real `localStorage`, and they empty it before and after.
+
+A story draws no more than it needs, because each wait of a `play` function ends after one second and looks at the whole page again and again meanwhile, which leaves a busy computer too little time to draw a long page.
 
 Every story runs twice on one page, and both runs have to pass. State that is made once, when the file loads, is as the first run left it when the second one starts, so a story that depends on it fails. This is no second chance: it can only add a failure, and one in the first run stays a failure.
 
