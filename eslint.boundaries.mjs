@@ -21,7 +21,7 @@ const SERVER_TOPICS = [
 ];
 
 // The same for the topics of the web app: the pages stand in the frame, and the frame knows no page.
-const WEB_TOPICS = ["theme", "frame", "figures", "api", "sessions"];
+const WEB_TOPICS = ["theme", "frame", "figures", "api", "live", "connection", "reading", "sessions"];
 
 // The same for the topics of the command line: the commands know how a server is found, and that knows no command.
 const CLI_TOPICS = ["running-server", "commands"];

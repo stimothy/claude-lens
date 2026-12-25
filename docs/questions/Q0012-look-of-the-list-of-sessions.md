@@ -12,7 +12,7 @@ createdAt: 2026-12-24T21:28:39Z
 
 ## Context
 
-The start page of the web app is going to list the sessions. How a page looks and feels is the Commander's alone to decide. The Forgemaster of that page drew three drafts of the list and found nine smaller choices of the same kind. The look as a whole, with the themes, belongs to the second milestone, so these answers only have to carry the first series.
+The start page of the web app is going to list the sessions. How a page looks and feels is the Commander's alone to decide. The Forgemaster of that page drew three drafts of the list and found nine smaller choices of the same kind. The review of the list added one, and the change that keeps the list up to date by itself seven more. The look as a whole, with the themes, belongs to the second milestone, so these answers only have to carry the first series.
 
 ## Details
 
@@ -67,3 +67,29 @@ An answer can be as short as "1A, 2A, 3B".
 11. **"Try again" while it asks.** After a failure of the server the page offers a button "Try again". The review of the list found that it gives no sign that it was pressed.
     - **A. The button stays as it is,** and the notice goes when the answer has come.
     - **B. The button says that the page is asking,** and cannot be pressed until the answer has come.
+12. **Where the stop button stands.**
+    - **A. In the header of every page,** beside the theme.
+    - **B. In the footer.**
+    - **C. On the page of the settings,** once there is one.
+13. **The notice of a page that gets no updates.**
+    - **A. A box with a thin border** above the heading of every page.
+    - **B. A line in the header.**
+    - **C. A colored strip** over the full width.
+14. **Open pages after claude-lens has stopped.**
+    - **A. They go on by themselves** when it is started again, because one page keeps trying to reach it every few seconds.
+    - **B. They stay as they are** until a button "Connect again" is pressed.
+15. **The state of the reading.**
+    - **A. Above the list, and only when there is something to say:** one sentence, and one line with a count for each kind of problem, which unfolds.
+    - **B. A small mark in the header** of every page.
+    - **C. Always shown,** also as "Up to date".
+16. **A session of which rows are missing.**
+    - **A. "At least" before its figures,** and a sentence below them.
+    - **B. A short word beside the title.**
+    - **C. A symbol with an explanation.**
+17. **A list that changes while it is looked at.**
+    - **A. It changes at once,** without a sign.
+    - **B. What changed is highlighted** for a moment.
+    - **C. A line such as "3 new sessions"** has to be pressed first.
+18. **Whether a session runs, while the page is cut off.**
+    - **A. Each session says "Not known whether it runs".**
+    - **B. The mark is left out** without a word.

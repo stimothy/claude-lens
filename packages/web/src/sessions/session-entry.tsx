@@ -128,6 +128,9 @@ function doubtsOf(session: SessionSummary, formats: Formats): string[] {
   const { callsWithoutPrice, callsInDoubt, webSearches }: SessionSummary["usage"] = session.usage;
   const doubts: string[] = [];
 
+  if (session.isIncomplete) {
+    doubts.push(WORDING.incomplete);
+  }
   if (callsWithoutPrice > 0) {
     const sayWithoutPrice: typeof WORDING.someWithoutPrice = hasNoPriceAtAll(session)
       ? WORDING.allWithoutPrice
@@ -148,6 +151,6 @@ function hasNoPriceAtAll({ calls, usage }: SessionSummary): boolean {
   return calls > 0 && usage.callsWithoutPrice === calls;
 }
 
-function isLeastFigure({ usage }: SessionSummary): boolean {
-  return usage.callsWithoutPrice > 0 || usage.callsInDoubt > 0;
+function isLeastFigure({ usage, isIncomplete }: SessionSummary): boolean {
+  return isIncomplete || usage.callsWithoutPrice > 0 || usage.callsInDoubt > 0;
 }

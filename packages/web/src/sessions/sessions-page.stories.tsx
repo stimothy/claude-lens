@@ -15,6 +15,7 @@ import { ApiInMemory } from "../api/api-in-memory.test-helper";
 import { heldAnswers } from "../api/server-answers.test-helper";
 import { aList, aSession, anotherUsage } from "../api/session-list.test-helper";
 import { Formats } from "../figures";
+import { LiveUpdatesInMemory } from "../live/live-updates-in-memory.test-helper";
 import { SessionsPage, SessionsPageProps } from "./sessions-page";
 import { SessionList, SessionSummary } from "@claude-lens/contract";
 
@@ -47,6 +48,12 @@ export const ServerFailure: StoryObj<typeof SessionsPage> = { play: tryAgainAfte
  */
 export const NoAnswer: StoryObj<typeof SessionsPage> = { play: expectDoubtUntilAnswer };
 
+/**
+ * A page that no change reaches. No session is said to run any more, and the list leaves it to the notice above every page
+ * to say why, also when a request fails meanwhile.
+ */
+export const CutOff: StoryObj<typeof SessionsPage> = { play: expectDoubtUntilStreamOpens };
+
 /** An address with a place that the server does not know. A link leads to the newest sessions. */
 export const UnknownPlace: StoryObj<typeof SessionsPage> = { play: leaveUnknownPlace };
 
@@ -58,7 +65,7 @@ export default { component: SessionsPage } satisfies Meta<typeof SessionsPage>;
 async function expectEveryMark({ canvas, mount }: StoryContext<SessionsPageProps>): Promise<void> {
   const api = new ApiInMemory();
   await mount(<RouterProvider router={routerAt("/", api)} />);
-  await expect(canvas.getByRole("status")).toHaveTextContent("Loading the sessions...");
+  await expect(stateOfList(canvas)).toHaveTextContent("Loading the sessions...");
   await expect(canvas.queryByRole("list")).toBeNull();
 
   api.answer(
@@ -90,10 +97,11 @@ async function expectEveryMark({ canvas, mount }: StoryContext<SessionsPageProps
           { id: "claude-haiku-4-5", name: "Haiku 4.5" },
         ],
       }),
+      aSession({ id: "n", isIncomplete: true, usage: anotherUsage({ costInDollars: 4.219, bite: 1_239_000 }) }),
     ]),
   );
 
-  await waitFor((): Promise<void> => expect(canvas.getByRole("status")).toBeEmptyDOMElement());
+  await waitFor((): Promise<void> => expect(stateOfList(canvas)).toBeEmptyDOMElement());
   await expect(canvas.getAllByRole("listitem").map(textOf)).toEqual([
     "Fix the flaky login test ● Running /home/ada/work/shop Cost $12.48 BITE 2.5M Models Opus 5.6, claude-made-up Started Dec 24, 2026, 10:05 AM Last active Dec 24, 2026, 12:05 PM",
     "Fix the flaky login test /home/ada/work/shop Cost at least $4.21 BITE at least 1.23M Models Opus 5.6 Started Dec 24, 2026, 10:05 AM Last active Dec 24, 2026, 12:05 PM 3 calls have no known price, so the cost and the BITE are higher than shown.",
@@ -108,6 +116,7 @@ async function expectEveryMark({ canvas, mount }: StoryContext<SessionsPageProps
     "Fix the flaky login test /home/ada/work/shop Cost at least $12.48 BITE 2.5M Models Opus 5.6 Started Dec 24, 2026, 10:05 AM Last active Dec 24, 2026, 12:05 PM The charge for 1 web search is not in the cost.",
     "Fix the flaky login test /home/ada/work/shop Cost Unknown BITE Unknown Models Opus 5.6 Started Dec 24, 2026, 10:05 AM Last active Dec 24, 2026, 12:05 PM 1 call has no known price. The usage of 1 call is not fully understood. The charge for 5 web searches is not in the cost.",
     "Fix the flaky login test /home/ada/work/shop Cost $12.48 BITE 2.5M Models Haiku 4.5, Opus 5.6 Started Dec 24, 2026, 10:05 AM Last active Dec 24, 2026, 12:05 PM",
+    "Fix the flaky login test /home/ada/work/shop Cost at least $4.21 BITE at least 1.23M Models Opus 5.6 Started Dec 24, 2026, 10:05 AM Last active Dec 24, 2026, 12:05 PM Incomplete: a part of this session could not be read or saved, so its figures can be too low.",
   ]);
   await expect(canvas.getByRole("link", { name: "Untitled session f/012345" })).toHaveAttribute(
     "href",
@@ -161,7 +170,7 @@ async function expectNoSessions({ canvas, mount }: StoryContext<SessionsPageProp
   const router: DataRouter = routerAt("/", api);
   await mount(<RouterProvider router={router} />);
   api.answer(aList([]));
-  await waitFor((): Promise<void> => expect(canvas.getByRole("status")).toHaveTextContent("No sessions yet."));
+  await waitFor((): Promise<void> => expect(stateOfList(canvas)).toHaveTextContent("They appear here by themselves"));
   await expect(canvas.queryByRole("list")).toBeNull();
   await expect(canvas.queryByRole("navigation")).toBeNull();
 
@@ -169,9 +178,7 @@ async function expectNoSessions({ canvas, mount }: StoryContext<SessionsPageProp
   await waitFor((): Promise<void> => expect(api.inFlight).toBe(1));
   api.answer(aList([]));
 
-  await waitFor((): Promise<void> =>
-    expect(canvas.getByRole("status")).toHaveTextContent("There are no older sessions."),
-  );
+  await waitFor((): Promise<void> => expect(stateOfList(canvas)).toHaveTextContent("There are no older sessions."));
   await expect(canvas.getByRole("link", { name: "Newest sessions" })).toHaveAttribute("href", "/");
 }
 
@@ -200,12 +207,12 @@ async function expectNoticeUntilAnswer({ canvas, mount }: StoryContext<SessionsP
   api.fail(new HistoryUnavailableError());
   const notice: HTMLElement = await canvas.findByRole("alert");
   await expect(notice).toHaveTextContent("cannot be read at the moment. This page tries again by itself.");
-  await expect(canvas.getByRole("status")).toBeEmptyDOMElement();
+  await expect(stateOfList(canvas)).toBeEmptyDOMElement();
 
   server.gate.askAgain(SESSION_LISTS);
   await waitFor((): Promise<void> => expect(api.inFlight).toBe(1));
   await expect(canvas.getByRole("alert")).toBe(notice);
-  await expect(canvas.getByRole("status")).toBeEmptyDOMElement();
+  await expect(stateOfList(canvas)).toBeEmptyDOMElement();
   api.answer(aList([aSession()]));
 
   await expect(await canvas.findByRole("listitem")).toBeVisible();
@@ -244,7 +251,7 @@ async function expectDoubtUntilAnswer({ canvas, mount }: StoryContext<SessionsPa
   await mount(<RouterProvider router={routerAt("/", api, server)} />);
   api.fail(new NoAnswerError({ cause: new TypeError("Failed to fetch") }));
   await waitFor((): Promise<void> =>
-    expect(canvas.getByRole("status")).toHaveTextContent("If claude-lens was stopped, start it again."),
+    expect(stateOfList(canvas)).toHaveTextContent("claude-lens gives no answer at the moment"),
   );
   server.gate.askAgain(SESSION_LISTS);
   api.answer(list);
@@ -254,13 +261,37 @@ async function expectDoubtUntilAnswer({ canvas, mount }: StoryContext<SessionsPa
   api.fail(new NoAnswerError({ cause: new TypeError("Failed to fetch") }));
   await expect(await canvas.findAllByText("Not known whether it runs")).toHaveLength(2);
   await expect(canvas.queryByText("Running")).toBeNull();
-  await expect(canvas.getByRole("status")).toHaveTextContent("If claude-lens was stopped, start it again.");
+  await expect(stateOfList(canvas)).toHaveTextContent("claude-lens gives no answer at the moment");
   await expect(canvas.queryByRole("alert")).toBeNull();
   server.gate.askAgain(SESSION_LISTS);
   api.answer(list);
 
   await expect(await canvas.findByText("Running")).toBeVisible();
-  await expect(canvas.getByRole("status")).toBeEmptyDOMElement();
+  await expect(stateOfList(canvas)).toBeEmptyDOMElement();
+}
+
+async function expectDoubtUntilStreamOpens({ canvas, mount }: StoryContext<SessionsPageProps>): Promise<void> {
+  const api = new ApiInMemory();
+  const server: SessionsPageProps["server"] = heldAnswers(api);
+  const live = new LiveUpdatesInMemory();
+  const list: SessionList = aList([aSession({ id: "a", running: "running" }), aSession({ id: "b" })]);
+  await mount(<RouterProvider router={routerAt("/", api, server, live)} />);
+  api.answer(list);
+  await canvas.findByText("Running");
+
+  live.become("lost");
+  await expect(await canvas.findAllByText("Not known whether it runs")).toHaveLength(2);
+  server.gate.askAgain(SESSION_LISTS);
+  api.fail(new NoAnswerError({ cause: new TypeError("Failed to fetch") }));
+  await waitFor((): Promise<void> => expect(server.client.isFetching({ queryKey: SESSION_LISTS })).toBe(0));
+  await expect(stateOfList(canvas)).toBeEmptyDOMElement();
+  live.become("open");
+  await waitFor((): Promise<void> => expect(stateOfList(canvas)).toHaveTextContent("gives no answer"));
+  server.gate.askAgain(SESSION_LISTS);
+  api.answer(list);
+
+  await expect(await canvas.findByText("Running")).toBeVisible();
+  await expect(stateOfList(canvas)).toBeEmptyDOMElement();
 }
 
 async function leaveUnknownPlace({ canvas, mount }: StoryContext<SessionsPageProps>): Promise<void> {
@@ -306,6 +337,11 @@ async function isClickLeftToTheBrowser(link: HTMLElement): Promise<boolean> {
   return isLeft;
 }
 
+// The page has another state above it, that of the reading.
+function stateOfList(canvas: StoryContext["canvas"]): HTMLElement {
+  return canvas.getAllByRole("status").slice(-1)[0] ?? document.body;
+}
+
 function textOf(element: HTMLElement): string {
   const pieces: string[] = [];
   const walker: TreeWalker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
@@ -320,8 +356,11 @@ function routerAt(
   address: string,
   api: ApiInMemory,
   server: SessionsPageProps["server"] = heldAnswers(api),
+  live: LiveUpdatesInMemory = new LiveUpdatesInMemory(),
 ): DataRouter {
-  const element: React.ReactElement = <SessionsPage server={server} formats={new Formats("en-US", "UTC")} />;
+  const element: React.ReactElement = (
+    <SessionsPage server={server} live={live} formats={new Formats("en-US", "UTC")} />
+  );
 
   return createMemoryRouter([{ path: "/", element }], { initialEntries: [address] });
 }

@@ -8,31 +8,43 @@ import {
   UnknownPlaceError,
 } from "./api-errors";
 import { HttpApi, SendRequest } from "./http-api";
+import { aReading } from "./reading-state.test-helper";
 import { aList, aSession } from "./session-list.test-helper";
-import { SessionList } from "@claude-lens/contract";
+import { ReadingState, SessionList, StopAnswer } from "@claude-lens/contract";
 
 const LIST: SessionList = aList([aSession()], "a-place");
+// The server refuses a change that does not say that it is JSON.
+const A_CHANGE: RequestInit = { method: "POST", headers: { "Content-Type": "application/json" } };
 
 afterEach((): void => {
   vi.unstubAllGlobals();
 });
 
 test("the browser itself sends the requests unless told otherwise", async (): Promise<void> => {
-  const asked: string[] = [];
-  vi.stubGlobal("fetch", function (this: unknown, address: string): Promise<Response> {
+  const asked: [string, RequestInit | undefined][] = [];
+  vi.stubGlobal("fetch", function (this: unknown, address: string, options?: RequestInit): Promise<Response> {
     // The browser refuses to run its function as the method of another object.
     if (this !== undefined && this !== globalThis) {
       throw new TypeError("Illegal invocation");
     }
-    asked.push(address);
+    asked.push([address, options]);
 
-    return Promise.resolve(new Response(JSON.stringify(LIST)));
+    return Promise.resolve(
+      options === undefined
+        ? new Response(JSON.stringify(LIST))
+        : new Response(JSON.stringify({ stopping: true }), { status: 202 }),
+    );
   });
+  const api = new HttpApi();
 
-  const list: SessionList = await new HttpApi().sessions({ before: null, limit: 50 });
+  const list: SessionList = await api.sessions({ before: null, limit: 50 });
+  await api.stop();
 
   expect(list).toEqual(LIST);
-  expect(asked).toEqual(["/api/sessions?limit=50"]);
+  expect(asked).toEqual([
+    ["/api/sessions?limit=50", undefined],
+    ["/api/stop", A_CHANGE],
+  ]);
 });
 
 test.each([
@@ -44,8 +56,39 @@ test.each([
   const list: SessionList = await new HttpApi(send).sessions({ before, limit: 50 });
 
   expect(list).toEqual(LIST);
-  expect(send.mock.calls).toEqual([[address]]);
+  expect(send.mock.calls).toEqual([[address, undefined]]);
 });
+
+test("the state of the reading is asked for at its own address", async (): Promise<void> => {
+  const send: Mock<SendRequest> = vi.fn<SendRequest>(answering(200, aReading()));
+
+  const reading: ReadingState = await new HttpApi(send).reading();
+
+  expect(reading).toEqual(aReading());
+  expect(send.mock.calls).toEqual([["/api/reading", undefined]]);
+});
+
+test("the server is asked to stop with a change that says that it is JSON", async (): Promise<void> => {
+  const send: Mock<SendRequest> = vi.fn<SendRequest>(answering(202, { stopping: true }));
+
+  const answer: StopAnswer = await new HttpApi(send).stop();
+
+  expect(answer).toEqual({ stopping: true });
+  expect(send.mock.calls).toEqual([["/api/stop", A_CHANGE]]);
+});
+
+test.each([
+  ["another good status", 200, { stopping: true }],
+  ["another content", 202, { stopping: false }],
+  ["a refusal", 415, { error: "json-only" }],
+])(
+  "a server that answers the wish to stop with %s has not agreed",
+  async (_: string, status: number, content: object): Promise<void> => {
+    const api = new HttpApi(answering(status, content));
+
+    await expect(api.stop()).rejects.toBeInstanceOf(UnexpectedAnswerError);
+  },
+);
 
 test.each<[string, number, unknown, abstract new (...values: never[]) => Error]>([
   ["a history that cannot be read", 503, { error: "history-unavailable" }, HistoryUnavailableError],

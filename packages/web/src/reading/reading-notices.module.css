@@ -1,0 +1,22 @@
+.state:not(:empty) {
+  margin-bottom: 1rem;
+}
+
+.unfolding {
+  margin-bottom: 1rem;
+}
+
+.unfolding summary {
+  color: var(--color-warning);
+}
+
+.unfolding ul {
+  margin: 0.5rem 0;
+  padding-inline-start: 1.25rem;
+}
+
+/* The name of a session, of an agent or of an error can be longer than a narrow window. */
+.unfolding li,
+.state {
+  overflow-wrap: anywhere;
+}

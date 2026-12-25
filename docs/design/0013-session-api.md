@@ -3,12 +3,12 @@ id: "0013"
 title: Session API
 description: "Which routes tell the pages about sessions and the reading, which events say that something changed, what each answer holds and may leave open, how the figures are worked out, how a running session is recognized, and what a page has to keep to."
 createdAt: 2026-12-24T22:16:05Z
-updatedAt: 2026-12-25T02:48:40Z
+updatedAt: 2026-12-25T03:49:50Z
 ---
 
 # Session API
 
-The pages of the web app learn about sessions through routes of the [local server](0012-http-server.md). Three of them tell what the history holds, a fourth tells how the reading of the transcripts goes, and a fifth is a stream of events that says when to ask again. The [list of the sessions](0010-web-app.md#the-list-of-sessions) asks the first route, and no page asks the others yet.
+The pages of the web app learn about sessions through routes of the [local server](0012-http-server.md). Three of them tell what the history holds, a fourth tells how the reading of the transcripts goes, and a fifth is a stream of events that says when to ask again. The page with the [list of the sessions](0010-web-app.md#the-list-of-sessions) asks for the list and for the state of the reading, and every page [listens to the events](0015-live-updates.md). No page asks the other two yet.
 
 Three topics answer them. In `sessions`, the folder `overview/` holds the controller, the service and the queries over sessions, and `figures/` works out what the calls of a session have used. Both only read the [history](0009-session-store.md). The [ingestion](0011-ingestion.md) tells of itself, and `live` sends the events. `live` knows neither the history nor the ingestion: the start-up code tells it what changed.
 
@@ -203,6 +203,8 @@ What this cannot tell:
 - A user who has moved the folder of Claude Code with `CLAUDE_CONFIG_DIR` sees every session as not running.
 
 ## What a page has to keep to
+
+The [live updates](0015-live-updates.md) of the web app keep to the rules on the stream for every page.
 
 - **It asks for everything that it shows each time its stream opens**, also when it opens again by itself. The `EventSource` of a browser says so with its event `open`. It asks after that and not before, so nothing can change unseen between the answer and the stream.
 - **It opens a new stream itself after a refusal.** An `EventSource` connects again by itself when a stream ends, but gives up when the answer is an error such as the status 503.

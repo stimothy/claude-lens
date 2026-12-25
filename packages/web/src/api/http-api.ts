@@ -1,6 +1,8 @@
 import { ERROR_ANSWER } from "./answers/error-answer-schema";
 import { PARAMETER_ERROR_ANSWER } from "./answers/parameter-error-answer-schema";
+import { READING_STATE } from "./answers/reading-state-schema";
 import { SESSION_LIST } from "./answers/session-list-schema";
+import { STOP_ANSWER } from "./answers/stop-answer-schema";
 import { z } from "./answers/zod";
 import { Api, SessionListPlace } from "./api";
 import {
@@ -10,10 +12,15 @@ import {
   UnexpectedAnswerError,
   UnknownPlaceError,
 } from "./api-errors";
-import { SessionList } from "@claude-lens/contract";
+import { ReadingState, SessionList, StopAnswer } from "@claude-lens/contract";
+
+const GOOD = 200;
+const AGREED = 202;
+// The server refuses a change that does not say that it is JSON, also when it has no content.
+const A_CHANGE: RequestInit = { method: "POST", headers: { "Content-Type": "application/json" } };
 
 /** Sends a request to an address and gives back what came, as the `fetch` of the browser does. */
-export type SendRequest = (address: string) => Promise<Response>;
+export type SendRequest = (address: string, options?: RequestInit) => Promise<Response>;
 
 interface ReceivedAnswer {
   status: number;
@@ -25,7 +32,9 @@ export class HttpApi implements Api {
   private readonly send: SendRequest;
 
   /** Uses the browser itself to send requests, unless a test hands in something else. */
-  constructor(send: SendRequest = (address: string): Promise<Response> => fetch(address)) {
+  constructor(
+    send: SendRequest = (address: string, options?: RequestInit): Promise<Response> => fetch(address, options),
+  ) {
     this.send = send;
   }
 
@@ -44,14 +53,24 @@ export class HttpApi implements Api {
     return goodContentOf(answer, SESSION_LIST);
   }
 
+  /** @inheritDoc */
+  async reading(): Promise<ReadingState> {
+    return goodContentOf(await this.receive("/api/reading"), READING_STATE);
+  }
+
+  /** @inheritDoc */
+  async stop(): Promise<StopAnswer> {
+    return goodContentOf(await this.receive("/api/stop", A_CHANGE), STOP_ANSWER, AGREED);
+  }
+
   /**
    * Waits for the whole answer.
    *
    * @throws {@link NoAnswerError} if there is none or it breaks off.
    */
-  private async receive(address: string): Promise<ReceivedAnswer> {
+  private async receive(address: string, options?: RequestInit): Promise<ReceivedAnswer> {
     try {
-      const response: Response = await this.send(address);
+      const response: Response = await this.send(address, options);
 
       return { status: response.status, text: await response.text() };
     } catch (error: unknown) {
@@ -65,14 +84,18 @@ export class HttpApi implements Api {
  *
  * @throws {@link ServerFailureError} {@link HistoryUnavailableError} {@link UnexpectedAnswerError}
  */
-function goodContentOf<Content>(answer: ReceivedAnswer, schema: z.ZodType<Content>): Content {
+function goodContentOf<Content>(
+  answer: ReceivedAnswer,
+  schema: z.ZodType<Content>,
+  goodStatus: number = GOOD,
+): Content {
   if (answer.status === 500) {
     throw new ServerFailureError();
   }
   if (answer.status === 503 && contentOf(answer, ERROR_ANSWER).error === "history-unavailable") {
     throw new HistoryUnavailableError();
   }
-  if (answer.status !== 200) {
+  if (answer.status !== goodStatus) {
     throw new UnexpectedAnswerError(answer.status);
   }
 

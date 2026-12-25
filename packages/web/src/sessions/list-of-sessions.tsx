@@ -2,6 +2,7 @@ import { Link } from "react-router";
 
 import { NoAnswerError, ServerAnswers, ShownAnswer, useSessionList } from "../api";
 import { Formats } from "../figures";
+import { Connection, isCutOff, LiveUpdates, useConnection } from "../live";
 import { FailureNotice } from "./failure-notice";
 import styles from "./list-of-sessions.module.css";
 import { addressOfOlderSessions, NEWEST_SESSIONS } from "./places";
@@ -17,22 +18,26 @@ export interface ListOfSessionsProps {
   before: string | null;
   /** Answers which sessions there are. */
   server: ServerAnswers;
+  /** Knows how the page stands to the server. */
+  live: LiveUpdates;
   /** Writes the figures and the times. */
   formats: Formats;
 }
 
 /** One part of the list of sessions, with what the page says while it has none or cannot get a newer one. */
-export function ListOfSessions({ before, server, formats }: ListOfSessionsProps): React.ReactElement {
+export function ListOfSessions({ before, server, live, formats }: ListOfSessionsProps): React.ReactElement {
   const { answer, failure, askAgain }: ShownAnswer<SessionList> = useSessionList(server, {
     before,
     limit: SESSIONS_AT_ONCE,
   });
+  const connection: Connection = useConnection(live);
   const hasNoAnswer: boolean = failure instanceof NoAnswerError;
 
   return (
     <>
       <div role="status" className={styles.state}>
-        {hasNoAnswer ? WORDING.noAnswer : stateOf(answer, failure, before)}
+        {/* The notice above every page says it already when the page is cut off as a whole. */}
+        {hasNoAnswer && !isCutOff(connection) ? WORDING.noAnswer : stateOf(answer, failure, before)}
       </div>
       {failure !== null && !hasNoAnswer && <FailureNotice failure={failure} askAgain={askAgain} />}
       {answer !== undefined && answer.sessions.length > 0 && (
@@ -41,8 +46,8 @@ export function ListOfSessions({ before, server, formats }: ListOfSessionsProps)
             <SessionEntry
               key={session.id}
               session={session}
-              // Without an answer, what an older one said of this moment is no longer known.
-              running={hasNoAnswer ? "unknown" : session.running}
+              // What an older answer said of this moment is no longer known while nothing new reaches the page.
+              running={hasNoAnswer || isCutOff(connection) ? "unknown" : session.running}
               formats={formats}
             />
           ))}

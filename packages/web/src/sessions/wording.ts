@@ -18,6 +18,7 @@ export const WORDING = {
   started: "Started",
   lastActive: "Last active",
   atLeast: (figure: string): string => `at least ${figure}`,
+  incomplete: "Incomplete: a part of this session could not be read or saved, so its figures can be too low.",
   someWithoutPrice: (calls: string, isOne: boolean): string =>
     `${calls} ${isOne ? "call has" : "calls have"} no known price, so the cost and the BITE are higher than shown.`,
   allWithoutPrice: (calls: string, isOne: boolean): string =>
@@ -28,10 +29,10 @@ export const WORDING = {
     `The charge for ${searches} web ${isOne ? "search" : "searches"} is not in the cost.`,
 
   loading: "Loading the sessions...",
-  noSessions: "No sessions yet.",
+  noSessions: "No sessions yet. They appear here by themselves once Claude Code has written one.",
   noOlderSessions: "There are no older sessions.",
   noAnswer:
-    "This page gets no updates at the moment, so what it shows can be out of date. If claude-lens was stopped, start it again. This page then goes on by itself.",
+    "claude-lens gives no answer at the moment, so what is shown can be out of date. This page tries again by itself.",
   historyUnavailable: "The history of the sessions cannot be read at the moment. This page tries again by itself.",
   serverFailure: "The sessions could not be loaded. claude-lens has written the error to its output.",
   tryAgain: "Try again",

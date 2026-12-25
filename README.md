@@ -1,6 +1,6 @@
 # claude-lens
 
-claude-lens is going to be a tool that runs on your own computer, beside Claude Code, and shows what your sessions do and cost: their context, their tokens and their cost over time, live and as a history. The project is at its very start. What is built so far is a command that starts a local server and stops it. The server reads the files in which Claude Code keeps its sessions into a history of its own as they grow, works out what each API call costs from the prices of Claude's models, answers what a page can ask about the sessions and tells it when something changes. A web app lists these sessions, but does not update by itself yet. The [design study](docs/study/S0001-product-architecture-and-roadmap.md) sets out what is planned.
+claude-lens is going to be a tool that runs on your own computer, beside Claude Code, and shows what your sessions do and cost: their context, their tokens and their cost over time, live and as a history. The project is at its very start. What is built so far is a command that starts a local server and stops it. The server reads the files in which Claude Code keeps its sessions into a history of its own as they grow, works out what each API call costs from the prices of Claude's models, answers what a page can ask about the sessions and tells it when something changes. A web app lists these sessions and keeps the list up to date by itself. The [design study](docs/study/S0001-product-architecture-and-roadmap.md) sets out what is planned.
 
 ## Status
 
