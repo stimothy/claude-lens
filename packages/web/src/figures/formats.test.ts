@@ -41,6 +41,20 @@ test("a large number that is a least one is never rounded up", (): void => {
 });
 
 test.each([
+  ["all sure", false, ["1.24M", "1.24M"]],
+  ["in doubt at the end, where it may not seem to fall", true, ["1.23M", "1.23M"]],
+])("a column of large numbers that is %s", (_: string, isLeast: boolean, expected: string[]): void => {
+  const amount = 1_238_000;
+
+  expect(
+    AMERICAN.shortInColumn([
+      { amount, isLeast: false },
+      { amount, isLeast },
+    ]),
+  ).toEqual(expected);
+});
+
+test.each([
   [0, "$0"],
   [0.00025, "$0.00025"],
   [0.0075, "$0.0075"],

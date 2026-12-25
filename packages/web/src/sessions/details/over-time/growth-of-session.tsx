@@ -2,7 +2,7 @@ import { useEffect } from "react";
 
 import { detailsOfSession, ServerAnswers, ShownAnswer, useSessionSeries } from "../../../api";
 import { Formats } from "../../../figures";
-import { Connection } from "../../../live";
+import { Connection, isCutOff } from "../../../live";
 import { AnswerNotices } from "../../answer-notices";
 import { WORDING } from "../../wording";
 import { callsOverTime } from "./calls-over-time";
@@ -46,6 +46,8 @@ export function GrowthOfSession(props: GrowthOfSessionProps): React.ReactElement
   const isNotFound: boolean = answer === null;
   const instead: string | null = answer ? nothingToDraw(answer, formats) : null;
   const hasCharts: boolean = Boolean(answer) && instead === null;
+  const olderCharts: string | null = hasCharts ? WORDING.olderCharts : null;
+  const cutOffFromNewer: string | null = isCutOff(connection) ? olderCharts : null;
 
   // Whether the server still knows the session is said by the session as a whole.
   useEffect((): void => {
@@ -59,11 +61,15 @@ export function GrowthOfSession(props: GrowthOfSessionProps): React.ReactElement
       <h2 className={styles.heading}>{WORDING.overTime}</h2>
       <div className={keepsSpace ? styles.awaited : undefined}>
         <AnswerNotices
-          state={stateOf(isAwaited, isNotFound ? WORDING.callsNotFound : instead, failureOfSession)}
+          state={stateOf(
+            isAwaited,
+            isNotFound ? WORDING.callsNotFound : (instead ?? cutOffFromNewer),
+            failureOfSession,
+          )}
           failure={failureOfSession === null ? failure : null}
           connection={connection}
           serverFailure={hasCharts ? WORDING.newerChartFailure : WORDING.chartFailure}
-          olderAnswer={hasCharts ? WORDING.olderCharts : null}
+          olderAnswer={olderCharts}
           askAgain={askAgain}
         />
         {keepsSpace && (
@@ -76,7 +82,7 @@ export function GrowthOfSession(props: GrowthOfSessionProps): React.ReactElement
         <GrowthCharts
           session={session}
           calls={callsOverTime(answer)}
-          isOlder={failure !== null || failureOfSession !== null}
+          isOlder={failure !== null || failureOfSession !== null || isCutOff(connection)}
           formats={formats}
         />
       )}

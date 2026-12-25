@@ -1,2 +1,2 @@
-export type { DollarTotal } from "./distinct-dollars";
+export type { KnownTotal } from "./distinct-dollars";
 export { Formats } from "./formats";

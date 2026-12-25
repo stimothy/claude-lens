@@ -1,4 +1,4 @@
-import { DistinctDollars, DollarTotal } from "./distinct-dollars";
+import { DistinctDollars, hasLeastTotal, KnownTotal } from "./distinct-dollars";
 import { DistinctMoments } from "./distinct-moments";
 
 const DOLLARS: Intl.NumberFormatOptions = { style: "currency", currency: "USD" };
@@ -52,9 +52,9 @@ export class Formats {
 
   /**
    * Writes the US dollars of a column in the same two ways, each to the cent. Those of the same cents that differ get as many
-   * further digits as tell them apart.
+   * further digits as tell them apart. When one is a least one, all are rounded down, so that none seems to fall.
    */
-  dollarsInColumn(totals: DollarTotal[]): string[] {
+  dollarsInColumn(totals: KnownTotal[]): string[] {
     return this.distinctDollars.inColumn(totals);
   }
 
@@ -71,6 +71,13 @@ export class Formats {
   /** Writes a large number of which there are at least this many, so the text never says more. */
   shortRoundedDown(amount: number): string {
     return this.leastShortFormat.format(amount);
+  }
+
+  /** Writes the large numbers of a column. When one is a least one, all are rounded down, so that none seems to fall. */
+  shortInColumn(totals: KnownTotal[]): string[] {
+    const format: Intl.NumberFormat = hasLeastTotal(totals) ? this.leastShortFormat : this.shortFormat;
+
+    return totals.map(({ amount }: KnownTotal): string => format.format(amount));
   }
 
   /** Writes how many there are of something, with every digit. */

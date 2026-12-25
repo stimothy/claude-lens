@@ -1,6 +1,9 @@
 import { Formats } from "../figures";
 import { WORDING } from "./wording";
-import { MissingPrice, SessionModel, SessionSummary } from "@claude-lens/contract";
+import { MissingPrice, PriceDoubts, SessionModel, SessionSummary } from "@claude-lens/contract";
+
+/** A figure of a session that grows with its calls. */
+export type GrowingFigure = "bite" | "costInDollars";
 
 /**
  * The title of a session, or a name that is made from its ID. Neither Claude Code nor the server holds a title of nothing
@@ -30,9 +33,7 @@ export function costOf(session: SessionSummary, formats: Formats): string {
   }
 
   // The charge for a web search comes without tokens, so the server leaves it out of the cost, but the BITE is whole.
-  return isLeastFigure(session) || webSearches > 0
-    ? WORDING.atLeast(formats.dollarsRoundedDown(costInDollars))
-    : formats.dollars(costInDollars);
+  return textOfTotal("costInDollars", costInDollars, isLeastFigure(session) || webSearches > 0, formats);
 }
 
 /** The BITE of a session, with "at least" when it can be higher. */
@@ -42,7 +43,21 @@ export function biteOf(session: SessionSummary, formats: Formats): string {
     return WORDING.unknown;
   }
 
-  return isLeastFigure(session) ? WORDING.atLeast(formats.shortRoundedDown(bite)) : formats.short(bite);
+  return textOfTotal("bite", bite, isLeastFigure(session), formats);
+}
+
+/** Writes the total of a figure, with "at least" and never rounded up when it can be higher. */
+export function textOfTotal(figure: GrowingFigure, total: number, isLeast: boolean, formats: Formats): string {
+  if (figure === "bite") {
+    return isLeast ? WORDING.atLeast(formats.shortRoundedDown(total)) : formats.short(total);
+  }
+
+  return isLeast ? WORDING.atLeast(formats.dollarsRoundedDown(total)) : formats.dollars(total);
+}
+
+/** Whether one of the calls that are counted has no sure price, so that both of their totals can be higher. */
+export function hasUnsurePrice({ callsWithoutPrice, callsInDoubt }: PriceDoubts): boolean {
+  return callsWithoutPrice > 0 || callsInDoubt > 0;
 }
 
 /**
@@ -93,5 +108,5 @@ function hasNoPriceAtAll({ calls, usage }: SessionSummary): boolean {
 }
 
 function isLeastFigure({ usage, isIncomplete }: SessionSummary): boolean {
-  return isIncomplete || usage.callsWithoutPrice > 0 || usage.callsInDoubt > 0;
+  return isIncomplete || hasUnsurePrice(usage);
 }

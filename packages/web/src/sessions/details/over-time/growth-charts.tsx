@@ -1,8 +1,9 @@
 import { TotalPoint, TotalsChart, TotalsOverTime } from "../../../charts";
 import { Formats } from "../../../figures";
+import { GrowingFigure, hasUnsurePrice, textOfTotal } from "../../session-figures";
 import { WORDING } from "../../wording";
 import { CallsOverTime, TotalsAt } from "./calls-over-time";
-import { doubtsOfTotal, GrowingFigure } from "./doubts-over-time";
+import { doubtsOfTotal } from "./doubts-over-time";
 import { TableOverTime } from "./table-over-time";
 import { SessionDetails } from "@claude-lens/contract";
 
@@ -12,7 +13,10 @@ export interface GrowthChartsProps {
   session: SessionDetails;
   /** What the calls had added up to over time, or `null` to lay out everything around the lines and draw none. */
   calls: CallsOverTime | null;
-  /** Whether a request has failed since, so that the totals are only known up to the last call that is drawn. */
+  /**
+   * Whether a newer answer can be missing, because a request has failed since or the page is cut off. The totals are then only
+   * known up to the last call that is drawn.
+   */
   isOlder: boolean;
   /** Writes the figures and the times. */
   formats: Formats;
@@ -51,9 +55,9 @@ function chartOf(
 ): Omit<TotalsChart, "series" | "writeAmount"> {
   const { usage }: SessionDetails = session;
   const last: TotalsAt | undefined = calls?.totals.at(-1);
-  const hasUnsureCalls: boolean = last?.isUnsure ?? (usage.callsWithoutPrice > 0 || usage.callsInDoubt > 0);
+  const hasUnsureCalls: boolean = last?.isUnsure ?? hasUnsurePrice(usage);
   const doubts: string[] = doubtsOfTotal(figure, session, hasUnsureCalls);
-  const total: string = totalSoFar(figure, last?.[figure] ?? usage[figure], doubts.length > 0, formats);
+  const total: string = textOfTotal(figure, last?.[figure] ?? usage[figure], doubts.length > 0, formats);
   const [from = "", to = ""]: string[] = calls === null ? [] : formats.times([calls.window.from, calls.window.to]);
   const plainName: string = figure === "bite" ? WORDING.bite : WORDING.cost;
 
@@ -67,13 +71,4 @@ function chartOf(
       isLeast: doubtsOfTotal(figure, session, at.isUnsure).length > 0,
     })),
   };
-}
-
-/** Writes a total like the same figure among the facts of the session. */
-function totalSoFar(figure: GrowingFigure, total: number, isLeast: boolean, formats: Formats): string {
-  if (figure === "bite") {
-    return isLeast ? WORDING.atLeast(formats.shortRoundedDown(total)) : formats.short(total);
-  }
-
-  return isLeast ? WORDING.atLeast(formats.dollarsRoundedDown(total)) : formats.dollars(total);
 }

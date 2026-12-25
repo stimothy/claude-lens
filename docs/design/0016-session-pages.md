@@ -3,7 +3,7 @@ id: "0016"
 title: Session pages
 description: "What the pages of the web app show of the sessions, what they say of what is not known, and what they do when the server gives no answer."
 createdAt: 2026-12-25T05:44:33Z
-updatedAt: 2026-12-25T11:08:48Z
+updatedAt: 2026-12-25T12:04:45Z
 ---
 
 # Session pages
@@ -80,9 +80,9 @@ Below the facts, two charts show how the BITE and the cost grew from the first c
 - A part of the session is missing. Nobody knows which, so the whole line is dashed.
 - The charge for web searches is not known. The server does not tell when they were made, so the whole line is dashed. This holds for the cost alone.
 
-**The same as a table.** Below the charts, the same figures can be unfolded as a table with at most 12 rows, for whoever cannot see the charts or wants to read an amount. Its rows divide the time into stretches of the same length. A stretch without a call has no row, and each row says when the last calls in it were answered, how many they were, and both totals up to there. The rows are fewer when two of them would otherwise read the same time.
+**The same as a table.** Below the charts, the same figures can be unfolded as a table with at most 12 rows, for whoever cannot see the charts or wants to read an amount. Its rows divide the time into stretches of the same length. A stretch without a call has no row. Each row says until when its totals hold, which is at most a 500th of the session after its last call, how many calls it has, and both totals up to there. The lines of the charts rise at the same moments. The rows are fewer when two of them would otherwise read the same time.
 
-A cost in the table has its cents, like every other amount of money on the page. Where two costs differ but have the same cents, as at the start of a session, these two get as many further digits as tell them apart. The BITE has three digits, as on the axis. This table has two forms for the same reason as [that of the tokens](#the-page-of-a-session): where it has less than 30rem of room, the time and the calls stand on one line and both totals below them, each below its own head.
+A cost in the table has its cents, like every other amount of money on the page. Where two costs differ but have the same cents, as at the start of a session, these two get as many further digits as tell them apart, and enough that neither reads as nothing. The BITE has three digits, as on the axis. A total that is only a least one is rounded down, so that it never says too much. Its whole column is then rounded down with it, because the total would otherwise seem to fall where the doubt begins. This table has two forms for the same reason as [that of the tokens](#the-page-of-a-session): where it has less than 30rem of room, the time and the calls stand on one line and both totals below them, each below its own head.
 
 The page asks for the calls over time once it knows the session, and not together with it. The charts need to know whether a part is missing and whether there were web searches, and the facts of a large session show sooner when nothing else is worked out beside them. Until the answer is there, the charts keep their space, so the table of the tokens does not move. The server gathers the calls into at most 500 stretches, which is about what a wide window can show.
 
@@ -101,15 +101,17 @@ When the last request for the session as a whole has failed too, only the notice
 
 #### Older charts
 
-Charts stay when a later request fails, because what they show has happened. Nothing around them speaks of now any longer:
+Charts stay when a later request fails or when the page is cut off from the server, because what they show has happened. Nothing around them speaks of now any longer:
 
-- **Above each chart** stands the time of the last call that is drawn in place of "so far", such as "Cost until 12:58 PM: $9.36". The name that a screen reader reads out leaves "so far" out too. This holds after a failed request for the calls over time and after one for the session as a whole, because the charts take some of their doubts from the session.
-- **The notice** adds to its reason that the charts below are from an earlier answer, whatever the failure is. On a page that is cut off from the server it says only this, because the notice above every page gives the reason. When the request for the session has failed as well, the notice at the top stays the only one.
+- **Above each chart** stands the time of the last call that is drawn in place of "so far", such as "Cost until 12:58 PM: $9.36". The name that a screen reader reads out leaves "so far" out too. This holds after a failed request for the calls over time, after one for the session as a whole, because the charts take some of their doubts from the session, and while the page is cut off, when it asks for nothing.
+- **The notice** adds to its reason that the charts below are from an earlier answer, whatever the failure is. On a page that is cut off from the server it says only this, whether a request has failed or not, because the notice above every page gives the reason. When the request for the session has failed as well, the notice at the top stays the only one.
 - **The table** keeps its heads "BITE so far" and "Cost so far". Each row names the time that its totals reach to, so it is true at any time.
 
-The time is written like those of the table, from the first and the last moment of the chart: with the day when these are on different days, with the year when they are a year or more apart, and with the seconds when they share a minute. "So far" returns once the last request for each of the two has brought an answer.
+The time is written like those of the table, from the first and the last moment of the chart: with the day when these are on different days, with the year when they are a year or more apart, and with the seconds when they share a minute. "So far" stands only while the page is not cut off and the last request for each of the two has brought an answer.
 
-A failed request for the calls over time does not change what the facts say, also not that the session runs. They follow the request for the session alone, and their answer can be the newer one. While a newer answer for the charts is only on its way, the amount above a chart can differ from the same figure among the facts for a moment, just as a session can still say "Running" for a moment.
+A failed request for the calls over time does not change what the facts say, also not that the session runs. They follow the request for the session alone, and their answer can be the newer one. After a failed request for the session alone, newer answers for the charts are still drawn, so they can go on growing. Whether a part is missing and whether there were web searches is then known only as of the last answer for the session, so a cost can be drawn as sure although a web search was made since. The charts say until when they hold then, and the notice at the top says why nothing newer is known of the session.
+
+While a newer answer for the charts is only on its way, the amount above a chart can differ from the same figure among the facts for a moment, just as a session can still say "Running" for a moment.
 
 ## Where the look stands
 

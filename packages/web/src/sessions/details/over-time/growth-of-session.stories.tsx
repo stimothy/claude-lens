@@ -16,6 +16,7 @@ import { heldAnswers } from "../../../api/server-answers.test-helper";
 import { aDetailedSession } from "../../../api/session-details.test-helper";
 import { anotherUsage } from "../../../api/session-list.test-helper";
 import { aSeries } from "../../../api/session-series.test-helper";
+import { Corner, cornersOf, DASHED_LINE, LINE } from "../../../charts/drawing.test-helper";
 import { Formats } from "../../../figures";
 import { GrowthOfSession, GrowthOfSessionProps } from "./growth-of-session";
 import { SessionDetails, SessionSeries } from "@claude-lens/contract";
@@ -30,18 +31,19 @@ const TWO_CALLS: SessionSeries = aSeries([{ bite: 1000 }, { bite: 1000 }]);
 const CAPTIONS_OF_NOW: string[] = ["BITE so far: 2K", "Cost so far: $0.01"];
 const CAPTIONS_OF_OLDER_CHARTS: string[] = ["BITE until 10:07 AM: 2K", "Cost until 10:07 AM: $0.01"];
 const HOUR_IN_MILLISECONDS = 3_600_000;
-// The library keeps an empty path for a line without a point.
-const LINE = ".recharts-line-curve[d]";
-const DASHED_LINE: string = `${LINE}[stroke-dasharray]`;
 
 /**
- * Charts that arrive after the facts. What stands below them keeps its place. The Tab key passes them by and reaches the
- * table with the same figures, which begins folded.
+ * Charts that arrive after the facts. What stands below them keeps its place. Each draws its own total: level while nothing
+ * happens, and rising at the end of the stretch in which calls were answered. The Tab key passes the charts by and reaches
+ * the table with the same figures, which begins folded.
  */
 export const Growth: StoryObj<typeof GrowthOfSession> = { play: expectGrowthAndTable };
 
 /** Every reason why a total can be higher. The notes are known before the charts, so again nothing moves. */
 export const EveryDoubt: StoryObj<typeof GrowthOfSession> = { play: expectEveryReason };
+
+/** Web searches alone. Their charge is missing in the cost, and the BITE is sure. */
+export const WebSearches: StoryObj<typeof GrowthOfSession> = { play: expectDoubtInCostAlone };
 
 /** Only a call without a sure price. The totals before it are sure. */
 export const DoubtFromACallOn: StoryObj<typeof GrowthOfSession> = { play: expectSureStart };
@@ -64,7 +66,10 @@ export const UnknownCalls: StoryObj<typeof GrowthOfSession> = { play: expectQues
  */
 export const Failures: StoryObj<typeof GrowthOfSession> = { play: expectChartsToStay };
 
-/** A page that has said already that it gets nothing newer. Only what holds for the charts is said here then. */
+/**
+ * A page that is cut off, which the notice above every page says. The charts speak of nothing as now, whether a request has
+ * failed or not, and only what holds for them is said here.
+ */
 export const FailureWhileCutOff: StoryObj<typeof GrowthOfSession> = { play: expectOnlyWordOfCharts };
 
 /** A page that has said already why it knows nothing newer. No second notice and no older sentence stands here then. */
@@ -93,6 +98,14 @@ async function expectGrowthAndTable({
 
   await waitForLines(canvasElement, 2);
   await expect(canvasElement.querySelectorAll(DASHED_LINE)).toHaveLength(0);
+  const [bite, cost]: Element[] = [...canvasElement.querySelectorAll(LINE)];
+  await expect(amountsOfAxes(canvas)).toEqual([
+    ["1.5K", "1K", "500", "0"],
+    ["$0.008", "$0.006", "$0.004", "$0.002", "$0"],
+  ]);
+  await expect(bite && cornersOf(bite)).toEqual(stairs(1000 / 1500, 1));
+  await expect(cost && cornersOf(cost)).toEqual(stairs(0.005 / 0.008, 0.0075 / 0.008));
+  await expect(bite?.getAttribute("stroke")).not.toBe(cost?.getAttribute("stroke"));
   await expect(placeBelow(canvas)).toBe(place);
   await expect(canvas.getByRole("status")).toBeEmptyDOMElement();
   await expect(captionsAndNotes(canvasElement)).toEqual(["BITE so far: 1.5K", "Cost so far: < $0.01"]);
@@ -131,6 +144,28 @@ async function expectEveryReason({ canvas, canvasElement, mount }: StoryContext<
   await expect((await rowsOfTable(canvas)).slice(1)).toEqual([
     ["11:05 AM", "1", "at least 1K", "at least $0.00"],
     ["12:05 PM", "1", "at least 3.2K", "at least $0.01"],
+  ]);
+}
+
+async function expectDoubtInCostAlone({
+  canvas,
+  canvasElement,
+  mount,
+}: StoryContext<GrowthOfSessionProps>): Promise<void> {
+  const { api }: ShownGrowth = await showGrowth(mount, {
+    session: aDetailedSession({ calls: 2, usage: anotherUsage({ webSearches: 2 }) }),
+  });
+
+  api.seriesRequests.answer(aSeries([{ bite: 20_000 }, { bite: 10_000 }]));
+
+  await waitForLines(canvasElement, 2);
+  const dashedLines: number[] = canvas
+    .getAllByRole("img")
+    .map((chart: HTMLElement): number => chart.querySelectorAll(DASHED_LINE).length);
+  await expect(dashedLines).toEqual([0, 1]);
+  await expect((await rowsOfTable(canvas)).slice(1)).toEqual([
+    ["10:06 AM", "1", "20K", "at least $0.10"],
+    ["10:07 AM", "1", "30K", "at least $0.15"],
   ]);
 }
 
@@ -287,15 +322,15 @@ async function expectOnlyWordOfCharts({
   const { api, server }: ShownGrowth = await showGrowth(mount, { connection: "lost" });
   api.seriesRequests.answer(TWO_CALLS);
   await waitForLines(canvasElement, 2);
-  await expect(captionsAndNotes(canvasElement)).toEqual(CAPTIONS_OF_NOW);
+  await expect(captionsAndNotes(canvasElement)).toEqual(CAPTIONS_OF_OLDER_CHARTS);
+  await expect(canvas.getByRole("status").textContent).toBe("The charts below are from an earlier answer.");
 
   server.gate.askAgain(seriesOfSession(ID));
   api.seriesRequests.fail(new NoAnswerError({ cause: new TypeError("Failed to fetch") }));
 
-  await waitFor((): Promise<void> =>
-    expect(canvas.getByRole("status").textContent).toBe("The charts below are from an earlier answer."),
-  );
+  await waitFor((): Promise<void> => expect(server.client.isFetching()).toBe(0));
   await expect(captionsAndNotes(canvasElement)).toEqual(CAPTIONS_OF_OLDER_CHARTS);
+  await expect(canvas.getByRole("status").textContent).toBe("The charts below are from an earlier answer.");
 }
 
 async function expectNoSecondNotice({
@@ -364,6 +399,26 @@ function captionsAndNotes(canvasElement: HTMLElement): string[] {
   return [...canvasElement.querySelectorAll("figcaption, figcaption ~ p")].map(
     ({ textContent }: Element): string => textContent,
   );
+}
+
+/** The amounts beside each chart, from the top. */
+function amountsOfAxes(canvas: StoryContext<GrowthOfSessionProps>["canvas"]): string[][] {
+  return canvas
+    .getAllByRole("img")
+    .map((chart: HTMLElement): string[] =>
+      Array.from(chart.querySelectorAll("span"), ({ textContent }: Element): string => textContent),
+    );
+}
+
+/** The corners of a line that rises to a share of its axis after a third of the time, and to another one at the end. */
+function stairs(first: number, second: number): Record<keyof Corner, unknown>[] {
+  return [
+    [0, 0],
+    [1 / 3, 0],
+    [1 / 3, first],
+    [1, first],
+    [1, second],
+  ].map(([x = 0, y = 0]: number[]): Record<keyof Corner, unknown> => ({ x: expect.closeTo(x), y: expect.closeTo(y) }));
 }
 
 function namesOfCharts(canvas: StoryContext<GrowthOfSessionProps>["canvas"]): (string | null)[] {

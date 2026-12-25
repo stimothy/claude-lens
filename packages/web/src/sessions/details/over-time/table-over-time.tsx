@@ -1,7 +1,8 @@
-import { DollarTotal, Formats } from "../../../figures";
+import { Formats, KnownTotal } from "../../../figures";
+import { GrowingFigure } from "../../session-figures";
 import { WORDING } from "../../wording";
 import { CallsOverTime } from "./calls-over-time";
-import { doubtsOfTotal, GrowingFigure } from "./doubts-over-time";
+import { doubtsOfTotal } from "./doubts-over-time";
 import { RowOverTime, rowsOverTime } from "./rows-over-time";
 import styles from "./table-over-time.module.css";
 import { SessionDetails } from "@claude-lens/contract";
@@ -23,12 +24,18 @@ export interface TableOverTimeProps {
  */
 export function TableOverTime({ session, calls, formats }: TableOverTimeProps): React.ReactElement {
   const rows: RowOverTime[] = calls === null ? [] : rowsOverTime(calls, formats);
-  const costs: string[] = formats.dollarsInColumn(
-    rows.map((row: RowOverTime): DollarTotal => ({
-      amount: row.costInDollars,
-      isLeast: isLeastTotal("costInDollars", session, row),
-    })),
-  );
+  const textsOf = (figure: GrowingFigure, writeColumn: (totals: KnownTotal[]) => string[]): string[] => {
+    const totals: KnownTotal[] = rows.map((row: RowOverTime): KnownTotal => ({
+      amount: row[figure],
+      isLeast: doubtsOfTotal(figure, session, row.isUnsure).length > 0,
+    }));
+
+    return writeColumn(totals).map((text: string, index: number): string =>
+      totals[index]?.isLeast ? WORDING.atLeast(text) : text,
+    );
+  };
+  const bites: string[] = textsOf("bite", (totals: KnownTotal[]): string[] => formats.shortInColumn(totals));
+  const costs: string[] = textsOf("costInDollars", (totals: KnownTotal[]): string[] => formats.dollarsInColumn(totals));
 
   return (
     <details className={styles.place}>
@@ -53,14 +60,8 @@ export function TableOverTime({ session, calls, formats }: TableOverTimeProps): 
                   {row.until}
                 </th>
                 <td role="cell">{formats.count(row.calls)}</td>
-                <td role="cell">
-                  {isLeastTotal("bite", session, row)
-                    ? WORDING.atLeast(formats.shortRoundedDown(row.bite))
-                    : formats.short(row.bite)}
-                </td>
-                <td role="cell">
-                  {isLeastTotal("costInDollars", session, row) ? WORDING.atLeast(costs[index] ?? "") : costs[index]}
-                </td>
+                <td role="cell">{bites[index]}</td>
+                <td role="cell">{costs[index]}</td>
               </tr>
             ))}
           </tbody>
@@ -68,8 +69,4 @@ export function TableOverTime({ session, calls, formats }: TableOverTimeProps): 
       )}
     </details>
   );
-}
-
-function isLeastTotal(figure: GrowingFigure, session: SessionDetails, { isUnsure }: RowOverTime): boolean {
-  return doubtsOfTotal(figure, session, isUnsure).length > 0;
 }

@@ -23,7 +23,7 @@ test("a long session has a row for each twelfth of its time, with the totals at 
   expect(rows.at(-1)).toMatchObject({ until: "12:05 PM", calls: 20, bite: 120_000 });
 });
 
-test("a stretch without calls has no row, and the row before it says when its last call was answered", (): void => {
+test("a stretch without calls has no row, and the row before it says until when its totals hold", (): void => {
   const series: SessionSeries = aSeries([
     { bite: 1000 },
     ...Array.from({ length: 118 }, (): null => null),

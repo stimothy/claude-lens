@@ -5,15 +5,14 @@ import { Formats } from "../figures";
 import { ThemeChoice } from "../theme";
 import { inEverySet, SHAPE_COLORS, shownColors, TEXT_COLORS } from "../theme/theme-colors.test-helper";
 import { TotalPoint } from "./chart-rows";
+import { Corner, cornersOf, DASHED_LINE, GRID_LINE, LINE } from "./drawing.test-helper";
 import { TotalsOverTime, TotalsOverTimeProps } from "./totals-over-time";
 
 const START: number = Date.parse("2026-12-24T10:05:00.000Z");
 const MINUTE_IN_MILLISECONDS = 60_000;
 // The browser places a label at a fraction of a pixel.
 const UNSEEN_PIXELS = 1;
-const LINE = ".recharts-line-curve";
-const DASHED_LINE: string = `${LINE}[stroke-dasharray]`;
-const GRID_LINE = ".recharts-cartesian-grid-horizontal line";
+const NARROWER_PLACE = "250px";
 
 /**
  * Everything that a chart draws, the solid and the dashed line among it, in each of the eight sets of the theme. The browser
@@ -29,15 +28,16 @@ export const EverySet: StoryObj<typeof TotalsOverTime> = { play: expectOnlyColor
  */
 export const AnotherLanguage: StoryObj<typeof TotalsOverTime> = { play: expectLabelsInTheirPlaces };
 
-interface Corner {
-  x: number;
-  y: number;
-}
+/**
+ * Times that have less room than they need, and amounts whose axis the library would divide in another way. This holds also
+ * after the window has become narrower: the charts are drawn anew then, and not shrunk with their labels.
+ */
+export const NarrowerWindow: StoryObj<typeof TotalsOverTime> = { play: expectChartsDrawnAnew };
 
 export default { component: TotalsOverTime } satisfies Meta<typeof TotalsOverTime>;
 
 async function expectOnlyColorsOfTheTheme({ canvasElement, mount }: StoryContext<TotalsOverTimeProps>): Promise<void> {
-  await mount(<TotalsOverTime {...chartsIn(new Formats("en-US", "UTC"), 1)} />);
+  await mount(<TotalsOverTime {...chartsIn(new Formats("en-US", "UTC"), [1.4, 1.4])} />);
   await waitForCharts(canvasElement);
   const seen: Element[] = [...canvasElement.querySelectorAll("*")].filter(isSeen);
   // Two charts with a solid and a dashed line each, and what stands around them.
@@ -58,7 +58,7 @@ async function expectOnlyColorsOfTheTheme({ canvasElement, mount }: StoryContext
 }
 
 async function expectLabelsInTheirPlaces({ canvasElement, mount }: StoryContext<TotalsOverTimeProps>): Promise<void> {
-  await mount(<TotalsOverTime {...chartsIn(new Formats("de-DE", "UTC"), 1_234_567)} />);
+  await mount(<TotalsOverTime {...chartsIn(new Formats("de-DE", "UTC"), [1_728_394, 1_728_394])} />);
   await waitForCharts(canvasElement);
 
   const drawings: Element[] = [...canvasElement.querySelectorAll("[role=img]")];
@@ -75,14 +75,9 @@ async function expectLabelsInTheirPlaces({ canvasElement, mount }: StoryContext<
       await expect(box.bottom, label.textContent).toBeLessThanOrEqual(bottom + UNSEEN_PIXELS);
     }
 
-    const lines: number[] = [...drawing.querySelectorAll(GRID_LINE)].map(middleOf).toSorted(byNumber);
-    const amounts: number[] = [...drawing.querySelectorAll("span")].map(middleOf);
-    await expect(amounts).toHaveLength(lines.length);
+    await expectAmountsBesideLines(drawing);
     // From the top, so the least one stands at the axis.
     await expect(drawing.querySelector("span:last-child")).toHaveTextContent(/^0/);
-    for (const [index, amount] of amounts.entries()) {
-      await expect(Math.abs(amount - (lines[index] ?? 0))).toBeLessThanOrEqual(UNSEEN_PIXELS);
-    }
   }
 
   const [above, below]: string[][] = drawings.map(placesOfTimes);
@@ -90,12 +85,60 @@ async function expectLabelsInTheirPlaces({ canvasElement, mount }: StoryContext<
   await expect(above).toEqual(below);
 }
 
-/** Two totals that are sure for two hours and can have been higher in the third one. */
-function chartsIn(formats: Formats, scale: number): TotalsOverTimeProps {
-  const points: TotalPoint[] = [
+async function expectChartsDrawnAnew({
+  canvas,
+  canvasElement,
+  mount,
+}: StoryContext<TotalsOverTimeProps>): Promise<void> {
+  await mount(
+    <div data-testid="place">
+      <TotalsOverTime {...chartsIn(new Formats("en-US", "UTC"), [2.8, 4.6])} />
+    </div>,
+  );
+  await waitForCharts(canvasElement);
+  await expectLabelsWithRoom(canvasElement);
+
+  canvas.getByTestId("place").style.width = NARROWER_PLACE;
+
+  await waitFor(async (): Promise<void> => {
+    for (const text of canvasElement.querySelectorAll<SVGTextElement>("text")) {
+      // The library draws in whole pixels, so half a pixel of the width can be missing.
+      await expect(text.getScreenCTM()?.a).toBeCloseTo(1);
+    }
+  });
+  await expectLabelsWithRoom(canvasElement);
+}
+
+async function expectLabelsWithRoom(canvasElement: HTMLElement): Promise<void> {
+  for (const drawing of canvasElement.querySelectorAll("[role=img]")) {
+    await expectAmountsBesideLines(drawing);
+
+    const times: DOMRect[] = Array.from(drawing.querySelectorAll("text"), (label: Element): DOMRect =>
+      label.getBoundingClientRect(),
+    ).toSorted((first: DOMRect, second: DOMRect): number => first.left - second.left);
+    await expect(times.length).toBeGreaterThanOrEqual(2);
+    for (const [index, { left }] of times.slice(1).entries()) {
+      await expect(left).toBeGreaterThanOrEqual(times[index]?.right ?? Number.NaN);
+    }
+  }
+}
+
+async function expectAmountsBesideLines(drawing: Element): Promise<void> {
+  const lines: number[] = [...drawing.querySelectorAll(GRID_LINE)].map(middleOf).toSorted(byNumber);
+  const amounts: number[] = [...drawing.querySelectorAll("span")].map(middleOf);
+
+  await expect(amounts).toHaveLength(lines.length);
+  for (const [index, amount] of amounts.entries()) {
+    await expect(Math.abs(amount - (lines[index] ?? Number.NaN))).toBeLessThanOrEqual(UNSEEN_PIXELS);
+  }
+}
+
+/** Two totals that are sure for two hours and can have been higher in the third one, when they are at their highest. */
+function chartsIn(formats: Formats, [tokens, dollars]: [number, number]): TotalsOverTimeProps {
+  const pointsUpTo = (highest: number): TotalPoint[] => [
     { time: START, total: 0, isLeast: false },
-    { time: START + 120 * MINUTE_IN_MILLISECONDS, total: 1.1 * scale, isLeast: false },
-    { time: START + 180 * MINUTE_IN_MILLISECONDS, total: 1.4 * scale, isLeast: true },
+    { time: START + 120 * MINUTE_IN_MILLISECONDS, total: 0.8 * highest, isLeast: false },
+    { time: START + 180 * MINUTE_IN_MILLISECONDS, total: highest, isLeast: true },
   ];
 
   return {
@@ -106,7 +149,7 @@ function chartsIn(formats: Formats, scale: number): TotalsOverTimeProps {
         caption: "Tokens so far",
         name: "Tokens so far, over three hours",
         note: "Dashed: at least this much.",
-        points,
+        points: pointsUpTo(tokens),
         series: 1,
         writeAmount: (amount: number): string => formats.short(amount),
       },
@@ -114,7 +157,7 @@ function chartsIn(formats: Formats, scale: number): TotalsOverTimeProps {
         caption: "Dollars so far",
         name: "Dollars so far, over three hours",
         note: null,
-        points,
+        points: pointsUpTo(dollars),
         series: 2,
         writeAmount: (amount: number): string => formats.shortDollars(amount),
       },
@@ -161,14 +204,6 @@ function hasTextOfItsOwn(element: Element): boolean {
 
 function strokeOf(line: Element): string {
   return getComputedStyle(line).stroke;
-}
-
-function cornersOf(line: Element): Corner[] {
-  const numbers: number[] = (line.getAttribute("d")?.match(/[\d.]+/g) ?? []).map(Number);
-
-  return numbers.flatMap((x: number, index: number): Corner[] =>
-    index % 2 === 0 ? [{ x, y: numbers[index + 1] ?? Number.NaN }] : [],
-  );
 }
 
 function isStepFrom(corners: Corner[]): (corner: Corner, index: number) => boolean {

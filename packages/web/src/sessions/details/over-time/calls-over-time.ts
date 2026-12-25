@@ -1,5 +1,6 @@
 import { TimeWindow } from "../../../charts";
-import { PriceDoubts, SeriesBucket, SessionSeries } from "@claude-lens/contract";
+import { hasUnsurePrice } from "../../session-figures";
+import { SeriesBucket, SessionSeries } from "@claude-lens/contract";
 
 /** What the calls of a session had added up to at a moment. */
 export interface TotalsAt {
@@ -36,7 +37,7 @@ export function callsOverTime(series: SessionSeries): CallsOverTime | null {
   }
 
   const window: TimeWindow = { from: Date.parse(from), to: Date.parse(to) };
-  let isUnsure: boolean = hasDoubt(doubtsBefore);
+  let isUnsure: boolean = hasUnsurePrice(doubtsBefore);
   const start: TotalsAt = {
     time: window.from,
     calls: 0,
@@ -45,7 +46,7 @@ export function callsOverTime(series: SessionSeries): CallsOverTime | null {
     isUnsure,
   };
   const ends: TotalsAt[] = buckets.map((bucket: SeriesBucket): TotalsAt => {
-    isUnsure ||= hasDoubt(bucket);
+    isUnsure ||= hasUnsurePrice(bucket);
 
     return {
       time: Math.min(Date.parse(bucket.startsAt) + bucketLengthInMilliseconds, window.to),
@@ -57,8 +58,4 @@ export function callsOverTime(series: SessionSeries): CallsOverTime | null {
   });
 
   return { window, totals: [start, ...ends] };
-}
-
-function hasDoubt({ callsWithoutPrice, callsInDoubt }: PriceDoubts): boolean {
-  return callsWithoutPrice > 0 || callsInDoubt > 0;
 }

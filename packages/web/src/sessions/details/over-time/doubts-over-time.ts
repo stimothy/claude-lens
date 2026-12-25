@@ -1,8 +1,6 @@
+import { GrowingFigure } from "../../session-figures";
 import { WORDING } from "../../wording";
 import { SessionDetails } from "@claude-lens/contract";
-
-/** A figure of a session that grows with its calls. */
-export type GrowingFigure = "bite" | "costInDollars";
 
 /**
  * Says why the total of a figure can have been higher at a moment. Without a reason, it is sure.

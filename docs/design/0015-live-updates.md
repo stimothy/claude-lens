@@ -3,7 +3,7 @@ id: "0015"
 title: Live updates
 description: "How the pages of a browser share one stream of events, what each event makes a page ask for, what a page says when it has lost the server or has stopped it, and how it shows the state of the reading."
 createdAt: 2026-12-25T03:39:37Z
-updatedAt: 2026-12-25T10:07:17Z
+updatedAt: 2026-12-25T12:00:14Z
 ---
 
 # Live updates
@@ -87,7 +87,7 @@ A request has no time limit of the page's own, because the first list of a large
 
 ## When the server is gone
 
-A page is cut off from the server when the stream is lost or when the server was stopped. It then says so in a notice above its content. What it showed stays, except for what holds only at this moment: no session is said to run, and nothing is said of what the reading does. While it is cut off, the page asks for nothing by itself. Its leader only goes on trying to open the stream. As soon as that works, the notice goes and every page asks for everything. Returning to a page, or pressing "Try again" in it, still asks at once.
+A page is cut off from the server when the stream is lost or when the server was stopped. It then says so in a notice above its content. What it showed stays, except for what holds only at this moment: no session is said to run, the [charts of a session](0016-session-pages.md#older-charts) say until when they hold, and nothing is said of what the reading does. While it is cut off, the page asks for nothing by itself. Its leader only goes on trying to open the stream. As soon as that works, the notice goes and every page asks for everything. Returning to a page, or pressing "Try again" in it, still asks at once.
 
 **The stop.** The button "Stop claude-lens" stands in the header of every page. It asks first, because a stop ends the reading for all pages. The question begins on "Keep running", so a key that is held too long stops nothing. When the server agrees, every page of the browser says that claude-lens has stopped, and not that it was lost. This holds until a stream opens again, also when another page leads by then. When the server does not agree or gives no answer, the question stays open and says so.
 

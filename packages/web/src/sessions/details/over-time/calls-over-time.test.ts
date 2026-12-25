@@ -44,7 +44,11 @@ test("a series that begins later starts at the total from before it", (): void =
     buckets: series.buckets.slice(1),
   });
 
-  expect(calls?.totals.map(({ bite }: TotalsAt): number => bite)).toEqual([5000, 6000, 7000]);
+  expect(calls?.totals.map(({ bite, costInDollars }: TotalsAt): number[] => [bite, costInDollars])).toEqual([
+    [5000, expect.closeTo(0.025)],
+    [6000, expect.closeTo(0.03)],
+    [7000, expect.closeTo(0.035)],
+  ]);
 });
 
 test.each([
