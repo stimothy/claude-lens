@@ -3,7 +3,7 @@ id: "0004"
 title: Workspace and checks
 description: "How the monorepo is laid out and built, how its imports resolve, and how the type check, the linter, the formatter, the tests and the coverage mark hold the code to its conventions."
 createdAt: 2026-12-24T06:52:18Z
-updatedAt: 2026-12-25T18:03:46Z
+updatedAt: 2026-12-25T19:24:49Z
 ---
 
 # Workspace and checks
@@ -146,6 +146,7 @@ A unit test may import neither `node:sqlite` nor the topic `database`, not even 
 - A test of the whole flow that is left out or gets a limit through options that are held in a variable from elsewhere, through a name that is put together while it runs, or through the command line of Playwright.
 - A test of the whole flow that takes `test` through `import *`, `export *` or the name `default`, or that is declared with a method of Playwright's own test, such as `base.describe`, in the file that makes the test of the project. In a file under another name such a test never runs, and one that is made with Playwright's own test ends no server and watches no page.
 - A test of the whole flow that starts a browser itself, or changes with `test.use` how the browser is started. Such a browser can have a window, be another one than that of the project, or lack the [proxy](#the-tests-of-the-whole-flow).
+- A pause of a test of the whole flow under a name that the rule does not list, such as the option `delay` of a click.
 - A test of the whole flow that starts a program itself, past the helper that ends it.
 - A unit test that reaches a real edge other than the database, such as the file system. Nothing stops it, and it runs with the unit tests.
 - A `prettier-ignore` comment outside the code, as in a YAML file.
@@ -215,10 +216,10 @@ All limits stand in the configuration. Each is well above what was measured on a
 
 | Limit | For | Longest seen |
 | --- | --- | --- |
-| 60 seconds | A wait for something that shows, a click, or the opening of a page | 30 seconds for new rows, and 16 for anything else |
-| 3 minutes | A whole test, the start of the server included | 52 seconds |
+| 60 seconds | A wait for something that shows, a click, or the opening of a page | 30 seconds for new rows, and 17 for anything else |
+| 3 minutes | A whole test, the start of the server included | 78 seconds |
 
-The longest wait is by design: on Linux the server finds a new row only with its [regular sweep](0008-following-transcripts.md), after up to 30 seconds. Rows that belong together are therefore written at once. Nothing runs again after a failure. A failed test writes to the log what each server wrote, what the proxy noted, what each open page shows as text and how long each step took. That has to be enough to find the cause, because the project never runs a failed check again.
+The longest wait is by design: on Linux the server finds a new row only with its [regular sweep](0008-following-transcripts.md), after up to 30 seconds. Rows that belong together are therefore written at once, and each test adds rows only once while its pages are open. Nothing runs again after a failure. A failed test writes to the log what each server wrote, what the proxy noted, what each open page shows as text and how long each step took. That has to be enough to find the cause, because the project never runs a failed check again.
 
 **One risk is known.** The second start of the server asks for the port that the first one had, because the open pages know only that address. Another program could take the port in the moment between the two. The system gives out such ports in turn on macOS, and by chance among about 28,000 on Linux. Starting again on the same port was not tried on Linux before the first run in CI. If the port is taken, the test fails with the words of the command.
 
