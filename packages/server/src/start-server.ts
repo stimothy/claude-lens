@@ -3,27 +3,51 @@ import { DatabaseSync } from "node:sqlite";
 
 import { Configuration, createDataFolder } from "./configuration";
 import { LockPatience, openDatabase, ServerLock } from "./database";
+import { ErrorReport } from "./disclosure";
 import { discloseError } from "./error-disclosure";
-import { buildIdOf, createApplication, NodeHttpServer, readWebApp, WebApp, WebAppMissingError } from "./http-server";
+import {
+  buildIdOf,
+  createApplication,
+  Mount,
+  NodeHttpServer,
+  readWebApp,
+  WebApp,
+  WebAppMissingError,
+} from "./http-server";
 import { ServerController } from "./http-server/server-controller";
 import { WebAppController } from "./http-server/web-app/web-app-controller";
+import { IngestionService } from "./ingestion";
+import { ReadingController } from "./ingestion/status/reading-controller";
+import { EventHub } from "./live";
+import { EventController } from "./live/event-controller";
 import { claudeModelCatalog, ModelCatalog } from "./pricing";
-import { FiguresService, OverviewService } from "./sessions";
+import { FiguresService, OverviewService, SessionService } from "./sessions";
+import { DatabaseSessionRepository } from "./sessions/database-session-repository";
 import { DatabaseCallRepository } from "./sessions/figures/database-call-repository";
 import { DatabaseOverviewRepository } from "./sessions/overview/database-overview-repository";
 import { OverviewController } from "./sessions/overview/overview-controller";
 import { RunningSessionFiles } from "./transcripts";
+import { NodeTranscriptFiles } from "./transcripts/following/files/node-transcript-files";
 import { SYSTEM_CLOCK } from "./transcripts/following/system-clock";
 import { ServerHealth } from "@claude-lens/contract";
 
 // The same from the source and from the build, because the two folders stand beside each other.
 const WEB_APP_FOLDER: string = join(__dirname, "../../web/dist");
+// Where Claude Code keeps the transcripts, in its own folder.
+const TRANSCRIPT_FOLDER = "projects";
 const GRACE_IN_MILLISECONDS = 2000;
 
 /** What a start needs to know beside the configuration. */
 export interface StartOptions {
   /** Is called when a page or the command line wants the server to stop. The server does not stop by itself. */
   requestStop: () => void;
+  /**
+   * Is called when the reading of the transcripts ends by an error, which only a mistake in the code brings about. The
+   * server still answers then, and does not stop by itself.
+   */
+  onFailure: (error: unknown) => void;
+  /** Writes an error to the log that the server goes on after, such as one of a route. */
+  report: ErrorReport;
   /** Ends the start before its next step when it is aborted. */
   signal?: AbortSignal;
   /** The folder with the build of the web app, if it is not the one beside the code of the server. */
@@ -39,15 +63,24 @@ export interface RunningServer {
   /** What the user should hear although the server runs, in whole sentences. */
   warnings: string[];
   /**
-   * Ends the server in order: first the requests, which get some milliseconds to finish, then the database, and the lock
-   * last. A second call waits for the same end.
+   * Ends the server in order: tells the reading to stop and ends the streams of events, then lets the requests finish for
+   * some milliseconds, waits for the reading, and closes the database. The lock comes last. A second call waits for the same
+   * end.
    */
   stop(grace?: number): Promise<void>;
 }
 
+/** What reads the history, writes it, or tells of it. */
+interface HistoryTopics {
+  ingestion: IngestionService;
+  events: EventHub;
+  mounts: Mount[];
+}
+
 /**
- * Starts the server: takes the lock on the data folder, then the port, and opens the database last. A start that fails
- * gives back what it has taken, and one that cannot get the lock or the port leaves the database alone.
+ * Starts the server: takes the lock on the data folder, then the port, opens the database, starts to read the transcripts
+ * and answers requests last. It does not wait for the reading, and nothing about the transcripts can fail the start. A
+ * start that fails gives back what it has taken, and one that cannot get the lock or the port leaves the database alone.
  *
  * @throws `ServerAlreadyRunningError`, `LockFileReadOnlyError`, `PortTakenError`, `DatabaseNewerThanCodeError` or
  * `MigrationError`, each with a message for the user, and the reason of the signal if that ends the start.
@@ -76,19 +109,40 @@ export async function startServer(configuration: Configuration, options: StartOp
       options.signal?.throwIfAborted();
       const database: DatabaseSync = openDatabase(configuration.databaseFile);
       try {
-        http.answerWith(
-          createApplication({
-            port: http.port,
-            mounts: [
-              { path: "/api", routes: new ServerController(health, options.requestStop).routes() },
-              { path: "/api/sessions", routes: overviewOf(database, configuration, catalog).routes() },
-            ],
-            pages: new WebAppController(webApp).routes(),
-            discloseError,
-          }),
-        );
+        const topics: HistoryTopics = connectHistory(database, configuration, catalog, options.report);
+        const reading: Promise<void> = topics.ingestion.run().catch(options.onFailure);
+        try {
+          options.signal?.throwIfAborted();
+          http.answerWith(
+            createApplication({
+              port: http.port,
+              mounts: [
+                { path: "/api", routes: new ServerController(health, options.requestStop).routes() },
+                ...topics.mounts,
+              ],
+              pages: new WebAppController(webApp).routes(),
+              report: options.report,
+            }),
+          );
 
-        return runningServer(http, database, lock, warnings);
+          return {
+            address: http.address,
+            warnings,
+            stop: stopOnce(async (grace: number): Promise<void> => {
+              topics.ingestion.stop();
+              topics.events.close();
+              await http.stop(grace);
+              await reading;
+              database.close();
+              lock.release();
+            }),
+          };
+        } catch (error: unknown) {
+          topics.ingestion.stop();
+          await reading;
+
+          throw error;
+        }
       } catch (error: unknown) {
         database.close();
 
@@ -106,24 +160,45 @@ export async function startServer(configuration: Configuration, options: StartOp
   }
 }
 
-/** Connects what tells the pages about the sessions: the history, the prices and the files of the running sessions. */
-function overviewOf(
+/**
+ * Connects the topics that share the history. The figures are remembered in one place, because each saving has to drop those
+ * of its sessions.
+ */
+function connectHistory(
   database: DatabaseSync,
   { claudeFolder }: Configuration,
   catalog: ModelCatalog,
-): OverviewController {
+  report: ErrorReport,
+): HistoryTopics {
   const figures = new FiguresService(new DatabaseCallRepository(database), catalog, (): Promise<void> =>
     SYSTEM_CLOCK.giveWay(),
   );
+  const events = new EventHub({ clock: SYSTEM_CLOCK, running: new RunningSessionFiles(claudeFolder), report });
+  const ingestion = new IngestionService({
+    files: new NodeTranscriptFiles(join(claudeFolder, TRANSCRIPT_FOLDER), process.platform),
+    clock: SYSTEM_CLOCK,
+    history: new SessionService(new DatabaseSessionRepository(database), figures),
+    discloseError,
+    onSessionsChanged: (sessionIds: string[]): void => events.tellOfSessions(sessionIds),
+    onStatusChanged: (): void => events.tellOfReading(),
+  });
+  const overview = new OverviewService({
+    history: new DatabaseOverviewRepository(database),
+    figures,
+    running: events.running,
+    catalog,
+    incompleteSessions: (): ReadonlySet<string> => ingestion.incompleteSessions(),
+  });
 
-  return new OverviewController(
-    new OverviewService({
-      history: new DatabaseOverviewRepository(database),
-      figures,
-      running: new RunningSessionFiles(claudeFolder),
-      catalog,
-    }),
-  );
+  return {
+    ingestion,
+    events,
+    mounts: [
+      { path: "/api/sessions", routes: new OverviewController(overview, report).routes() },
+      { path: "/api/reading", routes: new ReadingController(ingestion).routes() },
+      { path: "/api/events", routes: new EventController(events).routes() },
+    ],
+  };
 }
 
 /**
@@ -145,22 +220,9 @@ function webAppOrWarning(folder: string, warnings: string[]): WebApp | null {
   }
 }
 
-function runningServer(
-  http: NodeHttpServer,
-  database: DatabaseSync,
-  lock: ServerLock,
-  warnings: string[],
-): RunningServer {
-  let end: Promise<void> | undefined;
-  const endInOrder = async (grace: number): Promise<void> => {
-    await http.stop(grace);
-    database.close();
-    lock.release();
-  };
+/** Makes of the end of the server one that happens once, however often it is asked for. */
+function stopOnce(end: (grace: number) => Promise<void>): RunningServer["stop"] {
+  let ending: Promise<void> | undefined;
 
-  return {
-    address: http.address,
-    warnings,
-    stop: (grace: number = GRACE_IN_MILLISECONDS): Promise<void> => (end ??= endInOrder(grace)),
-  };
+  return (grace: number = GRACE_IN_MILLISECONDS): Promise<void> => (ending ??= end(grace));
 }

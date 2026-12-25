@@ -1,4 +1,4 @@
-export type { IngestionClock, IngestionConnections } from "./ingestion-service";
+export type { IngestionConnections } from "./ingestion-service";
 export { IngestionService } from "./ingestion-service";
 export { ProgressMismatchError } from "./sections/progress-mismatch-error";
 export type { IngestionFailure } from "./status/ingestion-failure";

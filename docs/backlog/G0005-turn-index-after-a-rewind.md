@@ -15,8 +15,8 @@ The store keys a turn by its agent and by Claude Code's index of the turn, and t
 
 ## Details
 
-In 14 real transcripts with 847 prompts the index never went down and never came back, but none of them holds a rewind: no row is followed by two prompts that each start a turn. So the case was never seen. Nothing keeps a history yet, and a later migration can still rebuild the table of turns, so the gap has to be closed before the tool first saves real sessions.
+In 14 real transcripts with 847 prompts the index never went down and never came back, but none of them holds a rewind: no row is followed by two prompts that each start a turn. So the case was never seen. The server keeps a history from the moment a person starts it, and the gap is still open, because no rewind has been seen. While Claude Code still has a transcript, it can be read into the history again after a fix. For a session whose transcript is gone, the figures per turn stay as they were saved.
 
 ## Proposed fix
 
-Make a session with a rewind, and compare the turn index of the two prompts that follow the same row. If the index comes back, key a turn by its prompt and not by its index, in the migration that the change before ingestion adds.
+Make a session with a rewind, and compare the turn index of the two prompts that follow the same row. If the index comes back, key a turn by its prompt and not by its index. That needs a new migration, which waits for gap [G0003](G0003-no-backup-before-a-migration.md).

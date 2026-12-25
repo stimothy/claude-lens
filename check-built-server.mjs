@@ -7,4 +7,4 @@ import process from "node:process";
 import { checkBuiltServer } from "./built-server.mjs";
 
 await checkBuiltServer({ project: process.cwd() });
-console.log("The built server starts, shows the web app and stops.");
+console.log("The built server starts, shows the web app, reads a transcript, writes nothing of it and stops.");

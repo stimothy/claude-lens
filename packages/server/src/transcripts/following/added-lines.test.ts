@@ -116,7 +116,7 @@ test("a position holds the hash of what was read and not its text", (): void => 
 test("a line of the greatest length is handed on", (): void => {
   const step: LineStep = stepThrough(LINE_OF_GREATEST_LENGTH, START, LONGEST_LINE + 1);
 
-  expect(step).toMatchObject({ outcome: "added", lineTooLong: false });
+  expect(step).toMatchObject({ outcome: "added", added: { position: { insideSkippedLine: false } } });
   expect(addedBy(step).lines[0]?.text).toHaveLength(LONGEST_LINE);
 });
 
@@ -131,7 +131,6 @@ test("a line beyond the greatest length is passed over without its text", (): vo
 
   expect(step).toMatchObject({
     outcome: "added",
-    lineTooLong: true,
     added: {
       startOffset: 0,
       fromStart: true,
@@ -168,7 +167,6 @@ test.each([
       : null,
   ).toEqual(expected);
   expect(step.outcome === "added" ? step.added.startOffset : before.length).toBe(before.length);
-  expect(step).not.toMatchObject({ lineTooLong: true });
 });
 
 interface SkippedLineCase {

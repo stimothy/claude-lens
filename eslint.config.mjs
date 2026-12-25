@@ -262,6 +262,11 @@ export default defineConfig([
   },
   transactionRules,
   {
+    // What the server writes goes through its one place for that, which holds back whatever could quote a session.
+    files: ["packages/server/src/**/*.ts"],
+    rules: { "no-console": "error" },
+  },
+  {
     files: ["packages/*/src/**/*.{ts,tsx}"],
     ignores: ["**/*.test.{ts,tsx}", "**/*.test-helper.{ts,tsx}"],
     rules: {

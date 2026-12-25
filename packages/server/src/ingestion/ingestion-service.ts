@@ -4,9 +4,8 @@ import {
   AddedLines,
   AgentFile,
   AgentFileReading,
-  Clock,
   FollowerConnections,
-  FollowingProblem,
+  LastingProblem,
   readAgentFile,
   TranscriptFollower,
 } from "../transcripts";
@@ -20,24 +19,19 @@ import { problemsFrom, SmallFileProblem, SmallFileProblems } from "./status/smal
 const FIRST_PAUSE_IN_MILLISECONDS = 5000;
 const LONGEST_PAUSE_IN_MILLISECONDS = 300_000;
 
-/** What the ingestion needs of time. */
-export interface IngestionClock extends Clock {
-  /** The time of day, for the failures that the status shows. */
-  now(): Date;
-}
-
 /** What the start-up code connects the ingestion to. */
-export interface IngestionConnections extends Pick<FollowerConnections, "files" | "pace"> {
+export interface IngestionConnections extends Pick<FollowerConnections, "clock" | "files" | "pace"> {
   /** Keeps what was read. */
   history: SessionService;
-  /** Tells the time. */
-  clock: IngestionClock;
   /** Makes of an error what the status may show of it. */
   discloseError: ErrorDisclosure;
-  /** Hears which sessions changed, each time that something was saved. */
-  onSaved: (sessionIds: string[]) => void;
-  /** Hears of a file or folder that cannot be followed. */
-  onProblem: FollowerConnections["onProblem"];
+  /**
+   * Hears which sessions changed: those that something was saved for, and those that have become incomplete or whole again,
+   * which {@link IngestionService.incompleteSessions} tells.
+   */
+  onSessionsChanged: (sessionIds: string[]) => void;
+  /** Hears each time that {@link IngestionService.status} tells something else than before. */
+  onStatusChanged: () => void;
 }
 
 /** Reads the transcripts into the history as they grow. */
@@ -48,6 +42,8 @@ export class IngestionService {
    * memory: the follower goes on in such a file without the history, so its lines would not fit the stored place.
    */
   private readonly filesSetAside = new Map<string, FileSetAside>();
+  /** The sessions with rows that the follower cannot reach. */
+  private hiddenSessions: ReadonlySet<string> = new Set();
   private smallFileProblems = new SmallFileProblems();
   private listenerFailure: ListenerFailure | null = null;
   private follower: TranscriptFollower | null = null;
@@ -72,7 +68,7 @@ export class IngestionService {
       await this.follow();
       await this.pauseUnlessStopped();
     }
-    this.activity = { name: "stopped" };
+    this.become({ name: "stopped" });
   }
 
   /** Lets the section that is being saved end, and then ends the run. */
@@ -87,18 +83,27 @@ export class IngestionService {
     return {
       activity: this.activity,
       filesSetAside: [...this.filesSetAside.values()],
+      followingProblems: this.follower?.problems() ?? [],
       smallFileProblems: this.smallFileProblems.soFar(),
       listenerFailure: this.listenerFailure,
     };
   }
 
+  /**
+   * Finds the sessions of which the history lacks rows that were written: a transcript of theirs is set aside, or cannot be
+   * opened. It is told from memory, so after a start it is only complete once the reading has caught up.
+   */
+  incompleteSessions(): ReadonlySet<string> {
+    return new Set([
+      ...this.hiddenSessions,
+      ...[...this.filesSetAside.values()].map(({ sessionId }: FileSetAside): string => sessionId),
+    ]);
+  }
+
   /** Runs a follower until it is stopped or something fails that is not the fault of a single row or file. */
   private async follow(): Promise<void> {
-    const { files, clock, pace, onProblem }: IngestionConnections = this.connections;
-    this.activity = { name: "reading" };
-    this.filesSetAside.clear();
-    this.smallFileProblems = new SmallFileProblems();
-    this.follower = new TranscriptFollower({
+    const { files, clock, pace }: IngestionConnections = this.connections;
+    const follower = new TranscriptFollower({
       files,
       clock,
       pace,
@@ -109,17 +114,50 @@ export class IngestionService {
 
         return Promise.resolve();
       },
-      onProblem: (problem: FollowingProblem): void => this.tell((): void => onProblem(problem)),
+      onProblemsChanged: (): void => this.noteProblems(follower.problems()),
       onCaughtUp: (): void => {
-        this.activity = { name: "following" };
         this.nextPause = FIRST_PAUSE_IN_MILLISECONDS;
+        if (this.activity.name !== "following") {
+          this.become({ name: "following" });
+        }
       },
     });
+    this.beginAnewWith(follower);
     try {
-      await this.follower.run();
+      await follower.run();
     } catch (error: unknown) {
-      this.activity = { name: "paused", failure: this.failureFrom(error) };
+      this.become({ name: "paused", failure: this.failureFrom(error) });
     }
+  }
+
+  /** Forgets what the last follower has met, because the new one meets it again if it still holds. */
+  private beginAnewWith(follower: TranscriptFollower): void {
+    const incompleteBefore: ReadonlySet<string> = this.incompleteSessions();
+    this.follower = follower;
+    this.filesSetAside.clear();
+    this.hiddenSessions = new Set();
+    this.smallFileProblems = new SmallFileProblems();
+    this.tellOfSessions([...incompleteBefore]);
+    this.become({ name: "reading" });
+  }
+
+  private become(activity: IngestionActivity): void {
+    this.activity = activity;
+    this.tellOfStatus();
+  }
+
+  private noteProblems(problems: LastingProblem[]): void {
+    const hiddenBefore: ReadonlySet<string> = this.hiddenSessions;
+    this.hiddenSessions = new Set(
+      problems.flatMap(({ sessionId, hidesTranscript }: LastingProblem): string[] =>
+        hidesTranscript && sessionId !== null ? [sessionId] : [],
+      ),
+    );
+    this.tellOfSessions([
+      ...missingIn(this.hiddenSessions, hiddenBefore),
+      ...missingIn(hiddenBefore, this.hiddenSessions),
+    ]);
+    this.tellOfStatus();
   }
 
   private pauseUnlessStopped(): Promise<void> {
@@ -146,11 +184,14 @@ export class IngestionService {
    */
   private async saveStep(added: AddedLines): Promise<void> {
     const { fileId }: AddedLines["position"] = added.position;
-    if (added.fromStart) {
+    const setAside: FileSetAside | undefined = this.filesSetAside.get(fileId);
+    if (setAside !== undefined) {
+      if (!added.fromStart) {
+        return;
+      }
       this.filesSetAside.delete(fileId);
-    }
-    if (this.filesSetAside.has(fileId)) {
-      return;
+      this.tellOfSessions([setAside.sessionId]);
+      this.tellOfStatus();
     }
 
     try {
@@ -160,19 +201,21 @@ export class IngestionService {
         throw error;
       }
       this.filesSetAside.set(fileId, { ...added.file, failure: this.failureFrom(error) });
+      this.tellOfSessions([added.file.sessionId]);
+      this.tellOfStatus();
     }
   }
 
   private async saveSections(added: AddedLines): Promise<void> {
-    const { history, clock, onSaved }: IngestionConnections = this.connections;
+    const { history, clock }: IngestionConnections = this.connections;
     // The first section is made at once, so nothing can be saved between the look at the progress and the guard.
     for (const section of sectionsFrom(added, this.progressOf(added.position.fileId))) {
-      history.save(section);
-      this.tell((): void => onSaved(sessionsNamedIn(section)));
-      await clock.giveWay();
       if (this.isStopped) {
         return;
       }
+      history.save(section);
+      this.tellOfSessions(sessionsNamedIn(section));
+      await clock.giveWay();
     }
   }
 
@@ -183,10 +226,13 @@ export class IngestionService {
    * @throws {@link HistoryUnavailableError}, which ends the follower.
    */
   private saveAgentFile({ file, content }: AgentFile): void {
+    if (this.isStopped) {
+      return;
+    }
     const { sessionId, agentId }: AgentFile["file"] = file;
     try {
       const { unknownParts, ...reading }: AgentFileReading = readAgentFile(content);
-      this.smallFileProblems.replace(
+      this.noteSmallFile(
         file,
         unknownParts.map((name: string): SmallFileProblem => ({ kind: "unknownPart", name })),
       );
@@ -195,24 +241,47 @@ export class IngestionService {
       if (error instanceof HistoryUnavailableError) {
         throw error;
       }
-      this.smallFileProblems.replace(file, problemsFrom(error));
+      this.noteSmallFile(file, problemsFrom(error));
 
       return;
     }
 
-    this.tell((): void => this.connections.onSaved([sessionId]));
+    this.tellOfSessions([sessionId]);
+  }
+
+  private noteSmallFile(file: AgentFile["file"], problems: SmallFileProblem[]): void {
+    if (this.smallFileProblems.replace(file, problems)) {
+      this.tellOfStatus();
+    }
   }
 
   /**
-   * Calls whoever listens. An error of theirs changes nothing here: what they hear of has already happened, and the step
-   * that was just saved must not come again.
+   * Calls whoever listens for sessions. An error of theirs changes nothing here: what they hear of has already happened,
+   * and the step that was just saved must not come again.
    */
-  private tell(listener: () => void): void {
-    try {
-      listener();
-    } catch (error: unknown) {
-      this.listenerFailure = { failure: this.failureFrom(error), count: (this.listenerFailure?.count ?? 0) + 1 };
+  private tellOfSessions(sessionIds: string[]): void {
+    if (sessionIds.length === 0) {
+      return;
     }
+    try {
+      this.connections.onSessionsChanged(sessionIds);
+    } catch (error: unknown) {
+      this.noteListenerFailure(error);
+      this.tellOfStatus();
+    }
+  }
+
+  private tellOfStatus(): void {
+    try {
+      this.connections.onStatusChanged();
+    } catch (error: unknown) {
+      // This changes the status too, but whoever would hear of it has just failed.
+      this.noteListenerFailure(error);
+    }
+  }
+
+  private noteListenerFailure(error: unknown): void {
+    this.listenerFailure = { failure: this.failureFrom(error), count: (this.listenerFailure?.count ?? 0) + 1 };
   }
 
   /**
@@ -236,4 +305,9 @@ export class IngestionService {
   private failureFrom(error: unknown): IngestionFailure {
     return failureFrom(this.connections.discloseError(error), this.connections.clock.now());
   }
+}
+
+/** The IDs that one set has and the other does not. */
+function missingIn(set: ReadonlySet<string>, other: ReadonlySet<string>): string[] {
+  return [...other].filter((sessionId: string): boolean => !set.has(sessionId));
 }

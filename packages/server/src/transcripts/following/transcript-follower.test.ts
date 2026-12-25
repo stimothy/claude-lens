@@ -5,7 +5,8 @@ import { FollowingProblem } from "./files/following-problem";
 import { MadeUpTranscriptFiles } from "./files/made-up-transcript-files.test-helper";
 import { UnfollowedPathError } from "./files/unfollowed-path-error";
 import { UnreadablePathError } from "./files/unreadable-path-error";
-import { everythingIsDone, MadeUpClock } from "./made-up-clock.test-helper";
+import { LastingProblem } from "./lasting-problems";
+import { CLOCK_START, everythingIsDone, MadeUpClock } from "./made-up-clock.test-helper";
 import { ReadPosition } from "./read-position";
 import { AgentFile, FollowerConnections, FollowingPace, TranscriptFollower } from "./transcript-follower";
 
@@ -454,7 +455,7 @@ test("a line just beyond the greatest length is passed over even though it has e
   await follow(files, history);
 
   expect(history.texts).toEqual(["water"]);
-  expect(history.problems).toEqual([{ path: BAKERY, reason: "lineTooLong", code: null }]);
+  expect(history.problems).toEqual([]);
 });
 
 test("a file that gives fewer bytes than its length says is left until the next look", async (): Promise<void> => {
@@ -473,7 +474,7 @@ test("a file that gives fewer bytes than its length says is left until the next 
   expect(history.texts).toEqual(["flour"]);
 });
 
-test("a line that is too long is passed over and reported once, also when it ends after a restart", async (): Promise<void> => {
+test("a line that is too long is passed over, also when it ends after a restart", async (): Promise<void> => {
   const files = new MadeUpTranscriptFiles();
   files.write(BAKERY, LONG_LINE_THAT_ENDS_LATE.subarray(0, -END_OF_THE_LONG_LINE.length));
   const history = new History();
@@ -483,10 +484,10 @@ test("a line that is too long is passed over and reported once, also when it end
   await follow(files, history);
 
   expect(history.texts).toEqual(["flour", "water"]);
-  expect(history.problems).toEqual([{ path: BAKERY, reason: "lineTooLong", code: null }]);
+  expect(history.problems).toEqual([]);
 });
 
-test("a transcript that cannot be read is reported once, tried again and does not hold up the others", async (): Promise<void> => {
+test("a transcript that cannot be read is a problem until it can be, is tried again and does not hold up the others", async (): Promise<void> => {
   const files = new MadeUpTranscriptFiles();
   files.write(GARDEN, "seeds\n");
   files.write(BAKERY, "flour\n");
@@ -501,7 +502,7 @@ test("a transcript that cannot be read is reported once, tried again and does no
 
   expect(whileRefused).toEqual(["seeds"]);
   expect(history.texts).toEqual(["seeds", "flour"]);
-  expect(history.problems).toEqual([{ path: BAKERY, reason: "unreadableFile", code: "EACCES" }]);
+  expect(history.problems).toEqual([[{ path: BAKERY, reason: "unreadableFile", code: "EACCES" }], []]);
 });
 
 test("a transcript that stops being readable halfway is read on by a later sweep", async (): Promise<void> => {
@@ -525,11 +526,16 @@ test("a transcript that stops being readable halfway is read on by a later sweep
 });
 
 test.each([
-  { how: "for another reason", allowedBetween: false, secondCode: "EIO" },
-  { how: "again after it could be read", allowedBetween: true, secondCode: "EACCES" },
+  { how: "for another reason", allowedBetween: false, secondCode: "EIO", codes: [["EACCES"], ["EIO"]] },
+  {
+    how: "again after it could be read",
+    allowedBetween: true,
+    secondCode: "EACCES",
+    codes: [["EACCES"], [], ["EACCES"]],
+  },
 ])(
-  "a transcript that cannot be read $how is reported again",
-  async ({ allowedBetween, secondCode }: SecondRefusal): Promise<void> => {
+  "a transcript that cannot be read $how is another problem",
+  async ({ allowedBetween, secondCode, codes }: SecondRefusal): Promise<void> => {
     const files = new MadeUpTranscriptFiles();
     files.write(BAKERY, "flour\n");
     files.refuse(BAKERY, new UnreadablePathError("EACCES"));
@@ -544,7 +550,11 @@ test.each([
     files.refuse(BAKERY, new UnreadablePathError(secondCode));
     await clock.pass(SWEEP_PAUSE);
 
-    expect(history.problems.map(({ code }: FollowingProblem): string | null => code)).toEqual(["EACCES", secondCode]);
+    expect(
+      history.problems.map((problems: FollowingProblem[]): unknown[] =>
+        problems.map(({ code }: FollowingProblem): string | null => code),
+      ),
+    ).toEqual(codes);
   },
 );
 
@@ -622,7 +632,7 @@ test.each([
   { what: "a folder that became a link", path: "bakery", reason: "symbolicLink" },
   { what: "a named pipe", path: BAKERY, reason: "notAFile" },
 ] as const)(
-  "$what in the way of a listed file is reported once and does not hold up the others",
+  "$what in the way of a listed file is a problem until it is gone and does not hold up the others",
   async ({ path, reason }: ObstacleCase): Promise<void> => {
     const files = new MadeUpTranscriptFiles();
     files.write(GARDEN, "seeds\n");
@@ -632,7 +642,7 @@ test.each([
     const clock: MadeUpClock = await follow(files, history);
     const problem: FollowingProblem = { path, reason, code: null };
     const textsAtFirst: string[] = [...history.texts];
-    const problemsAtFirst: FollowingProblem[] = [...history.problems];
+    const problemsAtFirst: FollowingProblem[][] = [...history.problems];
 
     files.problems = [problem];
     await clock.pass(LISTING_PAUSE);
@@ -642,14 +652,14 @@ test.each([
     await clock.pass(SWEEP_PAUSE);
 
     expect(textsAtFirst).toEqual(["seeds"]);
-    expect(problemsAtFirst).toEqual([problem]);
+    expect(problemsAtFirst).toEqual([[problem]]);
     expect(listsAfterASecond).toBe(2);
-    expect(history.problems).toEqual([problem]);
+    expect(history.problems).toEqual([[problem], []]);
     expect(history.texts).toEqual(["seeds", "flour"]);
   },
 );
 
-test("a problem that one list names twice is reported once", async (): Promise<void> => {
+test("a problem that one list names twice is one problem", async (): Promise<void> => {
   const files = new MadeUpTranscriptFiles();
   const problem: FollowingProblem = { path: "bakery", reason: "symbolicLink", code: null };
   files.problems = [problem, { ...problem }];
@@ -657,25 +667,25 @@ test("a problem that one list names twice is reported once", async (): Promise<v
 
   await follow(files, history);
 
-  expect(history.problems).toEqual([problem]);
+  expect(history.problems).toEqual([[problem]]);
 });
 
-test("a problem of the list is reported when it begins and again when it comes back", async (): Promise<void> => {
+test("a problem of the list holds as long as the lists find it, and again when it comes back", async (): Promise<void> => {
   const files = new MadeUpTranscriptFiles();
   const problem: FollowingProblem = { path: "bakery", reason: "unreadableFolder", code: "EACCES" };
   files.problems = [problem];
   const history = new History();
   const clock: MadeUpClock = await follow(files, history);
   await clock.pass(SWEEP_PAUSE);
-  const whileItLasts: FollowingProblem[] = [...history.problems];
+  const whileItLasts: FollowingProblem[][] = [...history.problems];
 
   files.problems = [];
   await clock.pass(SWEEP_PAUSE);
   files.problems = [problem];
   await clock.pass(SWEEP_PAUSE);
 
-  expect(whileItLasts).toEqual([problem]);
-  expect(history.problems).toEqual([problem, problem]);
+  expect(whileItLasts).toEqual([[problem]]);
+  expect(history.problems).toEqual([[problem], [], [problem]]);
 });
 
 test.each<FollowingProblem>([
@@ -692,10 +702,10 @@ test.each<FollowingProblem>([
   files.problems = [lasting, other];
   await clock.pass(SWEEP_PAUSE);
 
-  expect(history.problems).toEqual([lasting, other]);
+  expect(history.problems).toEqual([[lasting], [lasting, other]]);
 });
 
-test("a watch that is refused is reported once and tried again by every sweep", async (): Promise<void> => {
+test("a watch that is refused is a problem until it runs, and tried again by every sweep", async (): Promise<void> => {
   const files = new MadeUpTranscriptFiles();
   files.write(BAKERY, "flour\n");
   files.watchRefusal = "ENOENT";
@@ -710,10 +720,10 @@ test("a watch that is refused is reported once and tried again by every sweep", 
   expect(isWatchedWhileRefused).toBe(false);
   expect(files.isWatched).toBe(true);
   expect(history.texts).toEqual(["flour"]);
-  expect(history.problems).toEqual([{ path: ".", reason: "notWatched", code: "ENOENT" }]);
+  expect(history.problems).toEqual([[{ path: ".", reason: "notWatched", code: "ENOENT" }], []]);
 });
 
-test("on a platform that is not watched the sweeps find everything, and that is reported once", async (): Promise<void> => {
+test("on a platform that is not watched the sweeps find everything, and that is told once", async (): Promise<void> => {
   const files = new MadeUpTranscriptFiles();
   files.canBeWatched = false;
   files.write(BAKERY, "flour\n");
@@ -724,10 +734,10 @@ test("on a platform that is not watched the sweeps find everything, and that is 
   await clock.pass(SWEEP_PAUSE);
 
   expect(history.texts).toEqual(["flour", "water"]);
-  expect(history.problems).toEqual([{ path: ".", reason: "notWatched", code: null }]);
+  expect(history.problems).toEqual([[{ path: ".", reason: "notWatched", code: null }]]);
 });
 
-test("a watch that fails later is closed, reported and started again by the next sweep", async (): Promise<void> => {
+test("a watch that fails later is closed, and a problem until the next sweep starts it again", async (): Promise<void> => {
   const files = new MadeUpTranscriptFiles();
   const history = new History();
   const clock: MadeUpClock = await follow(files, history);
@@ -739,31 +749,51 @@ test("a watch that fails later is closed, reported and started again by the next
 
   expect(isWatchedAfterTheFailure).toBe(false);
   expect(files.isWatched).toBe(true);
-  expect(history.problems).toEqual([{ path: ".", reason: "notWatched", code: "EMFILE" }]);
+  expect(history.problems).toEqual([[{ path: ".", reason: "notWatched", code: "EMFILE" }], []]);
 });
 
-test.each([
-  { how: "after it worked in between", hintsBetween: true, reports: 2 },
-  { how: "without having worked in between", hintsBetween: false, reports: 1 },
-])(
-  "a watch that fails again $how is reported $reports times",
-  async ({ hintsBetween, reports }: SecondFailure): Promise<void> => {
-    const files = new MadeUpTranscriptFiles();
-    const history = new History();
-    const clock: MadeUpClock = await follow(files, history);
-    files.failWatch("EMFILE");
-    await clock.pass(0);
-    await clock.pass(SWEEP_PAUSE);
+test("a problem of a file leaves with the file", async (): Promise<void> => {
+  const files: MadeUpTranscriptFiles = filesWithUnreadableTranscript();
+  const history = new History();
+  const clock: MadeUpClock = await follow(files, history);
 
-    if (hintsBetween) {
-      files.hint("bakery");
-    }
-    files.failWatch("EMFILE");
-    await everythingIsDone();
+  files.remove(BAKERY);
+  await clock.pass(SWEEP_PAUSE);
 
-    expect(history.problems).toHaveLength(reports);
-  },
-);
+  expect(history.problems).toEqual([[{ path: BAKERY, reason: "unreadableFile", code: "EACCES" }], []]);
+});
+
+test("each problem tells since when it holds and which session it belongs to", async (): Promise<void> => {
+  const files: MadeUpTranscriptFiles = filesWithUnreadableTranscript();
+  const clock = new MadeUpClock();
+  const follower: TranscriptFollower = followerOf(files, clock, new History());
+  onTestFinished((): void => follower.stop());
+  void follower.run();
+  await everythingIsDone();
+
+  files.problems = [{ path: "garden", reason: "symbolicLink", code: null }];
+  await clock.pass(SWEEP_PAUSE);
+  await clock.pass(SWEEP_PAUSE);
+
+  expect(follower.problems()).toEqual([
+    {
+      path: "garden",
+      reason: "symbolicLink",
+      code: null,
+      sessionId: null,
+      hidesTranscript: false,
+      since: new Date(CLOCK_START.getTime() + SWEEP_PAUSE),
+    },
+    {
+      path: BAKERY,
+      reason: "unreadableFile",
+      code: "EACCES",
+      sessionId: "session-1",
+      hidesTranscript: true,
+      since: CLOCK_START,
+    },
+  ]);
+});
 
 test.each([
   { what: "lines", path: BAKERY, callback: "onLines" },
@@ -806,9 +836,9 @@ test.each([
 });
 
 test.each([
-  { callback: "onProblem", files: filesWithProblem(), why: "a folder that cannot be listed" },
-  { callback: "onProblem", files: filesWithUnreadableTranscript(), why: "a transcript that cannot be read" },
-  { callback: "onProblem", files: filesThatCannotBeWatched(), why: "files that are not watched" },
+  { callback: "onProblemsChanged", files: filesWithProblem(), why: "a folder that cannot be listed" },
+  { callback: "onProblemsChanged", files: filesWithUnreadableTranscript(), why: "a transcript that cannot be read" },
+  { callback: "onProblemsChanged", files: filesThatCannotBeWatched(), why: "files that are not watched" },
   { callback: "positionOf", files: filesWithTranscript(), why: "a transcript" },
   { callback: "onCaughtUp", files: filesWithTranscript(), why: "having read everything" },
 ])(
@@ -876,7 +906,7 @@ test("a follower that is stopped by the one that hears of a problem ends at once
   const clock = new MadeUpClock();
   const onEnd: Mock = vi.fn();
   const follower: TranscriptFollower = followerOf(files, clock, new History(), {
-    onProblem: (): void => follower.stop(),
+    onProblemsChanged: (): void => follower.stop(),
   });
   void follower.run().then(onEnd);
   await everythingIsDone();
@@ -940,7 +970,7 @@ test("the file about an agent is handed on again only when it has changed", asyn
   ]);
 });
 
-test("a file about an agent is handed on up to a limit, and a longer one is reported once", async (): Promise<void> => {
+test("a file about an agent is handed on up to a limit, and a longer one is a problem until it is short", async (): Promise<void> => {
   const files = new MadeUpTranscriptFiles();
   files.write(HELPER_FILE, "x".repeat(LONGEST_AGENT_FILE));
   const history = new History();
@@ -960,7 +990,7 @@ test("a file about an agent is handed on up to a limit, and a longer one is repo
   expect(readsWhileUnchanged).toBe(2);
   const tooLong: FollowingProblem = { path: HELPER_FILE, reason: "agentFileTooLong", code: null };
   expect(history.agentFiles.map(({ content }: AgentFile): number => content.length)).toEqual([LONGEST_AGENT_FILE, 5]);
-  expect(history.problems).toEqual([tooLong, tooLong]);
+  expect(history.problems).toEqual([[tooLong], [], [tooLong]]);
 });
 
 interface ChangeBeforeRead {
@@ -992,21 +1022,18 @@ interface Replacement {
   expected: string[];
 }
 
-interface SecondFailure {
-  hintsBetween: boolean;
-  reports: number;
-}
-
 interface SecondRefusal {
   allowedBetween: boolean;
   secondCode: string;
+  codes: string[][];
 }
 
 /** Keeps what it is handed, as the history will. */
 class History {
   readonly added: AddedLines[] = [];
   readonly agentFiles: AgentFile[] = [];
-  readonly problems: FollowingProblem[] = [];
+  /** The problems that held each time that they had changed. */
+  readonly problems: FollowingProblem[][] = [];
   readonly positions = new Map<string, ReadPosition>();
 
   get texts(): string[] {
@@ -1080,7 +1107,7 @@ function followerOf(
   history: History,
   changes: Partial<FollowerConnections> = {},
 ): TranscriptFollower {
-  return new TranscriptFollower({
+  const follower = new TranscriptFollower({
     files,
     clock,
     positionOf: (fileId: string): ReadPosition | null => history.positions.get(fileId) ?? null,
@@ -1090,9 +1117,13 @@ function followerOf(
 
       return Promise.resolve();
     },
-    onProblem: (problem: FollowingProblem): void => {
-      history.problems.push(problem);
+    onProblemsChanged: (): void => {
+      history.problems.push(
+        follower.problems().map(({ path, reason, code }: LastingProblem): FollowingProblem => ({ path, reason, code })),
+      );
     },
     ...changes,
   });
+
+  return follower;
 }

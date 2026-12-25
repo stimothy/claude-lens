@@ -3,7 +3,6 @@
  *
  * - `unreadableFolder`: a folder could not be listed, so nothing in it is followed.
  * - `unreadableFile`: a file could not be read. It is tried again with every sweep.
- * - `lineTooLong`: a line of a transcript is longer than the server is ready to hold, and was passed over.
  * - `agentFileTooLong`: the file that describes an agent is longer than such a file can sensibly be.
  * - `unknownFile`: a file of rows lies where no transcript is expected, and is not read. Of the folders of a
  *   session, only that of the agents is looked into, so such a file is not noticed in another one.
@@ -17,7 +16,6 @@
 export type ProblemReason =
   | "unreadableFolder"
   | "unreadableFile"
-  | "lineTooLong"
   | "agentFileTooLong"
   | "unknownFile"
   | "symbolicLink"

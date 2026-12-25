@@ -32,6 +32,12 @@ test("a cancelled timer never rings", (): void => {
   expect(ring).not.toHaveBeenCalled();
 });
 
+test("the time of day is that of the computer", (): void => {
+  vi.setSystemTime(new Date("2026-01-15T10:00:00Z"));
+
+  expect(SYSTEM_CLOCK.now()).toEqual(new Date("2026-01-15T10:00:00Z"));
+});
+
 test("giving way lets what already waits go first", async (): Promise<void> => {
   const order: string[] = [];
   setImmediate((): void => {

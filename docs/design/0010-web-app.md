@@ -3,7 +3,7 @@ id: "0010"
 title: Web app
 description: "How the web app is laid out and built, what its frame gives every page, how it lists the sessions and asks the server for them, how it fits a narrow screen, how its theme works, how it is kept from loading anything from outside, and how its stories are run as component tests."
 createdAt: 2026-12-24T11:24:00Z
-updatedAt: 2026-12-25T02:44:01Z
+updatedAt: 2026-12-25T02:52:10Z
 ---
 
 # Web app
@@ -57,7 +57,7 @@ Every story is held to this, as [Both widths](#both-widths) explains, so a new p
 
 The first page lists the sessions, the one that was active last at the top. An entry shows the title, which leads to the page of the session, the project, the cost and the BITE, the models, the start and the last activity, and whether the session runs now. It holds nothing else of a session.
 
-**What is not known is said**, and never shown as 0 or as an empty text. A session without a title is named by the first 8 characters of its ID, and a model without a name by its own ID. When some calls have no known price, or have a usage that is not fully understood, the cost and the BITE say "at least" and are rounded down. A sentence below them says for each of the two how many calls it is, and one call can count in both. When no call has a price, both figures are "Unknown". The server leaves the charge for web searches out of the cost. The cost of a session that made any therefore says "at least" too, unless it is "Unknown", and a sentence says how many searches are not in it. The BITE counts only tokens, so searches change nothing about it. Models that share a name, as an ID with a date and the same one without it do, are named once. A session whose running state the server does not know says so in words.
+**What is not known is said**, and never shown as 0 or as an empty text. A session without a title is named by the first 8 characters of its ID, and a model without a name by its own ID. When some calls have no known price, or have a usage that is not fully understood, the cost and the BITE say "at least" and are rounded down. A sentence below them says for each of the two how many calls it is, and one call can count in both. When no call has a price, both figures are "Unknown". The server leaves the charge for web searches out of the cost. The cost of a session that made any therefore says "at least" too, unless it is "Unknown", and a sentence says how many searches are not in it. The BITE counts only tokens, so searches change nothing about it. Models that share a name, as an ID with a date and the same one without it do, are named once. A session whose running state the server does not know says so in words. The server also tells [when a session is incomplete](0013-session-api.md#in-the-list), which the list does not show yet.
 
 **The list is shown in parts of 50.** "Older sessions" leads to the next part. Its address holds the place that the server gave, as in `/?before=...`, so "Back" and loading the page anew keep the part. An answer holds each session once, and only one answer is shown at a time, so no session can stand in the list twice. That a session can move between two parts [belongs to the order](0013-session-api.md#in-the-list), and the part that is shown is always asked for as a whole.
 
@@ -109,7 +109,7 @@ After a failure that can end by itself, the gate asks again 5 seconds later. A p
 
 An answer comes from outside the app, so a schema checks it before a page uses it. Each answer has a file of its own in `api/answers/`. The schema is tied to the type in `packages/contract` with `schemaOf`, which compiles only when the two describe exactly the same: a field, a name or a `null` that only one of them has is an error. [contract-schemas.test.mjs](../../contract-schemas.test.mjs) holds that each kind of difference is noticed. A field that the server sends beyond the contract is dropped and breaks nothing.
 
-`schemaOf` can compare interfaces and unions, but takes an intersection for something else than the object it describes. The types of the contract therefore hold none. A `readonly` field needs a schema with `.readonly()`.
+`schemaOf` can compare interfaces and unions, but takes an intersection for something else than the object it describes. The types of the contract therefore hold none. An object without a property is `Record<string, never>` there, because an empty interface accepts nearly any value, and its schema is `z.object({})`. A `readonly` field needs a schema with `.readonly()`.
 
 The schemas are written with Zod. It normally makes JavaScript out of a schema while the page runs, which the content security policy refuses. The file `api/answers/zod.ts` turns this off with `jitless` before it hands out `z`, and it is the only file of the web app that may import Zod, so no schema can be made too early. A unit test fails when an answer is checked with code that was made while it ran.
 

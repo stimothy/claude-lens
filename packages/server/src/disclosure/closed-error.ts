@@ -58,6 +58,9 @@ export type QuietErrorClass = abstract new (...values: never[]) => Error;
 /** Turns something that was thrown into what may be shown of it. */
 export type ErrorDisclosure = (error: unknown) => ClosedError;
 
+/** Tells the person who started the server of an error, in its closed form. It never throws. */
+export type ErrorReport = (error: unknown) => void;
+
 /**
  * Makes the one function through which every error passes before it is shown or logged. That function never throws, because
  * the error that it was given would then be lost. What cannot be read of an error is held back.
@@ -75,12 +78,16 @@ export function disclosureOf(quietErrors: readonly QuietErrorClass[]): ErrorDisc
 }
 
 /** Writes a closed error the way that Node.js writes an error, with a mark in the place of what is held back. */
-export function textOfError({ causes, hasMoreCauses, ...error }: ClosedError): string {
+export function textOfError(error: ClosedError): string {
+  return [textOfPart(error), ...textsOfCauses(error)].join("\n");
+}
+
+/** Writes the causes of a closed error in the same way, for whoever tells the error itself in other words. */
+export function textsOfCauses({ causes, hasMoreCauses }: ClosedError): string[] {
   return [
-    textOfPart(error),
     ...causes.map((cause: ClosedErrorPart): string => `Caused by ${textOfPart(cause)}`),
     ...(hasMoreCauses ? ["Caused by more errors, which are not shown."] : []),
-  ].join("\n");
+  ];
 }
 
 /** Names the class of an error, or the type of a thrown value that is none. It quotes nothing of what the error says. */

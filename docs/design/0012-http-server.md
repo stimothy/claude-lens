@@ -1,21 +1,22 @@
 ---
 id: "0012"
 title: HTTP server
-description: "How the local server starts and stops, which requests it answers and which it refuses, how it serves the web app, and where the later parts of the tool plug in."
+description: "How the local server starts and stops, which requests it answers and which it refuses, what it writes to the terminal, how it serves the web app, and where the later parts of the tool plug in."
 createdAt: 2026-12-24T19:31:29Z
-updatedAt: 2026-12-25T00:14:00Z
+updatedAt: 2026-12-25T02:47:01Z
 ---
 
 # HTTP server
 
 The tool shows its pages in the browser, so it needs a server on the user's own computer. The server keeps private history, and every page that the user has open in the browser can send requests to it. This document explains how it starts and stops and how it tells its own pages from everything else. The topic `http-server` in `packages/server/src/` holds what answers requests, and the start-up code directly in `src/` connects it with the [configuration and the database](0006-database-and-configuration.md).
 
-No command starts the server yet. Only the tests and [the check of the build](0004-workspace-and-checks.md#the-check-of-the-build) do. It serves the web app, tells [what the history holds](0013-session-api.md), tells its health and can be stopped, and it does not read any transcripts so far.
+No command starts the server yet. Only the tests and [the check of the build](0004-workspace-and-checks.md#the-check-of-the-build) do. It reads the [transcripts of Claude Code](0011-ingestion.md) into the history, tells [what that holds and when it changes](0013-session-api.md), serves the web app, tells its health and can be stopped.
 
 ## The parts
 
 - `runServer` in [run-server.ts](../../packages/server/src/run-server.ts) is the whole life of the server as a program: it reads the configuration, starts the server, waits for the wish to stop and ends the process. It is what the package hands out. The caller passes the home folder in, and nothing in the package asks the system for it, so no test can reach the files of a real user by leaving something out.
-- `startServer` in [start-server.ts](../../packages/server/src/start-server.ts) takes the lock, the port and the database, connects the parts, and gives back what stops them again. It prints nothing and never ends the process.
+- `startServer` in [start-server.ts](../../packages/server/src/start-server.ts) takes the lock, the port and the database, connects the parts, starts the reading, and gives back what stops all of it again. It prints nothing and never ends the process.
+- `NodeProgram` in [node-program.ts](../../packages/server/src/node-program.ts) is the process that the server runs in, with its signals, its uncaught errors and the only way to its terminal. A test puts a made-up program in its place.
 - `createApplication` in [application.ts](../../packages/server/src/http-server/application.ts) puts the checks in front of the routes.
 - `NodeHttpServer` in [node-http-server.ts](../../packages/server/src/http-server/node-http-server.ts) ties the application to the HTTP server of Node.js.
 
@@ -35,10 +36,13 @@ flowchart TD
     port -->|"another program has it"| fails
     port -->|"free"| database{"startServer opens and migrates the database"}
     database -->|"newer than the code, a migration fails, or a table is missing"| fails
-    database -->|"ready"| ready["startServer lets the routes answer, and runServer says the address"]
+    database -->|"ready"| reading["startServer starts the reading of the transcripts and does not wait for it"]
+    reading --> ready["startServer lets the routes answer, and runServer says the address"]
 ```
 
-The lock and the port come before the database, so a start that cannot have one of them leaves the history as it is. A start can still fail once the database is open: `startServer` prepares its queries then, which SQLite refuses when a table or a column is missing, as in a damaged database. The database is closed before the lock is given back. [One server at a time](0006-database-and-configuration.md#one-server-at-a-time) explains the lock. The server never asks another server or program to stop.
+The lock and the port come before the database, so a start that cannot have one of them leaves the history as it is. A start can still fail once the database is open: `startServer` prepares its queries then, which SQLite refuses when a table or a column is missing, as in a damaged database. The database is closed before the lock is given back, and when the reading has begun by then, it is stopped and waited for before that. [One server at a time](0006-database-and-configuration.md#one-server-at-a-time) explains the lock. The server never asks another server or program to stop.
+
+**Nothing about the transcripts can fail a start.** The reading begins as soon as the database is ready, and the server answers while it goes on, also when it has hundreds of megabytes to read. A folder that is missing or may not be read shows in [the state of the reading](0013-session-api.md#the-state-of-the-reading) and nowhere else. The transcripts are taken from `.claude/projects` in the user's home folder. A folder that the user has set with `CLAUDE_CONFIG_DIR` is not looked at.
 
 The port is 25367 unless the [settings](0006-database-and-configuration.md#the-settings) name another one. `runServer` also takes a port that holds over the settings. The check of the build passes 0, with which the system gives a free port. A request that arrives after the port is taken and before the routes are ready waits for them.
 
@@ -46,7 +50,7 @@ A missing web app does not stop a start, because the server is going to keep the
 
 On macOS, a start was seen to succeed although another program held the same port on all addresses of the computer. Requests to `127.0.0.1` then reached this server.
 
-What the server tells goes to the terminal: the address that it listens on, warnings, and why it cannot start. An error that the user can do something about, such as a taken port, is told in one line. Any other error is told in full.
+The server says the address that it listens on once it answers. [What the server writes](#what-the-server-writes) describes this line and all others.
 
 ## Which requests are answered
 
@@ -90,13 +94,41 @@ Every request with another method than `GET` and `HEAD` has to say that its cont
 
 ### Limits and errors
 
-All headers of a request have to arrive within 5 seconds and the whole request within 10, and the headers may hold 16 KB, which is the default of Node.js. An answer may take as long as it needs. A body may hold 64 KB.
+All headers of a request have to arrive within 5 seconds and the whole request within 10, and the headers may hold 16 KB, which is the default of Node.js. A body may hold 64 KB. An answer may take as long as it needs, because these limits end with the request. The [stream of events](0013-session-api.md#the-events) depends on that: it stays open until its page leaves or the server [stops](#health-and-stop).
 
 When a route fails, the answer says only that something went wrong. The terminal in which the server runs gets the error, without anything that could quote a session.
 
+### What the server writes
+
+The terminal can be read by others, and its output is easily copied into a report. **Everything that the process writes therefore goes through one place**, the class `Terminal` in [terminal.ts](../../packages/server/src/terminal.ts), which quotes nothing of a session. The parts that can meet an error, such as the application and the routes, are handed the function `report`, which leads there.
+
+| When | What is written | Where |
+| --- | --- | --- |
+| The server answers | `claude-lens listens on http://127.0.0.1:25367` | Standard output |
+| The web app is not built, or the settings hold one that is unknown | One line that says so | Standard error |
+| The server cannot start | `claude-lens cannot start.` and the reason | Standard error |
+| The stop fails, the reading ends by an error, or nothing catches an error | `claude-lens ends because something went wrong.` and the reason | Standard error |
+| A stop takes [longer than 10 seconds](#health-and-stop) | `claude-lens did not stop in time and was ended.` | Standard error |
+| A route fails, or a [stream](0013-session-api.md#the-events) does | The error in its closed form | Standard error |
+| The history [cannot be read](0013-session-api.md#the-routes) | The error in its closed form, once for each outage | Standard error |
+| Node.js warns of something | `Node.js warns:` and the warning in its closed form | Standard error |
+| Other code writes to the console | One line for each value, which names the method and the type of the value and not the value itself. An error is written in its closed form | Standard error |
+
+A stop that goes well writes nothing.
+
+**The reason** stands on the same line when [the list](#what-is-logged-of-an-error) has the class of the error, such as that of a taken port. The user can do something about such an error, and its message says what. The list also says whether that message is enough. For a failed migration it is not, so the causes follow in their closed form. Any other error follows on the next lines in its closed form.
+
+**The console of Node.js** is led to this place by `NodeProgram`, before the server does anything else. Every method that writes is replaced in the console itself, so that code which has kept the console is led there as well. A test goes through all methods of the real console and fails for one that is on neither the list of those that write nor that of those that do not, such as one that a new version of Node.js brings. The code of the server uses no console, and [the linter](0004-workspace-and-checks.md#the-linter) holds it to that.
+
+**A warning of Node.js** is written once. Node.js has a listener of its own, which writes the message of a warning to the terminal. `NodeProgram` takes off the listeners that are there when it takes over, and listens itself.
+
+**Writing never fails.** When nobody reads the output any more, such as after a terminal was closed, the lines are dropped. The server is there for the history and not for its log, and a stop has to end then too.
+
+All of this belongs to the process, so only `NodeProgram` does it, and no test runs it on its own process.
+
 ### What is logged of an error
 
-The message of an error can quote a row of a transcript, a value that was to be saved or the text of the settings file. The terminal can be read by others, and its output is easily copied into a report. An error is therefore closed before it is written: only the following is left of it.
+The message of an error can quote a row of a transcript, a value that was to be saved or the text of the settings file. An error is therefore closed before it is written: only the following is left of it.
 
 | Part | What is written |
 | --- | --- |
@@ -109,15 +141,15 @@ The message of an error can quote a row of a transcript, a value that was to be 
 
 **The function never throws**, because the error that it was given would then be lost. A part that cannot be read, such as an error whose message throws another error when it is asked for, is written as `<withheld>`.
 
-**The list** stands in [error-disclosure.ts](../../packages/server/src/error-disclosure.ts), in the start-up code, and there is no other. It names the ten classes whose messages are made only of the tool's own files, settings, port and versions, of places in a file and of the fixed words of SQLite. A cause is judged by its own class. So when the settings file is no JSON, the message that names the file is shown, and that of the JSON parser below it, which quotes the file, is not.
+**The list** stands in [error-disclosure.ts](../../packages/server/src/error-disclosure.ts), in the start-up code, and there is no other. It names the ten classes whose messages are made only of the tool's own files, settings, port and versions, of places in a file and of the fixed words of SQLite. For each it also says whether the causes have to follow when the error ends the program. A cause is judged by its own class. So when the settings file is no JSON, the message that names the file is shown, and that of the JSON parser below it, which quotes the file, is not.
 
 **The places** are taken from the stack, which begins with the message. They are used only when that message can be cut off exactly, because a line of it can look like a frame. Otherwise one `<withheld>` stands for all of them.
 
-The topic `disclosure` holds the function that does this and imports no other topic. The start-up code gives it the list, and hands the result to `createApplication` and to the [ingestion](0011-ingestion.md#the-status), whose status shows part of the same. Not everything goes through it yet: an error that ends a start is [told in full](#the-start), and so is one that nothing catches.
+The topic `disclosure` holds the function that does this and imports no other topic. The start-up code gives it the list, and hands the result to `createApplication` and to the [ingestion](0011-ingestion.md#the-status), whose status shows part of the same.
 
 ### The answers
 
-Besides the page, the files of the web app and the data of a route, the server answers with the following. A route under `/api` answers in JSON. The types `ErrorAnswer` and `StopAnswer` in `packages/contract` describe the answers in JSON below. The routes of the sessions [have some of their own](0013-session-api.md#the-routes).
+Besides the page, the files of the web app and the data of a route, the server answers with the following. A route under `/api` answers in JSON. The types `ErrorAnswer` and `StopAnswer` in `packages/contract` describe the answers in JSON below. The routes of the sessions and the events [have some of their own](0013-session-api.md#the-routes).
 
 | Status | When | What it says |
 | --- | --- | --- |
@@ -175,36 +207,44 @@ sequenceDiagram
     participant Run as runServer
     participant Server as startServer's stop
     participant Http as NodeHttpServer
+    participant Reading as Reading and events
     participant Data as Database and lock
     User->>Run: asks for a stop, by request or signal
     Run->>Run: starts the limit of 10 seconds
     Run->>Server: stops the server
+    Server->>Reading: tells the reading to stop and ends every stream of events
     Server->>Http: takes no new connection
     Http-->>Server: open requests have ended, or are cut after 2 seconds
+    Reading-->>Server: the reading has ended
     Server->>Data: closes the database
     Server->>Data: frees the lock
     Server-->>Run: has stopped
     Run-->>User: ends the process with code 0
 ```
 
+- **The reading** ends once the section that it is saving is saved, which takes milliseconds. It goes on from there at the next start. Nothing is saved after the database is closed, because the stop waits for it.
+- **The streams of events** end at once, because a page keeps its own open for as long as it is shown. A page that asks for a new one while the server stops gets the status 503.
 - **The limit.** A stop that takes longer than 10 seconds is given up, and the process ends with code 1. The limit is a timer, which cannot interrupt a step that holds the only thread of the process, such as a wait for the database. The stop then takes as long as that step.
 - **A second wish to stop.** A signal that comes more than 500 milliseconds after the first one ends the process at once, with code 1. Any other one counts as the same wish and changes nothing, because one action of a person can arrive as two signals about a millisecond apart. Pressing Ctrl and C once does so when the server runs through `npx`, and so does closing a terminal that runs zsh. Only signals count here: the first signal after a stop that was asked for by request changes nothing. The time of a signal is the moment at which the server hears it, so a step that holds the thread for more than 500 milliseconds between the two signals of one action would make two wishes of them. No step does so today.
 - **A stop during the start** lets the step end that is running. What was taken is then given back in the same order, and the process ends with code 0. When that step fails by itself, such as the wait for a lock that another server keeps, the error is told as at any other start, and the code is 1.
-- **An error that nothing catches** ends the process with code 1, as Node.js does by itself.
+- **A reading that ends by an error** stops the server in the same order, with code 1. Whatever is wrong with a transcript or the database [ends no reading](0011-ingestion.md#when-something-fails), so only a mistake in the code leads here. The server would otherwise go on and show a history that no longer grows.
+- **An error that nothing catches** is written, and the process then ends at once with code 1, without this order. Nobody knows in which state the error has left the server, so nothing more is saved.
 
 However the process ends, the system frees the lock and the port, and SQLite recovers the database at the next start.
 
 ## Where the later parts plug in
 
 - **The API of a topic.** The one of the [sessions](0013-session-api.md) is the first. The topic gets a controller that returns its routes, and `startServer` adds them to the mounts of `createApplication` with a path below `/api`. They then stand behind all checks. The controller answers what the web app needs in types of `packages/contract`, and imports nothing of this topic for the checks.
-- **A lasting answer**, such as a stream of events, has to end when the stop begins. Otherwise it holds the stop up until it is cut after 2 seconds.
-- **The [ingestion](0011-ingestion.md).** `startServer` starts it once the database is open. At a stop, its `stop` is called and its `run` is awaited before the database closes.
+- **A lasting answer** has to end when the stop begins, as the stream of events does. Otherwise it holds the stop up until it is cut after 2 seconds.
+- **The opening of the browser.** The streams that are open do not tell whether the user has a page open. A page can be without one for a moment, such as while it connects again, so no stream does not mean that there is no page. The other way round, a stream that is held by a program which is no browser counts like that of a page.
 - **The command line.** It calls `runServer` with the user's home folder. It learns from the health whether a server runs, never from the lock. A server can be used as soon as its health answers.
 
 ## How it is tested
 
 The checks on a request are a function of their own, `verdictOn`, whose unit tests go through every header and every way in. The tests of the application send requests through the routes without a network. The integration tests use real servers. Each one takes a port that the system gives and has a home folder of its own, and a test that would take the port of the tool fails.
 
-The 2 seconds, the 10 seconds and the wait for the lock are parameters, and the time between two signals comes from a clock that a test sets, so that no test waits for them. Other tests hold the figures that the server uses. [The check of the build](0004-workspace-and-checks.md#the-check-of-the-build) starts the built server as a process of its own.
+The 2 seconds, the 10 seconds and the wait for the lock are parameters, and the time between two signals comes from a clock that a test sets, so that no test waits for them. Other tests hold the figures that the server uses.
+
+The tests of the start and the stop hand in a made-up program and watch the console and the output of the process that runs them. They fail when anything reaches these, such as the line that the adapter of Hono writes when an answer breaks off. The tests of `NodeProgram` hand in made-up events, a console of their own and made-up outputs. [The check of the build](0004-workspace-and-checks.md#the-check-of-the-build) starts the built server as a process of its own and compares everything that it writes, also after a warning, a text on the console and an error that nothing catches.
 
 Not tested are Windows, browsers other than Chromium, and a second user of the same computer. The rules above were compared with what Chromium sends, but no test opens the served web app in a browser.

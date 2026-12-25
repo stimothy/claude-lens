@@ -94,6 +94,11 @@ export class MadeUpTranscriptFiles implements TranscriptFiles {
     this.refusals.set(path, error);
   }
 
+  /** Lets every read of a file fail from now on as the system refuses it. */
+  refuseAccess(path: string, code: string): void {
+    this.refuse(path, new UnreadablePathError(code));
+  }
+
   /** Lets a file be read again. */
   allow(path: string): void {
     this.refusals.delete(path);

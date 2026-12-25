@@ -4,7 +4,6 @@ import { expect, test } from "vitest";
 
 import { temporaryFolder } from "../../configuration/temporary-folder.test-helper";
 import { AddedLines, TranscriptLine } from "./added-lines";
-import { FollowingProblem } from "./files/following-problem";
 import { NodeTranscriptFiles } from "./files/node-transcript-files";
 import { ReadPosition } from "./read-position";
 import { SYSTEM_CLOCK } from "./system-clock";
@@ -51,8 +50,8 @@ async function textsOfOneRun(root: string, positions: Map<string, ReadPosition>,
       return Promise.resolve();
     },
     onAgentFile: (): Promise<void> => Promise.resolve(),
-    onProblem: (problem: FollowingProblem): void => {
-      expect(problem).toEqual({ path: ".", reason: "notWatched", code: null });
+    onProblemsChanged: (): void => {
+      expect(follower.problems()).toMatchObject([{ path: ".", reason: "notWatched", code: null }]);
     },
   });
   await follower.run();

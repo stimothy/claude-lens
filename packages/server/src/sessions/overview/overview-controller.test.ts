@@ -1,5 +1,6 @@
 import { expect, Mock, test, vi } from "vitest";
 
+import { ErrorReport } from "../../disclosure";
 import { SeriesRequest } from "../figures/figures-service";
 import { HistoryUnavailableError } from "../history-unavailable-error";
 import { OverviewController, SessionOverview } from "./overview-controller";
@@ -94,6 +95,29 @@ test.each(["/", "/a", "/a/series"])(
   },
 );
 
+test("a history that cannot be used is logged once for all routes, and again when that has another cause or is news", async (): Promise<void> => {
+  const locked = new HistoryUnavailableError("database is locked", "5");
+  const full = new HistoryUnavailableError("database or disk is full", "13");
+  const overview: MadeUpOverview = failingOverview(locked);
+  const report: Mock<ErrorReport> = vi.fn();
+  const routes: ReturnType<OverviewController["routes"]> = routesOf(overview, report);
+
+  await routes.request("/");
+  await routes.request("/a");
+  await routes.request("/?limit=0");
+  await routes.request("/a/series");
+  const whileItLasts: unknown[] = report.mock.calls.flat();
+  overview.details.mockRejectedValueOnce(full);
+  await routes.request("/a");
+  overview.list.mockResolvedValueOnce(NOBODY);
+  await routes.request("/");
+  overview.details.mockRejectedValueOnce(full);
+  await routes.request("/a");
+
+  expect(whileItLasts).toEqual([locked]);
+  expect(report.mock.calls.flat()).toEqual([locked, full, full]);
+});
+
 test("an answer that its page no longer waits for is no failure", async (): Promise<void> => {
   const page: AbortSignal = AbortSignal.abort();
 
@@ -123,8 +147,11 @@ async function ask(overview: MadeUpOverview, path: string, signal?: AbortSignal)
   return routesOf(overview).request(path, signal === undefined ? {} : { signal });
 }
 
-function routesOf(overview: MadeUpOverview): ReturnType<OverviewController["routes"]> {
-  return new OverviewController(overview).routes();
+function routesOf(
+  overview: MadeUpOverview,
+  report: ErrorReport = (): void => undefined,
+): ReturnType<OverviewController["routes"]> {
+  return new OverviewController(overview, report).routes();
 }
 
 function madeUpOverview(): MadeUpOverview {

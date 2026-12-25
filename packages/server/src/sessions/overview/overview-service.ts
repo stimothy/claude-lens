@@ -25,6 +25,14 @@ export interface OverviewSources {
   running: RunningSessions;
   /** The names of the models. */
   catalog: ModelCatalog;
+  /** Finds the sessions with rows that the history is known to lack. */
+  incompleteSessions: () => ReadonlySet<string>;
+}
+
+/** What changes without anything being saved, so that nothing of it is ever remembered with the figures. */
+interface CurrentState {
+  running: RunningSessionsReading;
+  incomplete: ReadonlySet<string>;
 }
 
 /** Tells the pages about the sessions in the history. It changes nothing. */
@@ -45,10 +53,10 @@ export class OverviewService {
   async list(position: ListPosition | null, limit: number, signal: AbortSignal): Promise<SessionList> {
     // One more than asked for tells whether anything follows.
     const facts: SessionFacts[] = this.sources.history.listAfter(position, limit + 1);
-    const running: RunningSessionsReading = await this.sources.running.now();
+    const now: CurrentState = await this.currentState();
     const sessions: SessionSummary[] = [];
     for (const session of facts.slice(0, limit)) {
-      sessions.push(summaryOf(session, await this.sources.figures.sumsOf(session.sessionId, signal), running));
+      sessions.push(summaryOf(session, await this.sources.figures.sumsOf(session.sessionId, signal), now));
     }
     const last: SessionFacts | undefined = facts[limit - 1];
 
@@ -66,14 +74,14 @@ export class OverviewService {
     if (session === null) {
       return null;
     }
-    const running: RunningSessionsReading = await this.sources.running.now();
+    const now: CurrentState = await this.currentState();
     const figures: SessionFigures = await this.sources.figures.sumsOf(sessionId, signal);
     const { agents, lastMainCall, rowsNotUnderstood }: SessionExtent = this.sources.history.extentOf(
       session.sessionKey,
     );
 
     return {
-      ...summaryOf(session, figures, running),
+      ...summaryOf(session, figures, now),
       agents,
       context: lastMainCall === null ? null : this.contextAt(lastMainCall),
       missingPrices: figures.missingPrices,
@@ -93,6 +101,10 @@ export class OverviewService {
       : this.sources.figures.seriesOf(sessionId, request, signal);
   }
 
+  private async currentState(): Promise<CurrentState> {
+    return { running: await this.sources.running.now(), incomplete: this.sources.incompleteSessions() };
+  }
+
   private contextAt({ time, model, tokens }: RecordedCall): SessionContext {
     return {
       answeredAt: time.toISOString(),
@@ -106,7 +118,7 @@ export class OverviewService {
 function summaryOf(
   session: SessionFacts,
   { calls, models, usage }: SessionFigures,
-  running: RunningSessionsReading,
+  { running, incomplete }: CurrentState,
 ): SessionSummary {
   return {
     id: session.sessionId,
@@ -118,6 +130,7 @@ function summaryOf(
     models,
     calls,
     usage,
+    isIncomplete: incomplete.has(session.sessionId),
   };
 }
 

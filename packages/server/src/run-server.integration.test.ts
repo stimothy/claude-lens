@@ -4,26 +4,39 @@ import { join } from "node:path";
 import { afterEach, beforeEach, expect, MockInstance, onTestFinished, test, vi } from "vitest";
 
 import { temporaryFolder } from "./configuration/temporary-folder.test-helper";
-import { DatabaseNewerThanCodeError, LockFileReadOnlyError, ServerAlreadyRunningError, ServerLock } from "./database";
+import {
+  DatabaseNewerThanCodeError,
+  LockFileReadOnlyError,
+  MigrationError,
+  ServerAlreadyRunningError,
+  ServerLock,
+} from "./database";
 import { NodeHttpServer } from "./http-server";
 import { builtWebApp } from "./http-server/web-app/built-web-app.test-helper";
+import { IngestionService } from "./ingestion";
 import { Program } from "./node-program";
 import { RunOptions, runServer } from "./run-server";
+import { watchTheProcess } from "./silent-process.test-helper";
 
 // No test waits this long: one that did would run into its time limit.
 const ENDLESS_IN_MILLISECONDS = 60_000;
 const PORT_OF_THE_TOOL = 25367;
 const STOP: RequestInit = { method: "POST", headers: { "Content-Type": "application/json" } };
 
+let expectSilence: () => void;
+
 /** Stands in for the process, and keeps what the server tells the person who started it. */
 class MadeUpProgram implements Program {
   readonly exits: number[] = [];
+  readonly reported: unknown[] = [];
   readonly said: string[] = [];
   readonly warned: string[] = [];
   /** What its clock shows, in milliseconds. It stands still unless a test moves it. */
   time = 7000;
   private readonly firstWords: PromiseWithResolvers<string> = Promise.withResolvers<string>();
   private signalListener: () => void = (): void => undefined;
+  /** Stands in for an error that nothing in the program catches. */
+  uncaught: (error: unknown) => void = (): void => undefined;
 
   /** Gives the address that the server tells once it listens. */
   async address(): Promise<string> {
@@ -42,6 +55,10 @@ class MadeUpProgram implements Program {
     this.signalListener = listener;
   }
 
+  report(error: unknown): void {
+    this.reported.push(error);
+  }
+
   say(message: string): void {
     this.said.push(message);
     this.firstWords.resolve(message);
@@ -51,6 +68,10 @@ class MadeUpProgram implements Program {
     this.signalListener();
   }
 
+  takeOver(onUncaught: (error: unknown) => void): void {
+    this.uncaught = onUncaught;
+  }
+
   warn(message: string): void {
     this.warned.push(message);
   }
@@ -58,6 +79,7 @@ class MadeUpProgram implements Program {
 
 // A mistake in the code could make a server of a test take the port at which a person uses the tool.
 beforeEach((): void => {
+  expectSilence = watchTheProcess();
   const listen: typeof NodeHttpServer.listen = NodeHttpServer.listen.bind(NodeHttpServer);
   vi.spyOn(NodeHttpServer, "listen").mockImplementation((port: number): Promise<NodeHttpServer> => {
     if (port === PORT_OF_THE_TOOL) {
@@ -68,7 +90,9 @@ beforeEach((): void => {
   });
 });
 
+// A made-up program keeps what the server writes, so nothing may reach the process that runs the tests.
 afterEach((): void => {
+  expectSilence();
   vi.restoreAllMocks();
 });
 
@@ -153,13 +177,29 @@ test.each<[Error]>([
   expect(program.exits).toEqual([1]);
 });
 
-test("a failure that nobody foresaw is told with all that is known of it", async (): Promise<void> => {
-  vi.spyOn(NodeHttpServer, "listen").mockRejectedValue(new Error("The network is down."));
+test("a migration that fails is told with its causes, which are closed", async (): Promise<void> => {
+  const error = new MigrationError("The database stays as it was.", { cause: new TypeError("SECRET") });
+  vi.spyOn(ServerLock, "take").mockRejectedValue(error);
   const program = new MadeUpProgram();
 
   await runServer(temporaryFolder(), optionsWith(program));
 
-  expect(program.warned).toEqual([expect.stringMatching(/The network is down\.\n +at /)]);
+  expect(program.warned).toEqual([
+    expect.stringMatching(
+      /^claude-lens cannot start\. The database stays as it was\.\nCaused by TypeError: <withheld>\n {4}at /,
+    ),
+  ]);
+  expect(program.warned.join("")).not.toContain("SECRET");
+});
+
+test("a failure that nobody foresaw is told without what it says", async (): Promise<void> => {
+  vi.spyOn(NodeHttpServer, "listen").mockRejectedValue(new Error("SECRET"));
+  const program = new MadeUpProgram();
+
+  await runServer(temporaryFolder(), optionsWith(program));
+
+  expect(program.warned).toEqual([expect.stringMatching(/^claude-lens cannot start\.\nError: <withheld>\n {4}at /)]);
+  expect(program.warned.join("")).not.toContain("SECRET");
   expect(program.exits).toEqual([1]);
 });
 
@@ -168,14 +208,94 @@ test("a stop that fails is told and is no success", async (): Promise<void> => {
   const run: Promise<void> = runServer(temporaryFolder(), optionsWith(program));
   await program.address();
   vi.spyOn(ServerLock.prototype, "release").mockImplementation((): void => {
-    throw new Error("The disk is gone.");
+    throw new Error("SECRET");
   });
 
   program.signal();
   await run;
 
-  expect(program.warned).toEqual([expect.stringContaining("The disk is gone.")]);
+  expect(program.warned).toEqual([
+    expect.stringMatching(/^claude-lens ends because something went wrong\.\nError: <withheld>\n {4}at /),
+  ]);
+  expect(program.warned.join("")).not.toContain("SECRET");
   expect(program.exits).toEqual([1]);
+});
+
+test("an error that nothing catches is told in its closed form and ends the program at once", async (): Promise<void> => {
+  const program = new MadeUpProgram();
+  const run: Promise<void> = runServer(temporaryFolder(), optionsWith(program));
+  await program.address();
+
+  program.uncaught(new RangeError("SECRET"));
+  const exitsAtOnce: number[] = [...program.exits];
+  program.signal();
+  await run;
+
+  expect(exitsAtOnce).toEqual([1]);
+  expect(program.warned).toEqual([
+    expect.stringMatching(/^claude-lens ends because something went wrong\.\nRangeError: <withheld>\n {4}at /),
+  ]);
+  expect(program.warned.join("")).not.toContain("SECRET");
+});
+
+test("the program is taken over before anything else happens", async (): Promise<void> => {
+  const program = new MadeUpProgram();
+  const takeOver: MockInstance<Program["takeOver"]> = vi.spyOn(program, "takeOver");
+  const others: MockInstance[] = [vi.spyOn(program, "onSignal"), vi.spyOn(ServerLock, "take")];
+
+  const run: Promise<void> = runServer(temporaryFolder(), optionsWith(program));
+  await program.address();
+  program.signal();
+  await run;
+
+  expect(takeOver).toHaveBeenCalledOnce();
+  for (const other of others) {
+    expect(takeOver).toHaveBeenCalledBefore(other);
+  }
+});
+
+test.each<[string, number]>([
+  ["while the server runs", 1],
+  ["while the server starts", 0],
+])(
+  "a reading that ends by a mistake %s stops the server in order, and that is no success",
+  async (_case: string, turnsBefore: number): Promise<void> => {
+    const homeFolder: string = temporaryFolder();
+    const program = new MadeUpProgram();
+    vi.spyOn(IngestionService.prototype, "run").mockImplementation(async (): Promise<void> => {
+      for (let turn = 0; turn < turnsBefore; turn += 1) {
+        await program.address();
+      }
+
+      throw new TypeError("SECRET");
+    });
+
+    await runServer(homeFolder, optionsWith(program));
+
+    expect(program.warned).toEqual([
+      expect.stringMatching(/^claude-lens ends because something went wrong\.\nTypeError: <withheld>\n {4}at /),
+    ]);
+    expect(program.warned.join("")).not.toContain("SECRET");
+    expect(program.exits).toEqual([1]);
+    await expectLockToBeFree(homeFolder);
+  },
+);
+
+test("an error of a route goes to the log of the program", async (): Promise<void> => {
+  const program = new MadeUpProgram();
+  const mistake = new TypeError("SECRET");
+  vi.spyOn(IngestionService.prototype, "status").mockImplementation((): never => {
+    throw mistake;
+  });
+  const run: Promise<void> = runServer(temporaryFolder(), optionsWith(program));
+
+  const answer: Response = await fetch(`${await program.address()}/api/reading`);
+  program.signal();
+  await run;
+
+  expect(answer.status).toBe(500);
+  expect(program.reported).toEqual([mistake]);
+  expect(program.warned).toEqual([]);
 });
 
 test("a signal while the server starts ends the start, which is a success", async (): Promise<void> => {

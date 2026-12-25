@@ -1,4 +1,16 @@
 export type { ErrorAnswer, ErrorCode, ParameterErrorAnswer } from "./error-answer";
+export type { BareEvent, LiveEvents, SessionsEvent } from "./live-events";
+export type {
+  AgentFileProblem,
+  Excerpt,
+  FileSetAside,
+  FollowingProblem,
+  FollowingProblemKind,
+  NoticeFailure,
+  ReadingActivity,
+  ReadingFailure,
+  ReadingState,
+} from "./reading-state";
 export type { ServerHealth } from "./server-health";
 export type { MissingPrice, PriceProperty, SessionContext, SessionDetails } from "./session-details";
 export type { SeriesBucket, SeriesFigure, SessionSeries } from "./session-series";

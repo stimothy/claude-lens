@@ -3,7 +3,7 @@ import { Mock, onTestFinished, vi } from "vitest";
 import { disclosureOf } from "../disclosure";
 import { AgentFile, HistoryUnavailableError, ReadingProgress, TranscriptSection } from "../sessions";
 import { savingService } from "../sessions/session-service.test-helper";
-import { FollowingPace, FollowingProblem } from "../transcripts";
+import { FollowingPace } from "../transcripts";
 import { MadeUpTranscriptFiles } from "../transcripts/following/files/made-up-transcript-files.test-helper";
 import { everythingIsDone, MadeUpClock } from "../transcripts/following/made-up-clock.test-helper";
 import { IngestionService } from "./ingestion-service";
@@ -86,9 +86,9 @@ export class MadeUpIngestion {
   /** Tells the time of day. */
   readonly now: Mock<() => Date> = vi.fn((): Date => NOW);
   /** Hears which sessions changed. */
-  readonly onSaved: Mock<(sessionIds: string[]) => void> = vi.fn();
-  /** Hears of the problems of the follower. */
-  readonly onProblem: Mock<(problem: FollowingProblem) => void> = vi.fn();
+  readonly onSessionsChanged: Mock<(sessionIds: string[]) => void> = vi.fn();
+  /** Hears that the status has changed. */
+  readonly onStatusChanged: Mock<() => void> = vi.fn();
   /** The ingestion itself. */
   readonly service: IngestionService;
   private run: Promise<void> = Promise.resolve();
@@ -107,8 +107,8 @@ export class MadeUpIngestion {
         now: this.now,
       },
       discloseError: disclosureOf([HistoryUnavailableError]),
-      onSaved: this.onSaved,
-      onProblem: this.onProblem,
+      onSessionsChanged: this.onSessionsChanged,
+      onStatusChanged: this.onStatusChanged,
       pace,
     });
   }

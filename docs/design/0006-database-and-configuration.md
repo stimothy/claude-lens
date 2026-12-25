@@ -3,7 +3,7 @@ id: "0006"
 title: Database and configuration
 description: "Where the tool keeps its files and who may read them, what the user can set, how only one server at a time uses the history, how the server opens its SQLite database, and how migrations bring the tables up to date."
 createdAt: 2026-12-24T08:04:10Z
-updatedAt: 2026-12-24T22:16:05Z
+updatedAt: 2026-12-25T00:15:00Z
 ---
 
 # Database and configuration
@@ -67,8 +67,9 @@ flowchart TD
     commit --> journal["openDatabase turns write-ahead logging on"]
 ```
 
-- **Waiting for a lock.** When another program holds a lock on the database, SQLite waits up to 5 seconds before it reports an error. Each step waits for itself, so a start that meets several locks can take longer.
+- **Waiting for a lock.** When another program holds a lock on the database, SQLite waits before it reports an error. While `openDatabase` runs, it waits up to 5 seconds, because nothing else needs the server yet and the other program may be about to end. Each step waits for itself, so a start that meets several locks can take longer. The connection that `openDatabase` returns waits up to 250 milliseconds, because [the whole server stands still](0011-ingestion.md#the-thread-and-the-write-lock) meanwhile. Whatever writes has to repeat its transaction later when it does not get the lock. A caller can name another wait.
 - **Write-ahead logging.** SQLite writes changes to a second file first, the log, so another program can read the history while the server writes. While the database is in use, the files `history.db-wal`, which is the log, and `history.db-shm` can therefore stand beside it. The setting is stored in the database file, so it is made only after the version is known to fit.
+- **Moving the log.** SQLite moves the log into the database file after a commit with which the log has reached a certain size, and the server stands still while it does. `openDatabase` sets this size, `wal_autocheckpoint`, to 200 pages of 4 KB instead of the usual 1,000, so that each time takes less. The setting holds for the connection.
 - **Turning write-ahead logging on.** This is the one step for which SQLite does not wait while another connection writes. It matters when two connections create the same database at once, which the lock on the folder rules out for two servers. `openDatabase` therefore waits for the lock with a transaction that changes nothing, and then tries again. It gives up after about 5 seconds in all.
 - **Overwriting what is removed.** `openDatabase` sets `secure_delete`, as [the next section](#what-is-removed) explains. The setting holds for the connection and changes nothing in the file, so it can stand before the migrations, which may remove something too.
 
@@ -78,7 +79,7 @@ When a value is replaced or deleted, SQLite by default only marks its place as f
 
 The setting does not reach everything:
 
-- **The log.** The change is written to the log first, and the database file still holds the old bytes until SQLite moves the log into it. It does this by itself once the log has grown to about 4 MB, and when the last connection closes. The log can hold the old text too, from the time that it was saved. Moving the log does not clear it: its bytes stay until SQLite writes over them or removes the log, as it does when the last connection closes.
+- **The log.** The change is written to the log first, and the database file still holds the old bytes until SQLite moves the log into it. It does this by itself once the log has grown to about 0.8 MB, and when the last connection closes. The log can hold the old text too, from the time that it was saved. Moving the log does not clear it: its bytes stay until SQLite writes over them or removes the log, as it does when the last connection closes.
 - **Copies from moved rows.** When SQLite moves rows from one page to another to make room, it leaves their old bytes in the unused part of the page. When such a text is removed later, only its current place is overwritten. In a trial with the real store and 30,606 removed texts, 17 of them were still found in the file, against 1,136 without the setting. `VACUUM`, which writes the whole file anew, removed these as well. Nothing runs it.
 - **The disk.** What the file system or the disk itself keeps of a file that was overwritten or removed is out of reach.
 

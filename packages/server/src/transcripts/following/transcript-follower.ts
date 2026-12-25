@@ -13,6 +13,7 @@ import {
 import { AgentTranscriptFile, FollowedFile } from "./files/transcript-path";
 import { UnfollowedPathError } from "./files/unfollowed-path-error";
 import { UnreadablePathError } from "./files/unreadable-path-error";
+import { LastingProblem, LastingProblems } from "./lasting-problems";
 import { ReadPosition, startOfFile } from "./read-position";
 
 /** How often and how soon the follower looks, unless the start-up code says otherwise. */
@@ -67,11 +68,11 @@ export interface FollowerConnections {
   onLines: (added: AddedLines) => Promise<void>;
   /** Takes the file about an agent when it is new or has changed, and again after a restart. */
   onAgentFile: (agentFile: AgentFile) => Promise<void>;
-  /** Hears of a problem when it begins, and not again while it lasts. */
-  onProblem: (problem: FollowingProblem) => void;
+  /** Hears each time that {@link TranscriptFollower.problems} tells something else than before. */
+  onProblemsChanged: () => void;
   /**
    * Hears each time that nothing that was found is waiting to be read any more, first after the files that were there at
-   * the start. A file that could not be read was reported, and comes again with a later look.
+   * the start. A file that could not be read is among the problems, and comes again with a later look.
    */
   onCaughtUp?: () => void;
 }
@@ -82,8 +83,8 @@ interface FileProgress {
   fileId: string;
   /** How the file was when it was last read, or `null` if it has to be read in any case. */
   seen: FileState | null;
-  /** The problem that was last reported and still lasts. */
-  problem: string | null;
+  /** Why the file could not be read or handed on the last time, or `null` when it could. */
+  problem: FollowingProblem | null;
   /** How far the transcript is read, or `null` as long as only the caller knows. */
   position: ReadPosition | null;
   /** How many new bytes the next step reads. */
@@ -111,10 +112,13 @@ export class TranscriptFollower {
   private readonly next = new Set<string>();
   /** The other files that the last list showed to be new or changed. */
   private backlog: string[] = [];
-  private lastingProblems = new Set<string>();
+  /** What the last list passed over, and the links that were met since. */
+  private passedOver: FollowingProblem[] = [];
+  private readonly lasting: LastingProblems;
 
   private runningWatch: FileWatch | null = null;
   private watchFailure: UnreadablePathError | null = null;
+  /** Why no watch runs, or `null` when one does. */
   private watchProblem: FollowingProblem | null = null;
 
   private isListingDue = true;
@@ -127,6 +131,7 @@ export class TranscriptFollower {
     this.connections = connections;
     this.files = connections.files;
     this.clock = connections.clock;
+    this.lasting = new LastingProblems((): Date => this.clock.now());
     this.gathering = new Alarm(this.clock, pace.gatheringTimeInMilliseconds, (): void => this.endGathering());
     this.listing = new Alarm(this.clock, PAUSE_BEFORE_LISTING_IN_MILLISECONDS, (): void => this.askForList());
     this.sweep = new Alarm(this.clock, pace.pauseBetweenSweepsInMilliseconds, (): void => this.askForList());
@@ -136,7 +141,7 @@ export class TranscriptFollower {
    * Follows the files until {@link TranscriptFollower.stop} is called, and calls nobody back after it has ended. A
    * follower runs once.
    *
-   * A problem with a file is reported and does not end it. An error of a function that it calls back does, and is passed
+   * A problem with a file is remembered and does not end it. An error of a function that it calls back does, and is passed
    * on, because the lines could then be lost.
    */
   async run(): Promise<void> {
@@ -158,9 +163,15 @@ export class TranscriptFollower {
     this.wake();
   }
 
+  /** Tells what cannot be followed now, as far as the last look at each file and folder has shown it. */
+  problems(): LastingProblem[] {
+    return this.lasting.all();
+  }
+
   private async work(): Promise<void> {
     if (this.watchFailure !== null) {
       this.endFailedWatch(this.watchFailure);
+      this.gatherProblems();
     }
     if (this.isListingDue) {
       await this.list();
@@ -198,8 +209,6 @@ export class TranscriptFollower {
   }
 
   private hear(path: string | null): void {
-    // A hint shows that the watch works, so the next failure is news again.
-    this.watchProblem = null;
     if (path !== null && this.progress.has(path)) {
       this.hinted.add(path);
       this.gathering.set();
@@ -249,23 +258,14 @@ export class TranscriptFollower {
     }
 
     this.runningWatch = watch;
-    if (watch === null) {
-      this.reportUnwatched(null);
-    }
+    this.watchProblem = watch === null ? unwatchedWith(null) : null;
   }
 
   private endFailedWatch(error: UnreadablePathError): void {
     this.runningWatch?.close();
     this.runningWatch = null;
     this.watchFailure = null;
-    this.reportUnwatched(error.code);
-  }
-
-  private reportUnwatched(code: string | null): void {
-    if (this.watchProblem?.code !== code) {
-      this.watchProblem = { path: ALL_PROJECTS, reason: "notWatched", code };
-      this.connections.onProblem(this.watchProblem);
-    }
+    this.watchProblem = unwatchedWith(error.code);
   }
 
   private async list(): Promise<void> {
@@ -278,17 +278,17 @@ export class TranscriptFollower {
     }
 
     const listing: TranscriptListing = await this.files.list();
-    this.reportNew(listing.problems);
-
     const progress = new Map<string, FileProgress>();
     for (const listed of listing.files) {
       progress.set(listed.file.path, this.progressOf(listed));
     }
     this.progress = progress;
+    this.passedOver = [...listing.problems];
     this.backlog = listing.files
       .filter((listed: ListedFile): boolean => hasChanged(listed.state, progress.get(listed.file.path)?.seen ?? null))
       .sort(byLastChange)
       .map((listed: ListedFile): string => listed.file.path);
+    this.gatherProblems();
   }
 
   private progressOf({ file, state }: ListedFile): FileProgress {
@@ -300,18 +300,23 @@ export class TranscriptFollower {
     return { file, fileId: state.fileId, seen: null, problem: null, position: null, stepLength: STEP_LENGTH };
   }
 
-  private reportNew(problems: FollowingProblem[]): void {
-    for (const problem of problems) {
-      this.reportUnlessLasting(problem);
+  /** Gathers what holds after a list or a change of the watch. It goes through every file. */
+  private gatherProblems(): void {
+    const problems: FollowingProblem[] = [...this.passedOver];
+    for (const { problem } of this.progress.values()) {
+      if (problem !== null) {
+        problems.push(problem);
+      }
     }
-    this.lastingProblems = new Set(problems.map(keyOf));
+    if (this.watchProblem !== null) {
+      problems.push(this.watchProblem);
+    }
+    this.tellIf(this.lasting.replace(problems));
   }
 
-  private reportUnlessLasting(problem: FollowingProblem): void {
-    const key: string = keyOf(problem);
-    if (!this.lastingProblems.has(key)) {
-      this.lastingProblems.add(key);
-      this.connections.onProblem(problem);
+  private tellIf(haveProblemsChanged: boolean): void {
+    if (haveProblemsChanged) {
+      this.connections.onProblemsChanged();
     }
   }
 
@@ -336,12 +341,12 @@ export class TranscriptFollower {
       return;
     }
     if (part.state.size > LONGEST_AGENT_FILE) {
-      this.reportOnce(progress, "agentFileTooLong", null);
+      this.noteProblem(progress, "agentFileTooLong", null);
 
       return;
     }
 
-    progress.problem = null;
+    this.forgetProblem(progress);
     await this.connections.onAgentFile({ file: transcript, content: part.bytes.toString("utf8") });
   }
 
@@ -355,7 +360,7 @@ export class TranscriptFollower {
       return;
     }
 
-    progress.problem = null;
+    this.forgetProblem(progress);
     const step: LineStep = linesAfter(position, part, transcript);
     switch (step.outcome) {
       case "nothing":
@@ -371,9 +376,6 @@ export class TranscriptFollower {
         this.next.add(path);
         break;
       case "added":
-        if (step.lineTooLong) {
-          this.connections.onProblem({ path, reason: "lineTooLong", code: null });
-        }
         await this.connections.onLines(step.added);
         progress.position = step.added.position;
         progress.stepLength = STEP_LENGTH;
@@ -393,11 +395,13 @@ export class TranscriptFollower {
       // The next sweep tries again, also when the file does not change.
       progress.seen = null;
       if (error instanceof UnfollowedPathError) {
-        // The next list meets a link too, and must not report it again.
-        this.reportUnlessLasting({ path: error.path, reason: error.reason, code: null });
+        // The next list meets a link too, and then tells whether it is still there.
+        const problem: FollowingProblem = { path: error.path, reason: error.reason, code: null };
+        this.passedOver.push(problem);
+        this.tellIf(this.lasting.add(problem));
         this.listing.set();
       } else {
-        this.reportOnce(progress, "unreadableFile", refusalFrom(error).code);
+        this.noteProblem(progress, "unreadableFile", refusalFrom(error).code);
       }
 
       return null;
@@ -416,17 +420,25 @@ export class TranscriptFollower {
     return part;
   }
 
-  private reportOnce(progress: FileProgress, reason: ProblemReason, code: string | null): void {
-    const problem: string = JSON.stringify([reason, code]);
-    if (progress.problem !== problem) {
-      progress.problem = problem;
-      this.connections.onProblem({ path: progress.file.path, reason, code });
+  private noteProblem(progress: FileProgress, reason: ProblemReason, code: string | null): void {
+    const before: FollowingProblem | null = progress.problem;
+    const problem: FollowingProblem = { path: progress.file.path, reason, code };
+    progress.problem = problem;
+    if (before?.reason !== reason || before.code !== code) {
+      const isGone: boolean = before !== null && this.lasting.remove(before);
+      this.tellIf(this.lasting.add(problem) || isGone);
     }
+  }
+
+  private forgetProblem(progress: FileProgress): void {
+    const before: FollowingProblem | null = progress.problem;
+    progress.problem = null;
+    this.tellIf(before !== null && this.lasting.remove(before));
   }
 }
 
-function keyOf({ path, reason, code }: FollowingProblem): string {
-  return JSON.stringify([path, reason, code]);
+function unwatchedWith(code: string | null): FollowingProblem {
+  return { path: ALL_PROJECTS, reason: "notWatched", code };
 }
 
 function hasChanged(state: FileState, seen: FileState | null): boolean {

@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { followedFileAt, isNamedLikeTranscript, mayLeadToTranscripts } from "./transcript-path";
+import { followedFileAt, isNamedLikeTranscript, mayLeadToTranscripts, sessionAt } from "./transcript-path";
 
 test.each([
   { path: "bakery/session-1.jsonl", sessionId: "session-1", agentId: null },
@@ -63,6 +63,18 @@ test.each([
   expect(isNamedLikeTranscript(path)).toBe(isNamedLikeOne);
 });
 
+test.each([
+  { path: "bakery/session-1.jsonl", sessionId: "session-1" },
+  { path: "bakery/session-1/subagents", sessionId: "session-1" },
+  { path: "bakery/session-1/subagents/night/notes.jsonl", sessionId: "session-1" },
+  { path: "bakery/session-1/notes.jsonl", sessionId: null },
+  { path: "bakery/memory", sessionId: null },
+  { path: "bakery", sessionId: null },
+  { path: ".", sessionId: null },
+])("$path belongs to the session $sessionId", ({ path, sessionId }: SessionCase): void => {
+  expect(sessionAt(path)).toBe(sessionId);
+});
+
 interface AgentFileCase {
   folder: string;
   agentId: string;
@@ -71,6 +83,11 @@ interface AgentFileCase {
 interface NameCase {
   path: string;
   isNamedLikeOne: boolean;
+}
+
+interface SessionCase {
+  path: string;
+  sessionId: string | null;
 }
 
 interface TranscriptCase {

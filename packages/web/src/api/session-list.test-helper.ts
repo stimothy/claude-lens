@@ -21,6 +21,7 @@ export function aSession(differences: Partial<SessionSummary> = {}): SessionSumm
     models: [{ id: "claude-opus-5-6", name: "Opus 5.6" }],
     calls: 12,
     usage: USAGE,
+    isIncomplete: false,
     ...differences,
   };
 }

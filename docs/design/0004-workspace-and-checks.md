@@ -3,7 +3,7 @@ id: "0004"
 title: Workspace and checks
 description: "How the monorepo is laid out and built, how its imports resolve, and how the type check, the linter, the formatter, the tests and the coverage mark hold the code to its conventions."
 createdAt: 2026-12-24T06:52:18Z
-updatedAt: 2026-12-25T02:44:01Z
+updatedAt: 2026-12-25T02:52:10Z
 ---
 
 # Workspace and checks
@@ -20,7 +20,7 @@ The project needs Node.js 24.15 or later. The tool itself asks only for version 
 
 ### The shared types
 
-`packages/contract` describes what passes between the server and its callers through the API. It holds only types: interfaces, and unions of texts where a value is one of a few names. It has no enum, constant, function or schema, so its JavaScript is empty and nothing of it reaches the page or the running server. A value that both sides need reaches the web app through the API. The linter refuses anything else in the package, with a rule of the project's own in [eslint.contract.mjs](../../eslint.contract.mjs), and [its tests](../../eslint.contract.test.mjs) hold what has to be refused and what has to be allowed.
+`packages/contract` describes what passes between the server and its callers through the API. It holds only types: interfaces, unions of texts where a value is one of a few names, and `Record<string, never>` for an object without a property. It has no enum, constant, function or schema, so its JavaScript is empty and nothing of it reaches the page or the running server. A value that both sides need reaches the web app through the API. The linter refuses anything else in the package, with a rule of the project's own in [eslint.contract.mjs](../../eslint.contract.mjs), and [its tests](../../eslint.contract.test.mjs) hold what has to be refused and what has to be allowed.
 
 ## The build
 
@@ -77,6 +77,8 @@ ESLint checks what the conventions ask for and a tool can see. [eslint.config.mj
 The linter also refuses SQL text that begins or ends a transaction, such as `BEGIN` or `COMMIT`, in every package and outside the topic `database`. [Writing to the database](0006-database-and-configuration.md#writing-to-the-database) says what to use instead. The rule is the project's own, because no installed one looks at the text of SQL. It stands in [eslint.transactions.mjs](../../eslint.transactions.mjs), and [its tests](../../eslint.transactions.test.mjs) hold texts that have to be refused and texts that have to be allowed.
 
 In the web app, the linter also refuses `fetch` and the other ways in which a page reaches a server or another page, outside the adapters that [eslint.network.mjs](../../eslint.network.mjs) names. [Web app](0010-web-app.md#the-ways-out-of-a-page) says what this can hold and what it cannot, and [its tests](../../eslint.network.test.mjs) hold what has to be refused and what has to be allowed.
+
+The server may not use the `console`, by the rule `no-console` for all files in `packages/server/src/`. What it writes has to go through [the one place that quotes nothing of a session](0012-http-server.md#what-the-server-writes). The rule holds for the tests too. It sees only the global `console`: a test can use one that it has made itself or was handed, and can put a spy in the place of a method of the real one. It does not see `process.stdout` and `process.stderr`, which only `NodeProgram` uses.
 
 A value shows its own type when it is written out, as a number or a text is, when it is created with `new`, when it is a function, or when it is cast. Any other value needs a written type, also where a reader might guess it.
 
@@ -204,12 +206,14 @@ This program runs none of the functions in these files, and it does not see a fi
 
 For the web app, [check-built-page.mjs](../../check-built-page.mjs) reads the built page and its styles, as [Web app](0010-web-app.md#what-the-check-of-the-built-page-refuses) explains.
 
-The third one starts the built server, because the tests run the source and not the build. [check-built-server.mjs](../../check-built-server.mjs) runs it twice, as a process of its own, in one temporary home folder and on a port that the system gives:
+The third one starts the built server, because the tests run the source and not the build. [check-built-server.mjs](../../check-built-server.mjs) runs it four times, each time as a process of its own and on a port that the system gives. All four use one temporary home folder, which holds a made-up transcript, so each also has to start in the folder that the one before it left:
 
-1. The first server has to tell its health, with the hash of a real build, and to serve the page with its policy and the first script of the page. A request then stops it.
-2. The second server has to start in the folder that the first one left, and a signal stops it.
+1. The first server has to tell its health, with the hash of a real build, and to serve the page with its policy and the first script of the page. It has to read the transcript, and to tell the title of the session in it and that the session runs. A request then stops it while a page listens to its events, and the stream has to end and not to break off.
+2. In the second one, the check writes a text to the console, has Node.js warn of something, and throws an error that nothing catches. Nothing of the three texts may be written, and the server has to end with code 1.
+3. A signal stops the third one.
+4. Nobody reads what the fourth one writes. It has to stop at a signal like the others.
 
-Both have to end with code 0. A server that hangs is stopped after two minutes, and none is left running: each ends when the check ends, however that happens. [HTTP server](0012-http-server.md) describes what the check asks for.
+All but the second have to end with code 0, and what the first three write is compared as a whole. A server that hangs is stopped after two minutes, and none is left running: each ends when the check ends, however that happens. [HTTP server](0012-http-server.md) describes what the check asks for.
 
 The tests of all three programs run with the unit tests. Those of the third use made-up servers with one fault each.
 

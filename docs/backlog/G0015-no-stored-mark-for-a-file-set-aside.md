@@ -1,7 +1,7 @@
 ---
 id: "G0015"
 area: Database
-summary: "A transcript that the ingestion sets aside leaves no mark in the history, so a session that misses rows looks complete there."
+summary: "The mark of a session that misses rows is kept in memory only, so after a start the session looks complete until the reading meets the obstacle again."
 priority: C3
 foundBy: Proofmaster
 createdAt: 2026-12-24T18:37:23Z
@@ -11,7 +11,7 @@ createdAt: 2026-12-24T18:37:23Z
 
 ## Impact
 
-When the history refuses a section of a transcript, or a section cannot be made, the ingestion sets the file aside and reads no more of it. The session then misses everything after that point: its sums are too low and its end looks earlier than it was. Only the status of the running ingestion says so. A page that shows the session from the history cannot tell it from a complete one. After a new start the file is tried again, and the list is empty until it fails again. A transcript that is deleted while it is set aside is never tried again, so what it held after that point is lost without a sign.
+When the history refuses a section of a transcript, or a section cannot be made, the ingestion sets the file aside and reads no more of it. The session then misses everything after that point: its sums are too low and its end looks earlier than it was. While the server runs, the routes mark such a session as incomplete, and the state of the reading names the file. The mark is kept in memory only. After a new start the file is tried again, and the session looks complete until it fails again. A transcript that is deleted while it is set aside is never tried again, so what it held after that point is lost without a sign.
 
 ## Details
 
@@ -19,4 +19,4 @@ When the history refuses a section of a transcript, or a section cannot be made,
 
 ## Proposed fix
 
-The change that builds the server shows the files set aside loudly, from the status. If that is not enough, a later migration gives the progress of a file a mark that says it was set aside, with the class and the code of the failure, so that a page can say that a session is incomplete.
+The routes show the mark and the files set aside while the server runs. If that is not enough, a later migration gives the progress of a file a mark that says it was set aside, with the class and the code of the failure, so that a page can say that a session is incomplete.

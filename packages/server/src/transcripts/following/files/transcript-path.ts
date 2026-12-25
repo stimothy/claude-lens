@@ -92,6 +92,16 @@ export function mayLeadToTranscripts(path: string): boolean {
   return segments.length <= 2 || segments[2] === AGENTS_FOLDER;
 }
 
+/**
+ * Tells which session a file or a folder belongs to, or gives `null` where the path does not say it. A folder beside the
+ * transcripts of a project has the name of a session in most cases, but not in all.
+ */
+export function sessionAt(path: string): string | null {
+  const [, session = "", folder]: (string | undefined)[] = path.split("/");
+
+  return folder === AGENTS_FOLDER ? session : (followedFileAt(path)?.transcript.sessionId ?? null);
+}
+
 /** Tells whether a file is named like a transcript, wherever it lies. */
 export function isNamedLikeTranscript(path: string): boolean {
   return path.endsWith(TRANSCRIPT_ENDING);
