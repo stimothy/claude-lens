@@ -1,3 +1,5 @@
+import { useId } from "react";
+
 import { Formats } from "../../figures";
 import { WORDING } from "../wording";
 import styles from "./table-of-tokens.module.css";
@@ -19,33 +21,48 @@ export interface TableOfTokensProps {
   formats: Formats;
 }
 
-/** The tokens of a session by kind: those of all calls, and those of the last call of the main conversation if it has one. */
+/**
+ * The tokens of a session by kind: those of all calls, and those of the last call of the main conversation if it has one.
+ * Its narrow form is not laid out as a table, for which some browsers take its rows and cells away from a screen reader. The
+ * roles are therefore written out, and with them the heading cannot stand in a caption.
+ */
 export function TableOfTokens({ session, formats }: TableOfTokensProps): React.ReactElement {
   const { context, usage }: SessionDetails = session;
+  const headingId: string = useId();
 
   return (
     <>
-      <table className={styles.table}>
-        <caption>
-          <h2>{WORDING.tokens}</h2>
-        </caption>
-        <thead>
-          <tr>
-            <th scope="col">{WORDING.kindOfToken}</th>
-            <th scope="col">{WORDING.allCalls}</th>
-            {context !== null && <th scope="col">{WORDING.lastCall}</th>}
-          </tr>
-        </thead>
-        <tbody>
-          {KINDS.map((kind: keyof TokenUsage): React.ReactElement => (
-            <tr key={kind}>
-              <th scope="row">{WORDING.kindsOfTokens[kind]}</th>
-              <td>{formats.count(usage.tokens[kind])}</td>
-              {context !== null && <td>{formats.count(context.tokens[kind])}</td>}
+      <div className={styles.place}>
+        <h2 id={headingId}>{WORDING.tokens}</h2>
+        <table role="table" aria-labelledby={headingId} className={styles.table}>
+          <thead role="rowgroup">
+            <tr role="row">
+              <th scope="col" role="columnheader">
+                {WORDING.kindOfToken}
+              </th>
+              <th scope="col" role="columnheader">
+                {WORDING.allCalls}
+              </th>
+              {context !== null && (
+                <th scope="col" role="columnheader">
+                  {WORDING.lastCall}
+                </th>
+              )}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody role="rowgroup">
+            {KINDS.map((kind: keyof TokenUsage): React.ReactElement => (
+              <tr key={kind} role="row">
+                <th scope="row" role="rowheader">
+                  {WORDING.kindsOfTokens[kind]}
+                </th>
+                <td role="cell">{formats.count(usage.tokens[kind])}</td>
+                {context !== null && <td role="cell">{formats.count(context.tokens[kind])}</td>}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       {context !== null && <p className={styles.note}>{WORDING.aboutLastCall}</p>}
     </>
   );

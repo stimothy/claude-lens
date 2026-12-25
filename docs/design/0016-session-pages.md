@@ -3,7 +3,7 @@ id: "0016"
 title: Session pages
 description: "What the pages of the web app show of the sessions, what they say of what is not known, and what they do when the server gives no answer."
 createdAt: 2026-12-25T05:44:33Z
-updatedAt: 2026-12-25T09:39:38Z
+updatedAt: 2026-12-25T10:00:20Z
 ---
 
 # Session pages
@@ -63,7 +63,11 @@ When a request brings no session, the page mostly does the same as the list. It 
 
 The router reads the characters `%2F` in an ID as a slash. A session whose own ID holds them therefore has no page: its link leads to the session that has a slash in their place, or to none. The IDs of Claude Code hold no such characters.
 
-A title, a folder, an ID and the names of the models can be longer than a narrow window, and break anywhere. A number never does, because it would look like two. At 320 pixels, the table of the tokens has room for numbers of 11 digits.
+A title, a folder, an ID and the names of the models can be longer than a narrow window, and break anywhere. A number never does, because it would look like two.
+
+The table of the tokens therefore has two forms. In a window that is at least 24rem wide, which is 384 pixels at the usual size of text, a kind and its numbers stand on one line. In a narrower one, the kind takes a line of its own and its numbers stand below it. The heads of the columns do the same, so each number still stands below its own head, at the end of the same half of the table. A screen reader gets the same rows and cells in both forms, because every part of the table names its role.
+
+What fits into the narrow form depends neither on the font nor on a count of digits. When a number is longer than its half, the next one goes onto one more line, in the order of the heads. Nothing passes the edge as long as the longest number fits onto a line alone, and numbers of 11 digits still fit beside each other in the [wide font of the component tests](0010-web-app.md#a-wide-font). The form on one line has no such rule, because it needs room for a word and two numbers. At exactly 24rem and in the wide font, two numbers of 11 digits stay inside the window but use up all of the table's room. Longer ones could pass the edge there.
 
 ## Where the look stands
 

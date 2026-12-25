@@ -3,7 +3,7 @@ id: "0010"
 title: Web app
 description: "How the web app is laid out and built, what its frame gives every page, how it asks the server, how it fits a narrow screen, how its theme works, how it is kept from loading anything from outside, and how its stories are run as component tests."
 createdAt: 2026-12-24T11:24:00Z
-updatedAt: 2026-12-25T09:53:37Z
+updatedAt: 2026-12-25T10:00:20Z
 ---
 
 # Web app
@@ -50,7 +50,7 @@ A new page begins at its top, and "Back" leads to the place in the page that the
 
 Every page works in a window that is 320 CSS pixels wide, on a phone as well as beside other windows on a monitor. Nothing scrolls sideways and nothing is cut off, neither at that width nor at any above it. A box inside a page does not scroll sideways either.
 
-The styles are written for the narrow window first. What stands side by side moves onto more lines when it lacks the room, so the frame needs no break point. `index.html` tells a phone to show the page as wide as its screen.
+The styles are written for the narrow window first. What stands side by side moves onto more lines when it lacks the room, so the frame needs no break point. A part of a page that does need two forms, such as the [table of the tokens](0016-session-pages.md#the-page-of-a-session), takes its form from the width of its own place, with a container query, and not from that of the window. A story can then give it a place on each side of the break point, which it cannot do with the window. `index.html` tells a phone to show the page as wide as its screen.
 
 The frame breaks a word or an address in a running text when it is longer than its line. A table cell, an item of a flex or grid row, an item that is centered in a flex column, an `inline-block`, a `fieldset` and a button are different: they never get narrower than their longest word, so that a number in a table is not cut in two. Where such an element holds a long address, the check fails until its own style lets the address break. An item of a row needs `min-width: 0`, and each of the others needs `overflow-wrap: anywhere`.
 
@@ -219,7 +219,7 @@ The check does not notice these, which are left to the review:
 - something fixed that is higher than the window, or a `body` that does not scroll although its content is higher;
 - a width of `100vw`, which is too wide where the scroll bar takes room, as it does not in the tests;
 - one thing that lies over another;
-- what fits at 320 and at 1200 pixels but not at a width between them, which takes a break point;
+- what fits at 320 and at 1200 pixels but not at a width between them, which takes a break point. A story that gives a part [a place of its own width](#narrow-screens) holds this for that part;
 - what a story shows only for a while, such as a menu that its `play` function closes again. A story that ends with the menu open shows it to the check;
 - what appears only after the story has ended, so the `play` function of a story that loads something has to wait for it.
 
