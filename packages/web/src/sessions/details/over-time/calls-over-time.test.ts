@@ -19,9 +19,9 @@ test("the totals begin at nothing and stand at the end of each stretch that has 
   expect(calls).toEqual({
     window: { from: START, to: START + 4 * MINUTE },
     totals: [
-      { time: START, calls: 0, bite: 0, costInDollars: 0, isUnsure: false },
-      { time: START + MINUTE, calls: 2, bite: 1000, costInDollars: 0.005, isUnsure: false },
-      { time: START + 4 * MINUTE, calls: 3, bite: 4000, costInDollars: 0.02, isUnsure: false },
+      { time: START, calls: 0, callsSoFar: 0, bite: 0, costInDollars: 0, isUnsure: false },
+      { time: START + MINUTE, calls: 2, callsSoFar: 2, bite: 1000, costInDollars: 0.005, isUnsure: false },
+      { time: START + 4 * MINUTE, calls: 3, callsSoFar: 5, bite: 4000, costInDollars: 0.02, isUnsure: false },
     ],
   });
 });

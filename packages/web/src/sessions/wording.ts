@@ -84,6 +84,7 @@ export const WORDING = {
     incomplete: "a part of this session is missing",
     unsureCalls: "calls up to there have no sure price",
     webSearches: "the charge for web searches is not known",
+    uncheckedCalls: "the newest calls are not yet checked for web searches",
   },
   sameAsTable: "The same as a table",
   until: "Until",

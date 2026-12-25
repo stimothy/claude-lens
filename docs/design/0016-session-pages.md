@@ -3,7 +3,7 @@ id: "0016"
 title: Session pages
 description: "What the pages of the web app show of the sessions, what they say of what is not known, and what they do when the server gives no answer."
 createdAt: 2026-12-25T05:44:33Z
-updatedAt: 2026-12-25T13:05:09Z
+updatedAt: 2026-12-25T13:05:10Z
 ---
 
 # Session pages
@@ -79,6 +79,7 @@ Below the facts, two charts show how the BITE and the cost grew from the first c
 - Calls up to there have no sure price. The line is dashed from the first of them on.
 - A part of the session is missing. Nobody knows which, so the whole line is dashed.
 - The charge for web searches is not known. The server does not tell when they were made, so the whole line is dashed. This holds for the cost alone.
+- The charts know of more calls than the last answer for the session, which alone tells of web searches. The line of the cost is dashed from the first call on that this answer does not count, and becomes solid again once an answer for the session counts them all. When web searches are known already, the reason before this one says it.
 
 **The same as a table.** Below the charts, the same figures can be unfolded as a table with at most 12 rows, for whoever cannot see the charts or wants to read an amount. Its rows divide the time into stretches of the same length. A stretch without a call has no row. Each row says until when its totals hold, which is at most a 500th of the session after its last call, how many calls it has, and both totals up to there. The lines of the charts rise at the same moments. The rows are fewer when two of them would otherwise read the same time. In an hour that comes twice because the clocks go back, they name the time zone.
 
@@ -109,9 +110,9 @@ Charts stay when a later request fails or when the page is cut off from the serv
 
 The time is written like those of the table, from the first and the last moment of the chart: with the day when these are on different days, with the year when they are a year or more apart, and with the seconds when they share a minute. In an hour that comes twice because the clocks go back, it also names the time zone. "So far" stands only while the page is not cut off and the last request for each of the two has brought an answer.
 
-A failed request for the calls over time does not change what the facts say, also not that the session runs. They follow the request for the session alone, and their answer can be the newer one. After a failed request for the session alone, newer answers for the charts are still drawn, so they can go on growing. Whether a part is missing and whether there were web searches is then known only as of the last answer for the session, so a cost can be drawn as sure although a web search was made since. The charts say until when they hold then, and the notice at the top says why nothing newer is known of the session.
+A failed request for the calls over time does not change what the facts say, also not that the session runs. They follow the request for the session alone, and their answer can be the newer one. After a failed request for the session alone, newer answers for the charts are still drawn, so they can go on growing. The cost of the calls that came since is [dashed](#how-a-session-grew), because nothing is known of their web searches. Whether a part of the session is missing is known only as of the last answer for it, so a part that was lost since does not show. The charts say until when they hold then, and the notice at the top says why nothing newer is known of the session.
 
-While a newer answer for the charts is only on its way, the amount above a chart can differ from the same figure among the facts for a moment, just as a session can still say "Running" for a moment.
+While a newer answer for the charts is only on its way, the amount above a chart can differ from the same figure among the facts for a moment, just as a session can still say "Running" for a moment. When it is the answer for the session that is still on its way, the cost of the new calls is dashed until it comes.
 
 ## Where the look stands
 

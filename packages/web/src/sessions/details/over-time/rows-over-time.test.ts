@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 
 import { aSeries, MadeUpBucket } from "../../../api/session-series.test-helper";
 import { Formats } from "../../../figures";
-import { callsOverTime } from "./calls-over-time";
+import { callsOverTime, TotalsAt } from "./calls-over-time";
 import { RowOverTime, rowsOverTime } from "./rows-over-time";
 import { SessionSeries } from "@claude-lens/contract";
 
@@ -44,6 +44,30 @@ test("each row of a session over several days says its day and its time", (): vo
   const texts: string[] = rowsOf(series).map(({ until }: RowOverTime): string => until);
 
   expect(texts).toEqual(["Dec 25, 10:05 AM", "Dec 26, 10:05 AM", "Dec 27, 10:05 AM"]);
+});
+
+test("the rows in an hour in which the clocks go back name the time zone", (): void => {
+  const from: number = Date.parse("2026-11-01T05:30:00Z");
+  const totals: TotalsAt[] = [0, 1, 2, 3, 4].map((quarters: number): TotalsAt => ({
+    time: from + quarters * 15 * MINUTE,
+    calls: 1,
+    callsSoFar: quarters,
+    bite: 0,
+    costInDollars: 0,
+    isUnsure: false,
+  }));
+
+  const rows: RowOverTime[] = rowsOverTime(
+    { window: { from, to: from + 60 * MINUTE }, totals },
+    new Formats("en-US", "America/New_York"),
+  );
+
+  expect(rows.map(({ until }: RowOverTime): string => until)).toEqual([
+    "1:45 AM EDT",
+    "1:00 AM EST",
+    "1:15 AM EST",
+    "1:30 AM EST",
+  ]);
 });
 
 test("a short session has fewer rows, so that no two of them have the same time", (): void => {

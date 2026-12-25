@@ -27,7 +27,7 @@ export function TableOverTime({ session, calls, formats }: TableOverTimeProps): 
   const textsOf = (figure: GrowingFigure, writeColumn: (totals: KnownTotal[]) => string[]): string[] => {
     const totals: KnownTotal[] = rows.map((row: RowOverTime): KnownTotal => ({
       amount: row[figure],
-      isLeast: doubtsOfTotal(figure, session, row.isUnsure).length > 0,
+      isLeast: doubtsOfTotal(figure, session, row).length > 0,
     }));
 
     return writeColumn(totals).map((text: string, index: number): string =>

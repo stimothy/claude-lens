@@ -1,9 +1,10 @@
 import { TimeWindow } from "../../../charts";
 import { hasUnsurePrice } from "../../session-figures";
+import { CountedCalls } from "./doubts-over-time";
 import { SeriesBucket, SessionSeries } from "@claude-lens/contract";
 
 /** What the calls of a session had added up to at a moment. */
-export interface TotalsAt {
+export interface TotalsAt extends CountedCalls {
   /** The moment in milliseconds. */
   time: number;
   /** How many calls were answered since the moment before it. */
@@ -12,8 +13,6 @@ export interface TotalsAt {
   bite: number;
   /** What the tokens of all calls up to this moment cost. */
   costInDollars: number;
-  /** Whether one of these calls has no sure price, so that both totals can be higher. */
-  isUnsure: boolean;
 }
 
 /** How the calls of a session added up. */
@@ -38,19 +37,23 @@ export function callsOverTime(series: SessionSeries): CallsOverTime | null {
 
   const window: TimeWindow = { from: Date.parse(from), to: Date.parse(to) };
   let isUnsure: boolean = hasUnsurePrice(doubtsBefore);
+  let callsSoFar = 0;
   const start: TotalsAt = {
     time: window.from,
     calls: 0,
+    callsSoFar,
     bite: first.bite.runningTotal - first.bite.sum,
     costInDollars: first.costInDollars.runningTotal - first.costInDollars.sum,
     isUnsure,
   };
   const ends: TotalsAt[] = buckets.map((bucket: SeriesBucket): TotalsAt => {
     isUnsure ||= hasUnsurePrice(bucket);
+    callsSoFar += bucket.calls;
 
     return {
       time: Math.min(Date.parse(bucket.startsAt) + bucketLengthInMilliseconds, window.to),
       calls: bucket.calls,
+      callsSoFar,
       bite: bucket.bite.runningTotal,
       costInDollars: bucket.costInDollars.runningTotal,
       isUnsure,

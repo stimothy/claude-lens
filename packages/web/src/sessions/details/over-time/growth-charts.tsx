@@ -3,7 +3,7 @@ import { Formats } from "../../../figures";
 import { GrowingFigure, hasUnsurePrice, textOfTotal } from "../../session-figures";
 import { WORDING } from "../../wording";
 import { CallsOverTime, TotalsAt } from "./calls-over-time";
-import { doubtsOfTotal } from "./doubts-over-time";
+import { CountedCalls, doubtsOfTotal } from "./doubts-over-time";
 import { TableOverTime } from "./table-over-time";
 import { SessionDetails } from "@claude-lens/contract";
 
@@ -55,8 +55,8 @@ function chartOf(
 ): Omit<TotalsChart, "series" | "writeAmount"> {
   const { usage }: SessionDetails = session;
   const last: TotalsAt | undefined = calls?.totals.at(-1);
-  const hasUnsureCalls: boolean = last?.isUnsure ?? hasUnsurePrice(usage);
-  const doubts: string[] = doubtsOfTotal(figure, session, hasUnsureCalls);
+  const counted: CountedCalls = last ?? { callsSoFar: session.calls, isUnsure: hasUnsurePrice(usage) };
+  const doubts: string[] = doubtsOfTotal(figure, session, counted);
   const total: string = textOfTotal(figure, last?.[figure] ?? usage[figure], doubts.length > 0, formats);
   const [from = "", to = ""]: string[] = calls === null ? [] : formats.times([calls.window.from, calls.window.to]);
   const plainName: string = figure === "bite" ? WORDING.bite : WORDING.cost;
@@ -68,7 +68,7 @@ function chartOf(
     points: (calls?.totals ?? []).map((at: TotalsAt): TotalPoint => ({
       time: at.time,
       total: at[figure],
-      isLeast: doubtsOfTotal(figure, session, at.isUnsure).length > 0,
+      isLeast: doubtsOfTotal(figure, session, at).length > 0,
     })),
   };
 }
