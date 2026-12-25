@@ -1,4 +1,15 @@
-import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+  appendFileSync,
+  closeSync,
+  mkdirSync,
+  mkdtempSync,
+  openSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+  writeSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, expect, onTestFinished, test } from "vitest";
@@ -61,6 +72,17 @@ test("a log is filled up to 1 MB, and then kept as the older one while it begins
   expect(contentOf(file)).toBe(`${HEAD}é\n`);
   expect(contentOf(`${file}.1`) === `${almostFull}${HEAD}${text}`).toBe(true);
   expect(modeOf(`${file}.1`)).toBe(0o600);
+});
+
+test("what the process itself writes to its output stands in the log also after it has begun anew", (): void => {
+  writeFileSync(file, "a".repeat(MOST_BYTES));
+  const output: number = openSync(file, "a");
+  onTestFinished((): void => closeSync(output));
+
+  log.write("The oven is on.\n");
+  writeSync(output, "Node.js fails.\n");
+
+  expect(contentOf(file)).toBe(`${HEAD}The oven is on.\nNode.js fails.\n`);
 });
 
 test("what others have written to the log counts for its size, in bytes and not in characters", (): void => {

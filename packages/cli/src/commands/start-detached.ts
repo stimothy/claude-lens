@@ -94,7 +94,8 @@ function warningsIn(server: BackgroundServer, { file }: FoundServer): string[] {
 
 /**
  * Looks once more for a server, because two starts at the same time are no failure when one of them succeeds: the other one
- * is refused by the lock. In every other case, the user hears what the server has said.
+ * is refused by the lock. In every other case, the user hears what the server has said, or that it left no word: an entry
+ * that cannot be written, such as when the disk is full, is dropped.
  */
 async function tellOfEnd(
   server: BackgroundServer,
@@ -106,10 +107,12 @@ async function tellOfEnd(
   if (found.state === "running") {
     return tellThatItRuns(found, surroundings);
   }
+  const words: string[] = server.words();
   const lines: string[] = [
-    ...server.words(),
+    ...words,
     ...(found.state === "silent" ? [silenceOf(found.file)] : []),
     `The server that was started in the background has ended (process ${server.processId}). Its log: ${logFile}`,
+    ...(words.length === 0 ? ["The log does not say why. claude-lens start may show it in this terminal."] : []),
   ];
   lines.forEach((line: string): void => surroundings.output.warn(line));
 

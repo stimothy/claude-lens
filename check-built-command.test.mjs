@@ -1,14 +1,17 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import process from "node:process";
+import { setTimeout as wait } from "node:timers/promises";
 import { expect, test } from "vitest";
 
 import { checkBuiltCommand } from "./built-command.mjs";
 
 // A command that does everything right, with a server that only ends when it is told to. Each made-up command below differs
 // from it in one point. A server in the background also ends when the check has removed its home folder, so that none is
-// left when the check itself is wrong.
+// left when the check itself is wrong. Whatever goes on ends after a minute, also when the run of the tests is cut short.
 const GOOD_COMMAND = `#!${process.execPath}
 const { spawn } = require("node:child_process");
 const { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } = require("node:fs");
@@ -19,23 +22,27 @@ const words = process.argv.slice(2).join(" ");
 appendFileSync(join(__dirname, "calls"), homedir() + " " + words + "\\n");
 const folder = join(homedir(), ".claude-lens");
 const processId = () => Number(readFileSync(file, "utf8"));
+setTimeout(() => process.exit(), 60_000).unref();
 const commands = {
   "start --port 0": () => {
     writeFileSync(file, String(process.pid));
+    mkdirSync(folder);
     process.on("SIGTERM", () => process.exit(0));
     setInterval(() => {}, 1000);
     console.log("claude-lens listens on http://127.0.0.1:4000");
   },
   "start --detached --port 0": () => {
-    const wait = "setInterval(() => fs.existsSync(process.argv[1]) || process.exit(), 50)";
+    const wait = "setInterval(() => fs.existsSync(process.argv[1]) || process.exit(), 50); setTimeout(() => process.exit(), 60_000)";
     const server = spawn(process.execPath, ["-e", wait, homedir()], { detached: true, stdio: "ignore" });
     server.unref();
     writeFileSync(file, String(server.pid));
     appendFileSync(join(__dirname, "servers"), server.pid + "\\n");
-    mkdirSync(folder);
     writeFileSync(join(folder, "server.json"), JSON.stringify({ processId: server.pid }));
-    const entry = "2026-12-24T13:20:00.000Z [" + server.pid + "] claude-lens listens on http://127.0.0.1:4000";
-    writeFileSync(join(folder, "server.log"), entry + "\\n");
+    const head = "2026-12-24T13:20:00.000Z [" + server.pid + "] ";
+    const [setting] = Object.keys(JSON.parse(readFileSync(join(folder, "settings.json"), "utf8")));
+    const warning = join(folder, "settings.json") + ' holds the setting "' + setting + '", which this version of claude-lens does not know.';
+    writeFileSync(join(folder, "server.log"), head + "claude-lens listens on http://127.0.0.1:4000\\n" + head + warning + "\\n");
+    console.error(warning);
     console.log("claude-lens runs in the background on http://127.0.0.1:4000 (process " + server.pid + ").");
     console.log("Its log: " + join(folder, "server.log"));
   },
@@ -111,8 +118,24 @@ const FAULTS = [
     "in the background on http://127.0.0.1:4000",
     "in the background on http://127.0.0.1:25367",
   ],
-  ["writes something else to its log", 'claude-lens listens on http://127.0.0.1:4000";', 'The oven is on.";'],
+  [
+    "writes something else to its log",
+    'head + "claude-lens listens on http://127.0.0.1:4000',
+    'head + "The oven is on.',
+  ],
+  ["writes a warning past its log", "head + warning", "warning"],
+  ["keeps a warning of the start to itself", "console.error(warning);", ""],
   ["asks the proxy", "commands[words]();", `${ASKS_PROXY} commands[words](); });`],
+];
+
+// The server writes the file with its process ID only after a moment, and the command still waits for it.
+const STILL_STARTS = [
+  'writeFileSync(join(folder, "server.json"), JSON.stringify({ processId: server.pid }));',
+  `writeFileSync(join(folder, "server.log"), "");
+   const write = "setTimeout(() => fs.writeFileSync(process.argv[1], process.argv[2]), 500)";
+   spawn(process.execPath, ["-e", write, join(folder, "server.json"), JSON.stringify({ processId: server.pid })], { detached: true, stdio: "ignore" });
+   writeFileSync(join(__dirname, "still-starts"), "");
+   return setInterval(() => {}, 1000);`,
 ];
 
 // Every program runs here and not in a test, because a test has a time limit that a busy machine can exceed. The checks
@@ -125,6 +148,7 @@ const [good, missing, ...faulty] = await Promise.all([
 const refusals = new Map(faulty);
 const inOtherHome = await checkWith("NODE_OPTIONS", OTHER_HOME);
 const inOddFolder = await checkInOddFolder();
+const interrupted = await interruptCheck();
 
 test("a command that does all it should passes, in a home folder of the check", () => {
   const homeFolder = good.calls[0].slice(0, -" start --port 0".length);
@@ -159,6 +183,8 @@ test.each([
   ["gives up on a server in the background that still starts", 'ended with code 1 after "start --detached --port 0"'],
   ["starts a server in the background on the port of the tool", 'ended with code 0 after "start --detached --port 0"'],
   ["writes something else to its log", "wrote this to its log"],
+  ["writes a warning past its log", "wrote this to its log"],
+  ["keeps a warning of the start to itself", 'ended with code 0 after "start --detached --port 0"'],
   ["asks the proxy", "sent a request to the proxy"],
 ])("a command that %s is refused", (name, message) => {
   expect(refusals.get(name)?.error?.message).toContain(message);
@@ -170,6 +196,15 @@ test.each([
   "writes something else to its log",
 ])("no server is left when a command %s", (name) => {
   expect(refusals.get(name)?.leftServers).toEqual([false]);
+});
+
+test("no server and no folder is left when signals end the check", () => {
+  expect(interrupted).toEqual({
+    code: 1,
+    words: expect.stringMatching(/The check was ended by SIG(INT|TERM|HUP)\./),
+    leftServers: [false],
+    leftFolders: [],
+  });
 });
 
 test("a temporary folder may have any name", () => {
@@ -187,13 +222,18 @@ test("nothing is run when it would use another home folder, because it would rea
 });
 
 async function checkWithFault(name, right, wrong) {
-  if (!GOOD_COMMAND.includes(right)) {
-    throw new Error(`The good command does not hold ${right}, so nothing would be wrong.`);
-  }
   // Only a command that never ends is held to a short time. Any other one could need longer on a busy machine.
   const options = name.includes("never") || name.includes("does not end") ? { longestCheckInSeconds: 1 } : {};
 
-  return [name, await check(GOOD_COMMAND.replaceAll(right, wrong), options)];
+  return [name, await check(withFault(right, wrong), options)];
+}
+
+function withFault(right, wrong) {
+  if (!GOOD_COMMAND.includes(right)) {
+    throw new Error(`The good command does not hold ${right}, so nothing would be wrong.`);
+  }
+
+  return GOOD_COMMAND.replaceAll(right, wrong);
 }
 
 async function checkInOddFolder() {
@@ -202,6 +242,42 @@ async function checkInOddFolder() {
     return await checkWith("TMPDIR", folder);
   } finally {
     rmSync(folder, { recursive: true });
+  }
+}
+
+/**
+ * Runs the program of the check, and sends it signals while the command still starts the server in the background. Only the
+ * server itself can tell its process ID then, and it does so a moment later.
+ */
+async function interruptCheck() {
+  const project = mkdtempSync(join(tmpdir(), "claude-lens-check-built-command-"));
+  const temporaryFolder = join(project, "temporary");
+  let program;
+  try {
+    mkdirSync(temporaryFolder);
+    writeCommand(project, withFault(...STILL_STARTS));
+    program = spawn(process.execPath, [join(import.meta.dirname, "check-built-command.mjs")], {
+      cwd: project,
+      env: { ...process.env, TMPDIR: temporaryFolder },
+      stdio: ["ignore", "ignore", "pipe"],
+    });
+    let words = "";
+    program.stderr.setEncoding("utf8").on("data", (text) => {
+      words += text;
+    });
+    const closed = once(program, "close");
+    const hasEnded = () => program.exitCode !== null || program.signalCode !== null;
+    while (!existsSync(join(project, "node_modules/.bin/still-starts")) && !hasEnded()) {
+      await wait(50);
+    }
+    // All of them, because each alone would end a program that does not listen to it.
+    ["SIGINT", "SIGTERM", "SIGHUP"].forEach((signal) => program.kill(signal));
+    const [code] = await closed;
+
+    return { code, words, leftServers: leftServersOf(project), leftFolders: readdirSync(temporaryFolder) };
+  } finally {
+    program?.kill("SIGKILL");
+    rmSync(project, { recursive: true });
   }
 }
 
@@ -223,13 +299,9 @@ async function checkWith(variable, value) {
 /** Checks a command, and tells what went wrong, how it was called and whether each server that it started still runs. */
 async function check(command, options = {}) {
   const project = mkdtempSync(join(tmpdir(), "claude-lens-check-built-command-"));
-  const file = join(project, "node_modules/.bin/claude-lens");
-  const calls = join(dirname(file), "calls");
+  const calls = join(project, "node_modules/.bin/calls");
   try {
-    mkdirSync(dirname(file), { recursive: true });
-    if (command !== null) {
-      writeFileSync(file, command, { mode: 0o755 });
-    }
+    writeCommand(project, command);
     let error;
     try {
       await checkBuiltCommand({ project, ...options });
@@ -237,10 +309,28 @@ async function check(command, options = {}) {
       error = caught;
     }
 
-    return { error, calls: linesOf(calls), leftServers: linesOf(join(dirname(file), "servers")).map(isAlive) };
+    return {
+      error,
+      calls: linesOf(calls),
+      leftServers: leftServersOf(project),
+    };
   } finally {
     rmSync(project, { recursive: true });
   }
+}
+
+/** Puts a command where npm links it, or only the folder for it. */
+function writeCommand(project, command) {
+  const file = join(project, "node_modules/.bin/claude-lens");
+  mkdirSync(dirname(file), { recursive: true });
+  if (command !== null) {
+    writeFileSync(file, command, { mode: 0o755 });
+  }
+}
+
+/** Tells of each server that the command has put in the background whether it still runs. */
+function leftServersOf(project) {
+  return linesOf(join(project, "node_modules/.bin/servers")).map(isAlive);
 }
 
 function linesOf(file) {

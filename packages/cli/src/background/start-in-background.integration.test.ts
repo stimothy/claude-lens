@@ -10,7 +10,8 @@ import { Places, placesIn } from "@claude-lens/server";
 
 // Nearly as long as a test may take, because a busy machine can need long to start a program.
 const LONGEST_WAIT_IN_MILLISECONDS = 4500;
-const STAYS = "setInterval(() => undefined, 1000);";
+// Ends by itself long after its test, because nothing else ends it when the run of the tests is cut short.
+const STAYS = "setTimeout(() => undefined, 60_000);";
 const TELLS_ITS_SURROUNDINGS = `
   const { fstatSync, readFileSync } = require("node:fs");
   const streams = [1, 2].map((stream) => fstatSync(stream).ino);
@@ -80,6 +81,18 @@ test("nothing is started when the log cannot be opened", async (): Promise<void>
   mkdirSync(places.logFile, { recursive: true });
 
   await expect(start("", places)).rejects.toThrow(LogUnusableError);
+});
+
+test("a process that the system cannot start is told", async (): Promise<void> => {
+  const { execPath }: NodeJS.Process = process;
+  onTestFinished((): void => {
+    process.execPath = execPath;
+  });
+  process.execPath = join(tmpdir(), "claude-lens-no-such-program");
+
+  await expect(startInBackground("made-up-server.cjs", undefined, placesOfTheTest())).rejects.toMatchObject({
+    code: "ENOENT",
+  });
 });
 
 function placesOfTheTest(): Places {

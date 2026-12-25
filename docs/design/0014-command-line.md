@@ -3,7 +3,7 @@ id: "0014"
 title: Command line
 description: "How the command claude-lens starts the server in the terminal or in the background with a log, finds the one that runs, tells its status, opens its page and stops it, how it is set up and updated, and how it notices an old or a missing build."
 createdAt: 2026-12-25T03:34:06Z
-updatedAt: 2026-12-25T05:26:51Z
+updatedAt: 2026-12-25T06:34:00Z
 ---
 
 # Command line
@@ -48,7 +48,7 @@ flowchart TD
 
 - **The process** has no input, works in the data folder, so that it holds no other folder or disk busy, and leads a session of its own on macOS and Linux. Ctrl and C or the end of the terminal therefore do not reach it. On Windows it gets a console of its own, whose window is hidden.
 - **While it waits, the command asks only the process that it has started.** As long as `server.json` names another one, no request is sent.
-- **A refusal reads as in the terminal**, because the words are those that the server wrote, without the head of each entry of the log. When another server is there but silent, the command adds this. In every case it says that the process has ended, and names the log.
+- **A refusal reads as in the terminal**, because the words are those that the server wrote, without the head of each entry of the log. When another server is there but silent, the command adds this. In every case it says that the process has ended, and names the log. When the log holds no word of the process, such as when the disk is full, the command says so, and that a start in the terminal may show the reason.
 - **Warnings of the start** are shown too, such as that of a setting that is not known. The first answer of the server can arrive a moment before it has written them. The command therefore waits for a second answer, before which [they are written](0012-http-server.md#what-the-server-writes).
 - **Two starts at the same time** are no failure. The lock refuses one of the servers, its command looks once more, finds the other server and says that it already runs. When that one does not answer yet, because it migrates the database, the command says so with code 1.
 - **A start that takes longer than 30 seconds** goes on. The command names its process, and `status` tells when it is ready.
@@ -125,6 +125,7 @@ The process is looked at with the signal 0, which reaches no process and only te
 - **A file that is left over can name a process that now belongs to another program of the user.** When nothing answers on the port, the command then says that the server does not answer, until the next start writes a new file. A start is not held up by this. If a program on that port gave the same name, process ID and start time, it would be taken for the server. Nothing guards against this.
 - **A server that was started with `sudo`** belongs to the administrator, so the user's command says that it does not run. It has to be stopped with `sudo` too. It also leaves files in the data folder that belong to the administrator, and which a later server of the user may not be able to write. With such a log, the user can start no server in the background.
 - **Containers and sandboxes.** A command and a server in different containers do not see each other's processes, and a sandbox can forbid even the signal 0. The command then says that the server does not run.
+- **A server whose data folder was moved or removed while it ran** goes on and holds its port, but `status` and `stop` say that it does not run, and a start on the same port is refused because another program uses it. Stop the server before you move or remove the folder. After that, a folder that was only moved can be put back, and `stop` finds the server again. Otherwise the process has to be ended by hand: a server in the background has `detached-server.js` in its command line.
 
 ## Setting up and updating
 
@@ -172,4 +173,4 @@ The unit tests give the commands a made-up server and a clock that they move, so
 
 **No test and no check opens a browser**, and none runs `claude-lens open` with the program of the system. The commands get a made-up browser, and what starts the program is tested with programs that the tests write themselves. That the page really opens is therefore untried, and only a person can try it.
 
-Not tested either are Windows, a server that another user has started, closing the terminal of a start in the background, and a plain `npm link`, which writes outside the project.
+Not tested either are Windows, two starts at the same time with real servers, a server that another user has started, closing the terminal of a start in the background, and a plain `npm link`, which writes outside the project.

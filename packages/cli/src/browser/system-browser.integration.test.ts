@@ -53,11 +53,16 @@ test.each<[string, string]>([
 });
 
 test("a program that goes on is left alone, because it can last as long as the browser", async (): Promise<void> => {
-  // Ends once the test has removed it.
-  const { name, heard }: MadeUpProgram = programThat("setInterval(() => fs.existsSync(name) || process.exit(), 50);");
+  // Ends once the test has removed it, or by itself when the run of the tests is cut short.
+  const { name, heard }: MadeUpProgram = programThat(`
+    setInterval(() => fs.existsSync(name) || process.exit(), 50);
+    setTimeout(() => process.exit(), 60_000);
+  `);
 
   await browserWith(name, [], SHORT_WAIT_IN_MILLISECONDS).open(ADDRESS);
 
+  // The command would otherwise not end before the program does.
+  expect(process.getActiveResourcesInfo()).not.toContain("ProcessWrap");
   await vi.waitUntil((): boolean => heard() !== null, LONGEST_WAIT_IN_MILLISECONDS);
   expect((): boolean => process.kill(heard()?.processId ?? Number.NaN, 0)).not.toThrow();
 });
@@ -88,30 +93,28 @@ interface MadeUpProgram {
 }
 
 function browserWith(
-  name: string,
+  program: string,
   words: string[] = [],
   longestOpening: number = LONGEST_WAIT_IN_MILLISECONDS,
 ): SystemBrowser {
-  return new SystemBrowser({ name, words }, longestOpening);
+  return new SystemBrowser({ name: process.execPath, words: [program, ...words] }, longestOpening);
 }
 
 /** Writes a program that keeps what it was given and then does what the test says. */
 function programThat(code: string): MadeUpProgram {
   const folder: string = mkdtempSync(join(tmpdir(), "claude-lens browser-"));
-  const name: string = join(folder, "made-up-browser");
+  const name: string = join(folder, "made-up-browser.cjs");
   const file: string = join(folder, "heard.json");
   onTestFinished((): void => rmSync(folder, { recursive: true }));
   writeFileSync(
     name,
-    `#!${process.execPath}
-    const fs = require("node:fs");
+    `const fs = require("node:fs");
     const name = __filename;
     const isOwnGroup = (() => { try { return process.kill(-process.pid, 0); } catch { return false; } })();
     const heard = { words: process.argv.slice(2), input: fs.readFileSync(0, "utf8"), isOwnGroup, processId: process.pid };
     fs.writeFileSync(__dirname + "/heard.new", JSON.stringify(heard));
     fs.renameSync(__dirname + "/heard.new", __dirname + "/heard.json");
     ${code}`,
-    { mode: 0o755 },
   );
 
   return {

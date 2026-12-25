@@ -123,6 +123,23 @@ test.each<[string, Finding, [string, string][], number]>([
   },
 );
 
+test("a refused start of which the log says nothing is told as such, with the way to see the reason", async (): Promise<void> => {
+  const servers = new MadeUpServers();
+  servers.findProcess.mockResolvedValue(ABSENT);
+  const surroundings = new MadeUpSurroundings(servers);
+  surroundings.startInBackground.mockResolvedValue(
+    aBackgroundServer({ hasEnded: (): boolean => true, words: (): string[] => [] }),
+  );
+
+  const code: number = await runCommand(["start", "--detached"], surroundings);
+
+  expect(surroundings.lines).toEqual([
+    ["warn", HAS_ENDED],
+    ["warn", "The log does not say why. claude-lens start may show it in this terminal."],
+  ]);
+  expect(code).toBe(1);
+});
+
 test("a start that takes long is no longer waited for after thirty seconds, and goes on", async (): Promise<void> => {
   const servers = new MadeUpServers();
   const surroundings = new MadeUpSurroundings(servers);

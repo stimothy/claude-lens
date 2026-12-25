@@ -3,10 +3,11 @@
 
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { performance } from "node:perf_hooks";
 import process from "node:process";
 import { setTimeout as wait } from "node:timers/promises";
 
@@ -20,6 +21,8 @@ const WRONG_USE = /^claude-lens does not understand "restart"\.\n\nUsage: claude
 const STOPPED = /^claude-lens has stopped\.\n$/;
 const NOT_RUNNING = /^claude-lens does not run\.\n$/;
 const PAUSE_IN_MILLISECONDS = 50;
+// Only a guard against a server that never writes its file, far longer than any needs to start on a busy machine.
+const LONGEST_START_IN_MILLISECONDS = 10_000;
 const FIRST_LINE = /^claude-lens listens on (http:\/\/127\.0\.0\.1:\d+)\n$/;
 
 /**
@@ -30,12 +33,12 @@ const FIRST_LINE = /^claude-lens listens on (http:\/\/127\.0\.0\.1:\d+)\n$/;
  *
  * The environment names a proxy, which may hear nothing of all this.
  *
- * @param {{ project: string, longestCheckInSeconds?: number }} options The folder of the project, and when the check
- * counts as one that hangs.
+ * @param {{ project: string, longestCheckInSeconds?: number, interruption?: AbortSignal }} options The folder of the
+ * project, when the check counts as one that hangs, and what ends it early.
  * @throws {Error} If the command would use another home folder, says something else than it should, says it on the
  * wrong output or ends with another code than it should.
  */
-export async function checkBuiltCommand({ project, longestCheckInSeconds = LONGEST_CHECK_IN_SECONDS }) {
+export async function checkBuiltCommand({ project, longestCheckInSeconds = LONGEST_CHECK_IN_SECONDS, interruption }) {
   const homeFolder = mkdtempSync(join(tmpdir(), "claude-lens-built-command-"));
   const programs = [];
   const guard = new AbortController();
@@ -56,26 +59,33 @@ export async function checkBuiltCommand({ project, longestCheckInSeconds = LONGE
       NO_PROXY: "",
       no_proxy: "",
     };
-    // Every program is started here, so that none is left running, however the check ends.
+    // Every program is started here, so that none is left running, however the check ends. None is started any more once it
+    // ends, because the clean-up would not know of it.
     const run = (file, ...words) => {
+      guard.signal.throwIfAborted();
       const program = new RunningProgram(spawn(file, words, { env: environment, stdio: ["ignore", "pipe", "pipe"] }));
       programs.push(program);
 
       return program;
     };
+    interruption?.throwIfAborted();
     await Promise.race([
       wait(longestCheckInSeconds * 1000, undefined, { signal: guard.signal }).then(() => {
         throw new Error(`The built command did not end within ${longestCheckInSeconds} second(s).`);
       }),
       checkCommands(join(project, "node_modules/.bin/claude-lens"), homeFolder, run),
+      new Promise((_, reject) => interruption?.addEventListener("abort", () => reject(interruption.reason))),
     ]);
     expectThat(!proxy.wasAsked, "The built command sent a request to the proxy of the environment.");
   } finally {
     guard.abort();
     await Promise.all(programs.map((program) => program.end()));
-    await endServerInBackground(homeFolder, programs);
-    proxy.close();
-    rmSync(homeFolder, { recursive: true });
+    try {
+      await endServerInBackground(homeFolder, programs);
+    } finally {
+      proxy.close();
+      rmSync(homeFolder, { recursive: true });
+    }
   }
 }
 
@@ -140,29 +150,48 @@ async function checkCommands(command, homeFolder, run) {
 }
 
 async function checkBackground(command, homeFolder, run) {
-  const logFile = join(homeFolder, ".claude-lens/server.log");
+  const dataFolder = join(homeFolder, ".claude-lens");
+  const logFile = join(dataFolder, "server.log");
+  // Makes the server warn of something, because a warning goes another way to the log than what the server says.
+  const settingsFile = join(dataFolder, "settings.json");
+  writeFileSync(settingsFile, '{ "oven": "on" }');
+  const warning = `${settingsFile} holds the setting "oven", which this version of claude-lens does not know.\n`;
   const start = run(command, "start", "--detached", "--port", "0");
   // The port of the tool is refused, because a server that takes it has not heard that the system should choose one.
   const words = new RegExp(
     "^claude-lens runs in the background on (http://127\\.0\\.0\\.1:(?!25367\\b)\\d+) \\(process (\\d+)\\)\\.\n" +
       `Its log: ${RegExp.escape(logFile)}\n$`,
   );
-  await expectEnd(start, 0, words);
+  await expectEnd(start, 0, words, new RegExp(`^${RegExp.escape(warning)}$`));
   const [, address, processId] = words.exec(start.output);
   await expectEnd(run(command, "status"), 0, statusOf(address, processId, homeFolder));
   await expectEnd(run(command, "stop"), 0, STOPPED);
   await expectEnd(run(command, "status"), 1, NOT_RUNNING);
   const log = readFileSync(logFile, "utf8");
-  const entry = `\\d{4}-\\d\\d-\\d\\dT\\S+Z \\[${processId}\\] claude-lens listens on ${RegExp.escape(address)}\n`;
-  expectThat(new RegExp(`^${entry}$`).test(log), `The server in the background wrote this to its log:\n${log}`);
+  const head = `\\d{4}-\\d\\d-\\d\\dT\\S+Z \\[${processId}\\] `;
+  const entries = [`claude-lens listens on ${address}\n`, warning].map((text) => head + RegExp.escape(text));
+  expectThat(
+    new RegExp(`^${entries.join("")}$`).test(log),
+    `The server in the background wrote this to its log:\n${log}`,
+  );
 }
 
 /**
  * Ends a server in the background that the command has left. Nothing else does, because it goes on when the check ends. Its
  * process is named by the file of the server, or by the words of the command when the server never came so far.
+ *
+ * When the start itself was cut off, the server may still be about to write its file, and nothing else names it. The log is
+ * there by then, because the command makes it first.
  */
 async function endServerInBackground(homeFolder, programs) {
   const serverFile = join(homeFolder, ".claude-lens/server.json");
+  const wasCutOff = programs.some(({ child }) => child.signalCode !== null && child.spawnargs.includes("--detached"));
+  if (wasCutOff && existsSync(join(homeFolder, ".claude-lens/server.log"))) {
+    const end = performance.now() + LONGEST_START_IN_MILLISECONDS;
+    while (!existsSync(serverFile) && performance.now() < end) {
+      await wait(PAUSE_IN_MILLISECONDS);
+    }
+  }
   const named = existsSync(serverFile) ? [JSON.parse(readFileSync(serverFile, "utf8")).processId] : [];
   for (const { errorOutput } of programs) {
     const [, processId] = /^claude-lens still starts \(process (\d+)\)/m.exec(errorOutput) ?? [];

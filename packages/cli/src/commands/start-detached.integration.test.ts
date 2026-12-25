@@ -25,6 +25,7 @@ const MADE_UP_SERVER = `
     write("The oven is hot.");
     writeFileSync("server.json", JSON.stringify({ port, processId: process.pid, startedAt }));
   });
+  setTimeout(() => process.exit(), 60_000);
 `;
 
 /** A home folder that only this test has, and a made-up server that runs in a process of its own. */
