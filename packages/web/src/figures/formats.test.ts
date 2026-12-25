@@ -44,6 +44,22 @@ test("a count keeps every digit", (): void => {
   expect(AMERICAN.count(12_345)).toBe("12,345");
 });
 
+test.each([
+  [-5000, "< 1 min"],
+  [0, "< 1 min"],
+  [59_999, "< 1 min"],
+  [60_000, "1 min"],
+  [3_599_999, "59 min"],
+  [3_600_000, "1 hr"],
+  [10_439_999, "2 hr 53 min"],
+  [86_399_999, "23 hr 59 min"],
+  [86_400_000 + 1_800_000, "1 day"],
+  [2 * 86_400_000 + 57_600_000 + 1_800_000, "2 days 16 hr"],
+  [1234 * 86_400_000, "1,234 days"],
+])("%d milliseconds are written as %s, never rounded up", (milliseconds: number, text: string): void => {
+  expect(AMERICAN.duration(milliseconds)).toBe(text);
+});
+
 test("everything follows the language and the time zone", (): void => {
   const moment = "2026-12-24T23:30:00.000Z";
 
@@ -56,6 +72,8 @@ test("everything follows the language and the time zone", (): void => {
     GERMAN.short(2_500_000),
     GERMAN.shortRoundedDown(2_500_000),
     GERMAN.count(12_345),
+    GERMAN.duration(94_000_000),
+    GERMAN.duration(1000),
   ].map(withPlainSpaces);
 
   expect(texts).toEqual([
@@ -67,6 +85,8 @@ test("everything follows the language and the time zone", (): void => {
     "2,5 Mio.",
     "2,5 Mio.",
     "12.345",
+    "1 Tg., 2 Std.",
+    "< 1 Min.",
   ]);
 });
 

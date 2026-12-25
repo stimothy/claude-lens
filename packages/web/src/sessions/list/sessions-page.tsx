@@ -1,13 +1,13 @@
 import { useSearchParams } from "react-router";
 
-import { ServerAnswers } from "../api";
-import { Formats } from "../figures";
-import { Page } from "../frame";
-import { LiveUpdates } from "../live";
-import { ReadingNotices } from "../reading";
+import { ServerAnswers } from "../../api";
+import { Formats } from "../../figures";
+import { Page } from "../../frame";
+import { LiveUpdates } from "../../live";
+import { ReadingNotices } from "../../reading";
+import { PLACE_PARAMETER } from "../places";
+import { WORDING } from "../wording";
 import { ListOfSessions } from "./list-of-sessions";
-import { PLACE_PARAMETER } from "./places";
-import { WORDING } from "./wording";
 
 /** What the page needs from the code that starts the app. */
 export interface SessionsPageProps {
@@ -26,7 +26,7 @@ export function SessionsPage({ server, live, formats }: SessionsPageProps): Reac
 
   return (
     <Page title={WORDING.list}>
-      <ReadingNotices server={server} live={live} formats={formats} />
+      <ReadingNotices server={server} live={live} formats={formats} withFiles />
       {/* The key makes another part of the list begin anew, so that it is asked for also when its answer is held. */}
       <ListOfSessions key={before} before={before} server={server} live={live} formats={formats} />
     </Page>

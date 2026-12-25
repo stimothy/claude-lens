@@ -1,4 +1,14 @@
-import { EVERYTHING, READING_STATE_KEY, RequestGate, SeenDocument, SESSION_LISTS } from "../api";
+import { QueryKey } from "@tanstack/react-query";
+
+import {
+  DETAILS_OF_SESSIONS,
+  detailsOfSession,
+  EVERYTHING,
+  READING_STATE_KEY,
+  RequestGate,
+  SeenDocument,
+  SESSION_LISTS,
+} from "../api";
 import { LiveUpdates, News } from "./live-updates";
 
 /**
@@ -17,14 +27,22 @@ export function askAtNews(
           gate.askAgain(EVERYTHING);
         }
         break;
-      // Any change can move a session to another place in the list, so its ID does not matter here.
       case "sessions":
+        // Any change can move a session to another place in the list, so its ID does not matter there.
+        gate.askForNews(SESSION_LISTS);
+        changedDetails(news.sessionIds).forEach((questions: QueryKey): void => gate.askForNews(questions));
+        break;
       case "running":
         gate.askForNews(SESSION_LISTS);
+        gate.askForNews(DETAILS_OF_SESSIONS);
         break;
       case "reading":
         gate.askForNews(READING_STATE_KEY);
         break;
     }
   });
+}
+
+function changedDetails(sessionIds: string[] | null): QueryKey[] {
+  return sessionIds === null ? [DETAILS_OF_SESSIONS] : sessionIds.map(detailsOfSession);
 }

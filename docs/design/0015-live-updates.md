@@ -3,7 +3,7 @@ id: "0015"
 title: Live updates
 description: "How the pages of a browser share one stream of events, what each event makes a page ask for, what a page says when it has lost the server or has stopped it, and how it shows the state of the reading."
 createdAt: 2026-12-25T03:39:37Z
-updatedAt: 2026-12-25T04:54:44Z
+updatedAt: 2026-12-25T06:11:45Z
 ---
 
 # Live updates
@@ -75,8 +75,9 @@ The start-up code connects the news with the [gate](0010-web-app.md#when-a-page-
 
 | What the page hears | What it asks for, if it shows it |
 | --- | --- |
-| `sessions`, with or without IDs | The list, because any change can move a session to another place |
-| `running` | The list |
+| `sessions` with IDs | The list, because any change can move a session to another place, and the session on a page of its own if it is among them |
+| `sessions` without IDs | The list, and the session on a page of its own, also one that the server did not know before |
+| `running` | The list, and the session on a page of its own |
 | `reading` | The state of the reading |
 | The stream has opened, or something cannot be understood or can have been missed | Everything |
 
@@ -94,15 +95,15 @@ A page of another browser, or one whose server was stopped in another way, only 
 
 ## The state of the reading
 
-Above the list, the page says how far its figures can be trusted, as [the server tells it](0013-session-api.md#the-state-of-the-reading). When the reading has caught up and nothing is wrong, nothing shows.
+Above the list and above the facts of a single session, the page says how far its figures can be trusted, as [the server tells it](0013-session-api.md#the-state-of-the-reading). When the reading has caught up and nothing is wrong, nothing shows.
 
 - **What the reading does.** One sentence says that the transcripts are still being read, that the reading is paused and why, or that it does not run.
-- **What is wrong with files.** One line each counts the transcripts that could not be saved in full, the problems with following the transcripts, and the problems with the small files about agents. It unfolds to the single items. When the server has cut a list, the page says how many it shows.
-- **Whether the pages were told of every change.** When an error kept the server from telling them, one more line counts how often that happened since the server was started, and unfolds to the class, the code and the time of the last error, with its message where the server shows it. A page that was not told can show old figures although it is not cut off, until it asks again for another reason, such as when it is loaded anew. This line is the only sign of that. It can come late itself: the server sends no event for an error that came up while it was telling of the reading.
+- **What is wrong with files.** This stands only above the list, because it is about all sessions. One line each counts the transcripts that could not be saved in full, the problems with following the transcripts, and the problems with the small files about agents. It unfolds to the single items. When the server has cut a list, the page says how many it shows.
+- **Whether the pages were told of every change.** When an error kept the server from telling them, one more line counts how often that happened since the server was started, and unfolds to the class, the code and the time of the last error, with its message where the server shows it. A page that was not told can show old figures although it is not cut off, until it asks again for another reason, such as when it is loaded anew. This line is the only sign of that, so the page of a single session has it too. It can come late itself: the server sends no event for an error that came up while it was telling of the reading.
 
 The server names no path, so the page shows none. It names a session or an agent by its ID. A system that never tells of changes to files is no problem, so the page leaves this one out. When it names an error, it is counted.
 
-A session that lacks something carries [a mark in the list](0010-web-app.md#the-list-of-sessions). The server keeps this mark only in its memory, so it can be missing after a start until the reading meets the obstacle again. The text beside it promises nothing more.
+A session that lacks something carries [a mark in the list](0016-session-pages.md#the-list-of-sessions) and on its own page. The server keeps this mark only in its memory, so it can be missing after a start until the reading meets the obstacle again. The text beside it promises nothing more.
 
 ## Where the texts and the look stand
 

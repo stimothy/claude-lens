@@ -1,0 +1,37 @@
+/* As many columns as fit, all of the same width everywhere, so that they line up without a break point. */
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
+  gap: 0.25rem 1rem;
+  margin: 0.25rem 0 0;
+}
+
+.wide {
+  grid-column: 1 / -1;
+}
+
+.facts dt {
+  color: var(--color-text-muted);
+}
+
+.facts dd {
+  margin: 0;
+}
+
+/* Only a text may break anywhere. A number that lacks the room would be cut in two and look like two numbers. */
+.text {
+  overflow-wrap: anywhere;
+}
+
+.running {
+  color: var(--color-success);
+}
+
+.perhapsRunning {
+  color: var(--color-text-muted);
+}
+
+.doubt {
+  margin: 0.25rem 0 0;
+  color: var(--color-warning);
+}

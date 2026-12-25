@@ -53,7 +53,7 @@ An answer can be as short as "1A, 2A, 3B".
    - **A. The full path of its folder.**
    - **B. Only the last folder,** where two projects of the same name look alike.
 7. **How long a session ran.** The request for the tool asks for it, in the words "session id, what project it ran in, how long it was running for".
-   - **A. Only the start and the last activity** in the list. The time between them would say "3 days" for a session that was resumed on the third day, so the figure waits for the page of a session, which knows when the session worked.
+   - **A. Only the start and the last activity** in the list. The time between them would say "3 days" for a session that was resumed on the third day, so the figure waits for the page of a session, where question [Q0013](Q0013-look-of-the-page-of-a-session.md) asks what it should mean. The server tells only the start and the last activity, not when a session worked.
    - **B. Also the time between the two** in the list.
 8. **Before the stop button stops the server.**
    - **A. It asks first,** in a dialog.

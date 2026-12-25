@@ -9,8 +9,9 @@ import {
 } from "./api-errors";
 import { HttpApi, SendRequest } from "./http-api";
 import { aReading } from "./reading-state.test-helper";
+import { aDetailedSession } from "./session-details.test-helper";
 import { aList, aSession } from "./session-list.test-helper";
-import { ReadingState, SessionList, StopAnswer } from "@claude-lens/contract";
+import { ReadingState, SessionDetails, SessionList, StopAnswer } from "@claude-lens/contract";
 
 const LIST: SessionList = aList([aSession()], "a-place");
 // The server refuses a change that does not say that it is JSON.
@@ -58,6 +59,46 @@ test.each([
   expect(list).toEqual(LIST);
   expect(send.mock.calls).toEqual([[address, undefined]]);
 });
+
+test.each([
+  ["3f9c2a71-0000-4000-8000-000000000001", "/api/sessions/3f9c2a71-0000-4000-8000-000000000001"],
+  ["a/b?c#d", "/api/sessions/a%2Fb%3Fc%23d"],
+])("the session %s is asked for at %s", async (id: string, address: string): Promise<void> => {
+  const send: Mock<SendRequest> = vi.fn<SendRequest>(answering(200, aDetailedSession()));
+
+  const details: SessionDetails | null = await new HttpApi(send).session(id);
+
+  expect(details).toEqual(aDetailedSession());
+  expect(send.mock.calls).toEqual([[address, undefined]]);
+});
+
+test("a session that the server does not know is an answer and no failure", async (): Promise<void> => {
+  const api = new HttpApi(answering(404, { error: "not-found" }));
+
+  const details: SessionDetails | null = await api.session("made-up");
+
+  expect(details).toBeNull();
+});
+
+test.each<[string, number, unknown, abstract new (...values: never[]) => Error]>([
+  ["another error with the status 404", 404, { error: "internal-error" }, UnexpectedAnswerError],
+  ["the status 404 from something else than the server", 404, "Not Found", UnexpectedAnswerError],
+  ["a history that cannot be read", 503, { error: "history-unavailable" }, HistoryUnavailableError],
+  ["a failure of the server", 500, { error: "internal-error" }, ServerFailureError],
+  ["a session of another shape", 200, aSession(), UnexpectedAnswerError],
+])(
+  "in answer to the question for a session, %s is told by its own error",
+  async (
+    _: string,
+    status: number,
+    content: unknown,
+    kind: abstract new (...values: never[]) => Error,
+  ): Promise<void> => {
+    const api = new HttpApi(answering(status, content));
+
+    await expect(api.session("made-up")).rejects.toBeInstanceOf(kind);
+  },
+);
 
 test("the state of the reading is asked for at its own address", async (): Promise<void> => {
   const send: Mock<SendRequest> = vi.fn<SendRequest>(answering(200, aReading()));

@@ -1,14 +1,36 @@
 import { expect, test } from "vitest";
 
-import { EVERYTHING, READING_STATE_KEY, SESSION_LISTS } from "../api";
+import { DETAILS_OF_SESSIONS, detailsOfSession, EVERYTHING, READING_STATE_KEY, SESSION_LISTS } from "../api";
 import { askAtNews } from "./ask-at-news";
 import { News } from "./live-updates";
 import { LiveUpdatesInMemory } from "./live-updates-in-memory.test-helper";
 
 test.each<[News, boolean, unknown[]]>([
-  [{ kind: "sessions", sessionIds: ["a"] }, false, [["news", SESSION_LISTS]]],
-  [{ kind: "sessions", sessionIds: null }, false, [["news", SESSION_LISTS]]],
-  [{ kind: "running" }, false, [["news", SESSION_LISTS]]],
+  [
+    { kind: "sessions", sessionIds: ["a", "b"] },
+    false,
+    [
+      ["news", SESSION_LISTS],
+      ["news", detailsOfSession("a")],
+      ["news", detailsOfSession("b")],
+    ],
+  ],
+  [
+    { kind: "sessions", sessionIds: null },
+    false,
+    [
+      ["news", SESSION_LISTS],
+      ["news", DETAILS_OF_SESSIONS],
+    ],
+  ],
+  [
+    { kind: "running" },
+    false,
+    [
+      ["news", SESSION_LISTS],
+      ["news", DETAILS_OF_SESSIONS],
+    ],
+  ],
   [{ kind: "reading" }, false, [["news", READING_STATE_KEY]]],
   [{ kind: "everything" }, false, [["doubt", EVERYTHING]]],
   // The gate itself knows that a hidden page does not ask at news, but a doubt always asks.

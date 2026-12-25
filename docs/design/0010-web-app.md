@@ -1,14 +1,14 @@
 ---
 id: "0010"
 title: Web app
-description: "How the web app is laid out and built, what its frame gives every page, how it lists the sessions and asks the server for them, how it fits a narrow screen, how its theme works, how it is kept from loading anything from outside, and how its stories are run as component tests."
+description: "How the web app is laid out and built, what its frame gives every page, how it asks the server, how it fits a narrow screen, how its theme works, how it is kept from loading anything from outside, and how its stories are run as component tests."
 createdAt: 2026-12-24T11:24:00Z
-updatedAt: 2026-12-25T07:34:07Z
+updatedAt: 2026-12-25T09:27:34Z
 ---
 
 # Web app
 
-The package `packages/web` holds the pages in which a user sees their sessions. So far these are a frame, with a header, a footer and a theme that can be switched, and in it the [list of the sessions](#the-list-of-sessions), which [updates by itself](0015-live-updates.md). The page of a single session is not built yet, and an address of its own says so. The app is written in React and built with Vite into files that the [local server](0012-http-server.md) serves.
+The package `packages/web` holds the pages in which a user sees their sessions. So far these are a frame, with a header, a footer and a theme that can be switched, and in it two [pages](0016-session-pages.md): the list of the sessions, and what is known of a single one. Both [update by themselves](0015-live-updates.md). The app is written in React and built with Vite into files that the [local server](0012-http-server.md) serves.
 
 Its look is deliberately plain. The design, the logo and the final colors are chosen later.
 
@@ -23,7 +23,7 @@ Each folder in `src/` is a topic, as in the server, and other topics reach it on
 | `src/figures/` | How amounts, counts and times are written |
 | `src/api/` | What the app asks the server, how it checks the answers and [when it asks](#asking-the-server) |
 | `src/live/`, `connection/`, `reading/` | The [live updates](0015-live-updates.md), the notice of a lost server with the stop button, and the state of the reading |
-| `src/sessions/` | The list of the sessions, which is the first page, and the page behind each entry |
+| `src/sessions/` | The [pages of the sessions](0016-session-pages.md): the list, which is the first page, in `list/`, and the page behind each entry in `details/` |
 | `src/main.tsx`, `app.tsx`, `routes.tsx` | The start of the app and the list of its addresses |
 | `src/first-script.ts` | What runs before the app, as [The first script](#the-first-script) explains |
 | `.storybook/` | The configuration of Storybook, and what the component tests load before the stories: the [warm-up](#the-warm-up) and the check that everything [fits into the window](#both-widths) |
@@ -42,7 +42,7 @@ React Router decides by the address which page is shown. The addresses are real 
 
 The frame also takes what every page shows without knowing it: the actions at the end of the header, such as the button that stops the server, and the notice above the page. `routes.tsx` hands them in.
 
-To add a page, write a component in the folder of its topic and give it an address in `routes.tsx`. The component renders exactly one `Page`, which takes the title and sets both the main heading and the title of the browser's tab. The file `index.html` holds no title, because the browser would show that one instead.
+To add a page, write a component in the folder of its topic and give it an address in `routes.tsx`. The component renders exactly one `Page`, which takes the title and sets both the main heading and the title of the browser's tab. A page whose title does not belong into the browser's history hands in another name for the tab with `tabName`. The file `index.html` holds no title, because the browser would show that one instead.
 
 A new page begins at its top, and "Back" leads to the place in the page that the user had left. React Router does this, with its component `ScrollRestoration` in the frame. It keeps the places in the browser's `sessionStorage`, which belongs to one tab and ends with it. A page that asks the server anew shows its older answer meanwhile, so the place is there at once. After the page is loaded anew no answer is held, so the page begins at its top.
 
@@ -56,38 +56,13 @@ The frame breaks a word or an address in a running text when it is longer than i
 
 Every story is held to this, as [Both widths](#both-widths) explains, so a new page needs no test of its own for it. It needs a story that shows it.
 
-## The list of sessions
-
-The first page lists the sessions, the one that was active last at the top. An entry shows the title, which leads to the page of the session, the project, the cost and the BITE, the models, the start and the last activity, and whether the session runs now. It holds nothing else of a session.
-
-**What is not known is said**, and never shown as 0 or as an empty text. A session without a title is named by the first 8 characters of its ID, and a model without a name by its own ID. When some calls have no known price, or have a usage that is not fully understood, the cost and the BITE say "at least" and are rounded down. A sentence below them says for each of the two how many calls it is, and one call can count in both. When no call has a price, both figures are "Unknown". The server leaves the charge for web searches out of the cost. The cost of a session that made any therefore says "at least" too, unless it is "Unknown", and a sentence says how many searches are not in it. The BITE counts only tokens, so searches change nothing about it. Models that share a name, as an ID with a date and the same one without it do, are named once. A session whose running state the server does not know says so in words. When the server knows that [a session is incomplete](0013-session-api.md#in-the-list), both figures say "at least" unless they are "Unknown", and a sentence says that a part could not be read or saved.
-
-**The list is shown in parts of 50.** "Older sessions" leads to the next part. Its address holds the place that the server gave, as in `/?before=...`, so "Back" and loading the page anew keep the part. An answer holds each session once, and only one answer is shown at a time, so no session can stand in the list twice. That a session can move between two parts [belongs to the order](0013-session-api.md#in-the-list), and the part that is shown is always asked for as a whole.
-
-**The list updates by itself.** Whenever the server tells of a change, the page asks again for the part that it shows, as [Live updates](0015-live-updates.md) explains. Above the list, it says [how the reading goes](0015-live-updates.md#the-state-of-the-reading).
-
-When a request brings no list, the page says why, and what it showed before stays:
-
-| What happened | What the page says and offers | Whether it asks again by itself |
-| --- | --- | --- |
-| The server gives no answer, but the stream of events is open | That what it shows can be out of date. What an older answer said of running sessions is no longer known | Every 5 seconds |
-| The page is [cut off from the server](0015-live-updates.md#when-the-server-is-gone) | The same of the running sessions. The notice above the page says the rest | Once the stream opens again |
-| The history cannot be read, status 503 | That it tries again by itself | Every 5 seconds |
-| The server failed, status 500 | That the server wrote the error to its output, with a button to try again | Only when the page is seen again or the stream opens again, because each attempt fails and is logged once more |
-| The address names no place, status 400 | A link to the newest sessions | When the page is seen again, the stream opens again or the server tells of a change |
-| Any other status, or an answer of another shape | That page and server do not fit together, with a link that loads the page anew | When the page is seen again, the stream opens again or the server tells of a change |
-
-An error that is none of these is a mistake in the app. It reaches the error page of the frame, and the browser's console holds it.
-
-The look is provisional, and each part of it stands in one place: an entry in `session-entry.tsx` with `list-of-sessions.module.css`, every text in `wording.ts`, the size of a part in `list-of-sessions.tsx`, and the formats in `figures/formats.ts`. Amounts and times follow the language and the time zone of the browser. The texts of the app are English.
-
 ## Asking the server
 
-A component never sends a request. It uses a hook of the topic `api`, such as `useSessionList`, which gives it the last good answer and the last failure beside each other. The hook `useStop` is the only one that changes something, and it asks the server to stop once at a time. The topic reaches the server through the port `Api`. Its adapter `HttpApi` calls the [routes of the server](0013-session-api.md), and turns every failure into one of a few classes of errors, so that no page looks at a status. The stories plug in an adapter that holds made-up answers in memory.
+A component never sends a request. It uses a hook of the topic `api`, such as `useSessionList`, which gives it the last good answer and the last failure beside each other. The hook `useStop` is the only one that changes something, and it asks the server to stop once at a time. The topic reaches the server through the port `Api`. Its adapter `HttpApi` calls the [routes of the server](0013-session-api.md), and turns every failure into one of a few classes of errors, so that no page looks at a status. A session that the server does not know is no failure but an answer, `null`, which takes the place of an older one like any other. The stories plug in an adapter that holds made-up answers in memory.
 
 ### When a page asks
 
-[TanStack Query](https://tanstack.com/query), in version 5.108.9, holds the answers and tells the components of new ones. Its own reasons to ask are turned off but one: it sends a request whenever something begins to be shown, whatever it holds already. The list of another part begins anew, so paging asks as well. Every answer is kept until the page is closed or loaded anew. A part of 50 sessions takes about 36 KB of memory. Asking again replaces an answer, so only a new place in the list adds one.
+[TanStack Query](https://tanstack.com/query), in version 5.108.9, holds the answers and tells the components of new ones. Its own reasons to ask are turned off but one: it sends a request whenever something begins to be shown, whatever it holds already. Another part of the list and another session begin anew, so going there asks as well. Every answer is kept until the page is closed or loaded anew. A part of 50 sessions takes about 36 KB of memory. The answer about one session takes far less. Asking again replaces an answer, so only a new place in the list or a session that was not looked at before adds one.
 
 Every other request goes through the class `RequestGate`. It keeps to one request in flight for each answer and cancels none. The following diagram shows what it does with a reason to ask.
 
@@ -111,7 +86,7 @@ After a failure that can end by itself, the gate asks again 5 seconds later. A p
 
 ### Checking the answers
 
-An answer comes from outside the app, so a schema checks it before a page uses it. Each answer has a file of its own in `api/answers/`. The schema is tied to the type in `packages/contract` with `schemaOf`, which compiles only when the two describe exactly the same: a field, a name or a `null` that only one of them has is an error. [contract-schemas.test.mjs](../../contract-schemas.test.mjs) holds that each kind of difference is noticed. A field that the server sends beyond the contract is dropped and breaks nothing.
+An answer comes from outside the app, so a schema checks it before a page uses it. Each answer has a file of its own in `api/answers/`. The schema is tied to the type in `packages/contract` with `schemaOf`, which compiles only when the two describe exactly the same: a field, a name or a `null` that only one of them has is an error. [contract-schemas.test.mjs](../../contract-schemas.test.mjs) holds that each kind of difference is noticed. A field that the server sends beyond the contract is dropped and breaks nothing. What two answers have in common, such as the fields of a session, stands in a file that both use, [session-summary-shape.ts](../../packages/web/src/api/answers/session-summary-shape.ts). Such a file gives a group of fields no written type, because that would be wider than the fields themselves and hide a missing `null` from `schemaOf`.
 
 `schemaOf` can compare interfaces and unions, but takes an intersection for something else than the object it describes. The types of the contract therefore hold none. An object without a property is `Record<string, never>` there, because an empty interface accepts nearly any value, and its schema is `z.object({})`. A `readonly` field needs a schema with `.readonly()`.
 

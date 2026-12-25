@@ -25,3 +25,4 @@ A question's priority says how urgently it needs an answer, and the priorities a
 | [Q0010](questions/Q0010-required-checks-for-the-python-scripts.md) | Checks | Are the lint and the format check of the Python scripts required checks of their own? | R1 | P2 | Forgemaster | 2026-12-24T18:37:23Z |
 | [Q0011](questions/Q0011-type-checker-for-the-python-scripts.md) | Dependencies | Does a type checker check the Python scripts? | R1 | P4 | Forgemaster | 2026-12-24T18:37:23Z |
 | [Q0012](questions/Q0012-look-of-the-list-of-sessions.md) | Product | How does the list of sessions look and behave? | R1 | P4 | Forgemaster | 2026-12-24T21:28:39Z |
+| [Q0013](questions/Q0013-look-of-the-page-of-a-session.md) | Product | How does the page of a session look and behave? | R1 | P4 | Forgemaster | 2026-12-25T06:22:15Z |

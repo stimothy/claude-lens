@@ -1,0 +1,64 @@
+import { Link } from "react-router";
+
+import { ServerAnswers, ShownAnswer, useSessionDetails } from "../../api";
+import { Formats } from "../../figures";
+import { Page } from "../../frame";
+import { Connection, LiveUpdates, useConnection } from "../../live";
+import { ReadingNotices } from "../../reading";
+import { AnswerNotices } from "../answer-notices";
+import { NEWEST_SESSIONS } from "../places";
+import { runningNow } from "../running-now";
+import { titleOf } from "../session-figures";
+import { shortIdOf, WORDING } from "../wording";
+import { FactsOfSession } from "./facts-of-session";
+import { TableOfTokens } from "./table-of-tokens";
+import { SessionDetails } from "@claude-lens/contract";
+
+/** What one session needs from its page. */
+export interface DetailsOfSessionProps {
+  /** The ID that Claude Code gave the session. */
+  id: string;
+  /** Answers what is known of the session. */
+  server: ServerAnswers;
+  /** Knows how the page stands to the server. */
+  live: LiveUpdates;
+  /** Writes the figures and the times. */
+  formats: Formats;
+}
+
+/** Everything about one session, with what the page says while it has no answer or cannot get a newer one. */
+export function DetailsOfSession({ id, server, live, formats }: DetailsOfSessionProps): React.ReactElement {
+  const { answer, failure, askAgain }: ShownAnswer<SessionDetails | null> = useSessionDetails(server, id);
+  const connection: Connection = useConnection(live);
+
+  return (
+    // A browser keeps the names of its tabs in its history and may copy that elsewhere, so the title stays in the page.
+    <Page title={answer ? titleOf(answer) : WORDING.session} tabName={shortIdOf(id)}>
+      <p>
+        <Link to={NEWEST_SESSIONS}>{WORDING.allSessions}</Link>
+      </p>
+      <ReadingNotices server={server} live={live} formats={formats} withFiles={false} />
+      <AnswerNotices
+        state={stateOf(answer)}
+        failure={failure}
+        connection={connection}
+        serverFailure={WORDING.sessionFailure}
+        askAgain={askAgain}
+      />
+      {answer && (
+        <>
+          <FactsOfSession session={answer} running={runningNow(answer, failure, connection)} formats={formats} />
+          <TableOfTokens session={answer} formats={formats} />
+        </>
+      )}
+    </Page>
+  );
+}
+
+function stateOf(answer: SessionDetails | null | undefined): string | null {
+  if (answer === undefined) {
+    return WORDING.loadingSession;
+  }
+
+  return answer === null ? WORDING.unknownSession : null;
+}

@@ -10,12 +10,12 @@ import {
   SESSION_LISTS,
   UnexpectedAnswerError,
   UnknownPlaceError,
-} from "../api";
-import { ApiInMemory } from "../api/api-in-memory.test-helper";
-import { heldAnswers } from "../api/server-answers.test-helper";
-import { aList, aSession, anotherUsage } from "../api/session-list.test-helper";
-import { Formats } from "../figures";
-import { LiveUpdatesInMemory } from "../live/live-updates-in-memory.test-helper";
+} from "../../api";
+import { ApiInMemory } from "../../api/api-in-memory.test-helper";
+import { heldAnswers } from "../../api/server-answers.test-helper";
+import { aList, aSession, anotherUsage } from "../../api/session-list.test-helper";
+import { Formats } from "../../figures";
+import { LiveUpdatesInMemory } from "../../live/live-updates-in-memory.test-helper";
 import { SessionsPage, SessionsPageProps } from "./sessions-page";
 import { SessionList, SessionSummary } from "@claude-lens/contract";
 
@@ -27,7 +27,7 @@ export const EveryMark: StoryObj<typeof SessionsPage> = { play: expectEveryMark 
 /** The longest texts and figures. Whether they fit is left to the check that follows every story. */
 export const LongTextsAndFigures: StoryObj<typeof SessionsPage> = { play: showLongTexts };
 
-/** A history without sessions, and a place behind the last one. */
+/** A history without sessions, which is no longer said to be empty after a failure, and a place behind the last one. */
 export const NoSessions: StoryObj<typeof SessionsPage> = { play: expectNoSessions };
 
 /** The order changes while a link in the list has the focus, which stays on its session. */
@@ -39,7 +39,10 @@ export const OrderChanges: StoryObj<typeof SessionsPage> = { play: expectFocusTo
  */
 export const HistoryUnavailable: StoryObj<typeof SessionsPage> = { play: expectNoticeUntilAnswer };
 
-/** A server that fails. The page keeps its last answer and asks again only when the user wants it. */
+/**
+ * A server that fails. The page keeps its last answer, but no longer says that a session runs, and asks again only when
+ * the user wants it.
+ */
 export const ServerFailure: StoryObj<typeof SessionsPage> = { play: tryAgainAfterFailure };
 
 /**
@@ -83,7 +86,7 @@ async function expectEveryMark({ canvas, mount }: StoryContext<SessionsPageProps
       aSession({ id: "d", usage: anotherUsage({ costInDollars: 0.001, callsWithoutPrice: 1, callsInDoubt: 2 }) }),
       aSession({ id: "e", usage: anotherUsage({ costInDollars: 0.001, callsInDoubt: 1 }) }),
       aSession({ id: "f/0123456789", title: null, project: null, startedAt: null, running: "unknown" }),
-      aSession({ id: "g", title: " ", calls: 0, startedAt: null, lastActiveAt: null, models: [] }),
+      aSession({ id: "g", title: " ", project: "", calls: 0, startedAt: null, lastActiveAt: null, models: [] }),
       aSession({ id: "h", calls: 0, usage: anotherUsage({ costInDollars: 0, bite: 0 }) }),
       aSession({ id: "i", usage: anotherUsage({ costInDollars: 0.001 }) }),
       aSession({ id: "j", usage: anotherUsage({ costInDollars: 0.409, webSearches: 200 }) }),
@@ -109,7 +112,7 @@ async function expectEveryMark({ canvas, mount }: StoryContext<SessionsPageProps
     "Fix the flaky login test /home/ada/work/shop Cost at least $0.00 BITE at least 2.5M Models Opus 5.6 Started Dec 24, 2026, 10:05 AM Last active Dec 24, 2026, 12:05 PM 1 call has no known price, so the cost and the BITE are higher than shown. The usage of 2 calls is not fully understood.",
     "Fix the flaky login test /home/ada/work/shop Cost at least $0.00 BITE at least 2.5M Models Opus 5.6 Started Dec 24, 2026, 10:05 AM Last active Dec 24, 2026, 12:05 PM The usage of 1 call is not fully understood.",
     "Untitled session f/012345 Not known whether it runs Unknown project Cost $12.48 BITE 2.5M Models Opus 5.6 Started Unknown Last active Dec 24, 2026, 12:05 PM",
-    "Untitled session g /home/ada/work/shop Cost $12.48 BITE 2.5M Models None yet Started Unknown Last active Unknown",
+    "Untitled session g Unknown project Cost $12.48 BITE 2.5M Models None yet Started Unknown Last active Unknown",
     "Fix the flaky login test /home/ada/work/shop Cost $0.00 BITE 0 Models Opus 5.6 Started Dec 24, 2026, 10:05 AM Last active Dec 24, 2026, 12:05 PM",
     "Fix the flaky login test /home/ada/work/shop Cost < $0.01 BITE 2.5M Models Opus 5.6 Started Dec 24, 2026, 10:05 AM Last active Dec 24, 2026, 12:05 PM",
     "Fix the flaky login test /home/ada/work/shop Cost at least $0.40 BITE 2.5M Models Opus 5.6 Started Dec 24, 2026, 10:05 AM Last active Dec 24, 2026, 12:05 PM The charge for 200 web searches is not in the cost.",
@@ -167,12 +170,18 @@ async function showLongTexts({ canvas, mount }: StoryContext<SessionsPageProps>)
 
 async function expectNoSessions({ canvas, mount }: StoryContext<SessionsPageProps>): Promise<void> {
   const api = new ApiInMemory();
-  const router: DataRouter = routerAt("/", api);
+  const server: SessionsPageProps["server"] = heldAnswers(api);
+  const router: DataRouter = routerAt("/", api, server);
   await mount(<RouterProvider router={router} />);
   api.answer(aList([]));
   await waitFor((): Promise<void> => expect(stateOfList(canvas)).toHaveTextContent("They appear here by themselves"));
   await expect(canvas.queryByRole("list")).toBeNull();
   await expect(canvas.queryByRole("navigation")).toBeNull();
+
+  server.gate.askAgain(SESSION_LISTS);
+  api.fail(new ServerFailureError());
+  await expect(await canvas.findByRole("alert")).toHaveTextContent("The sessions could not be loaded.");
+  await expect(stateOfList(canvas)).toBeEmptyDOMElement();
 
   await router.navigate("/?before=a-place");
   await waitFor((): Promise<void> => expect(api.inFlight).toBe(1));
@@ -213,7 +222,7 @@ async function expectNoticeUntilAnswer({ canvas, mount }: StoryContext<SessionsP
   await waitFor((): Promise<void> => expect(api.inFlight).toBe(1));
   await expect(canvas.getByRole("alert")).toBe(notice);
   await expect(stateOfList(canvas)).toBeEmptyDOMElement();
-  api.answer(aList([aSession()]));
+  api.answer(aList([aSession({ running: "running" })]));
 
   await expect(await canvas.findByRole("listitem")).toBeVisible();
   await expect(canvas.queryByRole("alert")).toBeNull();
@@ -222,7 +231,7 @@ async function expectNoticeUntilAnswer({ canvas, mount }: StoryContext<SessionsP
   api.fail(new HistoryUnavailableError());
 
   await expect(await canvas.findByRole("alert")).toBeVisible();
-  await expect(canvas.getByRole("listitem")).toBeVisible();
+  await expect(canvas.getByRole("listitem")).toHaveTextContent("Not known whether it runs");
 }
 
 async function tryAgainAfterFailure({ canvas, mount }: StoryContext<SessionsPageProps>): Promise<void> {
@@ -234,7 +243,7 @@ async function tryAgainAfterFailure({ canvas, mount }: StoryContext<SessionsPage
   server.gate.askForNews(SESSION_LISTS);
   api.fail(new ServerFailureError());
   await expect(await canvas.findByRole("alert")).toHaveTextContent("claude-lens has written the error to its output.");
-  await expect(canvas.getByRole("listitem")).toHaveTextContent("Running");
+  await expect(canvas.getByRole("listitem")).toHaveTextContent("Not known whether it runs");
 
   await userEvent.click(canvas.getByRole("button", { name: "Try again" }));
   await expect(api.asked).toHaveLength(3);

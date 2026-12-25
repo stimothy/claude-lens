@@ -2,10 +2,11 @@ import type { Meta, StoryContext, StoryObj } from "@storybook/react-vite";
 import { createMemoryRouter, DataRouter, RouteObject } from "react-router";
 import { expect, userEvent, waitFor } from "storybook/test";
 
-import { ServerAnswers, SESSION_LISTS, SessionListPlace } from "./api";
+import { DETAILS_OF_SESSIONS, ServerAnswers, ServerFailureError, SESSION_LISTS, SessionListPlace } from "./api";
 import { ApiInMemory } from "./api/api-in-memory.test-helper";
-import { aReading } from "./api/reading-state.test-helper";
+import { aFailure, anExcerpt, aReading } from "./api/reading-state.test-helper";
 import { heldAnswers } from "./api/server-answers.test-helper";
+import { aDetailedSession } from "./api/session-details.test-helper";
 import { aList, aSession } from "./api/session-list.test-helper";
 import { App, AppProps } from "./app";
 import { Formats } from "./figures";
@@ -32,6 +33,15 @@ export const WayToASession: StoryObj<typeof App> = { play: goToASessionAndBack }
 
 /** "Back" while the first request is still in flight. The list waits for it and asks once more only after a change. */
 export const BackDuringARequest: StoryObj<typeof App> = { play: comeBackDuringARequest };
+
+/** From one session to another, also to one that was shown before. Each begins anew and is asked for. */
+export const WayBetweenSessions: StoryObj<typeof App> = { play: goBetweenSessions };
+
+/**
+ * What the server says of a change reaches the page of the session that it is about, and the list is not asked for
+ * meanwhile. A session that the server does not know yet appears by itself.
+ */
+export const LiveSession: StoryObj<typeof App> = { play: followOneSession };
 
 /**
  * What the server says of a change reaches the list, also when it comes during a request. When the stream is lost, a notice
@@ -144,18 +154,19 @@ async function walkThroughTheList({ canvas, mount }: StoryContext<AppProps>): Pr
 async function goToASessionAndBack({ canvas, mount }: StoryContext<AppProps>): Promise<void> {
   const api = new ApiInMemory();
   const server: ServerAnswers = heldAnswers(api);
-  const router: DataRouter = routerAt("/", routesTo(api, new ThemeChoicesInMemory(), server));
-  await mount(<App router={router} />);
+  await mount(<App router={routerAt("/", routesTo(api, new ThemeChoicesInMemory(), server))} />);
   api.answer(aList([aSession({ title: "Newest" })]));
 
   await userEvent.click(await canvas.findByRole("link", { name: "Newest" }));
   await expect(await canvas.findByRole("heading", { level: 1, name: "Session" })).toBeVisible();
   await expect(canvas.getByRole("main")).toHaveFocus();
-  await expect(canvas.getByRole("link", { name: "Go to the list of sessions" })).toHaveAttribute("href", "/");
+  await waitFor((): Promise<void> => expect(api.details.asked).toEqual([aSession().id]));
+  api.details.answer(aDetailedSession({ title: "Newest, as a whole" }));
+  await expect(await canvas.findByRole("heading", { level: 1, name: "Newest, as a whole" })).toBeVisible();
   // Nothing shows the list now, so the news waits for it.
   server.gate.askForNews(SESSION_LISTS);
   await expect(api.asked).toHaveLength(1);
-  await router.navigate(-1);
+  await userEvent.click(canvas.getByRole("link", { name: "All sessions" }));
   await waitFor((): Promise<void> => expect(api.asked).toEqual([NEWEST, NEWEST]));
   api.answer(aList([aSession({ title: "Newer" })]));
 
@@ -182,6 +193,61 @@ async function comeBackDuringARequest({ canvas, mount }: StoryContext<AppProps>)
 
   await expect(await canvas.findByRole("link", { name: "After the change" })).toBeVisible();
   await expect(api.asked).toHaveLength(2);
+}
+
+async function goBetweenSessions({ canvas, mount }: StoryContext<AppProps>): Promise<void> {
+  const api = new ApiInMemory();
+  const router: DataRouter = routerAt("/sessions/first", routesTo(api));
+  await mount(<App router={router} />);
+  api.details.answer(aDetailedSession({ id: "first", title: "First" }));
+  await canvas.findByRole("heading", { level: 1, name: "First" });
+
+  await router.navigate("/sessions/second");
+  await expect(await canvas.findByRole("heading", { level: 1, name: "Session" })).toBeVisible();
+  await waitFor((): Promise<void> => expect(api.details.inFlight).toBe(1));
+  api.details.fail(new ServerFailureError());
+  await canvas.findByRole("alert");
+  await router.navigate("/sessions/first");
+  await expect(await canvas.findByRole("heading", { level: 1, name: "First" })).toBeVisible();
+  await waitFor((): Promise<void> => expect(api.details.asked).toEqual(["first", "second", "first"]));
+  api.details.answer(aDetailedSession({ id: "first", title: "First, later" }));
+  await canvas.findByRole("heading", { level: 1, name: "First, later" });
+  await router.navigate("/sessions/third");
+
+  // The failure of the second session says nothing of the third one.
+  await expect(await canvas.findByText("Loading the session...")).toBeVisible();
+  await expect(canvas.queryByRole("alert")).toBeNull();
+  await waitFor((): Promise<void> => expect(api.details.asked).toEqual(["first", "second", "first", "third"]));
+}
+
+async function followOneSession({ canvas, mount }: StoryContext<AppProps>): Promise<void> {
+  const api = new ApiInMemory();
+  const live = new LiveUpdatesInMemory();
+  const server: ServerAnswers = heldAnswers(api);
+  askAtNews(live, server.gate, { hidden: false });
+  await mount(<App router={routerAt("/sessions/shown", routesTo(api, new ThemeChoicesInMemory(), server, live))} />);
+  api.details.answer(null);
+  await canvas.findByText(/^claude-lens does not know this session/);
+
+  live.send({ kind: "sessions", sessionIds: ["another"] });
+  await expect(api.details.asked).toHaveLength(1);
+  live.send({ kind: "sessions", sessionIds: null });
+  await waitFor((): Promise<void> => expect(api.details.asked).toHaveLength(2));
+  api.details.answer(null);
+  await waitFor((): Promise<void> => expect(server.client.isFetching({ queryKey: DETAILS_OF_SESSIONS })).toBe(0));
+  live.send({ kind: "sessions", sessionIds: ["another", "shown"] });
+  await waitFor((): Promise<void> => expect(api.details.asked).toHaveLength(3));
+  // News during a request leads to one more request after it, however much there is of it.
+  live.send({ kind: "running" });
+  live.send({ kind: "sessions", sessionIds: ["shown"] });
+  api.details.answer(aDetailedSession({ id: "shown", title: "Just begun" }));
+  await canvas.findByRole("heading", { level: 1, name: "Just begun" });
+  await waitFor((): Promise<void> => expect(api.details.asked).toHaveLength(4));
+  api.details.answer(aDetailedSession({ id: "shown", title: "Just begun", running: "running" }));
+
+  await expect(await canvas.findByText("Running")).toBeVisible();
+  await expect(api.details.asked).toEqual(["shown", "shown", "shown", "shown"]);
+  await expect(api.asked).toEqual([]);
 }
 
 async function followTheServer({ canvas, mount }: StoryContext<AppProps>): Promise<void> {
@@ -212,7 +278,10 @@ async function followTheServer({ canvas, mount }: StoryContext<AppProps>): Promi
   await expect(await canvas.findByRole("link", { name: "Third" })).toBeVisible();
   await expect(canvas.queryByText(/^This page gets no updates/)).toBeNull();
   // The state of the reading was asked for at the start, and everything includes it.
-  api.readings.answer(aReading());
+  api.readings.answer(
+    aReading({ filesSetAside: anExcerpt([{ sessionId: "made-up", agentId: null, failure: aFailure() }]) }),
+  );
+  await expect(await canvas.findByText(/^1 transcript could not be saved in full/)).toBeVisible();
   await waitFor((): Promise<void> => expect(api.readings.asked).toHaveLength(2));
 }
 
