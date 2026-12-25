@@ -3,7 +3,7 @@ id: "0001"
 title: Architecture
 description: "What the project is, the parts it is made of and how they fit together. Start here."
 createdAt: 2026-12-22T21:14:21Z
-updatedAt: 2026-12-25T02:46:41Z
+updatedAt: 2026-12-25T03:34:06Z
 ---
 
 # Architecture
@@ -14,11 +14,13 @@ This document describes only what is built. The rest is planned in the [design s
 
 ## The parts
 
-The code is a TypeScript monorepo, in which every folder in `packages/` is a package of its own. There are three so far. The server and the web app never import each other. What passes between them through the API is described by types that both may import from a third package.
+The code is a TypeScript monorepo, in which every folder in `packages/` is a package of its own. There are four. The server and the web app never import each other. What passes between them through the API is described by types that both may import from a third package. The fourth is the command with which the user starts the server.
 
 `packages/contract` holds these types, such as what the server tells about a session and how it answers when something is wrong. It holds nothing else, no value and no code that runs, and imports nothing. The web app checks every answer of the server against these types.
 
-`packages/server` is the backend. It is an HTTP server that serves the web app to the user's own browser, tells what the history holds of the sessions and when that changes, tells its health and can be stopped. While it runs, it follows the files in which Claude Code keeps its sessions, reads their rows, turns these into what the history keeps and saves that in the database. It also holds the prices of Claude's models and works out what an API call costs. No command starts it yet, only the check of the build does.
+`packages/server` is the backend. It is an HTTP server that serves the web app to the user's own browser, tells what the history holds of the sessions and when that changes, tells its health and can be stopped. While it runs, it follows the files in which Claude Code keeps its sessions, reads their rows, turns these into what the history keeps and saves that in the database. It also holds the prices of Claude's models and works out what an API call costs. It holds no command itself.
+
+`packages/cli` is the command `claude-lens`. It starts the server in the terminal, stops it and tells whether it runs. To start, it runs the code of the server in its own process. To stop it and to ask for its state, it finds the running one through a small file that the server writes, and talks to it through its API. [Command line](0014-command-line.md) explains it.
 
 `packages/web` is the web app. It lists the sessions of the history, in a frame with a theme that the user can switch. The list does not update by itself yet, and the page of a single session is not built. Its code is divided into topics like that of the server, without layers, and only its topic `api` talks to the server, which it does through a port. It loads nothing from the internet, and the built page forbids it. [Web app](0010-web-app.md) explains it.
 
@@ -48,7 +50,7 @@ The files directly in `packages/server/src/` belong to no topic. They are the st
 
 ## The local server
 
-The server listens on an address that only the user's own computer reaches. Every page that is open in the browser could still send requests to it, so it looks at where a request comes from before it does anything else, and answers only its own pages, programs that are no browser, and links that open a page. Only one server at a time can use the history, whatever its version. What it writes to the terminal quotes nothing of a session, not even in an error. [HTTP server](0012-http-server.md) explains the start, the stop, these checks and what is written.
+The server listens on an address that only the user's own computer reaches. Every page that is open in the browser could still send requests to it, so it looks at where a request comes from before it does anything else, and answers only its own pages, programs that are no browser, and links that open a page. Only one server at a time can use the history, whatever its version. While it runs, a file beside the history says where it is found. What it writes to the terminal quotes nothing of a session, not even in an error. [HTTP server](0012-http-server.md) explains the start, the stop, these checks and what is written.
 
 ## What a session leaves behind
 

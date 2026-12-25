@@ -1,0 +1,9 @@
+{
+  // Checks the types of all code of the package, its tests included, and writes nothing.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "types": ["node"]
+  },
+  "include": ["src"]
+}

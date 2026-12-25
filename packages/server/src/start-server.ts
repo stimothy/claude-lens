@@ -1,19 +1,12 @@
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
+import { BuildOnDisk, readBuildOnDisk } from "./build-on-disk";
 import { Configuration, createDataFolder } from "./configuration";
 import { LockPatience, openDatabase, ServerLock } from "./database";
 import { ErrorReport } from "./disclosure";
 import { discloseError } from "./error-disclosure";
-import {
-  buildIdOf,
-  createApplication,
-  Mount,
-  NodeHttpServer,
-  readWebApp,
-  WebApp,
-  WebAppMissingError,
-} from "./http-server";
+import { createApplication, Mount, NodeHttpServer } from "./http-server";
 import { ServerController } from "./http-server/server-controller";
 import { WebAppController } from "./http-server/web-app/web-app-controller";
 import { IngestionService } from "./ingestion";
@@ -21,6 +14,7 @@ import { ReadingController } from "./ingestion/status/reading-controller";
 import { EventHub } from "./live";
 import { EventController } from "./live/event-controller";
 import { claudeModelCatalog, ModelCatalog } from "./pricing";
+import { removeServerFile, writeServerFile } from "./server-file";
 import { FiguresService, OverviewService, SessionService } from "./sessions";
 import { DatabaseSessionRepository } from "./sessions/database-session-repository";
 import { DatabaseCallRepository } from "./sessions/figures/database-call-repository";
@@ -31,8 +25,6 @@ import { NodeTranscriptFiles } from "./transcripts/following/files/node-transcri
 import { SYSTEM_CLOCK } from "./transcripts/following/system-clock";
 import { ServerHealth } from "@claude-lens/contract";
 
-// The same from the source and from the build, because the two folders stand beside each other.
-const WEB_APP_FOLDER: string = join(__dirname, "../../web/dist");
 // Where Claude Code keeps the transcripts, in its own folder.
 const TRANSCRIPT_FOLDER = "projects";
 const GRACE_IN_MILLISECONDS = 2000;
@@ -64,8 +56,8 @@ export interface RunningServer {
   warnings: string[];
   /**
    * Ends the server in order: tells the reading to stop and ends the streams of events, then lets the requests finish for
-   * some milliseconds, waits for the reading, and closes the database. The lock comes last. A second call waits for the same
-   * end.
+   * some milliseconds, waits for the reading, closes the database and removes the file that says where the server is found.
+   * The lock comes last. A second call waits for the same end.
    */
   stop(grace?: number): Promise<void>;
 }
@@ -78,22 +70,23 @@ interface HistoryTopics {
 }
 
 /**
- * Starts the server: takes the lock on the data folder, then the port, opens the database, starts to read the transcripts
- * and answers requests last. It does not wait for the reading, and nothing about the transcripts can fail the start. A
- * start that fails gives back what it has taken, and one that cannot get the lock or the port leaves the database alone.
+ * Starts the server: takes the lock on the data folder, then the port, writes where it is found, opens the database, starts
+ * to read the transcripts and answers requests last. It does not wait for the reading, and nothing about the transcripts can
+ * fail the start. A start that fails gives back what it has taken, and one that cannot get the lock or the port leaves the
+ * database alone, and also the file of the server that has them.
  *
- * @throws `ServerAlreadyRunningError`, `LockFileReadOnlyError`, `PortTakenError`, `DatabaseNewerThanCodeError` or
- * `MigrationError`, each with a message for the user, and the reason of the signal if that ends the start.
+ * @throws `ServerAlreadyRunningError`, `LockFileReadOnlyError`, `PortTakenError`, `ServerFileError`,
+ * `DatabaseNewerThanCodeError` or `MigrationError`, each with a message for the user, and the reason of the signal if that
+ * ends the start.
  * @throws An error of SQLite if a table of the database is not as the code knows it.
  * @throws `InvalidModelCatalogError` if the prices that ship with the tool break a rule of their file.
  */
 export async function startServer(configuration: Configuration, options: StartOptions): Promise<RunningServer> {
   const startedAt: string = new Date().toISOString();
-  const warnings: string[] = [...configuration.warnings];
-  const webApp: WebApp | null = webAppOrWarning(options.webAppFolder ?? WEB_APP_FOLDER, warnings);
+  const { id: build, webApp, warnings: buildWarnings }: BuildOnDisk = readBuildOnDisk(options.webAppFolder);
   const health: ServerHealth = {
     name: "claude-lens",
-    build: buildIdOf(__dirname, webApp?.files ?? new Map<string, never>()),
+    build,
     startedAt,
     processId: process.pid,
     webApp: webApp === null ? "missing" : "ready",
@@ -102,59 +95,53 @@ export async function startServer(configuration: Configuration, options: StartOp
 
   createDataFolder(configuration.dataFolder);
   const lock: ServerLock = await ServerLock.take(configuration.lockFile, options.lockPatience);
+  // What gives back each thing that the start has taken, the first one first.
+  const givesBack: (() => unknown)[] = [(): void => lock.release()];
   try {
     options.signal?.throwIfAborted();
     const http: NodeHttpServer = await NodeHttpServer.listen(configuration.port);
-    try {
-      options.signal?.throwIfAborted();
-      const database: DatabaseSync = openDatabase(configuration.databaseFile);
-      try {
-        const topics: HistoryTopics = connectHistory(database, configuration, catalog, options.report);
-        const reading: Promise<void> = topics.ingestion.run().catch(options.onFailure);
-        try {
-          options.signal?.throwIfAborted();
-          http.answerWith(
-            createApplication({
-              port: http.port,
-              mounts: [
-                { path: "/api", routes: new ServerController(health, options.requestStop).routes() },
-                ...topics.mounts,
-              ],
-              pages: new WebAppController(webApp).routes(),
-              report: options.report,
-            }),
-          );
+    givesBack.push((): Promise<void> => http.stop(0));
+    options.signal?.throwIfAborted();
+    writeServerFile(configuration.serverFile, { port: http.port, processId: health.processId, startedAt });
+    givesBack.push((): void => removeServerFile(configuration.serverFile));
+    const database: DatabaseSync = openDatabase(configuration.databaseFile);
+    givesBack.push((): void => database.close());
+    const topics: HistoryTopics = connectHistory(database, configuration, catalog, options.report);
+    const reading: Promise<void> = topics.ingestion.run().catch(options.onFailure);
+    givesBack.push((): Promise<void> => {
+      topics.ingestion.stop();
 
-          return {
-            address: http.address,
-            warnings,
-            stop: stopOnce(async (grace: number): Promise<void> => {
-              topics.ingestion.stop();
-              topics.events.close();
-              await http.stop(grace);
-              await reading;
-              database.close();
-              lock.release();
-            }),
-          };
-        } catch (error: unknown) {
-          topics.ingestion.stop();
-          await reading;
+      return reading;
+    });
+    options.signal?.throwIfAborted();
+    http.answerWith(
+      createApplication({
+        port: http.port,
+        mounts: [
+          { path: "/api", routes: new ServerController(health, options.requestStop).routes() },
+          ...topics.mounts,
+        ],
+        pages: new WebAppController(webApp).routes(),
+        report: options.report,
+      }),
+    );
 
-          throw error;
-        }
-      } catch (error: unknown) {
+    return {
+      address: http.address,
+      warnings: [...configuration.warnings, ...buildWarnings],
+      stop: stopOnce(async (grace: number): Promise<void> => {
+        topics.ingestion.stop();
+        topics.events.close();
+        await http.stop(grace);
+        await reading;
         database.close();
-
-        throw error;
-      }
-    } catch (error: unknown) {
-      await http.stop(0);
-
-      throw error;
-    }
+        // The next server writes a file of its own once it has the lock, so this one has to be gone before that.
+        removeServerFile(configuration.serverFile);
+        lock.release();
+      }),
+    };
   } catch (error: unknown) {
-    lock.release();
+    await giveBackAll(givesBack.toReversed(), options.report);
 
     throw error;
   }
@@ -202,21 +189,16 @@ function connectHistory(
 }
 
 /**
- * Reads the web app, or adds a warning. The history is only kept while the server runs, so a missing web app is no reason
- * not to start.
- *
- * @throws Any error that says something else than that the web app is missing.
+ * Gives back everything that a start which failed has taken. An error on the way is only reported and holds up nothing,
+ * because the user has to hear why the start failed.
  */
-function webAppOrWarning(folder: string, warnings: string[]): WebApp | null {
-  try {
-    return readWebApp(folder);
-  } catch (error: unknown) {
-    if (!(error instanceof WebAppMissingError)) {
-      throw error;
+async function giveBackAll(steps: (() => unknown)[], report: ErrorReport): Promise<void> {
+  for (const step of steps) {
+    try {
+      await step();
+    } catch (error: unknown) {
+      report(error);
     }
-    warnings.push(error.message);
-
-    return null;
   }
 }
 

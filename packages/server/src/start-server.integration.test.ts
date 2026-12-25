@@ -1,6 +1,6 @@
-import { existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { connect, Socket } from "node:net";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { text } from "node:stream/consumers";
 import { afterEach, expect, Mock, MockInstance, onTestFinished, test, vi } from "vitest";
@@ -12,12 +12,14 @@ import { ErrorReport } from "./disclosure";
 import { NodeHttpServer, readWebApp } from "./http-server";
 import { buildIdOf } from "./http-server/build/build-id";
 import { builtWebApp, PAGE } from "./http-server/web-app/built-web-app.test-helper";
+import { readServerFile, ServerFile } from "./server-file";
 import { ApiCall, HistoryUnavailableError } from "./sessions";
 import { CallSlice } from "./sessions/figures/call-repository";
 import { DatabaseCallRepository } from "./sessions/figures/database-call-repository";
 import { aCall, mainOf } from "./sessions/transcript-section.test-helper";
 import { RunningServer, startServer } from "./start-server";
 import {
+  beforeClosing,
   configurationOfTheTest,
   expectLockToBeFree,
   filesThatAreClosed,
@@ -26,7 +28,7 @@ import {
   optionsOfTheTest,
   startUntilTheTestEnds,
 } from "./started-server.test-helper";
-import { SessionModel } from "@claude-lens/contract";
+import { ServerHealth, SessionModel } from "@claude-lens/contract";
 
 // The tests run the source, which has no ID, so they can only see what the ID is made from.
 vi.mock("./http-server/build/build-id", { spy: true });
@@ -75,6 +77,52 @@ test("the ID of the build covers the web app that the server shows", async (): P
 
   expect(buildIdOf).toHaveBeenCalledExactlyOnceWith(__dirname, readWebApp(webAppFolder).files);
   expect(await (await fetch(`${server.address}/api/health`)).json()).toMatchObject({ build: "0123456789ab" });
+});
+
+test("where the server is found stands in its file until it has stopped, in the words of its health", async (): Promise<void> => {
+  const configuration: Configuration = configurationOfTheTest();
+  mkdirSync(configuration.dataFolder);
+  writeFileSync(configuration.serverFile, "left by a server that was killed");
+
+  const server: RunningServer = await startServer(configuration, optionsOfTheTest());
+  const file: ServerFile | null = readServerFile(configuration.serverFile);
+  const health = (await (await fetch(`${server.address}/api/health`)).json()) as ServerHealth;
+  await server.stop();
+
+  expect(file).toEqual({
+    port: Number(new URL(server.address).port),
+    processId: health.processId,
+    startedAt: health.startedAt,
+  });
+  expect(existsSync(configuration.serverFile)).toBe(false);
+});
+
+test("the file of a server is there before its database is opened, and gone before its lock is free", async (): Promise<void> => {
+  const configuration: Configuration = configurationOfTheTest();
+  await (await startServer(configuration, optionsOfTheTest())).stop();
+  const found: [string, boolean][] = [];
+  beforeClosing((file: string): void => {
+    found.push([basename(file), existsSync(configuration.serverFile)]);
+  });
+
+  await (await startServer(configuration, optionsOfTheTest())).stop();
+
+  expect(found).toEqual([
+    // The first one ends the look at the version of the database, before which nothing is done with it.
+    ["history.db", true],
+    ["history.db", true],
+    ["server.lock", false],
+  ]);
+});
+
+test("a server that cannot write its file does not start and touches no database", async (): Promise<void> => {
+  const configuration: Configuration = configurationOfTheTest();
+  mkdirSync(configuration.serverFile, { recursive: true });
+
+  await expect(startServer(configuration, optionsOfTheTest())).rejects.toMatchObject({ name: "ServerFileError" });
+
+  expect(existsSync(configuration.databaseFile)).toBe(false);
+  await expectLockToBeFree(configuration);
 });
 
 test("the web app is shown from memory, so a build that is made meanwhile does not mix with it", async (): Promise<void> => {
@@ -255,6 +303,7 @@ test("a second server with the same data folder is refused, whatever its port", 
   });
 
   expect((await fetch(first.address)).status).toBe(200);
+  expect(first.address).toBe(`http://127.0.0.1:${readServerFile(configuration.serverFile)?.port}`);
 });
 
 test("a server that does not get the lock takes no port and makes no database", async (): Promise<void> => {
@@ -280,6 +329,7 @@ test("a server whose port is taken gives its lock back and makes no database", a
   await expect(startServer(configuration, optionsOfTheTest())).rejects.toMatchObject({ name: "PortTakenError" });
 
   expect(existsSync(configuration.databaseFile)).toBe(false);
+  expect(existsSync(configuration.serverFile)).toBe(false);
   await expectLockToBeFree(configuration);
 });
 
@@ -297,6 +347,26 @@ test("a server whose database is refused gives its lock and its port back", asyn
 
   expect(servers).toHaveLength(1);
   await expect(fetch(servers[0]?.address ?? "")).rejects.toThrow("fetch failed");
+  expect(existsSync(configuration.serverFile)).toBe(false);
+  await expectLockToBeFree(configuration);
+});
+
+test("a start that fails tells why, also when what it has taken cannot be given back", async (): Promise<void> => {
+  const configuration: Configuration = configurationOfTheTest();
+  const stop = new AbortController();
+  const report: Mock<ErrorReport> = vi.fn();
+  const mistake = new Error("The port stays taken.");
+  vi.spyOn(NodeHttpServer, "listen").mockImplementation((): Promise<NodeHttpServer> => {
+    stop.abort();
+
+    return Promise.resolve({ stop: (): Promise<void> => Promise.reject(mistake) } as unknown as NodeHttpServer);
+  });
+
+  await expect(
+    startServer(configuration, { ...optionsOfTheTest(), report, signal: stop.signal }),
+  ).rejects.toMatchObject({ name: "AbortError" });
+
+  expect(report.mock.calls).toEqual([[mistake]]);
   await expectLockToBeFree(configuration);
 });
 

@@ -1,0 +1,12 @@
+{
+  // Compiles the package to JavaScript, without its tests and their helpers.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "rootDir": "src",
+    "outDir": "dist",
+    // The build reads what the packages before it have built, and not their source.
+    "customConditions": []
+  },
+  "exclude": ["src/**/*.test.ts", "src/**/*.test.tsx", "src/**/*.test-helper.ts", "src/**/*.test-helper.tsx"]
+}

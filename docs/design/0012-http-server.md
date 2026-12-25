@@ -3,18 +3,18 @@ id: "0012"
 title: HTTP server
 description: "How the local server starts and stops, which requests it answers and which it refuses, what it writes to the terminal, how it serves the web app, and where the later parts of the tool plug in."
 createdAt: 2026-12-24T19:31:29Z
-updatedAt: 2026-12-25T02:47:01Z
+updatedAt: 2026-12-25T03:34:06Z
 ---
 
 # HTTP server
 
 The tool shows its pages in the browser, so it needs a server on the user's own computer. The server keeps private history, and every page that the user has open in the browser can send requests to it. This document explains how it starts and stops and how it tells its own pages from everything else. The topic `http-server` in `packages/server/src/` holds what answers requests, and the start-up code directly in `src/` connects it with the [configuration and the database](0006-database-and-configuration.md).
 
-No command starts the server yet. Only the tests and [the check of the build](0004-workspace-and-checks.md#the-check-of-the-build) do. It reads the [transcripts of Claude Code](0011-ingestion.md) into the history, tells [what that holds and when it changes](0013-session-api.md), serves the web app, tells its health and can be stopped.
+The [command line](0014-command-line.md) starts the server. It reads the [transcripts of Claude Code](0011-ingestion.md) into the history, tells [what that holds and when it changes](0013-session-api.md), serves the web app, tells its health and can be stopped.
 
 ## The parts
 
-- `runServer` in [run-server.ts](../../packages/server/src/run-server.ts) is the whole life of the server as a program: it reads the configuration, starts the server, waits for the wish to stop and ends the process. It is what the package hands out. The caller passes the home folder in, and nothing in the package asks the system for it, so no test can reach the files of a real user by leaving something out.
+- `runServer` in [run-server.ts](../../packages/server/src/run-server.ts) is the whole life of the server as a program: it reads the configuration, starts the server, waits for the wish to stop and ends the process. It is what the [command line](0014-command-line.md) calls. The caller passes the home folder in, and nothing in the package asks the system for it, so no test can reach the files of a real user by leaving something out.
 - `startServer` in [start-server.ts](../../packages/server/src/start-server.ts) takes the lock, the port and the database, connects the parts, starts the reading, and gives back what stops all of it again. It prints nothing and never ends the process.
 - `NodeProgram` in [node-program.ts](../../packages/server/src/node-program.ts) is the process that the server runs in, with its signals, its uncaught errors and the only way to its terminal. A test puts a made-up program in its place.
 - `createApplication` in [application.ts](../../packages/server/src/http-server/application.ts) puts the checks in front of the routes.
@@ -34,23 +34,39 @@ flowchart TD
     lock -->|"another server holds it"| fails["runServer says why and ends the process with code 1"]
     lock -->|"free"| port{"startServer asks the system for the port"}
     port -->|"another program has it"| fails
-    port -->|"free"| database{"startServer opens and migrates the database"}
+    port -->|"free"| file{"startServer writes where it is found"}
+    file -->|"the file cannot be written"| fails
+    file -->|"written"| database{"startServer opens and migrates the database"}
     database -->|"newer than the code, a migration fails, or a table is missing"| fails
     database -->|"ready"| reading["startServer starts the reading of the transcripts and does not wait for it"]
     reading --> ready["startServer lets the routes answer, and runServer says the address"]
 ```
 
-The lock and the port come before the database, so a start that cannot have one of them leaves the history as it is. A start can still fail once the database is open: `startServer` prepares its queries then, which SQLite refuses when a table or a column is missing, as in a damaged database. The database is closed before the lock is given back, and when the reading has begun by then, it is stopped and waited for before that. [One server at a time](0006-database-and-configuration.md#one-server-at-a-time) explains the lock. The server never asks another server or program to stop.
+The lock and the port come before the database, so a start that cannot have one of them leaves the history as it is. A start can still fail once the database is open: `startServer` prepares its queries then, which SQLite refuses when a table or a column is missing, as in a damaged database. What was taken is given back in the opposite order: the reading is stopped and waited for, the database is closed, the file is removed, and the port and the lock are freed. An error on this way is written and holds up nothing, and the user still hears why the start failed. [One server at a time](0006-database-and-configuration.md#one-server-at-a-time) explains the lock. The server never asks another server or program to stop.
 
 **Nothing about the transcripts can fail a start.** The reading begins as soon as the database is ready, and the server answers while it goes on, also when it has hundreds of megabytes to read. A folder that is missing or may not be read shows in [the state of the reading](0013-session-api.md#the-state-of-the-reading) and nowhere else. The transcripts are taken from `.claude/projects` in the user's home folder. A folder that the user has set with `CLAUDE_CONFIG_DIR` is not looked at.
 
-The port is 25367 unless the [settings](0006-database-and-configuration.md#the-settings) name another one. `runServer` also takes a port that holds over the settings. The check of the build passes 0, with which the system gives a free port. A request that arrives after the port is taken and before the routes are ready waits for them.
+The port is 25367 unless the [settings](0006-database-and-configuration.md#the-settings) name another one. `runServer` also takes a port that holds over the settings. The command line passes one that the user names for a single start, and with 0 the system gives a free port. A request that arrives after the port is taken and before the routes are ready waits for them.
 
 A missing web app does not stop a start, because the server is going to keep the history also when nobody looks at it. The start then warns, every page answers with the status 503 and says what to do, and the health tells it too.
 
 On macOS, a start was seen to succeed although another program held the same port on all addresses of the computer. Requests to `127.0.0.1` then reached this server.
 
 The server says the address that it listens on once it answers. [What the server writes](#what-the-server-writes) describes this line and all others.
+
+### Where a running server is found
+
+The port can be any, so a program that looks for the server needs to be told. As soon as the server has the port, it writes the file `server.json` into the [data folder](0006-database-and-configuration.md#the-data-folder):
+
+```json
+{ "port": 25367, "processId": 4711, "startedAt": "2026-12-24T19:20:00.000Z" }
+```
+
+The file is written under a temporary name and then renamed, so nobody reads half of it. Only a server that holds the lock writes it, and it is there before the database is opened, because a migration can take long. A start that is refused at the lock or the port leaves the file of the other server alone. A stop removes it before it frees the lock, so a server never removes the file of the next one.
+
+**The file proves nothing.** One that a killed server has left stays until the next start writes over it, and its port and its process may belong to others by then. Whoever reads it therefore asks the [health](#health-and-stop) on that port, and believes the file only when name, process ID and start time are the same. Between the moment at which the server has the port and the one at which the file is there, nobody finds it.
+
+A server that cannot write the file does not start. It could not be stopped by the command, and whatever keeps it from writing there would soon keep it from saving the history too.
 
 ## Which requests are answered
 
@@ -141,7 +157,7 @@ The message of an error can quote a row of a transcript, a value that was to be 
 
 **The function never throws**, because the error that it was given would then be lost. A part that cannot be read, such as an error whose message throws another error when it is asked for, is written as `<withheld>`.
 
-**The list** stands in [error-disclosure.ts](../../packages/server/src/error-disclosure.ts), in the start-up code, and there is no other. It names the ten classes whose messages are made only of the tool's own files, settings, port and versions, of places in a file and of the fixed words of SQLite. For each it also says whether the causes have to follow when the error ends the program. A cause is judged by its own class. So when the settings file is no JSON, the message that names the file is shown, and that of the JSON parser below it, which quotes the file, is not.
+**The list** stands in [error-disclosure.ts](../../packages/server/src/error-disclosure.ts), in the start-up code, and there is no other. It names the eleven classes whose messages are made only of the tool's own files, settings, port and versions, of places in a file and of the fixed words of SQLite. For each it also says whether the causes have to follow when the error ends the program. A cause is judged by its own class. So when the settings file is no JSON, the message that names the file is shown, and that of the JSON parser below it, which quotes the file, is not.
 
 **The places** are taken from the stack, which begins with the message. They are used only when that message can be cut off exactly, because a line of it can look like a frame. Otherwise one `<withheld>` stands for all of them.
 
@@ -217,6 +233,7 @@ sequenceDiagram
     Http-->>Server: open requests have ended, or are cut after 2 seconds
     Reading-->>Server: the reading has ended
     Server->>Data: closes the database
+    Server->>Server: removes the file that says where it is found
     Server->>Data: frees the lock
     Server-->>Run: has stopped
     Run-->>User: ends the process with code 0
@@ -237,7 +254,6 @@ However the process ends, the system frees the lock and the port, and SQLite rec
 - **The API of a topic.** The one of the [sessions](0013-session-api.md) is the first. The topic gets a controller that returns its routes, and `startServer` adds them to the mounts of `createApplication` with a path below `/api`. They then stand behind all checks. The controller answers what the web app needs in types of `packages/contract`, and imports nothing of this topic for the checks.
 - **A lasting answer** has to end when the stop begins, as the stream of events does. Otherwise it holds the stop up until it is cut after 2 seconds.
 - **The opening of the browser.** The streams that are open do not tell whether the user has a page open. A page can be without one for a moment, such as while it connects again, so no stream does not mean that there is no page. The other way round, a stream that is held by a program which is no browser counts like that of a page.
-- **The command line.** It calls `runServer` with the user's home folder. It learns from the health whether a server runs, never from the lock. A server can be used as soon as its health answers.
 
 ## How it is tested
 

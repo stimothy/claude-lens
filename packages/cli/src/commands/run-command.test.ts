@@ -1,0 +1,205 @@
+import { afterEach, expect, Mock, test, vi } from "vitest";
+
+import { Finding, FoundServer } from "../running-server";
+import {
+  aRunningServer,
+  HOME_FOLDER,
+  MadeUpServers,
+  MadeUpSurroundings,
+  SERVER_FILE,
+} from "./made-up-surroundings.test-helper";
+import { runCommand } from "./run-command";
+import { ServerHealth } from "@claude-lens/contract";
+
+const SILENT: Finding = { state: "silent", file: SERVER_FILE };
+const SILENCE: string =
+  "A claude-lens server was started on 2026-12-24 13:20 as process 4711, but it does not answer. " +
+  "It may still be starting or stopping, so try again in a moment. " +
+  "If it stays silent, look at that process before you end it yourself.";
+const OTHER_BUILD =
+  "9f31c2ab77e0, but the one on this disk is 0123456789ab. Stop claude-lens and start it again to run it.";
+
+afterEach((): void => {
+  vi.restoreAllMocks();
+});
+
+test("the usage is shown on request, which is no mistake", async (): Promise<void> => {
+  const surroundings = new MadeUpSurroundings();
+
+  const code: number = await runCommand(["--help"], surroundings);
+
+  expect(surroundings.lines).toEqual([["say", expect.stringMatching(/^Usage: claude-lens <command>\n/)]]);
+  expect(code).toBe(0);
+});
+
+test.each<[string, string[], RegExp]>([
+  ["no command", [], /^Usage: claude-lens <command>\n/],
+  ["an unknown one", ["restart"], /^claude-lens does not understand "restart"\.\n\nUsage: /],
+])(
+  "the usage is shown for %s, which is a wrong use",
+  async (_name: string, words: string[], text: RegExp): Promise<void> => {
+    const surroundings = new MadeUpSurroundings();
+
+    const code: number = await runCommand(words, surroundings);
+
+    expect(surroundings.lines).toEqual([["warn", expect.stringMatching(text)]]);
+    expect(code).toBe(2);
+  },
+);
+
+test.each<[string, Finding]>([
+  ["none is there", { state: "absent" }],
+  ["one is silent, because only the lock decides whether another may start", SILENT],
+])("a start runs the server when %s", async (_name: string, finding: Finding): Promise<void> => {
+  const surroundings = new MadeUpSurroundings(new MadeUpServers(finding));
+
+  const code: number = await runCommand(["start", "--port", "0"], surroundings);
+
+  expect(surroundings.runServer).toHaveBeenCalledExactlyOnceWith(HOME_FOLDER, { port: 0 });
+  expect(surroundings.serverFiles).toEqual(["/home/ada/.claude-lens/server.json"]);
+  expect(surroundings.lines).toEqual([]);
+  expect(code).toBe(0);
+});
+
+test.each<[string, Partial<ServerHealth>, string[]]>([
+  ["the same build", {}, []],
+  ["another build", { build: "9f31c2ab77e0" }, [`It runs the build ${OTHER_BUILD}`]],
+])(
+  "a start is refused when a server with %s runs",
+  async (_name: string, health: Partial<ServerHealth>, more: string[]): Promise<void> => {
+    const surroundings = new MadeUpSurroundings(new MadeUpServers(aRunningServer(health)));
+
+    const code: number = await runCommand(["start"], surroundings);
+
+    expect(surroundings.lines).toEqual(
+      ["claude-lens already runs on http://127.0.0.1:4000 (process 4711, since 2026-12-24 13:20).", ...more].map(
+        (line: string): string[] => ["warn", line],
+      ),
+    );
+    expect(surroundings.runServer).not.toHaveBeenCalled();
+    expect(code).toBe(1);
+  },
+);
+
+test.each<[string, Partial<ServerHealth>, string, string]>([
+  ["the build of this disk", {}, "0123456789ab, the one on this disk", "ready"],
+  ["another build", { build: "9f31c2ab77e0" }, OTHER_BUILD, "ready"],
+  [
+    "no build and no web app",
+    { build: null, webApp: "missing" },
+    "none, but the one on this disk is 0123456789ab. Stop claude-lens and start it again to run it.",
+    "missing. Run npm run build, and start claude-lens again.",
+  ],
+])(
+  "the status of a server with %s",
+  async (_name: string, health: Partial<ServerHealth>, build: string, webApp: string): Promise<void> => {
+    const surroundings = new MadeUpSurroundings(new MadeUpServers(aRunningServer(health)));
+
+    const code: number = await runCommand(["status"], surroundings);
+
+    expect(surroundings.lines).toEqual([
+      [
+        "say",
+        [
+          "claude-lens runs on http://127.0.0.1:4000",
+          "  Started   2026-12-24 13:20, process 4711",
+          `  Build     ${build}`,
+          `  Web app   ${webApp}`,
+          "  Files     /home/ada/.claude-lens",
+        ].join("\n"),
+      ],
+    ]);
+    expect(code).toBe(0);
+  },
+);
+
+test.each<[string, Finding, [string, string], number]>([
+  ["status", { state: "absent" }, ["say", "claude-lens does not run."], 1],
+  ["status", SILENT, ["warn", SILENCE], 1],
+  ["stop", { state: "absent" }, ["say", "claude-lens does not run."], 0],
+  ["stop", SILENT, ["warn", `${SILENCE} It was not asked to stop.`], 1],
+])(
+  "claude-lens %s tells of a server that is $1.state",
+  async (command: string, finding: Finding, line: [string, string], expectedCode: number): Promise<void> => {
+    const surroundings = new MadeUpSurroundings(new MadeUpServers(finding));
+
+    const code: number = await runCommand([command], surroundings);
+
+    expect(surroundings.lines).toEqual([line]);
+    expect(code).toBe(expectedCode);
+  },
+);
+
+test("a stop asks the server and waits until it has ended", async (): Promise<void> => {
+  const server: FoundServer = aRunningServer();
+  const servers = new MadeUpServers(server);
+  servers.hasEnded.mockResolvedValueOnce(false);
+  const surroundings = new MadeUpSurroundings(servers);
+
+  const code: number = await runCommand(["stop"], surroundings);
+
+  expect(server.askToStop).toHaveBeenCalledOnce();
+  expect(servers.hasEnded.mock.calls).toEqual([[SERVER_FILE], [SERVER_FILE]]);
+  expect(surroundings.lines).toEqual([["say", "claude-lens has stopped."]]);
+  expect(code).toBe(0);
+});
+
+test("a stop is given up after twelve seconds", async (): Promise<void> => {
+  const servers = new MadeUpServers(aRunningServer());
+  servers.hasEnded.mockResolvedValue(false);
+  const surroundings = new MadeUpSurroundings(servers);
+  const begin: number = surroundings.time;
+
+  const code: number = await runCommand(["stop"], surroundings);
+
+  expect(surroundings.time - begin).toBe(12_000);
+  expect(surroundings.lines).toEqual([["warn", "claude-lens did not stop in time (process 4711)."]]);
+  expect(code).toBe(1);
+});
+
+test("a stop whose connection is gone looks for the server again before it asks once more", async (): Promise<void> => {
+  const server: FoundServer & { askToStop: Mock } = aRunningServer();
+  server.askToStop.mockResolvedValueOnce(false);
+  const again: FoundServer = aRunningServer();
+  const surroundings = new MadeUpSurroundings(new MadeUpServers(server, again));
+
+  const code: number = await runCommand(["stop"], surroundings);
+
+  expect(server.askToStop).toHaveBeenCalledOnce();
+  expect(again.askToStop).toHaveBeenCalledOnce();
+  expect(code).toBe(0);
+});
+
+test("a server that has ended before it could be asked has stopped", async (): Promise<void> => {
+  const server: FoundServer & { askToStop: Mock } = aRunningServer();
+  server.askToStop.mockResolvedValue(false);
+  const surroundings = new MadeUpSurroundings(new MadeUpServers(server, { state: "absent" }));
+
+  const code: number = await runCommand(["stop"], surroundings);
+
+  expect(surroundings.lines).toEqual([["say", "claude-lens has stopped."]]);
+  expect(code).toBe(0);
+});
+
+test.each<[string, () => string, RegExp]>([
+  [
+    "that a person can do something about is told in its words",
+    (): string => "home/ada",
+    /^claude-lens stop has failed\. The home folder has to be an absolute path, but it is "home\/ada"\.$/,
+  ],
+  [
+    "that nobody foresaw is told without what it says",
+    (): never => {
+      throw new TypeError("SECRET");
+    },
+    /^claude-lens stop has failed\.\nTypeError: <withheld>\n {4}at (?![^]*SECRET)/,
+  ],
+])("an error %s", async (_name: string, homeFolder: () => string, text: RegExp): Promise<void> => {
+  const surroundings = new MadeUpSurroundings();
+  vi.spyOn(surroundings, "homeFolder").mockImplementation(homeFolder);
+
+  const code: number = await runCommand(["stop"], surroundings);
+
+  expect(surroundings.lines).toEqual([["warn", expect.stringMatching(text)]]);
+  expect(code).toBe(1);
+});

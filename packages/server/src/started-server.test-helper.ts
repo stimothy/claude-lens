@@ -67,14 +67,19 @@ export async function expectLockToBeFree({ lockFile }: Configuration): Promise<v
 /** Gives a list to which the file of every database that is closed from now on is added. */
 export function filesThatAreClosed(): string[] {
   const files: string[] = [];
+  beforeClosing((file: string): unknown => files.push(file));
+
+  return files;
+}
+
+/** Calls the listener with the file of every database that is about to be closed from now on. */
+export function beforeClosing(listener: (file: string) => void): void {
   const connections: Closes = DatabaseSync.prototype;
   const close: Closes["close"] = connections.close;
   vi.spyOn(DatabaseSync.prototype, "close").mockImplementation(function (this: DatabaseSync): void {
-    files.push(String(this.location()));
+    listener(String(this.location()));
     close.call(this);
   });
-
-  return files;
 }
 
 /** Saves a session with everything that the history can hold, and gives it a marker if it runs. */

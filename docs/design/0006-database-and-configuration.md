@@ -3,7 +3,7 @@ id: "0006"
 title: Database and configuration
 description: "Where the tool keeps its files and who may read them, what the user can set, how only one server at a time uses the history, how the server opens its SQLite database, and how migrations bring the tables up to date."
 createdAt: 2026-12-24T08:04:10Z
-updatedAt: 2026-12-25T00:15:00Z
+updatedAt: 2026-12-25T03:34:06Z
 ---
 
 # Database and configuration
@@ -12,9 +12,9 @@ Claude Code deletes its transcripts after 30 days, so the tool keeps a history o
 
 ## The data folder
 
-Everything the tool keeps is in the folder `.claude-lens` in the user's home folder. The history is the file `history.db` in it. The file `settings.json` holds what the user has set, and `server.lock` lets [only one server at a time](#one-server-at-a-time) use the folder.
+Everything the tool keeps is in the folder `.claude-lens` in the user's home folder. The history is the file `history.db` in it. The file `settings.json` holds what the user has set, and `server.lock` lets [only one server at a time](#one-server-at-a-time) use the folder. While a server runs, `server.json` says [where it is found](0012-http-server.md#where-a-running-server-is-found).
 
-`readConfiguration` works these places out from the home folder that it is given, and returns them as a typed object, `Configuration`. The object also names the folder in which Claude Code keeps its files, `.claude` in the same home folder, which the tool only reads. `readConfiguration` reads no environment variable, so a folder that the user has moved with `CLAUDE_CONFIG_DIR` is not found. It creates nothing. The code that starts the server is the only caller and hands the object on, so a test can pass a temporary folder instead. A home folder that is empty or relative is refused, because the history would otherwise land in whatever folder the server was started from. Node.js reports such a home folder when the variable `HOME` is empty.
+`placesIn` works these places out from the home folder that it is given. `readConfiguration` adds what the user has set and returns both as a typed object, `Configuration`. The two are apart so that a mistake in the settings keeps nobody from [stopping a server](0014-command-line.md) or asking for its state. The places also name the folder in which Claude Code keeps its files, `.claude` in the same home folder, which the tool only reads. Neither function reads an environment variable, so a folder that the user has moved with `CLAUDE_CONFIG_DIR` is not found. They create nothing. The start-up code of the server and the command line call them and hand the result on, so a test can pass a temporary folder instead. A home folder that is empty or relative is refused, because the history would otherwise land in whatever folder the server was started from. Node.js reports such a home folder when the variable `HOME` is empty.
 
 ### The settings
 
@@ -22,9 +22,13 @@ The user can write a file `settings.json` into the folder. It holds a JSON objec
 
 | Setting | What it sets | Allowed values | Without it |
 | --- | --- | --- | --- |
-| `port` | The port that the server listens on | A whole number from 1024 to 65535 | 25367 |
+| `port` | The port that the server listens on | A whole number from 1024 to 65535 that [browsers accept](#ports-that-browsers-refuse) | 25367 |
 
 The tool never writes this file, and works without it. A byte order mark at its start, which some editors write, is passed over. A file that cannot be read, holds no JSON object or gives a known setting a wrong value stops the start with a message that names the file, because the server would otherwise do something else than the user asked for. A setting that is not known is only a warning, because a newer version of the tool may have added it, and an older one that refused to start would lose history.
+
+#### Ports that browsers refuse
+
+Browsers open no page at certain ports, because other services that a page could attack usually listen there. The [Fetch standard](https://fetch.spec.whatwg.org/#port-blocking) lists them, and 19 of them can be set here, such as 6000. A server would start on such a port, but nobody would see its pages, so the start is refused with a message that says why. The list stands in [port.ts](../../packages/server/src/configuration/port.ts), and `checkPort` there is the one check of a port that a person names, in the settings or [for one start](0014-command-line.md#starting). Node.js follows the same rules, so a test fails when the list names a port that `fetch` of Node.js would ask. It does not notice a port that is missing from the list. All ports from 1024 up were compared once by hand, with Node.js 24.18.
 
 ### Who may read it
 

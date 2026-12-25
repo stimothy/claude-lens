@@ -1,0 +1,17 @@
+{
+  "name": "@claude-lens/cli",
+  "private": true,
+  "license": "MIT",
+  "type": "commonjs",
+  "bin": {
+    "claude-lens": "bin/claude-lens.mjs"
+  },
+  "scripts": {
+    "build": "rm -rf dist && tsc --project tsconfig.build.json",
+    "typecheck": "tsc --project tsconfig.json"
+  },
+  "dependencies": {
+    "@claude-lens/contract": "0.0.0",
+    "@claude-lens/server": "0.0.0"
+  }
+}
