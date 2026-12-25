@@ -24,7 +24,7 @@ npm link
 claude-lens start
 ```
 
-This runs the server in your terminal and tells the address of its page, usually `http://127.0.0.1:25367`. Open it in your browser. The server reads the sessions that Claude Code keeps in `.claude` in your home folder, without changing them, and saves its history in `.claude-lens` beside it. It keeps that history only while it runs. Ctrl and C ends it.
+This runs the server in your terminal and tells the address of its page, usually `http://127.0.0.1:25367`. Open it in your browser. The server reads the sessions that Claude Code keeps in `.claude` in your home folder, without changing them, and saves its history in `.claude-lens` beside it. What is saved stays there when the server stops. It adds to the history only while it runs: the next start also reads what Claude Code has written meanwhile, unless Claude Code has deleted it by then. Ctrl and C stops the server.
 
 From another terminal, `claude-lens status` tells whether the server runs and where, and `claude-lens stop` stops it. `claude-lens start --port 4000` uses another port for this one time.
 

@@ -54,7 +54,7 @@ test("a build no longer fits when a file is removed or has another name", () => 
 
 test("two files are told from one that holds the text of both", () => {
   const two = projectWith({ ...SOURCES, "packages/a": "x", "packages/b": "y" });
-  const one = projectWith({ ...SOURCES, "packages/a": "xpackages/b\n1\ny" });
+  const one = projectWith({ ...SOURCES, "packages/a": "xpackages/b\ny" });
 
   expect(hashOfSources(two)).not.toBe(hashOfSources(one));
 });

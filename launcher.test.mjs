@@ -9,17 +9,24 @@ import process from "node:process";
 import { expect, test } from "vitest";
 
 import { hashOfSources, saveBuild } from "./packages/cli/bin/build-state.mjs";
-import { isSupported, NEEDED_NODE } from "./packages/cli/bin/node-version.mjs";
+import { isSupported, NEEDED_NODE_IN_WORDS } from "./packages/cli/bin/node-version.mjs";
 
 const LAUNCHER = "packages/cli/bin/claude-lens.mjs";
 const BUILD_IT = "npm ci --ignore-scripts && npm run build";
 // Tells its words, and ends with a code of its own.
+const WARNING =
+  "The source of claude-lens has changed since it was built, so this is the old code. " +
+  `Stop claude-lens, and then run this in <project>: ${BUILD_IT}\n`;
 const COMMAND = 'exports.main = async (words) => { console.log(words.join("|")); process.exitCode = 7; };';
 const OLD_NODE = 'data:text/javascript,Object.defineProperty(process, "versions", { value: { node: "22.1.0" } });';
 
 // The launcher starts here and not in a test, because a test has a time limit that a busy machine can exceed.
 const fresh = run({});
 const stale = run({ afterBuild: { "packages/new.ts": "" } });
+const staleAndBroken = run({
+  afterBuild: { "packages/new.ts": "", "packages/cli/dist/index.js": 'require("zod");' },
+});
+const staleAndCutShort = run({ afterBuild: { "packages/new.ts": "", "packages/cli/dist/index.js": null } });
 const missing = run({ isBuilt: false });
 const uncheckable = run({ afterBuild: { "package-lock.json": null } });
 const onOldNode = run({ isBuilt: false, nodeOptions: ["--import", OLD_NODE] });
@@ -55,10 +62,20 @@ test("a build that no longer fits its source is run with a warning", () => {
   expect(stale).toEqual({
     status: 7,
     output: "start|--port|0\n",
-    errors:
-      "The source of claude-lens has changed since it was built, so this is the old code. " +
-      `Stop claude-lens, and then run this in <project>: ${BUILD_IT}\n`,
+    errors: WARNING,
   });
+});
+
+test("a build that no longer fits its source and does not load is told to be old before Node.js says what is wrong", () => {
+  const { status, output, errors } = staleAndBroken;
+
+  expect({ status, output }).toEqual({ status: 1, output: "" });
+  expect(errors.startsWith(WARNING)).toBe(true);
+  expect(errors.slice(WARNING.length)).toContain("Cannot find module 'zod'");
+});
+
+test("a build that no longer fits its source and lacks a file counts as none, and is not told to be old", () => {
+  expect(staleAndCutShort).toEqual(missing);
 });
 
 test("a source that cannot be read is told and holds up nothing", () => {
@@ -91,6 +108,7 @@ test.each([
 ])("a build without its %s fails with what Node.js says", (name, message) => {
   expect(failures[name]).toMatchObject({ status: 1, output: "", errors: expect.stringContaining(message) });
   expect(failures[name].errors).not.toContain("is not built");
+  expect(failures[name].errors).not.toContain("the old code");
 });
 
 test("an old Node.js is told before anything else", () => {
@@ -101,18 +119,18 @@ test("an old Node.js is told before anything else", () => {
   });
 });
 
-test("the launcher asks for the same Node.js as the project", () => {
+test("the launcher accepts the same Node.js as the project, and says so in words", () => {
   const { engines } = manifestOf(".");
+  const [major, minor, next] = /^\^(\d+)\.(\d+)\.0 \|\| >=(\d+)\.0\.0$/.exec(engines.node).slice(1).map(Number);
 
-  expect(engines.node).toBe(NEEDED_NODE);
+  const versions = [`${major}.${minor - 1}.9`, `${major}.${minor}.0`, `${next - 1}.99.0`, `${next}.0.0`];
+
+  expect(versions.map(isSupported)).toEqual([false, true, false, true]);
+  expect(NEEDED_NODE_IN_WORDS).toBe(`Node.js ${major}.${minor} or later, but not ${next - 1}`);
 });
 
 test.each([
-  ["24.14.9", false],
-  ["24.15.0", true],
   ["24.18.0", true],
-  ["25.20.0", false],
-  ["26.0.0", true],
   ["27.1.0", true],
   ["22.15.0", false],
 ])("Node.js %s is supported: %s", (version, supported) => {
@@ -129,7 +147,8 @@ test("both packages name the one launcher as the command, and it can be run", ()
 
 /** Runs the launcher in a made-up project, whose files change after the build as the test says. */
 function run({ isBuilt = true, afterBuild = {}, nodeOptions = [] }) {
-  const project = realpathSync(mkdtempSync(join(tmpdir(), "claude-lens-launcher-")));
+  // The quotation mark can stand in the name of any folder, and Node.js puts the names of files between two of them.
+  const project = realpathSync(mkdtempSync(join(tmpdir(), "claude-lens's-launcher-")));
   try {
     cpSync(join(import.meta.dirname, "packages/cli/bin"), join(project, "packages/cli/bin"), { recursive: true });
     write(project, { "package-lock.json": "{}", "tsconfig.base.json": "{}", "packages/cli/dist/index.js": COMMAND });

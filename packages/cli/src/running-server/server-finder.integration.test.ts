@@ -21,6 +21,7 @@ const HEALTH: ServerHealth = {
   webApp: "ready",
 };
 const HEAD = "HTTP/1.1 200 OK\r\n";
+const UPGRADE = "Connection: Upgrade\r\nUpgrade: websocket\r\n";
 
 /** What a made-up program on the port was asked. */
 interface Question {
@@ -109,8 +110,11 @@ test.each<[string, (response: ServerResponse) => unknown]>([
   },
 );
 
-test("a program that speaks no HTTP is not the server", async (): Promise<void> => {
-  const port: number = await tcpPortOf((socket: Socket): unknown => socket.write("220 mail.example ESMTP\r\n"));
+test.each<[string, string]>([
+  ["speaks no HTTP", "220 mail.example ESMTP\r\n"],
+  ["changes to another protocol", `HTTP/1.1 101 Switching Protocols\r\n${UPGRADE}\r\n`],
+])("a program that %s is not the server", async (_name: string, words: string): Promise<void> => {
+  const port: number = await tcpPortOf((socket: Socket): unknown => socket.write(words));
 
   expect(await finderWith(port).find()).toEqual({ state: "absent" });
 });

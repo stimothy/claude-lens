@@ -23,18 +23,13 @@ if (isSupported(process.versions.node)) {
 
 async function run() {
   const state = await buildState();
-  const command = state === "missing" ? null : loadCommand();
+  const command = state === "missing" ? null : loadCommand(state);
   if (command === null) {
     refuse(`claude-lens is not built, or its build was cut short. Run this in ${PROJECT}: ${BUILD_COMMAND}`);
 
     return;
   }
-  if (state === "stale") {
-    console.error(
-      "The source of claude-lens has changed since it was built, so this is the old code. " +
-        `Stop claude-lens, and then run this in ${PROJECT}: ${BUILD_COMMAND}`,
-    );
-  }
+  warnOfOldBuild(state);
   await command.main(process.argv.slice(2));
 }
 
@@ -53,14 +48,16 @@ async function buildState() {
 }
 
 // Gives null when a file of the build is missing. Any other error is no matter of the build, and Node.js shows it as it
-// is: nothing of a session has been read yet that it could quote.
-function loadCommand() {
+// is: nothing of a session has been read yet that it could quote. An old build is told before that, because it is the
+// likely reason, such as when it needs a package that is no longer installed.
+function loadCommand(state) {
   try {
     return createRequire(import.meta.url)("../dist/index.js");
   } catch (error) {
     if (isMissingInBuild(error)) {
       return null;
     }
+    warnOfOldBuild(state);
 
     throw error;
   }
@@ -68,7 +65,7 @@ function loadCommand() {
 
 // The build consists of the files of the packages, which find each other by a path and through the links of npm.
 function isMissingInBuild(error) {
-  const [, name] = /^Cannot find (?:module|package) '([^']+)'/.exec(error.message) ?? [];
+  const [, name] = /^Cannot find (?:module|package) '(.+)'/.exec(error.message) ?? [];
   if (error.code !== "MODULE_NOT_FOUND" || name === undefined) {
     return false;
   }
@@ -77,6 +74,15 @@ function isMissingInBuild(error) {
   return (
     name.startsWith("@claude-lens/") || name.startsWith(LINKS) || (name.startsWith(".") && askedBy.startsWith(PACKAGES))
   );
+}
+
+function warnOfOldBuild(state) {
+  if (state === "stale") {
+    console.error(
+      "The source of claude-lens has changed since it was built, so this is the old code. " +
+        `Stop claude-lens, and then run this in ${PROJECT}: ${BUILD_COMMAND}`,
+    );
+  }
 }
 
 function refuse(reason) {

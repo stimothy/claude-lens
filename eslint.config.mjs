@@ -262,8 +262,9 @@ export default defineConfig([
   },
   transactionRules,
   {
-    // What the server writes goes through its one place for that, which holds back whatever could quote a session.
-    files: ["packages/server/src/**/*.ts"],
+    // What the server and the command line write goes through what they are handed for that, which holds back whatever
+    // could quote a session.
+    files: ["packages/{cli,server}/src/**/*.ts"],
     rules: { "no-console": "error" },
   },
   {

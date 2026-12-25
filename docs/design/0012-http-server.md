@@ -3,7 +3,7 @@ id: "0012"
 title: HTTP server
 description: "How the local server starts and stops, which requests it answers and which it refuses, what it writes to the terminal, how it serves the web app, and where the later parts of the tool plug in."
 createdAt: 2026-12-24T19:31:29Z
-updatedAt: 2026-12-25T03:34:06Z
+updatedAt: 2026-12-25T04:19:36Z
 ---
 
 # HTTP server
@@ -116,7 +116,7 @@ When a route fails, the answer says only that something went wrong. The terminal
 
 ### What the server writes
 
-The terminal can be read by others, and its output is easily copied into a report. **Everything that the process writes therefore goes through one place**, the class `Terminal` in [terminal.ts](../../packages/server/src/terminal.ts), which quotes nothing of a session. The parts that can meet an error, such as the application and the routes, are handed the function `report`, which leads there.
+The terminal can be read by others, and its output is easily copied into a report. **Everything that the process writes therefore goes through one place**, the class `Terminal` in [terminal.ts](../../packages/server/src/terminal.ts), which quotes nothing of a session. The parts that can meet an error, such as the application and the routes, are handed the function `report`, which leads there. The commands of the [command line](0014-command-line.md) write through the same class. Only its launcher writes by itself, because it runs before anything that is built, and it has read nothing of a session.
 
 | When | What is written | Where |
 | --- | --- | --- |
@@ -140,7 +140,7 @@ A stop that goes well writes nothing.
 
 **Writing never fails.** When nobody reads the output any more, such as after a terminal was closed, the lines are dropped. The server is there for the history and not for its log, and a stop has to end then too.
 
-All of this belongs to the process, so only `NodeProgram` does it, and no test runs it on its own process.
+The console, the warnings and the signals belong to the process, so only `NodeProgram` takes them over, and no test runs it on its own process.
 
 ### What is logged of an error
 

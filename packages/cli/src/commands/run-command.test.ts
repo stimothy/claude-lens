@@ -13,7 +13,7 @@ import { ServerHealth } from "@claude-lens/contract";
 
 const SILENT: Finding = { state: "silent", file: SERVER_FILE };
 const SILENCE: string =
-  "A claude-lens server was started on 2026-12-24 13:20 as process 4711, but it does not answer. " +
+  "A claude-lens server was started on 2026-01-05 09:05 as process 4711, but it does not answer. " +
   "It may still be starting or stopping, so try again in a moment. " +
   "If it stays silent, look at that process before you end it yourself.";
 const OTHER_BUILD =
@@ -47,19 +47,23 @@ test.each<[string, string[], RegExp]>([
   },
 );
 
-test.each<[string, Finding]>([
-  ["none is there", { state: "absent" }],
-  ["one is silent, because only the lock decides whether another may start", SILENT],
-])("a start runs the server when %s", async (_name: string, finding: Finding): Promise<void> => {
-  const surroundings = new MadeUpSurroundings(new MadeUpServers(finding));
+test.each<[string, Finding, string[], number | undefined]>([
+  ["on the port of the settings when none is there", { state: "absent" }, ["start"], undefined],
+  ["on the port that is named", { state: "absent" }, ["start", "--port", "0"], 0],
+  ["when one is silent, because only the lock decides whether another may start", SILENT, ["start"], undefined],
+])(
+  "a start runs the server %s",
+  async (_name: string, finding: Finding, words: string[], port: number | undefined): Promise<void> => {
+    const surroundings = new MadeUpSurroundings(new MadeUpServers(finding));
 
-  const code: number = await runCommand(["start", "--port", "0"], surroundings);
+    const code: number = await runCommand(words, surroundings);
 
-  expect(surroundings.runServer).toHaveBeenCalledExactlyOnceWith(HOME_FOLDER, { port: 0 });
-  expect(surroundings.serverFiles).toEqual(["/home/ada/.claude-lens/server.json"]);
-  expect(surroundings.lines).toEqual([]);
-  expect(code).toBe(0);
-});
+    expect(surroundings.runServer).toHaveBeenCalledExactlyOnceWith(HOME_FOLDER, { port });
+    expect(surroundings.serverFiles).toEqual(["/home/ada/.claude-lens/server.json"]);
+    expect(surroundings.lines).toEqual([]);
+    expect(code).toBe(0);
+  },
+);
 
 test.each<[string, Partial<ServerHealth>, string[]]>([
   ["the same build", {}, []],
@@ -72,7 +76,7 @@ test.each<[string, Partial<ServerHealth>, string[]]>([
     const code: number = await runCommand(["start"], surroundings);
 
     expect(surroundings.lines).toEqual(
-      ["claude-lens already runs on http://127.0.0.1:4000 (process 4711, since 2026-12-24 13:20).", ...more].map(
+      ["claude-lens already runs on http://127.0.0.1:4000 (process 4711, since 2026-01-05 09:05).", ...more].map(
         (line: string): string[] => ["warn", line],
       ),
     );
@@ -88,7 +92,7 @@ test.each<[string, Partial<ServerHealth>, string, string]>([
     "no build and no web app",
     { build: null, webApp: "missing" },
     "none, but the one on this disk is 0123456789ab. Stop claude-lens and start it again to run it.",
-    "missing. Run npm run build, and start claude-lens again.",
+    "missing. Stop claude-lens, run npm run build, and start it again.",
   ],
 ])(
   "the status of a server with %s",
@@ -102,7 +106,7 @@ test.each<[string, Partial<ServerHealth>, string, string]>([
         "say",
         [
           "claude-lens runs on http://127.0.0.1:4000",
-          "  Started   2026-12-24 13:20, process 4711",
+          "  Started   2026-01-05 09:05, process 4711",
           `  Build     ${build}`,
           `  Web app   ${webApp}`,
           "  Files     /home/ada/.claude-lens",

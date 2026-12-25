@@ -1,7 +1,4 @@
-/** The versions of Node.js that can run claude-lens, as `engines` in the package.json of the project has them. */
-export const NEEDED_NODE = "^24.15.0 || >=26.0.0";
-
-/** The same in words. */
+/** The versions of Node.js that can run claude-lens, which `engines` in the package.json of the project names too. */
 export const NEEDED_NODE_IN_WORDS = "Node.js 24.15 or later, but not 25";
 
 /**

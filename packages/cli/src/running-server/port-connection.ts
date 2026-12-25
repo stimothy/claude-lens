@@ -1,5 +1,6 @@
 import { ClientRequest, IncomingMessage, OutgoingHttpHeaders, request } from "node:http";
 import { connect, Socket } from "node:net";
+import { Duplex } from "node:stream";
 
 import { OneConnection } from "./one-connection";
 import { ServerHealth } from "@claude-lens/contract";
@@ -45,7 +46,10 @@ export class PortConnection {
     }
   }
 
-  /** Follows no redirect, because an answer that leads elsewhere is not that of the server. */
+  /**
+   * Gives the text of the answer, which is empty when the program wants to go on in another protocol than HTTP. It follows
+   * no redirect, because an answer that leads elsewhere is not that of the server.
+   */
   private answerTo(method: string, path: string, headers: OutgoingHttpHeaders = {}): Promise<string> {
     return new Promise((resolve: (text: string) => void, reject: (error: unknown) => void): void => {
       const asked: ClientRequest = request({
@@ -58,6 +62,11 @@ export class PortConnection {
         signal: AbortSignal.timeout(this.longestAnswer),
       });
       asked.on("error", reject);
+      // Without a listener, Node.js closes a connection that changes to another protocol and tells nobody.
+      asked.on("upgrade", (_response: IncomingMessage, socket: Duplex): void => {
+        socket.destroy();
+        resolve("");
+      });
       asked.on("response", (response: IncomingMessage): void => {
         textOf(response).then(resolve, reject);
       });

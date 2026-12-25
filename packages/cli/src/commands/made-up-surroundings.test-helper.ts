@@ -8,11 +8,11 @@ import { ServerFile } from "@claude-lens/server";
 /** The home folder of a user that does not exist. */
 export const HOME_FOLDER = "/home/ada";
 
-/** Says where the made-up server is found. It was started at 13:20 on the clock of whoever runs the test. */
+/** Says where the made-up server is found. It was started at 09:05 on 5 January on the clock of whoever runs the test. */
 export const SERVER_FILE: ServerFile = {
   port: 4000,
   processId: 4711,
-  startedAt: new Date(2026, 11, 24, 13, 20).toISOString(),
+  startedAt: new Date(2026, 0, 5, 9, 5).toISOString(),
 };
 
 /** A folder in which one finding after the other is made, and the last one again and again. */

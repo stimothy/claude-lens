@@ -7,7 +7,7 @@ export class PortTakenError extends Error {
   constructor(port: number, cause: unknown) {
     super(
       `Another program already uses the port ${port}. ` +
-        'Choose another one in the settings of claude-lens, such as {"port": 25368}.',
+        'Choose another one with --port, or in the settings of claude-lens, such as {"port": 25368}.',
       { cause },
     );
   }

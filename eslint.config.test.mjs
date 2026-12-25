@@ -15,6 +15,7 @@ const linter = new ESLint({ cwd: import.meta.dirname });
 const story = await linter.calculateConfigForFile("packages/web/src/frame/footer.stories.tsx");
 const component = await linter.calculateConfigForFile("packages/web/src/frame/frame.tsx");
 const server = await linter.calculateConfigForFile("packages/server/src/live/event-hub.ts");
+const command = await linter.calculateConfigForFile("packages/cli/src/main.ts");
 const contract = await linter.calculateConfigForFile("packages/contract/src/index.ts");
 const contractHelper = await linter.calculateConfigForFile("packages/contract/src/session.test-helper.ts");
 
@@ -33,8 +34,11 @@ test("the web app reaches the server only through its adapters", () => {
   ]);
 });
 
-test("the server writes nothing to the console", () => {
-  expect(server.rules["no-console"][0]).toBe(2);
+test.each([
+  ["server", server],
+  ["command line", command],
+])("the %s writes nothing to the console", (_, { rules }) => {
+  expect(rules["no-console"]?.[0]).toBe(2);
 });
 
 test.each([

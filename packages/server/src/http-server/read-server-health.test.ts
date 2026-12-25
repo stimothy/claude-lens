@@ -27,6 +27,8 @@ test.each<[string, string]>([
   ["is no object", "[]"],
   ["has another name", JSON.stringify({ ...HEALTH, name: "other" })],
   ["has a number for a build", JSON.stringify({ ...HEALTH, build: 12 })],
+  ["has a control character in the build", JSON.stringify({ ...HEALTH, build: "\u001b[31m456789a" })],
+  ["has a line break behind the build", JSON.stringify({ ...HEALTH, build: "0123456789ab\n" })],
   ["lacks the start", JSON.stringify({ ...HEALTH, startedAt: undefined })],
   ["has a text for a process", JSON.stringify({ ...HEALTH, processId: "4711" })],
   ["says something unknown of the web app", JSON.stringify({ ...HEALTH, webApp: "later" })],

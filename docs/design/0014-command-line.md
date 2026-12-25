@@ -3,7 +3,7 @@ id: "0014"
 title: Command line
 description: "How the command claude-lens starts the server, finds the one that runs, tells its status and stops it, how it is set up and updated, and how it notices an old or a missing build."
 createdAt: 2026-12-25T03:34:06Z
-updatedAt: 2026-12-25T03:34:06Z
+updatedAt: 2026-12-25T04:19:36Z
 ---
 
 # Command line
@@ -14,11 +14,11 @@ The command `claude-lens` starts the [server](0012-http-server.md) on the user's
 
 | Command | What it does | Code 0 | Code 1 |
 | --- | --- | --- | --- |
-| `claude-lens start` | Runs the server in this terminal until it is stopped | The server was stopped | It already runs, or cannot start |
+| `claude-lens start` | Runs the server in this terminal until it is stopped | The server was stopped | It already runs, cannot start, failed, or did not [stop in order](0012-http-server.md#health-and-stop) |
 | `claude-lens stop` | Stops the server and waits until it has ended | It has stopped, or did not run | It does not answer, or did not stop in time |
 | `claude-lens status` | Tells whether the server runs, and where | It runs and answers | It does not |
 
-`claude-lens --help` shows the usage. The command shows it too when it is used in a wrong way, and then ends with code 2. A code of 2 therefore always means that the command itself was wrong. Results go to the standard output, and warnings and refusals to the standard error. An error that nobody foresaw is written in [the closed form of the server](0012-http-server.md#what-is-logged-of-an-error), which quotes nothing of a session.
+`claude-lens --help` shows the usage. The command shows it too when it is used in a wrong way, and then ends with code 2. A code of 2 therefore always means that the command itself was wrong. Results go to the standard output, and warnings and refusals to the standard error. A command whose output nobody reads any more still does its work, and ends with the same code. An error that nobody foresaw is written in [the closed form of the server](0012-http-server.md#what-is-logged-of-an-error), which quotes nothing of a session.
 
 ### Starting
 
@@ -91,6 +91,8 @@ npm link
 
 An update follows this order: stop the server, pull, `npm ci --ignore-scripts`, `npm run build`, start. **The server is stopped first**, because the build begins by removing what was built before, and without a build no command works, not even `stop`. A server that still runs then can be stopped with Ctrl and C in its terminal, or with `claude-lens stop` after the build.
 
+**The health may only grow.** After an update, the new command asks a server of the old build. So a field may be added to the [health](0012-http-server.md#health-and-stop), but none is removed, renamed or given other values, or that server counts as one that does not run. Nothing checks this rule.
+
 Both the package at the root and `packages/cli` name the command. The root is what `npm link` links. The link that `npm ci` makes in `node_modules/.bin/` comes from `packages/cli`, and the [check of the built command](0004-workspace-and-checks.md#the-check-of-the-build) uses it. A test holds the two to the same file.
 
 ## An old or a missing build
@@ -99,7 +101,9 @@ What runs is the build, which Git does not keep. After a pull or an edit it no l
 
 1. **The version of Node.js.** One that cannot run the tool is refused, with the versions that can. A test holds the launcher to `engines` in [package.json](../../package.json).
 2. **Whether there is a build.** `npm run build` removes the file `.build-hash` first and writes it last, so a build that was cut short has none. Without it, or when a file of the build is missing, the command is refused with the words of what to run. Any other error while the build is loaded, such as an installed package that is missing, is shown as Node.js shows it. Nothing of a session has been read by then.
-3. **Whether the build fits the source.** The file holds a hash of the source from the beginning of the build, and the launcher works the hash out again every time, which takes some milliseconds. When they differ, it warns and goes on. A refusal would be worse, because no history is kept while the server does not run. For the same reason, a source that cannot be read is only a warning.
+3. **Whether the build fits the source.** The file holds a hash of the source from the beginning of the build, and the launcher works the hash out again every time, which takes some milliseconds. When they differ, it warns and goes on. The warning also stands above what Node.js says when the old build does not load. A refusal would be worse, because no history is kept while the server does not run. For the same reason, a source that cannot be read is only a warning.
+
+Both refusals end with code 1, whatever the command.
 
 The hash covers the names and the contents of all files in `packages/`, the lock file and `tsconfig.base.json`. It leaves out the tests, the stories and their helpers, the folders `dist` and `node_modules`, everything whose name begins with a dot, and whatever is no regular file. It is careful rather than exact: a change of a comment counts, and so does the backup file of an editor.
 

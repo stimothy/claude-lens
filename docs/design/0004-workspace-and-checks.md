@@ -3,7 +3,7 @@ id: "0004"
 title: Workspace and checks
 description: "How the monorepo is laid out and built, how its imports resolve, and how the type check, the linter, the formatter, the tests and the coverage mark hold the code to its conventions."
 createdAt: 2026-12-24T06:52:18Z
-updatedAt: 2026-12-25T03:34:06Z
+updatedAt: 2026-12-25T04:19:36Z
 ---
 
 # Workspace and checks
@@ -80,7 +80,7 @@ The linter also refuses SQL text that begins or ends a transaction, such as `BEG
 
 In the web app, the linter also refuses `fetch` and the other ways in which a page reaches a server or another page, outside the adapters that [eslint.network.mjs](../../eslint.network.mjs) names. [Web app](0010-web-app.md#the-ways-out-of-a-page) says what this can hold and what it cannot, and [its tests](../../eslint.network.test.mjs) hold what has to be refused and what has to be allowed.
 
-The server may not use the `console`, by the rule `no-console` for all files in `packages/server/src/`. What it writes has to go through [the one place that quotes nothing of a session](0012-http-server.md#what-the-server-writes). The rule holds for the tests too. It sees only the global `console`: a test can use one that it has made itself or was handed, and can put a spy in the place of a method of the real one. It does not see `process.stdout` and `process.stderr`, which only `NodeProgram` uses.
+The server and the command line may not use the `console`, by the rule `no-console` for all files in `packages/server/src/` and `packages/cli/src/`. What they write has to go through [the one place that quotes nothing of a session](0012-http-server.md#what-the-server-writes). The rule holds for the tests too. It sees only the global `console`: a test can use one that it has made itself or was handed, and can put a spy in the place of a method of the real one. It does not see `process.stdout` and `process.stderr`, which only `NodeProgram` uses, and `main.ts` of the command line.
 
 A value shows its own type when it is written out, as a number or a text is, when it is created with `new`, when it is a function, or when it is cast. Any other value needs a written type, also where a reader might guess it.
 
@@ -220,7 +220,7 @@ The third one starts the built server, because the tests run the source and not 
 
 All but the second have to end with code 0, and what the first three write is compared as a whole. A server that hangs is stopped after two minutes, and none is left running: each ends when the check ends, however that happens. [HTTP server](0012-http-server.md) describes what the check asks for.
 
-The fourth one, [check-built-command.mjs](../../check-built-command.mjs), runs the [command](0014-command-line.md) through the link that `npm ci` makes in `node_modules/.bin/`, so it goes the whole way from the launcher to the server. It starts the server on a port that the system gives, asks for its status, stops it and asks again. What each command writes and the code with which it ends are compared as a whole, also that of the start. It first makes sure that the command would use the temporary home folder of the check, because the server would otherwise read and save the sessions of the person who runs it. The environment names a proxy, which has to hear nothing. It has the same limit of two minutes and leaves nothing running either.
+The fourth one, [check-built-command.mjs](../../check-built-command.mjs), runs the [command](0014-command-line.md) through the link that `npm ci` makes in `node_modules/.bin/`, so it goes the whole way from the launcher to the server. It starts the server on a port that the system gives, asks for its status, stops it and asks again. While the server runs, it also asks for the status without reading the answer, and uses the command in a wrong way. What each command writes to the standard output, what it writes to the standard error and the code with which it ends are each compared as a whole, also those of the start. It first makes sure that the command would use the temporary home folder of the check, because the server would otherwise read and save the sessions of the person who runs it. The environment names a proxy, which has to hear nothing. It has the same limit of two minutes and leaves nothing running either.
 
 The tests of all four programs run with the unit tests. Those of the third use made-up servers with one fault each, and those of the fourth made-up commands.
 

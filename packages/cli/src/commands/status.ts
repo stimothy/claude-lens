@@ -24,7 +24,7 @@ export async function status(
           `claude-lens runs on ${addressOf(found.file)}`,
           `  Started   ${localTime(found.file.startedAt)}, process ${found.file.processId}`,
           `  Build     ${buildOf(found, buildIdOnDisk())}`,
-          `  Web app   ${found.health.webApp === "ready" ? "ready" : "missing. Run npm run build, and start claude-lens again."}`,
+          `  Web app   ${found.health.webApp === "ready" ? "ready" : "missing. Stop claude-lens, run npm run build, and start it again."}`,
           `  Files     ${dataFolder}`,
         ].join("\n"),
       );

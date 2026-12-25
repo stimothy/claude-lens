@@ -34,6 +34,10 @@ const commands = {
     console.log("  Web app   ready");
     console.log("  Files     " + join(homedir(), ".claude-lens"));
   },
+  restart: () => {
+    console.error('claude-lens does not understand "restart".\\n\\nUsage: claude-lens <command>');
+    process.exit(2);
+  },
   stop: () => {
     process.kill(processId(), "SIGTERM");
     rmSync(file);
@@ -61,6 +65,17 @@ const FAULTS = [
   ],
   ["still finds a server that has stopped", "rmSync(file);", ""],
   ["says with success that no server runs", "process.exit(1);", "process.exit(0);"],
+  ["tells a result on the standard error", 'console.log("claude-lens has', 'console.error("claude-lens has'],
+  [
+    "tells a refusal on the standard output",
+    "console.error('claude-lens does not",
+    "console.log('claude-lens does not",
+  ],
+  [
+    "fails when nobody reads its result",
+    "commands[words]();",
+    'process.stdout.on("error", () => process.exit(1)); commands[words]();',
+  ],
   ["asks the proxy", "commands[words]();", `${ASKS_PROXY} commands[words](); });`],
 ];
 
@@ -78,7 +93,9 @@ test("a command that does all it should passes, in a home folder of the check", 
   const [homeFolder] = good.calls[0].split(" ");
 
   expect(good.error).toBeUndefined();
-  expect(good.calls).toEqual(["start --port 0", "status", "stop", "status"].map((words) => `${homeFolder} ${words}`));
+  expect(good.calls).toEqual(
+    ["start --port 0", "status", "status", "restart", "stop", "status"].map((words) => `${homeFolder} ${words}`),
+  );
   expect(homeFolder).toContain("claude-lens-built-command-");
   expect(existsSync(homeFolder)).toBe(false);
 });
@@ -86,7 +103,10 @@ test("a command that does all it should passes, in a home folder of the check", 
 test.each([
   ["does not start the server", "did not start the server"],
   ["never says that it listens", "did not end within 1 second"],
-  ["warns of an old build", "did not start the server"],
+  ["warns of an old build", 'after "status"'],
+  ["tells a result on the standard error", 'after "stop"'],
+  ["tells a refusal on the standard output", 'ended with code 2 after "restart"'],
+  ["fails when nobody reads its result", 'ended with code 1 after "status"'],
   ["runs another build", 'after "status"'],
   ["finds another server", 'after "status"'],
   ["finds no web app", 'after "status"'],
