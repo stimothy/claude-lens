@@ -3,7 +3,7 @@ id: "0016"
 title: Session pages
 description: "What the pages of the web app show of the sessions, what they say of what is not known, and what they do when the server gives no answer."
 createdAt: 2026-12-25T05:44:33Z
-updatedAt: 2026-12-25T13:16:35Z
+updatedAt: 2026-12-25T13:22:13Z
 ---
 
 # Session pages
@@ -91,7 +91,7 @@ The page asks for the calls over time once it knows the session, and not togethe
 
 An event about a running session makes the page ask for the session and for its calls over time, and either answer can come first. When the calls come first and the session does not count all of them yet, the charts and the table stay as they are while the request for the session is on its way. They change once its answer is there, together with the facts. Otherwise the doubt about the newest calls would come and go at every event, move what stands below the charts and round the costs in the table down for a moment.
 
-What is shown never goes back: charts that already show calls which the session does not count stay while the next answer is on its way. When the page has no charts yet, it draws the first ones at once. After the request for the session has failed, it waits no longer.
+What is shown never goes back: charts that already show calls which the session does not count stay while the next answer is on its way. When the page has no charts yet, it draws the first ones at once. When the request for the session fails, the charts take the newer calls with their doubt. A new attempt is waited for like any other request.
 
 #### In place of the charts
 

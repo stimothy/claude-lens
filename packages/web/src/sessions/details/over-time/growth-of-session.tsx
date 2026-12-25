@@ -44,7 +44,7 @@ export function GrowthOfSession(props: GrowthOfSessionProps): React.ReactElement
     failure,
     askAgain,
   }: ShownAnswer<SessionSeries | null> = useSessionSeries(server, { id, points: POINTS });
-  const isSessionOnItsWay: boolean = useIsSessionOnItsWay(server, id) && failureOfSession === null;
+  const isSessionOnItsWay: boolean = useIsSessionOnItsWay(server, id);
   const answer: HeldSeries = useSeriesInStep(newest, session, isSessionOnItsWay);
   const isAwaited: boolean = answer === undefined && failure === null;
   // A session of one call gets a sentence, so space for the charts would only be taken away again.

@@ -401,6 +401,24 @@ async function expectChartsToWait({ canvas, canvasElement, mount }: StoryContext
     "Cost so far: $0.30",
   ]);
   await expect(costsInTable(canvasElement)).toEqual(["$0.10", "$0.20", "$0.30"]);
+
+  // Calls that the session counts already have nothing to wait for.
+  await answerWith(page, aDetailedSession({ calls: 4 }));
+  await waitFor((): Promise<void> => expect(server.client.isFetching({ queryKey: detailsOfSession(ID) })).toBe(0));
+  askForAllAgain(page);
+  api.seriesRequests.answer(seriesOf(4));
+  await canvas.findByText("Cost so far: $0.40");
+  await expect(api.details.inFlight).toBe(1);
+
+  // After a failure, a newer attempt is waited for as well.
+  api.details.fail(new ServerFailureError());
+  await canvas.findByText("Cost until 10:09 AM: $0.40");
+  askForAllAgain(page);
+  api.seriesRequests.answer(seriesOf(5));
+  await waitFor((): Promise<void> => expect(server.client.isFetching({ queryKey: seriesOfSession(ID) })).toBe(0));
+  await expect(aboutCost(canvasElement)).toBe("Cost until 10:09 AM: $0.40");
+  api.details.answer(aDetailedSession({ calls: 5 }));
+  await canvas.findByText("Cost so far: $0.50");
 }
 
 async function expectNewerCostToBeUnsure({
@@ -418,6 +436,8 @@ async function expectNewerCostToBeUnsure({
   await canvas.findByText("Cost so far: $0.20");
   await expect(dashedLines()).toEqual([0, 0]);
 
+  // The state of the reading is on its way all the time, and nothing waits for that.
+  await expect(api.readings.inFlight).toBe(1);
   askForAllAgain(page);
   api.seriesRequests.answer(seriesOf(4));
   api.details.fail(new ServerFailureError());
