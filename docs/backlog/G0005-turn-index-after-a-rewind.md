@@ -19,4 +19,4 @@ In 14 real transcripts with 847 prompts the index never went down and never came
 
 ## Proposed fix
 
-Make a session with a rewind, and compare the turn index of the two prompts that follow the same row. If the index comes back, key a turn by its prompt and not by its index, in the migration that the change before ingestion adds.
+Make a session with a rewind, and compare the turn index of the two prompts that follow the same row. If the index comes back, key a turn by its prompt and not by its index. That needs a new migration, which waits for gap [G0003](G0003-no-backup-before-a-migration.md).
