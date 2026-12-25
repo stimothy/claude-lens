@@ -42,13 +42,17 @@ test("a request that comes before the routes are ready is answered once they are
 
 test("a sender that does not finish its request in time is cut off", async (): Promise<void> => {
   const server: NodeHttpServer = await listenUntilTheTestEnds({
-    headersTimeout: 20,
-    requestTimeout: 20,
+    headersTimeout: 0,
+    requestTimeout: 0,
     connectionsCheckingInterval: 10,
   });
-  server.answerWith(applicationThatSays("never"));
+  const arrived: Promise<{ server: Server }> = nextRequestThatArrives();
+  const socket: Socket = await send(server, "POST / HTTP/1.1\r\nHost: a\r\nContent-Length: 1\r\n\r\n");
+  const { server: receiver }: { server: Server } = await arrived;
 
-  const socket: Socket = await send(server, "GET / HTTP/1.1\r\nHost: a\r\n");
+  // The limit starts only now that the server has read all that this sender ever sends. On a busy computer, the sender
+  // could otherwise still write to a connection that is closed already, and would then lose the answer.
+  receiver.requestTimeout = 20;
 
   expect(await text(socket)).toContain("408 Request Timeout");
 });
