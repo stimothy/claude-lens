@@ -29,6 +29,14 @@ test("the pages of a browser share one stream and go on without their leader", a
     await expectRunning(context.pages(), true);
   });
 
+  await test.step("a session that begins shows on all of them", async (): Promise<void> => {
+    // Has no call and comes while nothing else happens, because any other news would have the pages ask for the list too.
+    new MadeUpSession(home.folder, 2, "Bagels");
+    for (const page of context.pages()) {
+      await expect(listed(page, "Bagels")).toHaveCount(1);
+    }
+  });
+
   await test.step("a page that is seen again asks again", async (): Promise<void> => {
     // The leader does not look for a leader when it is seen, so nothing else than being seen has it ask.
     const page: Page = await streams.leader();
@@ -71,7 +79,7 @@ test("the pages of a browser share one stream and go on without their leader", a
 
   await test.step("they go on after a new start, also with a session whose transcript is gone", async (): Promise<void> => {
     rolls.removeTranscript();
-    const bread = new MadeUpSession(home.folder, 2, "Bread");
+    const bread = new MadeUpSession(home.folder, 3, "Bread");
     bread.addCalls(MODEL_WITH_A_PRICE);
     const newServer: RunningCommand = await home.start(Number(new URL(server.address).port));
     expect(newServer.address).toBe(server.address);
