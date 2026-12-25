@@ -5,6 +5,7 @@ import { ESLint } from "eslint";
 import { expect, test } from "vitest";
 
 import { onlyTypes } from "./eslint.contract.mjs";
+import { networkRules } from "./eslint.network.mjs";
 import { everyStoryIsATest } from "./eslint.stories.mjs";
 
 // The linter looks up its configuration itself, as npm run lint does, so that a second configuration which takes the
@@ -22,6 +23,13 @@ test("a story is held to being a whole test", () => {
 
 test("the web app is held to the rules of React's hooks", () => {
   expect(component.rules["react-hooks/rules-of-hooks"]).toEqual([2]);
+});
+
+test("the web app reaches the server only through its adapters", () => {
+  expect(component.rules["no-restricted-globals"]).toEqual([
+    2,
+    ...networkRules.rules["no-restricted-globals"].slice(1),
+  ]);
 });
 
 test.each([

@@ -9,6 +9,7 @@ import configuration from "./vitest.config.mjs";
 // the page anew, which breaks the tests of a first run only. noDiscovery stops that, so a package that is missing here
 // either fails in every run or is not needed.
 const LOADED_PACKAGES = [
+  "@tanstack/react-query",
   "react",
   "react-dom",
   "react-dom/client",
@@ -16,6 +17,7 @@ const LOADED_PACKAGES = [
   "react-router/dom",
   "react/jsx-dev-runtime",
   "react/jsx-runtime",
+  "zod",
 ];
 const STORYBOOK = join(import.meta.dirname, "packages/web/.storybook");
 

@@ -1,17 +1,37 @@
 import type { Meta, StoryContext, StoryObj } from "@storybook/react-vite";
 import { createMemoryRouter, DataRouter, RouteObject } from "react-router";
-import { expect, userEvent } from "storybook/test";
+import { expect, userEvent, waitFor } from "storybook/test";
 
+import { ServerAnswers, SESSION_LISTS, SessionListPlace } from "./api";
+import { ApiInMemory } from "./api/api-in-memory.test-helper";
+import { heldAnswers } from "./api/server-answers.test-helper";
+import { aList, aSession } from "./api/session-list.test-helper";
 import { App, AppProps } from "./app";
+import { Formats } from "./figures";
 import { framedRoutes, Page } from "./frame";
 import { appRoutes } from "./routes";
+import { ThemeChoices } from "./theme";
 import { ThemeChoicesInMemory } from "./theme/theme-choices.test-helper";
+import { SessionSummary } from "@claude-lens/contract";
 
 // In CSS pixels. The accessibility check asks for the same, but not of a field that stands inside its label.
 const LEAST_SIZE_FOR_TOUCH = 24;
+const NEWEST: SessionListPlace = { before: null, limit: 50 };
 
 /** The first page in its frame. The Tab key reaches everything in it, and the first button leads past the header. */
 export const FirstPage: StoryObj<typeof App> = { play: walkThroughByKeyboard };
+
+/** The way from the newest sessions to older ones and back. Each part is asked for again when it is shown again. */
+export const WayThroughTheList: StoryObj<typeof App> = { play: walkThroughTheList };
+
+/** From the list to a session and back. The list is asked for again, also when the server told of a change meanwhile. */
+export const WayToASession: StoryObj<typeof App> = { play: goToASessionAndBack };
+
+/** "Back" while the first request is still in flight. The list waits for it and asks once more only after a change. */
+export const BackDuringARequest: StoryObj<typeof App> = { play: comeBackDuringARequest };
+
+/** "Back" brings the place in the list into view that the user had left. */
+export const PlaceInView: StoryObj<typeof App> = { play: expectPlaceToBeKept };
 
 /** An address without a page, inside the frame. A link leads back to the first page, and the focus follows to it. */
 export const UnknownAddress: StoryObj<typeof App> = { play: returnToFirstPage };
@@ -22,11 +42,17 @@ export const LongWords: StoryObj<typeof App> = { play: showLongWords };
 /** A page that fails, inside the frame, which stays. */
 export const FailingPage: StoryObj<typeof App> = { play: expectErrorInFrame };
 
+/** A mistake in the code that asks the server. It is not taken for a failure of the server. */
+export const MistakeWhileAsking: StoryObj<typeof App> = { play: expectMistakeToShow };
+
 export default { component: App } satisfies Meta<typeof App>;
 
 async function walkThroughByKeyboard({ canvas, mount }: StoryContext<AppProps>): Promise<void> {
   const themeChoices = new ThemeChoicesInMemory();
-  await mount(<App router={routerAt("/", appRoutes(themeChoices))} />);
+  const api = new ApiInMemory();
+  await mount(<App router={routerAt("/", routesTo(api, themeChoices))} />);
+  api.answer(aList([aSession({ title: "First" }), aSession({ id: "second", title: "Second" })], "a-place"));
+  await canvas.findByRole("link", { name: "Second" });
   const skip: HTMLElement = canvas.getByRole("button", { name: "Skip to the content" });
   const theme: HTMLElement = canvas.getByRole("combobox", { name: "Theme" });
   const colors: HTMLElement = canvas.getByRole("combobox", { name: "Colors" });
@@ -36,14 +62,20 @@ async function walkThroughByKeyboard({ canvas, mount }: StoryContext<AppProps>):
   await expect(canvas.getByRole("contentinfo")).toBeVisible();
   await expect(getComputedStyle(skip).clipPath).not.toBe("none");
 
-  for (const next of [skip, canvas.getByRole("link", { name: "claude-lens" }), theme, colors]) {
+  const links: HTMLElement[] = ["claude-lens", "First", "Second", "Older sessions"].map((name: string): HTMLElement =>
+    canvas.getByRole("link", { name }),
+  );
+  for (const next of [skip, ...links.slice(0, 1), theme, colors, ...links.slice(1)]) {
     await userEvent.tab();
     await expect(next).toHaveFocus();
     await expect(getComputedStyle(next)).toMatchObject({ clipPath: "none", outlineStyle: "solid" });
-    await expect(shorterSideOf(next)).toBeGreaterThanOrEqual(LEAST_SIZE_FOR_TOUCH);
   }
   await userEvent.tab();
   await expect(canvas.getByRole("main")).not.toHaveFocus();
+  // The accessibility check asks the same of the links in the page, which may instead have enough room around them.
+  for (const pressed of [skip, ...links.slice(0, 1), theme, colors]) {
+    await expect(shorterSideOf(pressed)).toBeGreaterThanOrEqual(LEAST_SIZE_FOR_TOUCH);
+  }
 
   // How a native field answers the arrow keys is the browser's, and a simulated key does not reach it.
   await userEvent.selectOptions(theme, "Dark");
@@ -58,7 +90,7 @@ async function walkThroughByKeyboard({ canvas, mount }: StoryContext<AppProps>):
 }
 
 async function returnToFirstPage({ canvas, mount }: StoryContext<AppProps>): Promise<void> {
-  await mount(<App router={routerAt("/no/such/page", appRoutes(new ThemeChoicesInMemory()))} />);
+  await mount(<App router={routerAt("/no/such/page", routesTo(new ApiInMemory()))} />);
   await expect(canvas.getByRole("heading", { level: 1 })).toHaveTextContent("Page not found");
   await expect(canvas.getByRole("link", { name: "claude-lens" })).toBeVisible();
   await expect(document.body).toHaveFocus();
@@ -67,6 +99,101 @@ async function returnToFirstPage({ canvas, mount }: StoryContext<AppProps>): Pro
 
   await expect(await canvas.findByRole("heading", { level: 1, name: "Sessions" })).toBeVisible();
   await expect(canvas.getByRole("main")).toHaveFocus();
+}
+
+async function walkThroughTheList({ canvas, mount }: StoryContext<AppProps>): Promise<void> {
+  const api = new ApiInMemory();
+  await mount(<App router={routerAt("/", routesTo(api))} />);
+  // React shows the page twice while it is developed, and the library still sends one request.
+  await expect(api.asked).toEqual([NEWEST]);
+  api.answer(aList([aSession({ title: "Newest" })], "a+place&more"));
+
+  await userEvent.click(await canvas.findByRole("link", { name: "Older sessions" }));
+  await waitFor((): Promise<void> => expect(api.asked).toEqual([NEWEST, { before: "a+place&more", limit: 50 }]));
+  await expect(canvas.queryByRole("link", { name: "Newest" })).toBeNull();
+  await expect(canvas.getByRole("main")).toHaveFocus();
+  api.answer(aList([aSession({ title: "Older" })]));
+  await canvas.findByRole("link", { name: "Older" });
+
+  await userEvent.click(canvas.getByRole("link", { name: "Newest sessions" }));
+  await expect(await canvas.findByRole("link", { name: "Newest" })).toBeVisible();
+  await waitFor((): Promise<void> => expect(api.asked).toHaveLength(3));
+  await expect(api.asked[2]).toEqual(NEWEST);
+  api.answer(aList([aSession({ title: "Newer" })]));
+
+  await expect(await canvas.findByRole("link", { name: "Newer" })).toBeVisible();
+  await expect(api.asked).toHaveLength(3);
+}
+
+async function goToASessionAndBack({ canvas, mount }: StoryContext<AppProps>): Promise<void> {
+  const api = new ApiInMemory();
+  const server: ServerAnswers = heldAnswers(api);
+  const router: DataRouter = routerAt("/", routesTo(api, new ThemeChoicesInMemory(), server));
+  await mount(<App router={router} />);
+  api.answer(aList([aSession({ title: "Newest" })]));
+
+  await userEvent.click(await canvas.findByRole("link", { name: "Newest" }));
+  await expect(await canvas.findByRole("heading", { level: 1, name: "Session" })).toBeVisible();
+  await expect(canvas.getByRole("main")).toHaveFocus();
+  await expect(canvas.getByRole("link", { name: "Go to the list of sessions" })).toHaveAttribute("href", "/");
+  // Nothing shows the list now, so the news waits for it.
+  server.gate.askForNews(SESSION_LISTS);
+  await expect(api.asked).toHaveLength(1);
+  await router.navigate(-1);
+  await waitFor((): Promise<void> => expect(api.asked).toEqual([NEWEST, NEWEST]));
+  api.answer(aList([aSession({ title: "Newer" })]));
+
+  await expect(await canvas.findByRole("link", { name: "Newer" })).toBeVisible();
+  await expect(api.asked).toHaveLength(2);
+}
+
+async function comeBackDuringARequest({ canvas, mount }: StoryContext<AppProps>): Promise<void> {
+  const api = new ApiInMemory();
+  const server: ServerAnswers = heldAnswers(api);
+  const router: DataRouter = routerAt("/", routesTo(api, new ThemeChoicesInMemory(), server));
+  await mount(<App router={router} />);
+
+  await router.navigate("/sessions/made-up");
+  await canvas.findByRole("heading", { level: 1, name: "Session" });
+  server.gate.askForNews(SESSION_LISTS);
+  await router.navigate(-1);
+  await canvas.findByRole("heading", { level: 1, name: "Sessions" });
+  await expect(api.asked).toHaveLength(1);
+  api.answer(aList([aSession({ title: "Before the change" })]));
+  await canvas.findByRole("link", { name: "Before the change" });
+  await expect(api.inFlight).toBe(1);
+  api.answer(aList([aSession({ title: "After the change" })]));
+
+  await expect(await canvas.findByRole("link", { name: "After the change" })).toBeVisible();
+  await expect(api.asked).toHaveLength(2);
+}
+
+async function expectPlaceToBeKept({ canvas, mount }: StoryContext<AppProps>): Promise<void> {
+  const api = new ApiInMemory();
+  const router: DataRouter = routerAt("/", routesTo(api));
+  const sessions: SessionSummary[] = Array.from({ length: 50 }, (_: unknown, index: number): SessionSummary =>
+    aSession({ id: `made-up-${index}`, title: `Session ${index}` }),
+  );
+  await mount(<App router={router} />);
+  api.answer(aList(sessions, "a-place"));
+  await canvas.findByRole("link", { name: "Older sessions" });
+  // The end of the list, where the link to the older sessions stands.
+  window.scrollTo(0, document.documentElement.scrollHeight);
+  const leftPlace: number = window.scrollY;
+  await expect(leftPlace).toBeGreaterThan(0);
+
+  await router.navigate("/?before=a-place");
+  await waitFor((): Promise<void> => expect(api.inFlight).toBe(1));
+  api.answer(aList(sessions));
+  const newest: HTMLElement = await canvas.findByRole("link", { name: "Newest sessions" });
+  await expect(window.scrollY).toBe(0);
+  // The link goes with its part of the list, so the frame has to move the focus once more.
+  newest.focus();
+  await router.navigate(-1);
+
+  await canvas.findByRole("link", { name: "Older sessions" });
+  await waitFor((): Promise<void> => expect(canvas.getByRole("main")).toHaveFocus());
+  await expect(window.scrollY).toBe(leftPlace);
 }
 
 // Whether they fit is left to the check that follows every story.
@@ -94,6 +221,15 @@ async function expectErrorInFrame({ canvas, mount }: StoryContext<AppProps>): Pr
   await expect(canvas.getByRole("link", { name: "claude-lens" })).toBeVisible();
 }
 
+async function expectMistakeToShow({ canvas, mount }: StoryContext<AppProps>): Promise<void> {
+  const api = new ApiInMemory();
+  await mount(<App router={routerAt("/", routesTo(api))} />);
+
+  api.fail(new TypeError("This request fails on purpose."));
+
+  await expect(await canvas.findByRole("heading", { level: 1, name: "Something went wrong" })).toBeVisible();
+}
+
 function shorterSideOf(element: HTMLElement): number {
   const { width, height }: DOMRect = element.getBoundingClientRect();
 
@@ -102,6 +238,14 @@ function shorterSideOf(element: HTMLElement): number {
 
 function Failing(): React.ReactElement {
   throw new Error("This page fails on purpose.");
+}
+
+function routesTo(
+  api: ApiInMemory,
+  themeChoices: ThemeChoices = new ThemeChoicesInMemory(),
+  server: ServerAnswers = heldAnswers(api),
+): RouteObject[] {
+  return appRoutes({ themeChoices, server, formats: new Formats("en-US", "UTC") });
 }
 
 function routerAt(address: string, routes: RouteObject[]): DataRouter {

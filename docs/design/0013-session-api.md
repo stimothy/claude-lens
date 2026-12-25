@@ -3,12 +3,12 @@ id: "0013"
 title: Session API
 description: "Which routes tell the pages about sessions, what each answer holds and may leave open, how the figures are worked out and remembered, how a running session is recognized, and what a page has to keep to."
 createdAt: 2026-12-24T22:16:05Z
-updatedAt: 2026-12-24T22:56:56Z
+updatedAt: 2026-12-25T01:23:07Z
 ---
 
 # Session API
 
-The pages of the web app learn about sessions through three routes of the [local server](0012-http-server.md). Two folders of the topic `sessions` answer them: `overview/` holds the controller, the service and the queries over sessions, and `figures/` works out what the calls of a session have used. Both only read the [history](0009-session-store.md). No page uses the routes yet, and nothing fills the history while the server runs, because it does not start the [ingestion](0011-ingestion.md) so far.
+The pages of the web app learn about sessions through three routes of the [local server](0012-http-server.md). Two folders of the topic `sessions` answer them: `overview/` holds the controller, the service and the queries over sessions, and `figures/` works out what the calls of a session have used. Both only read the [history](0009-session-store.md). The [list of the sessions](0010-web-app.md#the-list-of-sessions) asks the first route, and no page asks the other two yet. Nothing fills the history while the server runs, because it does not start the [ingestion](0011-ingestion.md) so far.
 
 ## The routes
 
@@ -140,10 +140,10 @@ What this cannot tell:
 ## What a page has to keep to
 
 - **It has at most one request in flight for a session.** When it learns meanwhile that the session has changed, it asks once more after the answer. It never cancels a request because of a change: while a session is being saved to again and again, no request would ever end.
-- **It loads the whole list that it shows again from the start when it learns of a change**, and shows each ID once. Asking only for the next page can [leave a session out or show it twice](#in-the-list).
-- **It cancels its request when the user leaves**, so that the server stops working on it.
+- **It loads everything of the list that it shows again when it learns of a change**, and shows each ID once. A page that shows one part at a time asks for this part again, and one that joins several parts asks for them again from the start. Adding only the next part to what was loaded before can [leave a session out or show it twice](#in-the-list).
+- **It lets its request end when the user goes to another page of the app**, because the answer is kept for the way back. When the user closes the page or loads it anew, the browser cancels the request, and the server stops working on it.
 - **It shows `null` as something that is not known**, and never as 0 or as an empty text.
-- **It shows the calls without a price** beside a BITE or a cost, because these are too low then.
+- **It shows the calls without a price** beside a BITE or a cost, because these are too low then. Beside a cost, it also says when the session made web searches, whose charge is not in it.
 
 ## What it costs
 

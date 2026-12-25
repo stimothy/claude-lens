@@ -3,7 +3,7 @@ id: "0001"
 title: Architecture
 description: "What the project is, the parts it is made of and how they fit together. Start here."
 createdAt: 2026-12-22T21:14:21Z
-updatedAt: 2026-12-24T22:56:56Z
+updatedAt: 2026-12-25T00:14:00Z
 ---
 
 # Architecture
@@ -16,11 +16,11 @@ This document describes only what is built. The rest is planned in the [design s
 
 The code is a TypeScript monorepo, in which every folder in `packages/` is a package of its own. There are three so far. The server and the web app never import each other. What passes between them through the API is described by types that both may import from a third package.
 
-`packages/contract` holds these types, such as what the server tells about a session and how it answers when something is wrong. It holds nothing else, no value and no code that runs, and imports nothing. The web app does not use it yet.
+`packages/contract` holds these types, such as what the server tells about a session and how it answers when something is wrong. It holds nothing else, no value and no code that runs, and imports nothing. The web app checks every answer of the server against these types.
 
 `packages/server` is the backend. It is an HTTP server that serves the web app to the user's own browser, tells what the history holds of the sessions, tells its health and can be stopped. No command starts it yet, only the check of the build does. The package also follows the files in which Claude Code keeps its sessions, reads their rows, turns these into what the history keeps and saves that in the database. It also holds the prices of Claude's models and works out what an API call costs. The server reads the history and the prices, but nothing starts the reading of the transcripts yet, so its history stays empty.
 
-`packages/web` is the web app. It is only a frame so far: a header, a footer, a theme that the user can switch, and one page that says there is nothing to show yet. It loads nothing from the internet, and the built page forbids it. [Web app](0010-web-app.md) explains it.
+`packages/web` is the web app. It lists the sessions of the history, in a frame with a theme that the user can switch. The list does not update by itself yet, and the page of a single session is not built. Its code is divided into topics like that of the server, without layers, and only its topic `api` talks to the server, which it does through a port. It loads nothing from the internet, and the built page forbids it. [Web app](0010-web-app.md) explains it.
 
 [Workspace and checks](0004-workspace-and-checks.md) explains how the packages are built and tested.
 

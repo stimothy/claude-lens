@@ -16,7 +16,10 @@ export interface TokenUsage {
 export interface PriceDoubts {
   /** Calls whose price is not known. They count among the calls and the tokens, and add nothing to the BITE and the cost. */
   callsWithoutPrice: number;
-  /** Calls whose usage has a part that the reader does not know. They are priced from the parts that it knows. */
+  /**
+   * Calls whose usage has a part that the reader does not know. Those that have a price are priced from the parts that it
+   * knows. A call can count here and among those without a price.
+   */
   callsInDoubt: number;
 }
 

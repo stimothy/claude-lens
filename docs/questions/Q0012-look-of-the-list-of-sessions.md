@@ -64,3 +64,6 @@ An answer can be as short as "1A, 2A, 3B".
 10. **The session ID.** The same words of the request ask for it.
     - **A. Only on the page of a session,** and in the list for a session without a title, which shows the first eight characters of its ID.
     - **B. In the list for every session.**
+11. **"Try again" while it asks.** After a failure of the server the page offers a button "Try again". The review of the list found that it gives no sign that it was pressed.
+    - **A. The button stays as it is,** and the notice goes when the answer has come.
+    - **B. The button says that the page is asking,** and cannot be pressed until the answer has come.

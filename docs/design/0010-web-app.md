@@ -1,14 +1,14 @@
 ---
 id: "0010"
 title: Web app
-description: "How the web app is laid out and built, what its frame gives every page, how it fits a narrow screen, how its theme works, how it is kept from loading anything from outside, and how its stories are run as component tests."
+description: "How the web app is laid out and built, what its frame gives every page, how it lists the sessions and asks the server for them, how it fits a narrow screen, how its theme works, how it is kept from loading anything from outside, and how its stories are run as component tests."
 createdAt: 2026-12-24T11:24:00Z
-updatedAt: 2026-12-25T02:19:28Z
+updatedAt: 2026-12-25T02:44:01Z
 ---
 
 # Web app
 
-The package `packages/web` holds the page in which a user is going to see their sessions. So far it is only a frame: a header, a footer, a theme that can be switched, and one page that says there is nothing to show yet. It is written in React and built with Vite into files that the [local server](0012-http-server.md) serves.
+The package `packages/web` holds the pages in which a user sees their sessions. So far these are a frame, with a header, a footer and a theme that can be switched, and in it the [list of the sessions](#the-list-of-sessions). The page of a single session is not built yet, and an address of its own says so. The app is written in React and built with Vite into files that the [local server](0012-http-server.md) serves.
 
 Its look is deliberately plain. The design, the logo and the final colors are chosen later.
 
@@ -20,14 +20,16 @@ Each folder in `src/` is a topic, as in the server, and other topics reach it on
 | --- | --- |
 | `src/theme/` | The colors, the choice of the user and the switch for it |
 | `src/frame/` | What stands around every page, and the pages for an unknown address and for a failure |
-| `src/sessions/` | The first page |
+| `src/figures/` | How amounts, counts and times are written |
+| `src/api/` | What the app asks the server, how it checks the answers and [when it asks](#asking-the-server) |
+| `src/sessions/` | The list of the sessions, which is the first page, and the page behind each entry |
 | `src/main.tsx`, `app.tsx`, `routes.tsx` | The start of the app and the list of its addresses |
 | `src/first-script.ts` | What runs before the app, as [The first script](#the-first-script) explains |
 | `.storybook/` | The configuration of Storybook, and what the component tests load before the stories: the [warm-up](#the-warm-up) and the check that everything [fits into the window](#both-widths) |
 | `src/window-fit.stories.tsx` | The stories that test this check |
 | `vite.config.mjs`, `page-head.mjs`, `content-security-policy.mjs` | The build |
 
-A topic may import only the topics above it in the list `WEB_TOPICS`: the pages stand in the frame, and the frame knows no page. The web app imports nothing from the server and no module of Node.js. [Import boundaries](0004-workspace-and-checks.md#import-boundaries) describes how this is checked.
+A topic may import only the topics above it in the list `WEB_TOPICS`: the pages stand in the frame, and the frame knows no page. The web app imports nothing from the server and no module of Node.js. The two share only the types of the answers, which stand in `packages/contract`. [Import boundaries](0004-workspace-and-checks.md#import-boundaries) describes how this is checked.
 
 The compiler options differ from those of the server in three points. The code runs in a browser, so it knows the types of the browser and not those of Node.js. Vite resolves the imports, so the compiler follows the rules of a bundler. And JSX is allowed. The stories and the tests load packages that bring in the types of Node.js for every file that is checked with them. The type check therefore runs a second time without them, with `tsconfig.build.json`, and this run refuses `process` or `Buffer` in the app's own code. The type check, the linter and the formatter cover the configuration of Storybook too. The files of the build are JavaScript, which only the linter and the formatter check.
 
@@ -39,6 +41,8 @@ React Router decides by the address which page is shown. The addresses are real 
 
 To add a page, write a component in the folder of its topic and give it an address in `routes.tsx`. The component renders exactly one `Page`, which takes the title and sets both the main heading and the title of the browser's tab. The file `index.html` holds no title, because the browser would show that one instead.
 
+A new page begins at its top, and "Back" leads to the place in the page that the user had left. React Router does this, with its component `ScrollRestoration` in the frame. It keeps the places in the browser's `sessionStorage`, which belongs to one tab and ends with it. A page that asks the server anew shows its older answer meanwhile, so the place is there at once. After the page is loaded anew no answer is held, so the page begins at its top.
+
 ## Narrow screens
 
 Every page works in a window that is 320 CSS pixels wide, on a phone as well as beside other windows on a monitor. Nothing scrolls sideways and nothing is cut off, neither at that width nor at any above it. A box inside a page does not scroll sideways either.
@@ -48,6 +52,70 @@ The styles are written for the narrow window first. What stands side by side mov
 The frame breaks a word or an address in a running text when it is longer than its line. A table cell, an item of a flex or grid row, an item that is centered in a flex column, an `inline-block`, a `fieldset` and a button are different: they never get narrower than their longest word, so that a number in a table is not cut in two. Where such an element holds a long address, the check fails until its own style lets the address break. An item of a row needs `min-width: 0`, and each of the others needs `overflow-wrap: anywhere`.
 
 Every story is held to this, as [Both widths](#both-widths) explains, so a new page needs no test of its own for it. It needs a story that shows it.
+
+## The list of sessions
+
+The first page lists the sessions, the one that was active last at the top. An entry shows the title, which leads to the page of the session, the project, the cost and the BITE, the models, the start and the last activity, and whether the session runs now. It holds nothing else of a session.
+
+**What is not known is said**, and never shown as 0 or as an empty text. A session without a title is named by the first 8 characters of its ID, and a model without a name by its own ID. When some calls have no known price, or have a usage that is not fully understood, the cost and the BITE say "at least" and are rounded down. A sentence below them says for each of the two how many calls it is, and one call can count in both. When no call has a price, both figures are "Unknown". The server leaves the charge for web searches out of the cost. The cost of a session that made any therefore says "at least" too, unless it is "Unknown", and a sentence says how many searches are not in it. The BITE counts only tokens, so searches change nothing about it. Models that share a name, as an ID with a date and the same one without it do, are named once. A session whose running state the server does not know says so in words.
+
+**The list is shown in parts of 50.** "Older sessions" leads to the next part. Its address holds the place that the server gave, as in `/?before=...`, so "Back" and loading the page anew keep the part. An answer holds each session once, and only one answer is shown at a time, so no session can stand in the list twice. That a session can move between two parts [belongs to the order](0013-session-api.md#in-the-list), and the part that is shown is always asked for as a whole.
+
+**The list does not update by itself yet.** It asks at the moments that [Asking the server](#asking-the-server) names. The live events of the server are going to reach it with a later change.
+
+When a request brings no list, the page says why, and what it showed before stays:
+
+| What happened | What the page says and offers | Whether it asks again by itself |
+| --- | --- | --- |
+| The server cannot be reached | That what it shows can be out of date. What an older answer said of running sessions is no longer known | Every 5 seconds |
+| The history cannot be read, status 503 | That it tries again by itself | Every 5 seconds |
+| The server failed, status 500 | That the server wrote the error to its output, with a button to try again | Only when the page is seen again, because each attempt fails and is logged once more |
+| The address names no place, status 400 | A link to the newest sessions | Only when the page is seen again |
+| Any other status, or an answer of another shape | That page and server do not fit together, with a link that loads the page anew | Only when the page is seen again |
+
+An error that is none of these is a mistake in the app. It reaches the error page of the frame, and the browser's console holds it.
+
+The look is provisional, and each part of it stands in one place: an entry in `session-entry.tsx` with `list-of-sessions.module.css`, every text in `wording.ts`, the size of a part in `list-of-sessions.tsx`, and the formats in `figures/formats.ts`. Amounts and times follow the language and the time zone of the browser. The texts of the app are English.
+
+## Asking the server
+
+A component never sends a request. It uses a hook of the topic `api`, such as `useSessionList`, which gives it the last good answer and the last failure beside each other. The topic reaches the server through the port `Api`. Its adapter `HttpApi` calls the [routes of the server](0013-session-api.md), and turns every failure into one of a few classes of errors, so that no page looks at a status. The stories plug in an adapter that holds made-up answers in memory.
+
+### When a page asks
+
+[TanStack Query](https://tanstack.com/query), in version 5.108.9, holds the answers and tells the components of new ones. Its own reasons to ask are turned off but one: it sends a request whenever something begins to be shown, whatever it holds already. The list of another part begins anew, so paging asks as well. Every answer is kept until the page is closed or loaded anew. A part of 50 sessions takes about 36 KB of memory. Asking again replaces an answer, so only a new place in the list adds one.
+
+Every other request goes through the class `RequestGate`. It keeps to one request in flight for each answer and cancels none. The following diagram shows what it does with a reason to ask.
+
+```mermaid
+flowchart TD
+    reason["A page, the user or later an event gives a reason to ask"] --> flight{"The gate looks whether a request is in flight"}
+    flight -->|no| ask["The gate has the library ask, if something shows the answer"]
+    flight -->|yes| wish["The gate remembers one wish for this answer"]
+    wish --> ended["The request ends, in vain or not"]
+    ended --> ask
+```
+
+There are two kinds of reasons:
+
+- **A doubt of the page or the user**, `askAgain`. The page has become visible, the browser has brought it back from its memory or goes on with it after having frozen it (the event `resume`), or the user has pressed "Try again". It always asks.
+- **News from the server**, `askForNews`. No code calls it yet: it is the place where the live events are going to plug in. It does not ask after a failure of the server, and not while the page may not ask by itself.
+
+A wish belongs to the answer and not to the page that shows it. When the user leaves the list during a request and comes back, the change that was told meanwhile is still asked for.
+
+After a failure that can end by itself, the gate asks again 5 seconds later. A page that nobody sees makes neither these attempts nor a wish come true, because it asks for everything anyway once it is seen. It only makes the one request of its start, and asks when the browser goes on with it after having frozen it.
+
+### Checking the answers
+
+An answer comes from outside the app, so a schema checks it before a page uses it. Each answer has a file of its own in `api/answers/`. The schema is tied to the type in `packages/contract` with `schemaOf`, which compiles only when the two describe exactly the same: a field, a name or a `null` that only one of them has is an error. [contract-schemas.test.mjs](../../contract-schemas.test.mjs) holds that each kind of difference is noticed. A field that the server sends beyond the contract is dropped and breaks nothing.
+
+`schemaOf` can compare interfaces and unions, but takes an intersection for something else than the object it describes. The types of the contract therefore hold none. A `readonly` field needs a schema with `.readonly()`.
+
+The schemas are written with Zod. It normally makes JavaScript out of a schema while the page runs, which the content security policy refuses. The file `api/answers/zod.ts` turns this off with `jitless` before it hands out `z`, and it is the only file of the web app that may import Zod, so no schema can be made too early. A unit test fails when an answer is checked with code that was made while it ran.
+
+### The ways out of a page
+
+The linter refuses `fetch`, `EventSource`, `WebSocket`, `BroadcastChannel`, workers, locks and the other ways in which a page reaches a server or another page, everywhere in `packages/web`, also in stories. The list of files that may use them, in [eslint.network.mjs](../../eslint.network.mjs), names each adapter. This keeps the rule of one request in flight from being gone around by accident, and a story from reaching a server. It does not stop an author who means to get around it, such as through another name for `window`. That a page reaches no other address is the work of [the policy](#nothing-from-outside).
 
 ## The theme
 
@@ -119,7 +187,7 @@ The check does not look for addresses in the scripts, because the texts of React
 
 The policy refuses styles written into the page, which are a `<style>` element and a `style` attribute in HTML. The `style` property of a React component still works, because React sets it through a script. A chart library that adds a `<style>` element would be refused, so a change that brings one has to respect the policy or change it knowingly.
 
-The component tests and Vite's development server do not run under the policy, so neither shows a violation of it. Only a test that opens the built app in a browser can do that, and there is none yet. Until then, no test runs `main.tsx` either, which picks the kind of addresses and the place where the choice of theme is kept.
+The component tests and Vite's development server do not run under the policy, so neither shows a violation of it. Only a test that opens the built app in a browser can do that, and there is none yet. Until then, no test runs `main.tsx` either, which picks the kind of addresses, the place where the choice of theme is kept, the adapter that asks the server and the moments at which a page is seen again.
 
 ### What the app needs from the server
 
@@ -211,12 +279,14 @@ The button in the interface that runs the tests does not work in this project. T
 
 The frame gives every page a language, a header, a main part and a footer that a screen reader can jump to, and one main heading. The first button on every page takes the keyboard past the header, and it shows only while it has the focus. What the keyboard has put the focus on is outlined.
 
-When the user goes to another page of the app, the focus moves to the main part. The link that led there is often gone with the old page, and the keyboard would otherwise have to start from nothing. The first page that is loaded leaves the focus where the browser puts it. The Tab key never stops at the main part itself, and after a click with the mouse the browser shows no outline around it. A simulated click cannot show this last point, so no story checks it.
+When the user goes to another page of the app, or to another part of a list, the focus moves to the main part. This goes by the path and the query of the address. It does not scroll, because the router decides what is in view. The link that led there is often gone with the old page, and the keyboard would otherwise have to start from nothing. The first page that is loaded leaves the focus where the browser puts it. The Tab key never stops at the main part itself, and after a click with the mouse the browser shows no outline around it. A simulated click cannot show this last point, so no story checks it.
 
 Everything in the frame that is pressed is at least 24 by 24 CSS pixels large, which a story measures, so that a finger can hit it. For every story, the accessibility check asks the same of what is pressed, or enough room around it, as WCAG 2.2 does. It does not ask it of a link inside a text or of a field inside its label, so the size of such a field is left to its own story.
 
-The switch is made of two native `select` elements with labels, so the browser makes them work with the keyboard. A story checks that the Tab key reaches the button, the link and both fields in this order. How a native field answers the other keys is the browser's to test, and the simulated keys of a story do not reach it.
+The switch is made of two native `select` elements with labels, so the browser makes them work with the keyboard. A story checks that the Tab key reaches the button, the link and both fields in this order, and then the links of the list. How a native field answers the other keys is the browser's to test, and the simulated keys of a story do not reach it.
 
 A story shows every color of the theme in all eight sets and measures the contrast from what the browser shows. It fails when `theme.css` holds a color that it does not know, and when a choice does not show the light or the dark half that it should. Text needs 4.5 to 1, and the border, the outline of the focus and the series of a chart need 3 to 1, each on both backgrounds. The story also fails when two sets are the same. It does not look at colors inside a block such as `@media`, so a change that adds one to `theme.css` has to extend the story.
+
+A screen reader is told of a notice of the list when it appears and not again with every attempt that fails. The mark of a running session is a word beside its dot, so it does not depend on the color. After "Try again" has worked, the button is gone and the browser decides where the focus goes. No test uses a screen reader, or a browser other than Chromium.
 
 No test checks that the colors of a set can be told apart by the people it is made for. The provisional values were chosen with a simulation of each type of color blindness.

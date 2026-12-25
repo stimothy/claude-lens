@@ -3,7 +3,7 @@ id: "0004"
 title: Workspace and checks
 description: "How the monorepo is laid out and built, how its imports resolve, and how the type check, the linter, the formatter, the tests and the coverage mark hold the code to its conventions."
 createdAt: 2026-12-24T06:52:18Z
-updatedAt: 2026-12-25T01:34:10Z
+updatedAt: 2026-12-25T02:44:01Z
 ---
 
 # Workspace and checks
@@ -12,7 +12,7 @@ The code of the project is a TypeScript monorepo of npm workspaces. This documen
 
 ## The packages
 
-Every folder in `packages/` is a package of its own, named `@claude-lens/<folder>`. A package is added when a change needs it. There are three so far: `packages/contract`, the types that the others share, `packages/server`, the backend, and `packages/web`, the [web app](0010-web-app.md). The tools are installed once, at the root, and most of their configuration stands there too. A package adds only what differs for it: its scripts `build` and `typecheck`, its `tsconfig` files, and the installed packages that its own code needs when it runs, such as zod for the server.
+Every folder in `packages/` is a package of its own, named `@claude-lens/<folder>`. A package is added when a change needs it. There are three so far: `packages/contract`, the types that the others share, `packages/server`, the backend, and `packages/web`, the [web app](0010-web-app.md). The tools are installed once, at the root, and most of their configuration stands there too. A package adds only what differs for it: its scripts `build` and `typecheck`, its `tsconfig` files, and the installed packages that its own code needs when it runs, such as zod for the server and the web app.
 
 The commands `npm run build` and `npm run typecheck` at the root run the script of that name in every package. npm reports an error for a package that lacks the script, so a new package cannot be left out by mistake. They run in the order in which `workspaces` in [package.json](../../package.json) lists the packages: `contract` first, then `server`, then every other one. A package is built after those that it imports, so one that another package imports is named there before that package.
 
@@ -76,6 +76,8 @@ ESLint checks what the conventions ask for and a tool can see. [eslint.config.mj
 
 The linter also refuses SQL text that begins or ends a transaction, such as `BEGIN` or `COMMIT`, in every package and outside the topic `database`. [Writing to the database](0006-database-and-configuration.md#writing-to-the-database) says what to use instead. The rule is the project's own, because no installed one looks at the text of SQL. It stands in [eslint.transactions.mjs](../../eslint.transactions.mjs), and [its tests](../../eslint.transactions.test.mjs) hold texts that have to be refused and texts that have to be allowed.
 
+In the web app, the linter also refuses `fetch` and the other ways in which a page reaches a server or another page, outside the adapters that [eslint.network.mjs](../../eslint.network.mjs) names. [Web app](0010-web-app.md#the-ways-out-of-a-page) says what this can hold and what it cannot, and [its tests](../../eslint.network.test.mjs) hold what has to be refused and what has to be allowed.
+
 A value shows its own type when it is written out, as a number or a text is, when it is created with `new`, when it is a function, or when it is cast. Any other value needs a written type, also where a reader might guess it.
 
 Besides these, the linter applies ESLint's own recommended rules, which come from the package `@eslint/js`, the strict, type-aware set of typescript-eslint and, for the web app, the recommended rules of eslint-plugin-react-hooks. A rule that is changed or turned off says why in a comment.
@@ -112,7 +114,7 @@ All of them may import files that name no layer, such as domain objects, plain d
 
 **The HTTP library.** Only a controller and the topic `http-server` may import `hono`, and only that topic its adapter, `@hono/node-server`. A service therefore knows nothing of requests and answers, and the library can be replaced without touching the rules of the product.
 
-**The web app.** Each folder in `packages/web/src/` is a topic too, with the same rule for its entry file, and `WEB_TOPICS` holds their order. It has no layers. It may import no module of Node.js, because it runs in a browser. Only a story or a test helper imports Storybook, and only a story or a test imports a story.
+**The web app.** Each folder in `packages/web/src/` is a topic too, with the same rule for its entry file, and `WEB_TOPICS` holds their order. It has no layers. It may import no module of Node.js, because it runs in a browser. Only one file of it imports Zod, which it [sets up for all others](0010-web-app.md#checking-the-answers). Only a story or a test helper imports Storybook, and only a story or a test imports a story.
 
 The files directly in the `src/` of the server or the web app are the start-up code, which creates the parts and connects them. They may import every file of their package, and so may their tests. Other tests may import every layer of their own topic. They reach another topic like any other code, and may also use its test helpers. Only tests import test helpers.
 

@@ -8,6 +8,7 @@ import typescript from "typescript-eslint";
 
 import { boundaryRules, boundarySettings } from "./eslint.boundaries.mjs";
 import { onlyTypes } from "./eslint.contract.mjs";
+import { networkRules } from "./eslint.network.mjs";
 import { everyStoryIsATest } from "./eslint.stories.mjs";
 import { transactionRules } from "./eslint.transactions.mjs";
 
@@ -286,6 +287,7 @@ export default defineConfig([
     files: ["packages/web/**/*.{ts,tsx}"],
     extends: [reactHooks.configs.flat.recommended],
   },
+  networkRules,
   {
     files: ["packages/*/src/**/*.test-helper.{ts,tsx}"],
     rules: {
