@@ -56,12 +56,12 @@ const GOES_ON = `writeFileSync(join(__dirname, "goes-on"), "");
   await new Promise(() => undefined);`;
 
 // The runs start here and not in a test, because a test has a time limit that a busy machine can exceed.
-const [failed, exited, ...interrupted] = await Promise.all([
+const [failed, exited, ...interrupted] = await allDone([
   runFlow(FAILS),
   runFlow(ENDS_ITS_PROCESS),
   ...["SIGINT", "SIGTERM", "SIGHUP", "SIGKILL"].map((signal) => runFlow(GOES_ON, signal)),
 ]);
-const spoken = await Promise.all([
+const spoken = await allDone([
   hear(SAYS_ADDRESS),
   // Written to one stream and at once, because nothing tells which of two streams is read first.
   hear('process.stderr.write("This is an old build.\\nclaude-lens listens on http://127.0.0.1:4000\\n");'),
@@ -69,7 +69,7 @@ const spoken = await Promise.all([
   // Written at once, so that no part of it can come later than the test looks.
   hear('process.stdout.write("claude-lens listens on http://127.0.0.1:4000\\nThe oven is on.\\n");'),
 ]);
-const [askedPlainly, askedSecurely, endOfSilentCommands] = await Promise.all([
+const [askedPlainly, askedSecurely, endOfSilentCommands] = await allDone([
   whoHears("http"),
   whoHears("https"),
   leaveSilentCommand(),
@@ -175,6 +175,21 @@ test("the runner and the browser come from the same version of Playwright", () =
 
   expect(devDependencies["@playwright/test"]).toBe(devDependencies.playwright);
 });
+
+/**
+ * Waits until every run has ended, also after one that failed, because each cleans up at its own end. Tells what they gave.
+ *
+ * @throws the error of the first run in the list that failed.
+ */
+async function allDone(runs) {
+  const results = await Promise.allSettled(runs);
+  const failure = results.find(({ status }) => status === "rejected");
+  if (failure !== undefined) {
+    throw failure.reason;
+  }
+
+  return results.map(({ value }) => value);
+}
 
 /** Starts a made-up command and tells which address it has said, or why it has none. */
 async function hear(code) {

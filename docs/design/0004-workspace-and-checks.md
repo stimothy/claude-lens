@@ -3,7 +3,7 @@ id: "0004"
 title: Workspace and checks
 description: "How the monorepo is laid out and built, how its imports resolve, and how the type check, the linter, the formatter, the tests and the coverage mark hold the code to its conventions."
 createdAt: 2026-12-24T06:52:18Z
-updatedAt: 2026-12-25T19:24:49Z
+updatedAt: 2026-12-25T20:16:35Z
 ---
 
 # Workspace and checks
@@ -219,7 +219,7 @@ All limits stand in the configuration. Each is well above what was measured on a
 | 60 seconds | A wait for something that shows, a click, or the opening of a page | 30 seconds for new rows, and 17 for anything else |
 | 3 minutes | A whole test, the start of the server included | 78 seconds |
 
-The longest wait is by design: on Linux the server finds a new row only with its [regular sweep](0008-following-transcripts.md), after up to 30 seconds. Rows that belong together are therefore written at once, and each test adds rows only once while its pages are open. Nothing runs again after a failure. A failed test writes to the log what each server wrote, what the proxy noted, what each open page shows as text and how long each step took. That has to be enough to find the cause, because the project never runs a failed check again.
+The longest wait is by design: on Linux the server finds a new row only with its [regular sweep](0008-following-transcripts.md), after up to 30 seconds. Rows that belong together are therefore written at once, and each test adds rows only once while its server runs. Nothing runs again after a failure. A failed test writes to the log what each server wrote, what the proxy noted, what each open page shows as text and how long each step took. That has to be enough to find the cause, because the project never runs a failed check again.
 
 **One risk is known.** The second start of the server asks for the port that the first one had, because the open pages know only that address. Another program could take the port in the moment between the two. The system gives out such ports in turn on macOS, and by chance among about 28,000 on Linux. Starting again on the same port was not tried on Linux before the first run in CI. If the port is taken, the test fails with the words of the command.
 
@@ -280,9 +280,9 @@ The tests of all four programs run with the unit tests. Those of the third use m
 
 The [code workflow](../../.github/workflows/code.yml) runs on every pull request and has one job for each kind of check: `Type check`, `Lint`, `Format`, `Unit tests`, `Integration tests`, `Component tests`, `Coverage` and `End-to-end tests`. The repository's ruleset requires a check by the name of its job, so the names never change. `Type check` also builds the packages and runs the check of the build, so that a build that fails or does not load is noticed.
 
-`Unit tests`, `Integration tests` and `Component tests` each upload their report as an artifact of the run, which GitHub keeps for one day. A missing report fails the job. `Component tests` first downloads its browser with `npm run browser:install`. `Coverage` waits for the three jobs, downloads the reports and runs `npm run test:coverage`. When one of them fails, `Coverage` is skipped. GitHub lets a skipped check pass, but the job that failed blocks the merge.
+`Unit tests`, `Integration tests` and `Component tests` each upload their report as an artifact of the run, which GitHub keeps for one day. A missing report fails the job. `Unit tests` may take 15 minutes and not 5 like most jobs, because a made-up flow [that hangs](#what-they-leave-behind) is stopped only after 10, and the job has to go on until the error has said so. `Component tests` first downloads its browser with `npm run browser:install`. `Coverage` waits for the three jobs, downloads the reports and runs `npm run test:coverage`. When one of them fails, `Coverage` is skipped. GitHub lets a skipped check pass, but the job that failed blocks the merge.
 
-`End-to-end tests` builds the packages itself, downloads the browser and runs the tests of the whole flow. It waits for no other job and uploads nothing, also when it fails: what a failed test has to say stands in its log. Its limit is 10 minutes and not 5 like that of the others, so that both tests can reach their own limit and still tell what was wrong.
+`End-to-end tests` builds the packages itself, downloads the browser and runs the tests of the whole flow. It waits for no other job and uploads nothing, also when it fails: what a failed test has to say stands in its log. Its limit is 10 minutes, so that both tests can reach their own limit and still tell what was wrong.
 
 As with the Markdown linter, the jobs have no path filter and do not run on `master`, for the reasons that [Markdown linting](0002-markdown-linting.md#one-version-and-one-configuration) gives.
 
