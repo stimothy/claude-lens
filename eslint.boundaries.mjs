@@ -21,7 +21,7 @@ const SERVER_TOPICS = [
 ];
 
 // The same for the topics of the web app: the pages stand in the frame, and the frame knows no page.
-const WEB_TOPICS = ["theme", "frame", "figures", "api", "live", "connection", "reading", "sessions"];
+const WEB_TOPICS = ["theme", "frame", "figures", "charts", "api", "live", "connection", "reading", "sessions"];
 
 // The same for the topics of the command line: the commands know how a server is found and started in the background and
 // how a page is opened, and none of these knows a command.
@@ -33,6 +33,9 @@ const HTTP_ADAPTER = ["@hono/**"];
 
 // The library that checks the answers of the server in the web app.
 const CHECKING_LIBRARY = ["zod", "zod/**"];
+
+// The library that draws the charts of the web app.
+const CHART_LIBRARY = ["recharts", "recharts/**"];
 
 const LAYERS = ["controller", "service", "repository"];
 const TESTS = ["unit-test", "integration-test", "test-helper"];
@@ -205,6 +208,15 @@ function webPolicies() {
     {
       from: { ...WEB_TOPIC, file: { categories: "checking-setup" } },
       allow: { dependency: { source: CHECKING_LIBRARY } },
+    },
+    refuse(
+      web,
+      { dependency: { source: CHART_LIBRARY } },
+      "Only the topic charts imports the library that draws them.",
+    ),
+    {
+      from: { element: { type: "web-topic", captured: { topic: "charts" } } },
+      allow: { dependency: { source: CHART_LIBRARY } },
     },
     refuse(
       web.map((part) => ({ ...part, file: { categories: { noneOf: ["story", ...TESTS] } } })),

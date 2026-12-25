@@ -1,4 +1,4 @@
-import { ReadingState, SessionDetails, SessionList, StopAnswer } from "@claude-lens/contract";
+import { ReadingState, SessionDetails, SessionList, SessionSeries, StopAnswer } from "@claude-lens/contract";
 
 /** Which part of the list of sessions is asked for. */
 export interface SessionListPlace {
@@ -6,6 +6,14 @@ export interface SessionListPlace {
   before: string | null;
   /** How many sessions the answer holds at most. */
   limit: number;
+}
+
+/** What is asked for of the calls of a session over time. */
+export interface SeriesQuestion {
+  /** The ID that Claude Code gave the session. */
+  id: string;
+  /** Into how many stretches of time the server divides the session at most. */
+  points: number;
 }
 
 /**
@@ -22,6 +30,12 @@ export interface Api {
    * just begun it.
    */
   session(id: string): Promise<SessionDetails | null>;
+  /**
+   * Asks for the calls of one session over time.
+   *
+   * @returns `null` when the server does not know the session, as for the session as a whole.
+   */
+  series(question: SeriesQuestion): Promise<SessionSeries | null>;
   /** Asks how the reading of the transcripts goes. */
   reading(): Promise<ReadingState>;
   /** Asks the server to stop. It answers before it does. */

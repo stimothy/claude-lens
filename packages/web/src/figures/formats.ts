@@ -1,4 +1,6 @@
-const LEAST_DOLLARS_SHOWN = 0.01;
+import { DistinctDollars, hasLeastTotal, KnownTotal } from "./distinct-dollars";
+import { DistinctMoments } from "./distinct-moments";
+
 const DOLLARS: Intl.NumberFormatOptions = { style: "currency", currency: "USD" };
 const SHORT: Intl.NumberFormatOptions = { notation: "compact", maximumSignificantDigits: 3 };
 const ROUNDED_DOWN: Intl.NumberFormatOptions = { roundingMode: "floor" };
@@ -10,12 +12,13 @@ const MOMENT: Intl.DateTimeFormatOptions = { dateStyle: "medium", timeStyle: "sh
 
 /** How the pages write amounts, counts and times. It is the one place that decides on their look. */
 export class Formats {
-  private readonly dollarFormat: Intl.NumberFormat;
-  private readonly leastDollarFormat: Intl.NumberFormat;
+  private readonly distinctDollars: DistinctDollars;
+  private readonly shortDollarFormat: Intl.NumberFormat;
   private readonly shortFormat: Intl.NumberFormat;
   private readonly leastShortFormat: Intl.NumberFormat;
   private readonly countFormat: Intl.NumberFormat;
   private readonly momentFormat: Intl.DateTimeFormat;
+  private readonly distinctMoments: DistinctMoments;
   private readonly dayFormat: Intl.NumberFormat;
   private readonly hourFormat: Intl.NumberFormat;
   private readonly minuteFormat: Intl.NumberFormat;
@@ -23,12 +26,13 @@ export class Formats {
 
   /** Takes the language and the time zone. The browser of the user has the say in each that is left out. */
   constructor(locale?: string, timeZone?: string) {
-    this.dollarFormat = new Intl.NumberFormat(locale, DOLLARS);
-    this.leastDollarFormat = new Intl.NumberFormat(locale, { ...DOLLARS, ...ROUNDED_DOWN });
+    this.distinctDollars = new DistinctDollars(locale);
+    this.shortDollarFormat = new Intl.NumberFormat(locale, { ...DOLLARS, ...SHORT });
     this.shortFormat = new Intl.NumberFormat(locale, SHORT);
     this.leastShortFormat = new Intl.NumberFormat(locale, { ...SHORT, ...ROUNDED_DOWN });
     this.countFormat = new Intl.NumberFormat(locale);
     this.momentFormat = new Intl.DateTimeFormat(locale, { ...MOMENT, timeZone });
+    this.distinctMoments = new DistinctMoments(locale, timeZone);
     // Intl.DurationFormat would do this alone, but the oldest browsers that the app supports do not have it.
     this.dayFormat = new Intl.NumberFormat(locale, { ...DURATION, unit: "day" });
     this.hourFormat = new Intl.NumberFormat(locale, { ...DURATION, unit: "hour" });
@@ -38,14 +42,25 @@ export class Formats {
 
   /** Writes US dollars to the cent, and says of anything between nothing and a cent that it is less than one. */
   dollars(amount: number): string {
-    return amount > 0 && amount < LEAST_DOLLARS_SHOWN
-      ? `< ${this.dollarFormat.format(LEAST_DOLLARS_SHOWN)}`
-      : this.dollarFormat.format(amount);
+    return this.distinctDollars.inCents({ amount, isLeast: false });
   }
 
   /** Writes US dollars of which there are at least this many, so the text never says more. */
   dollarsRoundedDown(amount: number): string {
-    return this.leastDollarFormat.format(amount);
+    return this.distinctDollars.inCents({ amount, isLeast: true });
+  }
+
+  /**
+   * Writes the US dollars of a column, each to the cent. Those of the same cents that differ, and least ones below a cent, get
+   * as many further digits as they need. When one is a least one, all are rounded down, so that none seems to fall.
+   */
+  dollarsInColumn(totals: KnownTotal[]): string[] {
+    return this.distinctDollars.inColumn(totals);
+  }
+
+  /** Writes US dollars with three digits, so that small amounts beside each other can be told apart, such as $0.00025. */
+  shortDollars(amount: number): string {
+    return this.shortDollarFormat.format(amount);
   }
 
   /** Writes a large number with three digits and its unit, such as 2.51M. */
@@ -58,6 +73,13 @@ export class Formats {
     return this.leastShortFormat.format(amount);
   }
 
+  /** Writes the large numbers of a column. When one is a least one, all are rounded down, so that none seems to fall. */
+  shortInColumn(totals: KnownTotal[]): string[] {
+    const format: Intl.NumberFormat = hasLeastTotal(totals) ? this.leastShortFormat : this.shortFormat;
+
+    return totals.map(({ amount }: KnownTotal): string => format.format(amount));
+  }
+
   /** Writes how many there are of something, with every digit. */
   count(amount: number): string {
     return this.countFormat.format(amount);
@@ -66,6 +88,27 @@ export class Formats {
   /** Writes the date and the time of a moment in the form of ISO 8601. */
   moment(moment: string): string {
     return this.momentFormat.format(new Date(moment));
+  }
+
+  /**
+   * Writes several times that stand near each other, each with the time of day and with no more than tells them apart. In an
+   * hour that comes twice because the clocks go back, that is also the name of the time zone.
+   *
+   * @param moments - The times in milliseconds, from the earliest to the latest.
+   * @returns Their texts. Two of them are alike only when they fall into the same second.
+   */
+  times(moments: number[]): string[] {
+    return this.distinctMoments.times(moments);
+  }
+
+  /**
+   * Writes the labels of an axis of time, each with no more than tells them apart: the day alone when they are days apart.
+   *
+   * @param moments - The times in milliseconds, from the earliest to the latest.
+   * @returns Their texts. Two of them are alike only when they fall into the same second.
+   */
+  timeLabels(moments: number[]): string[] {
+    return this.distinctMoments.labels(moments);
   }
 
   /**

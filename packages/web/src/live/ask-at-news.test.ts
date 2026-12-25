@@ -1,6 +1,14 @@
 import { expect, test } from "vitest";
 
-import { DETAILS_OF_SESSIONS, detailsOfSession, EVERYTHING, READING_STATE_KEY, SESSION_LISTS } from "../api";
+import {
+  DETAILS_OF_SESSIONS,
+  detailsOfSession,
+  EVERYTHING,
+  READING_STATE_KEY,
+  SERIES_OF_SESSIONS,
+  seriesOfSession,
+  SESSION_LISTS,
+} from "../api";
 import { askAtNews } from "./ask-at-news";
 import { News } from "./live-updates";
 import { LiveUpdatesInMemory } from "./live-updates-in-memory.test-helper";
@@ -12,7 +20,9 @@ test.each<[News, boolean, unknown[]]>([
     [
       ["news", SESSION_LISTS],
       ["news", detailsOfSession("a")],
+      ["news", seriesOfSession("a")],
       ["news", detailsOfSession("b")],
+      ["news", seriesOfSession("b")],
     ],
   ],
   [
@@ -21,6 +31,7 @@ test.each<[News, boolean, unknown[]]>([
     [
       ["news", SESSION_LISTS],
       ["news", DETAILS_OF_SESSIONS],
+      ["news", SERIES_OF_SESSIONS],
     ],
   ],
   [

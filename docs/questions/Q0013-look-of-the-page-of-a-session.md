@@ -12,7 +12,7 @@ createdAt: 2026-12-25T06:22:15Z
 
 ## Context
 
-Each entry of the list of sessions leads to a page that shows what is known of one session. How a page looks and feels is the Commander's alone to decide, and one point below touches security. The Forgemaster of that page drew three drafts and found the smaller choices. The look as a whole, with the themes, belongs to the second milestone, so these answers only have to carry the first series. The chart of the page is built next and adds its own points to this question.
+Each entry of the list of sessions leads to a page that shows what is known of one session. How a page looks and feels is the Commander's alone to decide, and one point below touches security. The Forgemaster of that page drew three drafts and found the smaller choices. The look as a whole, with the themes, belongs to the second milestone, so these answers only have to carry the first series. The charts of the page are built since, and points 6 to 9 below are theirs.
 
 ## Details
 
@@ -65,3 +65,17 @@ An answer can be as short as "1A, 2A, 3B".
 5. **The tokens.**
    - **A. A table with every digit,** by kind, for all calls and for the last call. In a window narrower than 24rem, the kind stands on its own line above its two numbers, because a row with the kind and two long numbers does not fit a narrow window in every font.
    - **B. Short figures among the facts,** without the kinds of the last call.
+6. **One chart or two.**
+   - **A. Two charts below each other,** the BITE and the cost over the same time. For a session with one model they look nearly alike.
+   - **B. One chart with two axes.** It is shorter, and the two lines can cover each other.
+   - **C. One chart with a choice between the BITE and the cost.** It never shows both.
+7. **Exact values under the pointer.**
+   - **A. None yet.** The table below the charts has the amounts.
+   - **B. A readout that follows the pointer.** It jumps to the nearest call, so in a pause it shows a time that was not pointed at.
+8. **How a total that can have been higher is shown.**
+   - **A. A dashed line,** "at least" above the chart and a sentence below it with each reason that holds.
+   - **B. The same line as any other,** with "at least" and the sentence alone.
+9. **The table beside the charts.**
+   - **A. Folded, with at most 12 rows.** In a narrow window, a row has the time and the number of calls on one line and both totals below them.
+   - **B. Folded, with every stretch that the server gives,** up to 500 rows.
+   - **C. No table,** one sentence with the first and the last total.

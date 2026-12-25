@@ -3,12 +3,12 @@ id: "0013"
 title: Session API
 description: "Which routes tell the pages about sessions and the reading, which events say that something changed, what each answer holds and may leave open, how the figures are worked out, how a running session is recognized, and what a page has to keep to."
 createdAt: 2026-12-24T22:16:05Z
-updatedAt: 2026-12-25T06:11:45Z
+updatedAt: 2026-12-25T10:07:17Z
 ---
 
 # Session API
 
-The pages of the web app learn about sessions through routes of the [local server](0012-http-server.md). Three of them tell what the history holds, a fourth tells how the reading of the transcripts goes, and a fifth is a stream of events that says when to ask again. The page with the [list of the sessions](0016-session-pages.md#the-list-of-sessions) asks for the list and for the state of the reading, and the [page of one session](0016-session-pages.md#the-page-of-a-session) for that session as a whole and the same state. Every page [listens to the events](0015-live-updates.md). No page asks for the series yet.
+The pages of the web app learn about sessions through routes of the [local server](0012-http-server.md). Three of them tell what the history holds, a fourth tells how the reading of the transcripts goes, and a fifth is a stream of events that says when to ask again. The page with the [list of the sessions](0016-session-pages.md#the-list-of-sessions) asks for the list and for the state of the reading, and the [page of one session](0016-session-pages.md#the-page-of-a-session) for that session as a whole, then for its series, and for the same state. Every page [listens to the events](0015-live-updates.md).
 
 Three topics answer them. In `sessions`, the folder `overview/` holds the controller, the service and the queries over sessions, and `figures/` works out what the calls of a session have used. Both only read the [history](0009-session-store.md). The [ingestion](0011-ingestion.md) tells of itself, and `live` sends the events. `live` knows neither the history nor the ingestion: the start-up code tells it what changed.
 
@@ -210,7 +210,7 @@ The [live updates](0015-live-updates.md) of the web app keep to the rules on the
 - **It opens a new stream itself after a refusal.** An `EventSource` connects again by itself when a stream ends, but gives up when the answer is an error such as the status 503.
 - **All pages of a browser share one stream.** A browser keeps at most six connections to one address open, and a stream holds one for as long as it lasts. With a stream for each page, the sixth open page would leave no connection for any request, not even for the one that stops the server.
 - **It takes the status 404 for a session from an event as nothing to show**, and not as an error. The event can name a session that the history does not have, or not yet, such as one whose only transcript cannot be opened.
-- **It has at most one request in flight for a session.** When it learns meanwhile that the session has changed, it asks once more after the answer. It never cancels a request because of a change: while a session is being saved to again and again, no request would ever end.
+- **It has at most one request in flight for a session as a whole, and one for its series.** When it learns meanwhile that the session has changed, it asks once more after the answer. It never cancels a request because of a change: while a session is being saved to again and again, no request would ever end.
 - **It loads everything of the list that it shows again when it learns of a change**, and shows each ID once. A page that shows one part at a time asks for this part again, and one that joins several parts asks for them again from the start. Adding only the next part to what was loaded before can [leave a session out or show it twice](#in-the-list).
 - **It lets its request end when the user goes to another page of the app**, because the answer is kept for the way back. When the user closes the page or loads it anew, the browser cancels the request, and the server stops working on it.
 - **It shows `null` as something that is not known**, and never as 0 or as an empty text.
@@ -229,10 +229,11 @@ The measurements come from the built server and histories with made-up calls, on
 | Its series | 0.07 s | 0.59 s | 18.1 s |
 | Another request | 0.07 s | 0.08 s | 0.04 s |
 
-Three limits follow from the way the figures are worked out:
+Four limits follow from the way the figures are worked out:
 
 - **A session that is being saved to gains nothing from what is remembered.** Its sums are worked out anew after each saving.
 - **Every request for a series goes through all calls from the start of the session**, also for a short part at its end, because the running totals begin there.
+- **A session that is watched while it runs is gone through again and again.** Each event that names it starts one pass over all its calls for the session as a whole and one for its series. A second page that shows the same session adds a pass for its own series. An event comes at most [once a second](#the-events), and a page asks once more only after an answer, so a large session is read as fast as the server can answer, and not faster.
 - **The list looks at every agent of the history** to find the latest activity, because no index knows it.
 
 ## How it is tested

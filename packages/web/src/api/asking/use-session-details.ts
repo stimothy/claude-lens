@@ -1,4 +1,4 @@
-import { QueryKey } from "@tanstack/react-query";
+import { QueryKey, useIsFetching } from "@tanstack/react-query";
 
 import { ServerAnswers } from "./server-answers";
 import { ShownAnswer, useServerAnswer } from "./use-server-answer";
@@ -15,4 +15,9 @@ export function detailsOfSession(id: string): QueryKey {
 /** Shows one session as a whole, or `null` when the server does not know it. */
 export function useSessionDetails(server: ServerAnswers, id: string): ShownAnswer<SessionDetails | null> {
   return useServerAnswer(server, detailsOfSession(id), (): Promise<SessionDetails | null> => server.api.session(id));
+}
+
+/** Tells whether a request for one session as a whole is on its way. It only watches, and asks for nothing itself. */
+export function useIsSessionOnItsWay({ client }: ServerAnswers, id: string): boolean {
+  return useIsFetching({ queryKey: detailsOfSession(id), exact: true }, client) > 0;
 }

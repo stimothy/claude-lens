@@ -3,7 +3,7 @@ id: "0016"
 title: Session pages
 description: "What the pages of the web app show of the sessions, what they say of what is not known, and what they do when the server gives no answer."
 createdAt: 2026-12-25T05:44:33Z
-updatedAt: 2026-12-25T10:18:20Z
+updatedAt: 2026-12-25T13:41:09Z
 ---
 
 # Session pages
@@ -46,18 +46,17 @@ The address `/sessions/:id` holds the ID that Claude Code gave the session. The 
 - the start, the last activity and **the time between the two**. Pauses are in it, and it is not the time that the session worked. While a session runs it does not tick, but follows the last activity. It is written with its largest unit and the next smaller one, such as "2 hr 53 min", and rounded down;
 - the models, the number of API calls and the number of agents that the session has started;
 - the reasons to doubt the figures, one sentence each;
+- [how the BITE and the cost grew](#how-a-session-grew), as two charts;
 - a table of the tokens by kind, for all calls and for the last call of the main conversation.
 
-How fast the cost and the BITE grew is not shown yet. A chart of both is the next change to this page.
-
-**What is not known is said** as in the list. When the start is not known, neither is the time from there to the last activity. While the main conversation has made no call, the context reads "None yet", and the table has no column for the last call. This page also says more about two doubts:
+**What is not known is said** as in the list. When the start is not known, neither is the time from there to the last activity. While the main conversation has made no call, the context reads "None yet", and the table of the tokens has no column for the last call. This page also says more about two doubts:
 
 - **Calls without a price.** The sentence about them names what [the price list](0005-pricing.md#what-is-reported) does not know, such as the model or the speed, each with the number of its calls.
 - **Rows that were not understood.** A sentence says how many rows of the transcripts these are, and that a figure can be too low if a call is among them. The figures do not say "at least" because of it. The list does not learn of these rows, so the two pages would otherwise differ, and nobody knows how many of the rows are calls.
 
-**The page updates by itself**, as [Live updates](0015-live-updates.md#what-a-page-asks-for) explains. It asks for the session when it is shown, when an event names the session or names none, and when an event says that other sessions run than before. The list is not asked for meanwhile, but on the way back. Above the facts, the page says [what the reading does and whether a change was not told](0015-live-updates.md#the-state-of-the-reading). It leaves out what is wrong with files, which is about all sessions.
+**The page updates by itself**, as [Live updates](0015-live-updates.md#what-a-page-asks-for) explains. It asks for the session when it is shown, when an event names the session or names none, and when an event says that other sessions run than before. The first two reasons also make it ask for its calls over time. The list is not asked for meanwhile, but on the way back. Above the facts, the page says [what the reading does and whether a change was not told](0015-live-updates.md#the-state-of-the-reading). It leaves out what is wrong with files, which is about all sessions.
 
-When a request brings no session, the page mostly does the same as the list. It says why, keeps what it showed except whether the session runs, and asks again in the same cases. One case is different: **a session that the server does not know**, status 404. The page then says so and shows nothing of an older answer, because that would no longer be true. This is no failure. An event can name a session before the history has it, and a session that was only just begun appears by itself, because the page asks again at the next event that can be about it. When a later request fails, the page says only why, because nobody knows then whether the server still does not know the session.
+When a request brings no session, the page mostly does the same as the list. It says why, keeps what it showed except whether the session runs and [what the charts say of now](#older-charts), and asks again in the same cases. One case is different: **a session that the server does not know**, status 404. The page then says so and shows nothing of an older answer, because that would no longer be true. This is no failure. An event can name a session before the history has it, and a session that was only just begun appears by itself, because the page asks again at the next event that can be about it. When a later request fails, the page says only why, because nobody knows then whether the server still does not know the session.
 
 **The tab of the browser is named by the first 8 characters of the session ID** and never by the title, also while the page waits. A browser keeps the names of tabs in its history, and may copy that to the servers of its maker when the user has it synchronize. A title says what a session was about.
 
@@ -71,6 +70,58 @@ What fits into the narrow form depends neither on the font nor on a count of dig
 
 The form on one line has no such rule, because it needs room for a word and two numbers. With exactly 22rem of room and in the wide font, two numbers of 11 digits stay inside the window but use up all of the table's room. Longer ones could pass the edge there.
 
+### How a session grew
+
+Below the facts, two charts show how the BITE and the cost grew from the first call to the last one, over the same stretch of time. They stand below each other and not in one, because their amounts have nothing in common. For a session with one model the two lines look nearly alike. They differ once models of different prices take part. The [topic `charts`](0010-web-app.md#charts) says how they are drawn.
+
+**A total that can have been higher is dashed**, and says "at least" above its chart. A sentence below the chart gives every reason that holds:
+
+- Calls up to there have no sure price. The line is dashed from the first of them on.
+- A part of the session is missing. Nobody knows which, so the whole line is dashed.
+- The charge for web searches is not known. The server does not tell when they were made, so the whole line is dashed. This holds for the cost alone.
+- The charts know of more calls than the last answer for the session, which alone tells of web searches. The line of the cost is dashed from the first call on that this answer does not count, and becomes solid again once an answer for the session counts them all. The charts [wait for an answer that is on its way](#two-answers-in-step), so this shows only after that request has failed, when its answer still does not count all calls, or when it is the first answer for the calls. When web searches are known already, the reason before this one says it.
+
+**The same as a table.** Below the charts, the same figures can be unfolded as a table with at most 12 rows, for whoever cannot see the charts or wants to read an amount. Its rows divide the time into stretches of the same length. A stretch without a call has no row. Each row says until when its totals hold, which is at most a 500th of the session after its last call, how many calls it has, and both totals up to there. The lines of the charts rise at the same moments. The rows are fewer when two of them would otherwise read the same time. In an hour that comes twice because the clocks go back, they name the time zone.
+
+A cost in the table has its cents, like every other amount of money on the page. Where costs differ but have the same cents, as at the start of a session, these get as many further digits as tell them apart, and enough that none reads as nothing. A single sure cost below a cent reads "< $0.01", and a least one gets the digits it needs, such as "at least $0.006". Among the facts and above the chart, that one reads "at least $0.00". The BITE has three digits, as on the axis. A total that is only a least one is rounded down, so that it never says too much. Its whole column is then rounded down with it, because the total would otherwise seem to fall where the doubt begins. This table has two forms for the same reason as [that of the tokens](#the-page-of-a-session): where it has less than 30rem of room, the time and the calls stand on one line and both totals below them, each below its own head.
+
+The page asks for the calls over time once it knows the session, and not together with it. The charts need to know whether a part is missing and whether there were web searches, and the facts of a large session show sooner when nothing else is worked out beside them. Until the answer is there, the charts keep their space, so the table of the tokens does not move. The server gathers the calls into at most 500 stretches, which is about what a wide window can show.
+
+#### Two answers in step
+
+An event about a running session makes the page ask for the session and for its calls over time, and either answer can come first. When the calls come first and the session does not count all of them yet, the charts and the table stay as they are while the request for the session is on its way. They change once its answer is there, together with the facts. Otherwise the doubt about the newest calls would come and go at every event, move what stands below the charts and round the costs in the table down for a moment.
+
+What is shown never goes back: charts that already show calls which the session does not count stay while the next answer is on its way. A sentence in place of the charts, such as that there is only one call so far, waits for the session in the same way. An answer for the calls is shown at once only when there is nothing before it that could stay, as with the first one. When the request for the session fails, the charts take the newer calls with their doubt. A new attempt is waited for like any other request.
+
+#### In place of the charts
+
+When there are no charts, the page says why:
+
+| What holds | What the page says and offers |
+| --- | --- |
+| The session has made no call | That there is nothing to draw yet |
+| It has made one call | That there is no growth to draw |
+| No call has a known price | That there is nothing to draw, because a line at 0 would say that the calls cost nothing |
+| The first and the last call were answered in the same second, by the moments themselves and not by how they are written | That there is no growth to draw |
+| The server knows the session but does not find its calls | That it did not find them. The page asks once more for the session as a whole, because it can be gone |
+| The request failed | Why, as for the session itself. [Charts that were there before](#older-charts) stay |
+
+When the last request for the session as a whole has failed too, only the notice at the top says so, and its button "Try again" asks for both. After any failure and while the page is cut off from the server, none of the sentences above is said any longer, because each held only at the moment of an answer. On a page that is cut off, nothing stands in their place, because the notice above every page gives the reason.
+
+#### Older charts
+
+Charts stay when a later request fails or when the page is cut off from the server, because what they show has happened. Nothing around them speaks of now any longer:
+
+- **Above each chart** stands the time of the last call that is drawn in place of "so far", such as "Cost until 12:58 PM: $9.36". The name that a screen reader reads out leaves "so far" out too. This holds after a failed request for the calls over time, after one for the session as a whole, because the charts take some of their doubts from the session, and while the page is cut off, when it asks for nothing.
+- **The notice** adds to its reason that the charts below are from an earlier answer, whatever the failure is. On a page that is cut off from the server it says only this, whether a request has failed or not, because the notice above every page gives the reason. When the request for the session has failed as well, the notice at the top stays the only one.
+- **The table** keeps its heads "BITE so far" and "Cost so far". Each row names the time that its totals reach to, so it is true at any time.
+
+The time is written like those of the table, from the first and the last moment of the chart: with the day when these are on different days, with the year when they are a year or more apart, and with the seconds when they share a minute. In an hour that comes twice because the clocks go back, it also names the time zone. "So far" stands only while the page is not cut off and the last request for each of the two has brought an answer.
+
+A failed request for the calls over time does not change what the facts say, also not that the session runs. They follow the request for the session alone, and their answer can be the newer one. After a failed request for the session alone, newer answers for the charts are still drawn, so they can go on growing. The cost of the calls that came since is [dashed](#how-a-session-grew), because nothing is known of their web searches. Whether a part of the session is missing is known only as of the last answer for it, so a part that was lost since does not show. The charts say until when they hold then, and the notice at the top says why nothing newer is known of the session.
+
+While a newer answer for the charts is only on its way, the amount above a chart can differ from the same figure among the facts for a moment, just as a session can still say "Running" for a moment. The charts can be behind in the same way while they [wait for the session](#two-answers-in-step). They keep "so far" meanwhile, because nothing has failed.
+
 ## Where the look stands
 
-The look of both pages is provisional, and each part of it stands in one place: an entry of the list in `list/session-entry.tsx`, the facts of a single session in `details/facts-of-session.tsx`, its tokens in `details/table-of-tokens.tsx`, the look of the facts on both pages in `session-facts.module.css`, every text in `wording.ts`, the size of a part of the list in `list/list-of-sessions.tsx`, and the formats in `figures/formats.ts`. Amounts and times follow the language and the time zone of the browser. The texts of the app are English.
+The look of both pages is provisional, and each part of it stands in one place: an entry of the list in `list/session-entry.tsx`, the facts of a single session in `details/facts-of-session.tsx`, its tokens in `details/table-of-tokens.tsx`, its growth in `details/over-time/`, the charts in `charts/totals-over-time.tsx`, the look of the facts on both pages in `session-facts.module.css`, every text in `wording.ts`, the size of a part of the list in `list/list-of-sessions.tsx`, and the formats in `figures/formats.ts`. Amounts and times follow the language and the time zone of the browser. The texts of the app are English.

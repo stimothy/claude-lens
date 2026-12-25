@@ -11,7 +11,8 @@ import { HttpApi, SendRequest } from "./http-api";
 import { aReading } from "./reading-state.test-helper";
 import { aDetailedSession } from "./session-details.test-helper";
 import { aList, aSession } from "./session-list.test-helper";
-import { ReadingState, SessionDetails, SessionList, StopAnswer } from "@claude-lens/contract";
+import { aSeries } from "./session-series.test-helper";
+import { ReadingState, SessionDetails, SessionList, SessionSeries, StopAnswer } from "@claude-lens/contract";
 
 const LIST: SessionList = aList([aSession()], "a-place");
 // The server refuses a change that does not say that it is JSON.
@@ -78,6 +79,32 @@ test("a session that the server does not know is an answer and no failure", asyn
   const details: SessionDetails | null = await api.session("made-up");
 
   expect(details).toBeNull();
+});
+
+test.each([
+  ["3f9c2a71", "/api/sessions/3f9c2a71/series?points=120"],
+  ["a/b?c#d", "/api/sessions/a%2Fb%3Fc%23d/series?points=120"],
+])("the series of the session %s is asked for at %s", async (id: string, address: string): Promise<void> => {
+  const send: Mock<SendRequest> = vi.fn<SendRequest>(answering(200, aSeries([{ bite: 1000 }])));
+
+  const series: SessionSeries | null = await new HttpApi(send).series({ id, points: 120 });
+
+  expect(series).toEqual(aSeries([{ bite: 1000 }]));
+  expect(send.mock.calls).toEqual([[address, undefined]]);
+});
+
+test("a session whose series the server does not find is an answer and no failure", async (): Promise<void> => {
+  const api = new HttpApi(answering(404, { error: "not-found" }));
+
+  const series: SessionSeries | null = await api.series({ id: "made-up", points: 500 });
+
+  expect(series).toBeNull();
+});
+
+test("a series of another shape is told by its own error", async (): Promise<void> => {
+  const api = new HttpApi(answering(200, aDetailedSession()));
+
+  await expect(api.series({ id: "made-up", points: 500 })).rejects.toBeInstanceOf(UnexpectedAnswerError);
 });
 
 test.each<[string, number, unknown, abstract new (...values: never[]) => Error]>([

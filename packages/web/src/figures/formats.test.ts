@@ -40,6 +40,31 @@ test("a large number that is a least one is never rounded up", (): void => {
   expect(AMERICAN.shortRoundedDown(1_238_000)).toBe("1.23M");
 });
 
+test.each([
+  ["all sure", false, ["1.24M", "1.24M"]],
+  ["in doubt at the end, where it may not seem to fall", true, ["1.23M", "1.23M"]],
+])("a column of large numbers that is %s", (_: string, isLeast: boolean, expected: string[]): void => {
+  const amount = 1_238_000;
+
+  expect(
+    AMERICAN.shortInColumn([
+      { amount, isLeast: false },
+      { amount, isLeast },
+    ]),
+  ).toEqual(expected);
+});
+
+test.each([
+  [0, "$0"],
+  [0.00025, "$0.00025"],
+  [0.0075, "$0.0075"],
+  [12.478, "$12.5"],
+  [1250, "$1.25K"],
+  [2_500_000, "$2.5M"],
+])("dollars beside each other are written short, with three digits: %d as %s", (amount: number, text: string): void => {
+  expect(AMERICAN.shortDollars(amount)).toBe(text);
+});
+
 test("a count keeps every digit", (): void => {
   expect(AMERICAN.count(12_345)).toBe("12,345");
 });
@@ -71,6 +96,8 @@ test("everything follows the language and the time zone", (): void => {
     GERMAN.dollarsRoundedDown(12.478),
     GERMAN.short(2_500_000),
     GERMAN.shortRoundedDown(2_500_000),
+    GERMAN.shortDollars(2_500_000),
+    ...GERMAN.dollarsInColumn([{ amount: 6.6, isLeast: false }]),
     GERMAN.count(12_345),
     GERMAN.duration(94_000_000),
     GERMAN.duration(1000),
@@ -84,6 +111,8 @@ test("everything follows the language and the time zone", (): void => {
     "12,47 $",
     "2,5 Mio.",
     "2,5 Mio.",
+    "2,5 Mio. $",
+    "6,60 $",
     "12.345",
     "1 Tg., 2 Std.",
     "< 1 Min.",

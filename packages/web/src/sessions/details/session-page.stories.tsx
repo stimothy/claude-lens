@@ -7,6 +7,7 @@ import {
   detailsOfSession,
   HistoryUnavailableError,
   NoAnswerError,
+  seriesOfSession,
   ServerAnswers,
   ServerFailureError,
   UnexpectedAnswerError,
@@ -16,14 +17,17 @@ import { aFailure, anExcerpt, aReading } from "../../api/reading-state.test-help
 import { heldAnswers } from "../../api/server-answers.test-helper";
 import { aDetailedSession } from "../../api/session-details.test-helper";
 import { anotherUsage } from "../../api/session-list.test-helper";
+import { aSeries, MadeUpBucket } from "../../api/session-series.test-helper";
+import { DASHED_LINE } from "../../charts/drawing.test-helper";
 import { Formats } from "../../figures";
 import { framedRoutes } from "../../frame";
 import { LiveUpdatesInMemory } from "../../live/live-updates-in-memory.test-helper";
 import { ThemeChoicesInMemory } from "../../theme/theme-choices.test-helper";
 import { SessionPage, SessionPageProps } from "./session-page";
-import { SessionDetails } from "@claude-lens/contract";
+import { SessionDetails, SessionSeries } from "@claude-lens/contract";
 
 const ID: string = aDetailedSession().id;
+const NOT_CHECKED = "Dashed: at least this much, because the newest calls are not yet checked for web searches.";
 const LONG_WORD: string = "a".repeat(200);
 
 /** A session about which nothing is in doubt. While its first answer is awaited, the page says so. */
@@ -52,6 +56,18 @@ export const UnknownSession: StoryObj<typeof SessionPage> = { play: expectSessio
  * or the user can do.
  */
 export const Failures: StoryObj<typeof SessionPage> = { play: expectLastAnswerToStay };
+
+/**
+ * Calls that the charts know before the session does, in a session that is watched while it runs. The charts wait for the
+ * session, so nothing comes and goes between the two answers. Only the first answer for the calls is shown at once.
+ */
+export const NewerCallsBeforeTheSession: StoryObj<typeof SessionPage> = { play: expectChartsToWait };
+
+/**
+ * The same calls after the session could not be loaded, or when its answer still does not count them. Whether they made web
+ * searches is not known then, so their cost is not sure until the session has counted them.
+ */
+export const NewerCallsWithoutTheSession: StoryObj<typeof SessionPage> = { play: expectNewerCostToBeUnsure };
 
 /** A server that is gone, and then a page that no change reaches. Whether the session runs is not known any more. */
 export const NoAnswer: StoryObj<typeof SessionPage> = { play: expectDoubtWhetherItRuns };
@@ -327,14 +343,19 @@ async function expectLastAnswerToStay({ canvas, mount }: StoryContext<SessionPag
   await canvas.findByRole("table");
   await expect(canvas.queryByRole("alert")).toBeNull();
 
+  api.seriesRequests.fail(new ServerFailureError());
+  await canvas.findByText(/^The chart could not be loaded/);
   server.gate.askAgain(detailsOfSession(ID));
   api.details.fail(new ServerFailureError());
-  await expect(await canvas.findByRole("alert")).toHaveTextContent("The session could not be loaded.");
+  await canvas.findByText(/^The session could not be loaded/);
+  await expect(canvas.getAllByRole("alert")).toHaveLength(1);
   await expect(canvas.getByRole("table")).toBeVisible();
   await expect(canvas.getByText("Not known whether it runs")).toBeVisible();
 
   await userEvent.click(canvas.getByRole("button", { name: "Try again" }));
   await expect(api.details.asked).toEqual([ID, ID, ID, ID]);
+  // The charts leave it to this notice to speak for them, so its button asks for them too.
+  await waitFor((): Promise<void> => expect(api.seriesRequests.asked).toHaveLength(2));
   api.details.fail(new UnexpectedAnswerError(200));
 
   await expect(await canvas.findByRole("link", { name: "Load this page anew" })).toHaveAttribute(
@@ -343,6 +364,108 @@ async function expectLastAnswerToStay({ canvas, mount }: StoryContext<SessionPag
   );
   await expect(canvas.getByRole("table")).toBeVisible();
   await expect(canvas.getByText("Not known whether it runs")).toBeVisible();
+
+  api.seriesRequests.answer(aSeries([{ bite: 1000 }, { bite: 1000 }]));
+  await expect(await canvas.findByText("BITE until 10:07 AM: 2K")).toBeVisible();
+  await expect(canvas.getAllByRole("alert")).toHaveLength(1);
+  server.gate.askAgain(detailsOfSession(ID));
+  api.details.answer(aDetailedSession({ running: "running" }));
+  await expect(await canvas.findByText("BITE so far: 2K")).toBeVisible();
+  await expect(canvas.queryByRole("alert")).toBeNull();
+}
+
+async function expectChartsToWait({ canvas, canvasElement, mount }: StoryContext<SessionPageProps>): Promise<void> {
+  const page: ShownPage = await showPage(mount);
+  const { api, server }: ShownPage = page;
+  api.details.answer(aDetailedSession({ calls: 1 }));
+  await waitFor((): Promise<void> => expect(api.seriesRequests.inFlight).toBe(1));
+  server.gate.askAgain(detailsOfSession(ID));
+  api.seriesRequests.answer(seriesOf(2));
+  await canvas.findByText("Cost so far: at least $0.20");
+  api.details.answer(aDetailedSession({ calls: 2 }));
+  await canvas.findByText("Cost so far: $0.20");
+  const seen = new Set<string>();
+  const observer = new MutationObserver((): unknown => seen.add(aboutCost(canvasElement)));
+  observer.observe(canvasElement, { childList: true, characterData: true, subtree: true });
+
+  askForAllAgain(page);
+  // As many stretches as the session counts calls, but one call more.
+  api.seriesRequests.answer(aSeries([{ bite: 20_000 }, { calls: 2, bite: 40_000 }]));
+  await waitFor((): Promise<void> => expect(server.client.isFetching({ queryKey: seriesOfSession(ID) })).toBe(0));
+  await expect(aboutCost(canvasElement)).toBe("Cost so far: $0.20");
+  await expect(costsInTable(canvasElement)).toEqual(["$0.10", "$0.20"]);
+  api.details.answer(aDetailedSession({ calls: 3 }));
+
+  await canvas.findByText("Cost so far: $0.30");
+  observer.disconnect();
+  await expect([...seen].filter((text: string): boolean => text !== "Cost so far: $0.20")).toEqual([
+    "Cost so far: $0.30",
+  ]);
+  await expect(costsInTable(canvasElement)).toEqual(["$0.10", "$0.30"]);
+
+  // Calls that the session counts already have nothing to wait for.
+  await answerWith(page, aDetailedSession({ calls: 4 }));
+  await waitFor((): Promise<void> => expect(server.client.isFetching({ queryKey: detailsOfSession(ID) })).toBe(0));
+  askForAllAgain(page);
+  api.seriesRequests.answer(seriesOf(4));
+  await canvas.findByText("Cost so far: $0.40");
+  await expect(api.details.inFlight).toBe(1);
+
+  // After a failure, a newer attempt is waited for as well.
+  api.details.fail(new ServerFailureError());
+  await canvas.findByText("Cost until 10:09 AM: $0.40");
+  askForAllAgain(page);
+  api.seriesRequests.answer(seriesOf(5));
+  await waitFor((): Promise<void> => expect(server.client.isFetching({ queryKey: seriesOfSession(ID) })).toBe(0));
+  await expect(aboutCost(canvasElement)).toBe("Cost until 10:09 AM: $0.40");
+  api.details.answer(aDetailedSession({ calls: 5 }));
+  await canvas.findByText("Cost so far: $0.50");
+}
+
+async function expectNewerCostToBeUnsure({
+  canvas,
+  canvasElement,
+  mount,
+}: StoryContext<SessionPageProps>): Promise<void> {
+  const page: ShownPage = await showPage(mount);
+  const { api, server }: ShownPage = page;
+  const dashedLines = (): number[] =>
+    canvas.getAllByRole("img").map((chart: HTMLElement): number => chart.querySelectorAll(DASHED_LINE).length);
+  api.details.answer(aDetailedSession({ calls: 2 }));
+  await waitFor((): Promise<void> => expect(api.seriesRequests.inFlight).toBe(1));
+  api.seriesRequests.answer(seriesOf(2));
+  await canvas.findByText("Cost so far: $0.20");
+  await expect(dashedLines()).toEqual([0, 0]);
+
+  // The state of the reading and a session that the user has left are on their way all the time. Nothing waits for them.
+  await expect(api.readings.inFlight).toBe(1);
+  void server.client.query({
+    queryKey: detailsOfSession("another-session"),
+    queryFn: (): Promise<null> => Promise.withResolvers<null>().promise,
+  });
+  askForAllAgain(page);
+  api.seriesRequests.answer(seriesOf(4));
+  api.details.fail(new ServerFailureError());
+  await canvas.findByText("Cost until 10:09 AM: at least $0.40");
+  await expect(canvas.getByText("BITE until 10:09 AM: 80K")).toBeVisible();
+  await expect(aboutCost(canvasElement)).toBe(`Cost until 10:09 AM: at least $0.40 ${NOT_CHECKED}`);
+  await expect(dashedLines()).toEqual([0, 1]);
+  await expect(costsInTable(canvasElement)).toEqual(["$0.10", "$0.20", "at least $0.30", "at least $0.40"]);
+
+  // Its answer comes and still does not count all of them. The next request does not take the newer charts away again.
+  server.gate.askAgain(detailsOfSession(ID));
+  await expect(aboutCost(canvasElement)).toBe(`Cost until 10:09 AM: at least $0.40 ${NOT_CHECKED}`);
+  api.details.answer(aDetailedSession({ calls: 3 }));
+  await canvas.findByText("Cost so far: at least $0.40");
+  server.gate.askAgain(detailsOfSession(ID));
+  await waitFor((): Promise<void> => expect(api.details.inFlight).toBe(1));
+  await expect(aboutCost(canvasElement)).toBe(`Cost so far: at least $0.40 ${NOT_CHECKED}`);
+  await expect(costsInTable(canvasElement)).toEqual(["$0.10", "$0.20", "$0.30", "at least $0.40"]);
+
+  api.details.answer(aDetailedSession({ calls: 4 }));
+  await canvas.findByText("Cost so far: $0.40");
+  await expect(dashedLines()).toEqual([0, 0]);
+  await expect(canvas.queryByText(NOT_CHECKED)).toBeNull();
 }
 
 async function expectDoubtWhetherItRuns({ canvas, mount }: StoryContext<SessionPageProps>): Promise<void> {
@@ -413,9 +536,9 @@ function contextOfOneToken(): SessionDetails["context"] {
   return context === null ? null : { ...context, promptTokens: 1 };
 }
 
-// The page has another state above it, that of the reading.
+// The state of the reading stands above that of the page, and that of the charts below it.
 function stateOfPage(canvas: StoryContext["canvas"]): HTMLElement {
-  return canvas.getAllByRole("status").slice(-1)[0] ?? document.body;
+  return canvas.getAllByRole("status")[1] ?? document.body;
 }
 
 function factsOf(canvas: StoryContext["canvas"]): string[] {
@@ -440,4 +563,29 @@ function doubtsOf(canvas: StoryContext["canvas"]): string[] {
   }
 
   return doubts;
+}
+
+function askForAllAgain({ server }: ShownPage): void {
+  server.gate.askAgain(detailsOfSession(ID));
+  server.gate.askAgain(seriesOfSession(ID));
+}
+
+/** A series of calls that cost ten cents each, one in a minute. */
+function seriesOf(calls: number): SessionSeries {
+  return aSeries(Array.from({ length: calls }, (): MadeUpBucket => ({ bite: 20_000 })));
+}
+
+/** What stands above and below the chart of the cost. */
+function aboutCost(canvasElement: HTMLElement): string {
+  return Array.from(
+    canvasElement.querySelectorAll("figure:last-of-type :is(figcaption, figcaption ~ p)"),
+    ({ textContent }: Element): string => textContent,
+  ).join(" ");
+}
+
+function costsInTable(canvasElement: HTMLElement): string[] {
+  return Array.from(
+    canvasElement.querySelectorAll("details td:last-child"),
+    ({ textContent }: Element): string => textContent,
+  );
 }

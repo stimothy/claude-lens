@@ -2,16 +2,15 @@ import type { Meta, StoryContext, StoryObj } from "@storybook/react-vite";
 import { expect } from "storybook/test";
 
 import { contrastOf } from "./contrast.test-helper";
-import { COLOR_VISIONS, showChoice, Theme } from "./theme-choice";
+import { ThemeChoice } from "./theme-choice";
+import { inEverySet, SHAPE_COLORS, TEXT_COLORS } from "./theme-colors.test-helper";
 
 const READ_AS_TEXT = 4.5;
 const SEEN_AS_A_SHAPE = 3;
+// Light and dark, each with the default colors and with those for three types of color blindness.
+const EVERY_SET = 8;
 
-const SHOWN_THEMES: Theme[] = ["light", "dark"];
 const BACKGROUNDS: string[] = ["page", "surface"];
-const TEXT_COLORS: string[] = ["text", "text-muted", "action", "success", "warning", "error"];
-const SHAPE_COLORS: string[] = ["border", "focus", "series-1", "series-2", "series-3", "series-4"];
-
 const EVERY_COLOR: string[] = [...BACKGROUNDS, "action-text", ...TEXT_COLORS, ...SHAPE_COLORS];
 
 /** Every color of the theme. Each of the eight sets has enough contrast to its backgrounds to be read or seen. */
@@ -36,18 +35,14 @@ async function expectContrastInEverySet({ canvasElement }: StoryContext): Promis
   await expect(EVERY_COLOR.toSorted()).toEqual(colorsInTheme());
   await expect(document.documentElement).toHaveStyle({ colorScheme: "light dark" });
 
-  for (const theme of SHOWN_THEMES) {
-    for (const colorVision of COLOR_VISIONS) {
-      showChoice(document.documentElement, { theme, colorVision });
-
-      await expect(document.documentElement).toHaveStyle({ colorScheme: theme });
-      await expect(tooWeakColors(canvasElement), `${theme}, ${colorVision}`).toEqual([]);
-      sets.add([...TEXT_COLORS, ...SHAPE_COLORS].map((name: string): string => colorOf(name, canvasElement)).join());
-    }
-  }
+  await inEverySet(async ({ theme, colorVision }: ThemeChoice): Promise<void> => {
+    await expect(document.documentElement).toHaveStyle({ colorScheme: theme });
+    await expect(tooWeakColors(canvasElement), `${theme}, ${colorVision}`).toEqual([]);
+    sets.add([...TEXT_COLORS, ...SHAPE_COLORS].map((name: string): string => colorOf(name, canvasElement)).join());
+  });
 
   // Two equal sets would mean that one of the attributes changes nothing.
-  await expect(sets.size).toBe(SHOWN_THEMES.length * COLOR_VISIONS.length);
+  await expect(sets.size).toBe(EVERY_SET);
 }
 
 // Reads the names from the style sheets, so that a color which the story does not know is noticed.

@@ -2,12 +2,20 @@ import type { Meta, StoryContext, StoryObj } from "@storybook/react-vite";
 import { createMemoryRouter, DataRouter, RouteObject } from "react-router";
 import { expect, userEvent, waitFor } from "storybook/test";
 
-import { DETAILS_OF_SESSIONS, ServerAnswers, ServerFailureError, SESSION_LISTS, SessionListPlace } from "./api";
+import {
+  DETAILS_OF_SESSIONS,
+  SeriesQuestion,
+  ServerAnswers,
+  ServerFailureError,
+  SESSION_LISTS,
+  SessionListPlace,
+} from "./api";
 import { ApiInMemory } from "./api/api-in-memory.test-helper";
 import { aFailure, anExcerpt, aReading } from "./api/reading-state.test-helper";
 import { heldAnswers } from "./api/server-answers.test-helper";
 import { aDetailedSession } from "./api/session-details.test-helper";
 import { aList, aSession } from "./api/session-list.test-helper";
+import { aSeries } from "./api/session-series.test-helper";
 import { App, AppProps } from "./app";
 import { Formats } from "./figures";
 import { framedRoutes, Page } from "./frame";
@@ -39,7 +47,8 @@ export const WayBetweenSessions: StoryObj<typeof App> = { play: goBetweenSession
 
 /**
  * What the server says of a change reaches the page of the session that it is about, and the list is not asked for
- * meanwhile. A session that the server does not know yet appears by itself.
+ * meanwhile. A session that the server does not know yet appears by itself, and then its charts, which only news of its calls
+ * asks for again.
  */
 export const LiveSession: StoryObj<typeof App> = { play: followOneSession };
 
@@ -247,6 +256,30 @@ async function followOneSession({ canvas, mount }: StoryContext<AppProps>): Prom
 
   await expect(await canvas.findByText("Running")).toBeVisible();
   await expect(api.details.asked).toEqual(["shown", "shown", "shown", "shown"]);
+  // The calls over time are asked for once the session is known, and again when its calls can have changed.
+  await expect(api.seriesRequests.asked).toHaveLength(1);
+  api.seriesRequests.answer(aSeries([{}, {}]));
+  await canvas.findAllByRole("img");
+  live.send({ kind: "running" });
+  live.send({ kind: "sessions", sessionIds: ["another"] });
+  await waitFor((): Promise<void> => expect(api.details.asked).toHaveLength(5));
+  api.details.answer(aDetailedSession({ id: "shown", title: "Just begun", running: "running" }));
+  await waitFor((): Promise<void> => expect(server.client.isFetching({ queryKey: DETAILS_OF_SESSIONS })).toBe(0));
+  await expect(api.seriesRequests.asked).toHaveLength(1);
+  live.send({ kind: "sessions", sessionIds: ["shown"] });
+  await waitFor((): Promise<void> => expect(api.seriesRequests.asked).toHaveLength(2));
+  await expect(api.seriesRequests.asked.map(({ id }: SeriesQuestion): string => id)).toEqual(["shown", "shown"]);
+
+  // What was held of a session that was gone meanwhile is asked for anew when it comes back.
+  api.seriesRequests.answer(aSeries([{}, {}]));
+  api.details.answer(null);
+  await canvas.findByText(/^claude-lens does not know this session/);
+  live.send({ kind: "sessions", sessionIds: ["shown"] });
+  await waitFor((): Promise<void> => expect(api.details.inFlight).toBe(1));
+  await expect(api.seriesRequests.asked).toHaveLength(2);
+  api.details.answer(aDetailedSession({ id: "shown", title: "Back again" }));
+  await canvas.findByRole("heading", { level: 1, name: "Back again" });
+  await waitFor((): Promise<void> => expect(api.seriesRequests.asked).toHaveLength(3));
   await expect(api.asked).toEqual([]);
 }
 

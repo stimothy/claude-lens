@@ -1,0 +1,17 @@
+.heading {
+  margin: 1.5rem 0 0.5rem;
+}
+
+/* The words lie over the space that the charts are going to take, so nothing below moves once they are there. */
+.awaited {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.awaited > * {
+  grid-area: 1 / 1;
+}
+
+.space {
+  visibility: hidden;
+}
