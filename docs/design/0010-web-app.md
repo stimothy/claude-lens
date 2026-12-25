@@ -3,7 +3,7 @@ id: "0010"
 title: Web app
 description: "How the web app is laid out and built, what its frame gives every page, how it fits a narrow screen, how its theme works, how it is kept from loading anything from outside, and how its stories are run as component tests."
 createdAt: 2026-12-24T11:24:00Z
-updatedAt: 2026-12-24T20:20:17Z
+updatedAt: 2026-12-25T02:19:28Z
 ---
 
 # Web app
@@ -23,7 +23,7 @@ Each folder in `src/` is a topic, as in the server, and other topics reach it on
 | `src/sessions/` | The first page |
 | `src/main.tsx`, `app.tsx`, `routes.tsx` | The start of the app and the list of its addresses |
 | `src/first-script.ts` | What runs before the app, as [The first script](#the-first-script) explains |
-| `.storybook/` | The configuration of Storybook, and the check that everything [fits into the window](#both-widths) |
+| `.storybook/` | The configuration of Storybook, and what the component tests load before the stories: the [warm-up](#the-warm-up) and the check that everything [fits into the window](#both-widths) |
 | `src/window-fit.stories.tsx` | The stories that test this check |
 | `vite.config.mjs`, `page-head.mjs`, `content-security-policy.mjs` | The build |
 
@@ -138,6 +138,7 @@ A story passes when all of these hold:
 - The component renders without an error.
 - The accessibility check finds no problem. The addon alone would only warn, so `.storybook/preview.ts` makes a problem a failure. It also turns on the rule on the least size of what is pressed, which the check leaves out by itself.
 - Everything fits into the window, as [Both widths](#both-widths) explains.
+- It loads no installed package while it runs, as [The warm-up](#the-warm-up) explains.
 - Its `play` function passes, if it has one. This function uses the component as a user would and checks what happens. A component that does something needs such a story, which is left to the review.
 
 The linter refuses what would weaken a story: the tag `!test`, any setting of the accessibility check, and the lists that hide a story from Storybook.
@@ -172,6 +173,14 @@ The check does not notice these, which are left to the review:
 - what appears only after the story has ended, so the `play` function of a story that loads something has to wait for it.
 
 [both-widths.ts](../../packages/web/.storybook/both-widths.ts) does this for the component tests, which load it before the stories. Storybook sets a width of its own when a test starts, so the preview has to set that of the run afterwards. It does so only when `both-widths.ts` has asked for it. In Storybook's interface nobody does, and there the user sets the width. The stories in [window-fit.stories.tsx](../../packages/web/src/window-fit.stories.tsx) test with made-up elements what the check finds, and are left out of the interface. [both-widths.test.mjs](../../both-widths.test.mjs) holds that every run of a story is held to it.
+
+### The warm-up
+
+Vitest stops each run of a story after 15 seconds, its limit for a test in a browser. Storybook loads the client of React DOM and the accessibility check only when a story first needs them. Together they are about 9 MB, and every file of stories has a page of its own that loads them anew. On a very busy computer, this loading alone brought the first story of a file to the limit.
+
+[warm-up.ts](../../packages/web/.storybook/warm-up.ts) therefore runs an empty story, with the accessibility check, before the stories of each file. By the first story, everything is loaded. Vitest sets no limit for this file, so a slow computer only makes the run longer. An error in it fails every story of the file. Vitest does not stop a warm-up that hangs either: in CI, the limit of five minutes for the job does, and on a computer the user has to.
+
+[late-packages.ts](../../packages/web/.storybook/late-packages.ts) holds the stories to this. It fails a run in which the browser loads anything of an installed package, however fast that was. A package that a story waits for therefore shows every time, and not only on a busy computer. A load that no story waits for counts in the run in which it arrives, which can be the run of another story, and it is missed when it arrives after the last one. The message names the files that were loaded. The way out is to have the warm-up load them, for a package of the app with an `import` in that file. The app's own files may be loaded at any time. A run that has already failed for another reason is not checked, because Storybook then loads more to report a problem with the accessibility. [late-packages.test.mjs](../../late-packages.test.mjs) tests the check.
 
 ### The packages that the browser loads
 

@@ -1,6 +1,7 @@
 // Holds what every story depends on in the configuration of Storybook and of the component tests, and what no story
 // would miss.
 
+import { basename } from "node:path";
 import { expect, test, vi } from "vitest";
 
 import project from "./package.json" with { type: "json" };
@@ -34,6 +35,16 @@ test("a problem that the accessibility check finds fails the story", () => {
     test: "error",
     config: { rules: [{ id: "target-size", enabled: true }] },
   });
+});
+
+test("every story runs after the warm-up and is held to what it loads and to its window", () => {
+  const [{ test: settings }] = componentTests.test.projects;
+
+  expect(settings.setupFiles.map((file) => basename(file))).toEqual([
+    "warm-up.ts",
+    "late-packages.ts",
+    "both-widths.ts",
+  ]);
 });
 
 test("every story runs twice on one page, and no failure is given a second chance", () => {

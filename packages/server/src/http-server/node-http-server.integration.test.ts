@@ -4,12 +4,15 @@ import { once } from "node:events";
 import { Agent, get, IncomingMessage, Server } from "node:http";
 import { connect, Socket } from "node:net";
 import { text } from "node:stream/consumers";
+import { setImmediate } from "node:timers/promises";
 import { expect, onTestFinished, test } from "vitest";
 
 import { NodeHttpServer, RequestLimits } from "./node-http-server";
 
 // No test waits this long: a stop that waited for it would run into the time limit of the test.
 const ENDLESS_GRACE_IN_MILLISECONDS = 60_000;
+
+type LimitOfRequest = "headersTimeout" | "requestTimeout";
 
 test("the server is reached at this computer only, on a port that the system chose", async (): Promise<void> => {
   const server: NodeHttpServer = await listenUntilTheTestEnds();
@@ -40,18 +43,33 @@ test("a request that comes before the routes are ready is answered once they are
   expect(await text(socket)).toContain("ready");
 });
 
-test("a sender that does not finish its request in time is cut off", async (): Promise<void> => {
-  const server: NodeHttpServer = await listenUntilTheTestEnds({
-    headersTimeout: 20,
-    requestTimeout: 20,
-    connectionsCheckingInterval: 10,
-  });
-  server.answerWith(applicationThatSays("never"));
+test.each<[string, string, LimitOfRequest]>([
+  ["headers", "GET / HTTP/1.1\r\nHost: a\r\n", "headersTimeout"],
+  ["body", "POST / HTTP/1.1\r\nHost: a\r\nContent-Length: 1\r\n\r\n", "requestTimeout"],
+])(
+  "a sender that does not finish the %s of its request in time is cut off",
+  async (_part: string, request: string, limit: LimitOfRequest): Promise<void> => {
+    const server: NodeHttpServer = await listenUntilTheTestEnds({
+      headersTimeout: 0,
+      requestTimeout: 0,
+      connectionsCheckingInterval: 10,
+    });
+    const arrived: Promise<{ server: Server }> = nextRequestThatArrives();
+    await send(server, "GET / HTTP/1.1\r\nHost: a\r\n\r\n");
+    const { server: receiver }: { server: Server } = await arrived;
+    const connected = new Promise<Socket>((resolve: (socket: Socket) => void): void => {
+      receiver.once("connection", resolve);
+    });
+    const socket: Socket = await send(server, request);
+    await untilRead(await connected, request.length);
 
-  const socket: Socket = await send(server, "GET / HTTP/1.1\r\nHost: a\r\n");
+    // The limit is set only now that the server has read all that this sender ever sends. On a busy computer, the server
+    // could otherwise close the connection while the sender still writes, and the sender would lose the answer.
+    receiver[limit] = 20;
 
-  expect(await text(socket)).toContain("408 Request Timeout");
-});
+    expect(await text(socket)).toContain("408 Request Timeout");
+  },
+);
 
 test("a request has 5 seconds for its headers and 10 in all", async (): Promise<void> => {
   const server: NodeHttpServer = await listenUntilTheTestEnds();
@@ -145,6 +163,13 @@ function nextRequestThatArrives(): Promise<{ server: Server }> {
       unsubscribe("http.server.request.start", hear);
     });
   });
+}
+
+/** Lets the server go on until it has read so many bytes, or until the connection is closed, as it is after the test. */
+async function untilRead(socket: Socket, bytes: number): Promise<void> {
+  while (socket.bytesRead < bytes && !socket.destroyed) {
+    await setImmediate();
+  }
 }
 
 async function send(server: NodeHttpServer, request: string): Promise<Socket> {
