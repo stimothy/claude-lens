@@ -3,12 +3,12 @@ id: "0013"
 title: Session API
 description: "Which routes tell the pages about sessions and the reading, which events say that something changed, what each answer holds and may leave open, how the figures are worked out, how a running session is recognized, and what a page has to keep to."
 createdAt: 2026-12-24T22:16:05Z
-updatedAt: 2026-12-25T03:49:50Z
+updatedAt: 2026-12-25T06:11:45Z
 ---
 
 # Session API
 
-The pages of the web app learn about sessions through routes of the [local server](0012-http-server.md). Three of them tell what the history holds, a fourth tells how the reading of the transcripts goes, and a fifth is a stream of events that says when to ask again. The page with the [list of the sessions](0010-web-app.md#the-list-of-sessions) asks for the list and for the state of the reading, and every page [listens to the events](0015-live-updates.md). No page asks the other two yet.
+The pages of the web app learn about sessions through routes of the [local server](0012-http-server.md). Three of them tell what the history holds, a fourth tells how the reading of the transcripts goes, and a fifth is a stream of events that says when to ask again. The page with the [list of the sessions](0016-session-pages.md#the-list-of-sessions) asks for the list and for the state of the reading, and the [page of one session](0016-session-pages.md#the-page-of-a-session) for that session as a whole and the same state. Every page [listens to the events](0015-live-updates.md). No page asks for the series yet.
 
 Three topics answer them. In `sessions`, the folder `overview/` holds the controller, the service and the queries over sessions, and `figures/` works out what the calls of a session have used. Both only read the [history](0009-session-store.md). The [ingestion](0011-ingestion.md) tells of itself, and `live` sends the events. `live` knows neither the history nor the ingestion: the start-up code tells it what changed.
 

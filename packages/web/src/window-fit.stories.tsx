@@ -35,6 +35,9 @@ const widthsOfRuns: number[] = [];
 /** The first run of a story has a wide window and the second a narrow one. */
 export const BothWidths: StoryObj = { render: renderText, play: expectWideThenNarrow };
 
+/** Every story is drawn in a wide font, and not in the font of the app, which is another one on every computer. */
+export const WideFont: StoryObj = { render: renderText, play: expectWideFont };
+
 /** What the check of the width says about made-up elements. Every other story is held to it after each of its runs. */
 export const EveryRule: StoryObj = { render: renderText, play: expectEachIsJudged };
 
@@ -49,6 +52,10 @@ async function expectWideThenNarrow(): Promise<void> {
   widthsOfRuns.push(window.innerWidth);
 
   await expect([[1200], [1200, 320]]).toContainEqual(widthsOfRuns);
+}
+
+async function expectWideFont({ canvas }: StoryContext): Promise<void> {
+  await expect(getComputedStyle(canvas.getByText("Text")).fontFamily).toMatch(/^Verdana, /);
 }
 
 async function expectEachIsJudged({ canvasElement }: StoryContext): Promise<void> {

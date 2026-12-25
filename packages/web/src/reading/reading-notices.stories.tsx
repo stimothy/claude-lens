@@ -199,7 +199,7 @@ async function showReading(mount: StoryContext<ReadingNoticesProps>["mount"]): P
   const api = new ApiInMemory();
   const server: ServerAnswers = heldAnswers(api);
   const live = new LiveUpdatesInMemory();
-  await mount(<ReadingNotices server={server} live={live} formats={new Formats("en-US", "UTC")} />);
+  await mount(<ReadingNotices server={server} live={live} formats={new Formats("en-US", "UTC")} withFiles />);
 
   async function answerWith(state: ReadingState): Promise<void> {
     if (api.readings.inFlight === 0) {

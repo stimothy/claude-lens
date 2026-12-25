@@ -23,6 +23,8 @@ export interface ReadingNoticesProps {
   live: LiveUpdates;
   /** Writes numbers and times. */
   formats: Formats;
+  /** Whether to say what is wrong with files. That is about all sessions, so the page of a single one leaves it out. */
+  withFiles: boolean;
 }
 
 interface PagesNotToldProps {
@@ -36,7 +38,7 @@ interface PagesNotToldProps {
  *
  * @throws The failure of the request if it is none of the server, so that the page for errors shows.
  */
-export function ReadingNotices({ server, live, formats }: ReadingNoticesProps): React.ReactElement {
+export function ReadingNotices({ server, live, formats, withFiles }: ReadingNoticesProps): React.ReactElement {
   const connection: Connection = useConnection(live);
   const { answer, failure }: ShownAnswer<ReadingState> = useReadingState(server);
   if (failure !== null && !(failure instanceof ApiError)) {
@@ -48,7 +50,7 @@ export function ReadingNotices({ server, live, formats }: ReadingNoticesProps): 
       <div role="status" className={styles.state}>
         {!isCutOff(connection) && stateOf(answer, failure)}
       </div>
-      {answer !== undefined && (
+      {answer !== undefined && withFiles && (
         <>
           <ExcerptNotice
             excerpt={answer.filesSetAside}
@@ -68,9 +70,9 @@ export function ReadingNotices({ server, live, formats }: ReadingNoticesProps): 
             textOf={(problem: AgentFileProblem): string => textOfAgentFileProblem(problem, formats)}
             formats={formats}
           />
-          {answer.noticeFailure !== null && <PagesNotTold failures={answer.noticeFailure} formats={formats} />}
         </>
       )}
+      {answer?.noticeFailure && <PagesNotTold failures={answer.noticeFailure} formats={formats} />}
     </>
   );
 }

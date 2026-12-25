@@ -16,7 +16,7 @@ export function appRoutes({ themeChoices, server, live, formats }: AppRoutesProp
   return framedRoutes(
     [
       { index: true, element: <SessionsPage server={server} live={live} formats={formats} /> },
-      { path: "sessions/:id", element: <SessionPage /> },
+      { path: "sessions/:id", element: <SessionPage server={server} live={live} formats={formats} /> },
     ],
     {
       themeChoices,

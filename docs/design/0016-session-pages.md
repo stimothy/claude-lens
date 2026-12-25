@@ -1,0 +1,76 @@
+---
+id: "0016"
+title: Session pages
+description: "What the pages of the web app show of the sessions, what they say of what is not known, and what they do when the server gives no answer."
+createdAt: 2026-12-25T05:44:33Z
+updatedAt: 2026-12-25T10:18:20Z
+---
+
+# Session pages
+
+The topic `sessions` of the [web app](0010-web-app.md) holds two pages: the list of the sessions, and the page behind each entry, which shows what is known of one session. The code of each stands in a folder of its own, `list/` and `details/`. What both show in the same way stands beside these folders, so that a session never says one thing in the list and another on its page: the title, the cost and the BITE, the reasons to doubt them, whether the session runs, and the notices when the server gives no answer.
+
+## The list of sessions
+
+The first page lists the sessions, the one that was active last at the top. An entry shows the title, which leads to the page of the session, the project, the cost and the BITE, the models, the start and the last activity, and whether the session runs now. It holds nothing else of a session.
+
+**What is not known is said**, and never shown as 0 or as an empty text. A session without a title is named by the first 8 characters of its ID, and a model without a name by its own ID. A project whose folder is not known is an "Unknown project", also when the server tells of a folder that is an empty text. When some calls have no known price, or have a usage that is not fully understood, the cost and the BITE say "at least" and are rounded down. A sentence below them says for each of the two how many calls it is, and one call can count in both. When no call has a price, both figures are "Unknown". The server leaves the charge for web searches out of the cost. The cost of a session that made any therefore says "at least" too, unless it is "Unknown", and a sentence says how many searches are not in it. The BITE counts only tokens, so searches change nothing about it. Models that share a name, as an ID with a date and the same one without it do, are named once. A session whose running state the server does not know says so in words. When the server knows that [a session is incomplete](0013-session-api.md#in-the-list), both figures say "at least" unless they are "Unknown", and a sentence says that a part could not be read or saved.
+
+**The list is shown in parts of 50.** "Older sessions" leads to the next part. Its address holds the place that the server gave, as in `/?before=...`, so "Back" and loading the page anew keep the part. An answer holds each session once, and only one answer is shown at a time, so no session can stand in the list twice. That a session can move between two parts [belongs to the order](0013-session-api.md#in-the-list), and the part that is shown is always asked for as a whole.
+
+**The list updates by itself.** Whenever the server tells of a change, the page asks again for the part that it shows, as [Live updates](0015-live-updates.md) explains. Above the list, it says [how the reading goes](0015-live-updates.md#the-state-of-the-reading).
+
+When a request brings no list, the page says why. The sessions that it showed before stay, but not what is only true at the moment of an answer: every session says that it is not known whether it runs, and an empty list no longer says that there are no sessions yet and that they appear by themselves. This holds until a request brings a list again. A page that is cut off from the server has no failed request, and differs in two things: it says that it is not known whether a session runs only until the stream opens again, and an empty list keeps its words. The reasons are:
+
+| What happened | What the page says and offers | Whether it asks again by itself |
+| --- | --- | --- |
+| The server gives no answer, but the stream of events is open | That what it shows can be out of date | Every 5 seconds |
+| The page is [cut off from the server](0015-live-updates.md#when-the-server-is-gone) | Nothing of its own, because the notice above the page says it. It is not known whether a session runs, until the stream opens again | Once the stream opens again |
+| The history cannot be read, status 503 | That it tries again by itself | Every 5 seconds |
+| The server failed, status 500 | That the server wrote the error to its output, with a button to try again | Only when the page is seen again or the stream opens again, because each attempt fails and is logged once more |
+| The address names no place, status 400 | A link to the newest sessions | When the page is seen again, the stream opens again or the server tells of a change |
+| Any other status, or an answer of another shape | That page and server do not fit together, with a link that loads the page anew | When the page is seen again, the stream opens again or the server tells of a change |
+
+An error that is none of these is a mistake in the app. It reaches the error page of the frame, and the browser's console holds it.
+
+While the page waits for a newer answer and nothing has failed, the older one is shown as it is. After the stream has opened again, a session can therefore still say "Running" although it has ended meanwhile, until the new answer comes. The same holds on the page of a session.
+
+## The page of a session
+
+The address `/sessions/:id` holds the ID that Claude Code gave the session. The page can be loaded from there directly. Its heading is the title of the session, named as in the list when there is none, and a link below it leads to the list. From the top, the page shows:
+
+- whether the session runs now;
+- the folder of the project and the whole session ID, each in a row of its own;
+- the cost and the BITE, as in the list;
+- **the context at the last call**, which is how many tokens the model read for the last call of the main conversation;
+- the start, the last activity and **the time between the two**. Pauses are in it, and it is not the time that the session worked. While a session runs it does not tick, but follows the last activity. It is written with its largest unit and the next smaller one, such as "2 hr 53 min", and rounded down;
+- the models, the number of API calls and the number of agents that the session has started;
+- the reasons to doubt the figures, one sentence each;
+- a table of the tokens by kind, for all calls and for the last call of the main conversation.
+
+How fast the cost and the BITE grew is not shown yet. A chart of both is the next change to this page.
+
+**What is not known is said** as in the list. When the start is not known, neither is the time from there to the last activity. While the main conversation has made no call, the context reads "None yet", and the table has no column for the last call. This page also says more about two doubts:
+
+- **Calls without a price.** The sentence about them names what [the price list](0005-pricing.md#what-is-reported) does not know, such as the model or the speed, each with the number of its calls.
+- **Rows that were not understood.** A sentence says how many rows of the transcripts these are, and that a figure can be too low if a call is among them. The figures do not say "at least" because of it. The list does not learn of these rows, so the two pages would otherwise differ, and nobody knows how many of the rows are calls.
+
+**The page updates by itself**, as [Live updates](0015-live-updates.md#what-a-page-asks-for) explains. It asks for the session when it is shown, when an event names the session or names none, and when an event says that other sessions run than before. The list is not asked for meanwhile, but on the way back. Above the facts, the page says [what the reading does and whether a change was not told](0015-live-updates.md#the-state-of-the-reading). It leaves out what is wrong with files, which is about all sessions.
+
+When a request brings no session, the page mostly does the same as the list. It says why, keeps what it showed except whether the session runs, and asks again in the same cases. One case is different: **a session that the server does not know**, status 404. The page then says so and shows nothing of an older answer, because that would no longer be true. This is no failure. An event can name a session before the history has it, and a session that was only just begun appears by itself, because the page asks again at the next event that can be about it. When a later request fails, the page says only why, because nobody knows then whether the server still does not know the session.
+
+**The tab of the browser is named by the first 8 characters of the session ID** and never by the title, also while the page waits. A browser keeps the names of tabs in its history, and may copy that to the servers of its maker when the user has it synchronize. A title says what a session was about.
+
+The router reads the characters `%2F` in an ID as a slash. A session whose own ID holds them therefore has no page: its link leads to the session that has a slash in their place, or to none. The IDs of Claude Code hold no such characters.
+
+A title, a folder, an ID and the names of the models can be longer than a narrow window, and break anywhere. A number never does, because it would look like two.
+
+The table of the tokens therefore has two forms. Where it has at least 22rem of room, which is 352 pixels at the usual size of text, a kind and its numbers stand on one line. Where it has less, the kind takes a line of its own and its numbers stand below it, each at the end of its half of the table. The heads of the columns do the same, so each number stands below its own head. The page leaves the table 22rem in a window of 24rem, and a scroll bar that takes room makes that window wider by its own width. This was measured on the built page, and no test holds it. A screen reader gets the same rows and cells in both forms, because every part of the table names its role.
+
+What fits into the narrow form depends neither on the font nor on a count of digits. A half includes the small gap before its number. A number that is longer than its half shares its line with no other, however short that one is. The number for all calls then stands on the first line at the left, and ends a little past its head. The number for the last call stands on the line below and still ends below its own head. Nothing passes the edge as long as the longest number fits onto a line alone. In a window 320 pixels wide, two numbers of 11 digits still share a line in the [wide font of the component tests](0010-web-app.md#a-wide-font).
+
+The form on one line has no such rule, because it needs room for a word and two numbers. With exactly 22rem of room and in the wide font, two numbers of 11 digits stay inside the window but use up all of the table's room. Longer ones could pass the edge there.
+
+## Where the look stands
+
+The look of both pages is provisional, and each part of it stands in one place: an entry of the list in `list/session-entry.tsx`, the facts of a single session in `details/facts-of-session.tsx`, its tokens in `details/table-of-tokens.tsx`, the look of the facts on both pages in `session-facts.module.css`, every text in `wording.ts`, the size of a part of the list in `list/list-of-sessions.tsx`, and the formats in `figures/formats.ts`. Amounts and times follow the language and the time zone of the browser. The texts of the app are English.

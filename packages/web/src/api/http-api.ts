@@ -1,6 +1,7 @@
 import { ERROR_ANSWER } from "./answers/error-answer-schema";
 import { PARAMETER_ERROR_ANSWER } from "./answers/parameter-error-answer-schema";
 import { READING_STATE } from "./answers/reading-state-schema";
+import { SESSION_DETAILS } from "./answers/session-details-schema";
 import { SESSION_LIST } from "./answers/session-list-schema";
 import { STOP_ANSWER } from "./answers/stop-answer-schema";
 import { z } from "./answers/zod";
@@ -12,7 +13,7 @@ import {
   UnexpectedAnswerError,
   UnknownPlaceError,
 } from "./api-errors";
-import { ReadingState, SessionList, StopAnswer } from "@claude-lens/contract";
+import { ReadingState, SessionDetails, SessionList, StopAnswer } from "@claude-lens/contract";
 
 const GOOD = 200;
 const AGREED = 202;
@@ -51,6 +52,16 @@ export class HttpApi implements Api {
     }
 
     return goodContentOf(answer, SESSION_LIST);
+  }
+
+  /** @inheritDoc */
+  async session(id: string): Promise<SessionDetails | null> {
+    const answer: ReceivedAnswer = await this.receive(`/api/sessions/${encodeURIComponent(id)}`);
+    if (answer.status === 404 && contentOf(answer, ERROR_ANSWER).error === "not-found") {
+      return null;
+    }
+
+    return goodContentOf(answer, SESSION_DETAILS);
   }
 
   /** @inheritDoc */

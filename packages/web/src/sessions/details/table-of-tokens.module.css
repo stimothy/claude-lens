@@ -1,0 +1,77 @@
+/* The place that the table stands in. The table takes its form from the width of this place. */
+.place {
+  margin-top: 1rem;
+  container-type: inline-size;
+}
+
+.table {
+  width: 100%;
+  max-width: 40rem;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.place h2 {
+  margin: 0 0 0.25rem;
+}
+
+.table th,
+.table td {
+  padding: 0.25rem 0;
+  font-weight: normal;
+  text-align: end;
+  vertical-align: top;
+}
+
+.table td,
+.table th + th {
+  padding-inline-start: 0.5rem;
+}
+
+.table th:first-child {
+  text-align: start;
+}
+
+.table thead th {
+  color: var(--color-text-muted);
+}
+
+.table tbody tr {
+  border-top: 1px solid var(--color-border);
+}
+
+/*
+ * A kind takes a line of its own, with its numbers below it, each at the end of its half. A number that is longer than its
+ * half leaves no room for the other half, so the two then stand on two lines. Each stays on its own side of the table.
+ */
+@container (width < 22rem) {
+  .table,
+  .table thead,
+  .table tbody {
+    display: block;
+  }
+
+  .table tr {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .table th,
+  .table td {
+    box-sizing: border-box;
+    flex: 0 0 50%;
+  }
+
+  .table th:first-child {
+    flex-basis: 100%;
+  }
+
+  .table tr > :last-child {
+    margin-inline-start: auto;
+  }
+}
+
+.note {
+  margin: 0.25rem 0 0;
+  color: var(--color-text-muted);
+}

@@ -1,13 +1,14 @@
 import { Link } from "react-router";
 
-import { NoAnswerError, ServerAnswers, ShownAnswer, useSessionList } from "../api";
-import { Formats } from "../figures";
-import { Connection, isCutOff, LiveUpdates, useConnection } from "../live";
-import { FailureNotice } from "./failure-notice";
+import { ServerAnswers, ShownAnswer, useSessionList } from "../../api";
+import { Formats } from "../../figures";
+import { Connection, LiveUpdates, useConnection } from "../../live";
+import { AnswerNotices } from "../answer-notices";
+import { addressOfOlderSessions, NEWEST_SESSIONS } from "../places";
+import { runningNow } from "../running-now";
+import { WORDING } from "../wording";
 import styles from "./list-of-sessions.module.css";
-import { addressOfOlderSessions, NEWEST_SESSIONS } from "./places";
 import { SessionEntry } from "./session-entry";
-import { WORDING } from "./wording";
 import { SessionList, SessionSummary } from "@claude-lens/contract";
 
 const SESSIONS_AT_ONCE = 50;
@@ -31,23 +32,23 @@ export function ListOfSessions({ before, server, live, formats }: ListOfSessions
     limit: SESSIONS_AT_ONCE,
   });
   const connection: Connection = useConnection(live);
-  const hasNoAnswer: boolean = failure instanceof NoAnswerError;
 
   return (
     <>
-      <div role="status" className={styles.state}>
-        {/* The notice above every page says it already when the page is cut off as a whole. */}
-        {hasNoAnswer && !isCutOff(connection) ? WORDING.noAnswer : stateOf(answer, failure, before)}
-      </div>
-      {failure !== null && !hasNoAnswer && <FailureNotice failure={failure} askAgain={askAgain} />}
+      <AnswerNotices
+        state={stateOf(answer, before)}
+        failure={failure}
+        connection={connection}
+        serverFailure={WORDING.serverFailure}
+        askAgain={askAgain}
+      />
       {answer !== undefined && answer.sessions.length > 0 && (
         <ul className={styles.list}>
           {answer.sessions.map((session: SessionSummary): React.ReactElement => (
             <SessionEntry
               key={session.id}
               session={session}
-              // What an older answer said of this moment is no longer known while nothing new reaches the page.
-              running={hasNoAnswer || isCutOff(connection) ? "unknown" : session.running}
+              running={runningNow(session, failure, connection)}
               formats={formats}
             />
           ))}
@@ -63,9 +64,9 @@ export function ListOfSessions({ before, server, live, formats }: ListOfSessions
   );
 }
 
-function stateOf(answer: SessionList | undefined, failure: Error | null, before: string | null): string | null {
+function stateOf(answer: SessionList | undefined, before: string | null): string | null {
   if (answer === undefined) {
-    return failure === null ? WORDING.loading : null;
+    return WORDING.loading;
   }
   if (answer.sessions.length > 0) {
     return null;

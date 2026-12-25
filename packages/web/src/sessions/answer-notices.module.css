@@ -1,0 +1,21 @@
+.state:not(:empty) {
+  margin-bottom: 1rem;
+}
+
+.notice {
+  margin-bottom: 1rem;
+}
+
+.notice p {
+  margin: 0 0 0.5rem;
+  color: var(--color-error);
+}
+
+.button {
+  padding: 0.25rem 0.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.25rem;
+  background: var(--color-page);
+  color: var(--color-text);
+  font: inherit;
+}

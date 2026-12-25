@@ -1,4 +1,4 @@
-import { ReadingState, SessionList, StopAnswer } from "@claude-lens/contract";
+import { ReadingState, SessionDetails, SessionList, StopAnswer } from "@claude-lens/contract";
 
 /** Which part of the list of sessions is asked for. */
 export interface SessionListPlace {
@@ -15,6 +15,13 @@ export interface SessionListPlace {
 export interface Api {
   /** Asks for a part of the list of sessions, the one that was active last first. */
   sessions(place: SessionListPlace): Promise<SessionList>;
+  /**
+   * Asks for one session as a whole.
+   *
+   * @returns `null` when the server does not know the session, which is an answer like any other: Claude Code may have only
+   * just begun it.
+   */
+  session(id: string): Promise<SessionDetails | null>;
   /** Asks how the reading of the transcripts goes. */
   reading(): Promise<ReadingState>;
   /** Asks the server to stop. It answers before it does. */

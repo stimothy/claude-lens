@@ -1,11 +1,12 @@
-// The component tests load this file before the stories. It gives the two runs of every story a wide and a narrow window
-// and fails a run in which something does not fit. docs/design/0010-web-app.md explains it.
+// The component tests load this file before the stories. It gives the two runs of every story a wide and a narrow window,
+// draws them in a wide font and fails a run in which something does not fit. docs/design/0010-web-app.md explains it.
 
 import { afterEach, beforeEach, expect, TestContext } from "vitest";
 import { page } from "vitest/browser";
 
 import { findWhatDoesNotFit } from "./window-fit";
 import { NARROW_WINDOW, onStartOfStory, WIDE_WINDOW } from "./window-width";
+import "./wide-font.css";
 
 const WINDOW_HEIGHT = 900;
 

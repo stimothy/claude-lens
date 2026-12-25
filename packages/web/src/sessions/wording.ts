@@ -1,3 +1,8 @@
+import { PriceProperty, TokenUsage } from "@claude-lens/contract";
+
+// The texts of the app are English, whatever the language of the browser is.
+const ENGLISH_LIST = new Intl.ListFormat("en-US", { type: "conjunction" });
+
 /** Every text of the list of sessions and of the page behind each entry. This is the one place to change them. */
 export const WORDING = {
   list: "Sessions",
@@ -5,7 +10,7 @@ export const WORDING = {
   olderSessions: "Older sessions",
   newestSessions: "Newest sessions",
 
-  untitled: (id: string): string => `Untitled session ${id.slice(0, 8)}`,
+  untitled: (id: string): string => `Untitled session ${shortIdOf(id)}`,
   unknownProject: "Unknown project",
   unknown: "Unknown",
   running: "Running",
@@ -14,7 +19,7 @@ export const WORDING = {
   cost: "Cost",
   bite: "BITE",
   models: "Models",
-  noModels: "None yet",
+  noneYet: "None yet",
   started: "Started",
   lastActive: "Last active",
   atLeast: (figure: string): string => `at least ${figure}`,
@@ -41,6 +46,48 @@ export const WORDING = {
   loadAnew: "Load this page anew",
 
   session: "Session",
-  sessionNotBuilt: "The page of a session is not built yet.",
-  backToList: "Go to the list of sessions",
+  allSessions: "All sessions",
+  loadingSession: "Loading the session...",
+  unknownSession:
+    "claude-lens does not know this session. If Claude Code has only just begun it, it appears here by itself.",
+  sessionFailure: "The session could not be loaded. claude-lens has written the error to its output.",
+
+  project: "Project",
+  sessionId: "Session ID",
+  contextAtLastCall: "Context at the last call",
+  tokensInContext: (tokens: string, isOne: boolean): string => `${tokens} ${isOne ? "token" : "tokens"}`,
+  startToLastActivity: "From start to last activity",
+  calls: "API calls",
+  agents: "Agents",
+  notInPriceList: (properties: string[]): string => `The price list does not know ${ENGLISH_LIST.format(properties)}.`,
+  unknownProperty: {
+    model: "the model",
+    processingPlace: "the place of processing",
+    serviceTier: "the service tier",
+    speed: "the speed",
+  } satisfies Record<PriceProperty, string>,
+  propertyOfCalls: (property: string, calls: string, isOne: boolean): string =>
+    `${property} of ${calls} ${isOne ? "call" : "calls"}`,
+  rowsNotUnderstood: (rows: string, isOne: boolean): string =>
+    isOne
+      ? "1 row of the transcripts was not understood. What it says is missing here, so a figure can be too low if it is a call."
+      : `${rows} rows of the transcripts were not understood. What they say is missing here, so a figure can be too low if a call is among them.`,
+
+  tokens: "Tokens",
+  kindOfToken: "Kind",
+  kindsOfTokens: {
+    uncachedInput: "Uncached input",
+    output: "Output",
+    fiveMinuteCacheWrite: "Written to the cache for 5 minutes",
+    oneHourCacheWrite: "Written to the cache for 1 hour",
+    cacheRead: "Read from the cache",
+  } satisfies Record<keyof TokenUsage, string>,
+  allCalls: "All calls",
+  lastCall: "Last call",
+  aboutLastCall: "The last call is that of the main conversation. All but its output is the context.",
 } as const;
+
+/** The first characters of the ID of a session, which tell most sessions apart. */
+export function shortIdOf(id: string): string {
+  return id.slice(0, 8);
+}

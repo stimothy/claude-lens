@@ -3,7 +3,7 @@ id: "0001"
 title: Architecture
 description: "What the project is, the parts it is made of and how they fit together. Start here."
 createdAt: 2026-12-22T21:14:21Z
-updatedAt: 2026-12-25T05:26:51Z
+updatedAt: 2026-12-25T06:11:45Z
 ---
 
 # Architecture
@@ -22,7 +22,7 @@ The code is a TypeScript monorepo, in which every folder in `packages/` is a pac
 
 `packages/cli` is the command `claude-lens`. It starts the server in the terminal or in the background, stops it, tells whether it runs and opens its page in the browser. In the terminal, it runs the code of the server in its own process. In the background, the server gets a process of its own and writes to a log file. To stop it, to ask for its state and to open its page, the command finds the running one through a small file that the server writes, and talks to it through its API. [Command line](0014-command-line.md) explains it.
 
-`packages/web` is the web app. It lists the sessions of the history, in a frame with a theme that the user can switch. The list updates by itself, and the page says when it has lost the server, stops the server on demand and tells how the reading goes. The page of a single session is not built. Its code is divided into topics like that of the server, without layers, and only its topics `api` and `live` reach the server, which they do through ports: one asks, and the other listens to the events. It loads nothing from the internet, and the built page forbids it. [Web app](0010-web-app.md) explains it, and [Live updates](0015-live-updates.md) how it learns of changes.
+`packages/web` is the web app. It lists the sessions of the history and shows what is known of each on a page of its own, in a frame with a theme that the user can switch. The pages update by themselves, and say when they have lost the server and how the reading goes. The user can stop the server from them. No page draws a chart yet. Its code is divided into topics like that of the server, without layers, and only its topics `api` and `live` reach the server, which they do through ports: one asks, and the other listens to the events. It loads nothing from the internet, and the built page forbids it. [Web app](0010-web-app.md) explains it, [Session pages](0016-session-pages.md) what its pages show, and [Live updates](0015-live-updates.md) how it learns of changes.
 
 [Workspace and checks](0004-workspace-and-checks.md) explains how the packages are built and tested.
 
