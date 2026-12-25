@@ -3,7 +3,7 @@ id: "0004"
 title: Workspace and checks
 description: "How the monorepo is laid out and built, how its imports resolve, and how the type check, the linter, the formatter, the tests and the coverage mark hold the code to its conventions."
 createdAt: 2026-12-24T06:52:18Z
-updatedAt: 2026-12-25T20:48:18Z
+updatedAt: 2026-12-25T20:48:36Z
 ---
 
 # Workspace and checks
@@ -198,7 +198,7 @@ These tests use claude-lens as a person does. They write made-up transcripts as 
 - [session-on-screen](../../end-to-end/session-on-screen.end-to-end.test.ts) follows one session from its transcript to the list, to its own page and to the charts there. It adds calls while two pages are open, and expects both to show them. It also expects a real path in the address, a choice of theme that holds after the page is loaded anew, and charts that draw each kind of line in a wide and in a narrow window.
 - [pages-of-a-browser](../../end-to-end/pages-of-a-browser.end-to-end.test.ts) opens three pages and expects them to [share one stream](0015-live-updates.md) and all to show a session that begins while they are open. It holds the leader up and later closes it, stops the server from a page that does not lead, removes a transcript and starts the server again. The pages have to go on by themselves each time.
 
-A test never counts how many streams were ever opened, and never assumes which page leads. A page that hears nothing of the leader for 2 seconds takes its place, and a busy computer can cause that at any moment. It looks which page has an open stream instead, and waits until there is exactly one. A stream that the server has not answered yet counts as one too many, not as open.
+A test never counts how many streams were ever opened, and never assumes which page leads. A page that hears nothing of the leader for 2 seconds takes its place, and a busy computer can cause that at any moment. It looks which page has an open stream instead, and waits until there is exactly one. One that the server has not answered yet is not open, and the test does not name a page as the leader while there is such a one.
 
 They stand in `end-to-end/` at the root and not in `packages/`, because nothing in this folder is built, and an edit in it does not make the build an old one. They import nothing of the packages. `npm run test:end-to-end` needs what `npm run build` made, and is therefore no part of `npm test`, which needs no build. With no build or an old one, the command says so, and the test fails with these words. A start costs time, so one test goes through several acts. Each is a step with a name and with its own expectations, and the runner tells how long each took.
 
