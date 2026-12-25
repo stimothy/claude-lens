@@ -137,6 +137,26 @@ test("the settings are read, warn about what is not known and give way to a port
   expect(program.warned).toEqual([expect.stringContaining('holds the setting "prot"')]);
 });
 
+test("all that the server says of its start is written before it can answer a second time", async (): Promise<void> => {
+  const program = new MadeUpProgram();
+  const written: PromiseWithResolvers<string[]> = Promise.withResolvers<string[]>();
+  const http: NodeHttpServer = await NodeHttpServer.listen(0);
+  const answerWith: NodeHttpServer["answerWith"] = http.answerWith.bind(http);
+  vi.spyOn(NodeHttpServer, "listen").mockResolvedValue(http);
+  vi.spyOn(http, "answerWith").mockImplementation((...application: Parameters<typeof answerWith>): void => {
+    // Comes before anything that arrives from the network from now on.
+    setImmediate((): void => written.resolve([...program.said, ...program.warned]));
+    answerWith(...application);
+  });
+
+  const run: Promise<void> = runServer(homeFolderWithSettings('{ "prot": 1 }'), optionsWith(program));
+  const lines: string[] = await written.promise;
+  program.signal();
+  await run;
+
+  expect(lines).toEqual([expect.stringContaining("claude-lens listens on"), expect.stringContaining('"prot"')]);
+});
+
 test("the port of the settings is used when none is asked for", async (): Promise<void> => {
   const other: NodeHttpServer = await NodeHttpServer.listen(0);
   onTestFinished((): Promise<void> => other.stop(0));

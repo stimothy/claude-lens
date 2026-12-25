@@ -3,7 +3,7 @@
 
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -17,11 +17,16 @@ const { AbortController } = globalThis;
 const LONGEST_CHECK_IN_SECONDS = 120;
 const NOTHING = /^$/;
 const WRONG_USE = /^claude-lens does not understand "restart"\.\n\nUsage: claude-lens <command>\n/;
+const STOPPED = /^claude-lens has stopped\.\n$/;
+const NOT_RUNNING = /^claude-lens does not run\.\n$/;
+const PAUSE_IN_MILLISECONDS = 50;
 const FIRST_LINE = /^claude-lens listens on (http:\/\/127\.0\.0\.1:\d+)\n$/;
 
 /**
- * Starts the server with the command, asks for its status, stops it and asks again, in a home folder of its own. It also
- * uses the command in a wrong way, and asks for the status without reading the answer.
+ * Starts the server with the command, asks for its status, stops it and asks again, in a home folder of its own. It does so
+ * twice, first with a server in the terminal and then with one in the background. It also uses the command in a wrong way,
+ * and asks for the status without reading the answer. The command that opens the page is left out, because no check may
+ * open a browser.
  *
  * The environment names a proxy, which may hear nothing of all this.
  *
@@ -68,6 +73,7 @@ export async function checkBuiltCommand({ project, longestCheckInSeconds = LONGE
   } finally {
     guard.abort();
     await Promise.all(programs.map((program) => program.end()));
+    await endServerInBackground(homeFolder, programs);
     proxy.close();
     rmSync(homeFolder, { recursive: true });
   }
@@ -126,9 +132,58 @@ async function checkCommands(command, homeFolder, run) {
   unread.child.stdout.destroy();
   await expectEnd(unread, 0, NOTHING);
   await expectEnd(run(command, "restart"), 2, NOTHING, WRONG_USE);
-  await expectEnd(run(command, "stop"), 0, /^claude-lens has stopped\.\n$/);
+  await expectEnd(run(command, "stop"), 0, STOPPED);
   await expectEnd(server, 0, FIRST_LINE);
-  await expectEnd(run(command, "status"), 1, /^claude-lens does not run\.\n$/);
+  await expectEnd(run(command, "status"), 1, NOT_RUNNING);
+
+  await checkBackground(command, homeFolder, run);
+}
+
+async function checkBackground(command, homeFolder, run) {
+  const logFile = join(homeFolder, ".claude-lens/server.log");
+  const start = run(command, "start", "--detached", "--port", "0");
+  const words = new RegExp(
+    "^claude-lens runs in the background on (http://127\\.0\\.0\\.1:\\d+) \\(process (\\d+)\\)\\.\n" +
+      `Its log: ${RegExp.escape(logFile)}\n$`,
+  );
+  await expectEnd(start, 0, words);
+  const [, address, processId] = words.exec(start.output);
+  await expectEnd(run(command, "status"), 0, statusOf(address, processId, homeFolder));
+  await expectEnd(run(command, "stop"), 0, STOPPED);
+  await expectEnd(run(command, "status"), 1, NOT_RUNNING);
+  const log = readFileSync(logFile, "utf8");
+  const entry = `\\d{4}-\\d\\d-\\d\\dT\\S+Z \\[${processId}\\] claude-lens listens on ${RegExp.escape(address)}\n`;
+  expectThat(new RegExp(`^${entry}$`).test(log), `The server in the background wrote this to its log:\n${log}`);
+}
+
+/**
+ * Ends a server in the background that the command has left. Nothing else does, because it goes on when the check ends. Its
+ * process is named by the file of the server, or by the words of the command when the server never came so far.
+ */
+async function endServerInBackground(homeFolder, programs) {
+  const serverFile = join(homeFolder, ".claude-lens/server.json");
+  const named = existsSync(serverFile) ? [JSON.parse(readFileSync(serverFile, "utf8")).processId] : [];
+  for (const { errorOutput } of programs) {
+    const [, processId] = /^claude-lens still starts \(process (\d+)\)/m.exec(errorOutput) ?? [];
+    if (processId !== undefined) {
+      named.push(Number(processId));
+    }
+  }
+  for (const processId of named) {
+    while (isAlive(processId)) {
+      process.kill(processId, "SIGKILL");
+      await wait(PAUSE_IN_MILLISECONDS);
+    }
+  }
+}
+
+function isAlive(processId) {
+  try {
+    return process.kill(processId, 0);
+  } catch {
+    // The system knows no such process.
+    return false;
+  }
 }
 
 function statusOf(address, processId, homeFolder) {
@@ -138,7 +193,8 @@ function statusOf(address, processId, homeFolder) {
       `  Started   \\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d, process ${processId}`,
       "  Build     [0-9a-f]{12}, the one on this disk",
       "  Web app   ready",
-      `  Files     ${RegExp.escape(homeFolder)}/\\.claude-lens\n$`,
+      `  Files     ${RegExp.escape(homeFolder)}/\\.claude-lens`,
+      `  Log       ${RegExp.escape(homeFolder)}/\\.claude-lens/server\\.log, if it was started in the background\n$`,
     ].join("\n"),
   );
 }

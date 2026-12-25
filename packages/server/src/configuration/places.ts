@@ -6,6 +6,7 @@ const CLAUDE_FOLDER_NAME = ".claude";
 const DATA_FOLDER_NAME = ".claude-lens";
 const DATABASE_FILE_NAME = "history.db";
 const LOCK_FILE_NAME = "server.lock";
+const LOG_FILE_NAME = "server.log";
 const SERVER_FILE_NAME = "server.json";
 
 /** Where the tool and Claude Code keep their files. It takes no setting to know this. */
@@ -18,6 +19,8 @@ export interface Places {
   databaseFile: string;
   /** The file whose lock a server holds for as long as it runs. Only the code of that lock may open it. */
   lockFile: string;
+  /** The file that takes what a server in the background writes. One that runs in a terminal does not use it. */
+  logFile: string;
   /** The file in which a server that runs says where it is found. */
   serverFile: string;
 }
@@ -40,6 +43,7 @@ export function placesIn(homeFolder: string): Places {
     dataFolder,
     databaseFile: join(dataFolder, DATABASE_FILE_NAME),
     lockFile: join(dataFolder, LOCK_FILE_NAME),
+    logFile: join(dataFolder, LOG_FILE_NAME),
     serverFile: join(dataFolder, SERVER_FILE_NAME),
   };
 }

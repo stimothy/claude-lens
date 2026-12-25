@@ -1,4 +1,7 @@
+import { BackgroundServer } from "../background";
+import { Browser } from "../browser";
 import { Servers } from "../running-server";
+import { Places } from "@claude-lens/server";
 
 /** How a command ends, for the program that has started it. */
 export enum ExitCode {
@@ -40,4 +43,8 @@ export interface Surroundings {
   buildIdOnDisk: () => string | null;
   /** Runs the server until it is stopped, and ends the process itself then. */
   runServer: (homeFolder: string, options: { port?: number | undefined }) => Promise<void>;
+  /** Starts the server in a process of its own, which goes on when the command has ended. */
+  startInBackground: (port: number | undefined, places: Places) => Promise<BackgroundServer>;
+  /** Shows the page of the server to the user. */
+  browser: Browser;
 }

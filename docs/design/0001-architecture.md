@@ -3,7 +3,7 @@ id: "0001"
 title: Architecture
 description: "What the project is, the parts it is made of and how they fit together. Start here."
 createdAt: 2026-12-22T21:14:21Z
-updatedAt: 2026-12-25T05:09:08Z
+updatedAt: 2026-12-25T05:26:51Z
 ---
 
 # Architecture
@@ -20,7 +20,7 @@ The code is a TypeScript monorepo, in which every folder in `packages/` is a pac
 
 `packages/server` is the backend. It is an HTTP server that serves the web app to the user's own browser, tells what the history holds of the sessions and when that changes, tells its health and can be stopped. While it runs, it follows the files in which Claude Code keeps its sessions, reads their rows, turns these into what the history keeps and saves that in the database. It also holds the prices of Claude's models and works out what an API call costs. It holds no command itself.
 
-`packages/cli` is the command `claude-lens`. It starts the server in the terminal, stops it and tells whether it runs. To start, it runs the code of the server in its own process. To stop it and to ask for its state, it finds the running one through a small file that the server writes, and talks to it through its API. [Command line](0014-command-line.md) explains it.
+`packages/cli` is the command `claude-lens`. It starts the server in the terminal or in the background, stops it, tells whether it runs and opens its page in the browser. In the terminal, it runs the code of the server in its own process. In the background, the server gets a process of its own and writes to a log file. To stop it, to ask for its state and to open its page, the command finds the running one through a small file that the server writes, and talks to it through its API. [Command line](0014-command-line.md) explains it.
 
 `packages/web` is the web app. It lists the sessions of the history, in a frame with a theme that the user can switch. The list updates by itself, and the page says when it has lost the server, stops the server on demand and tells how the reading goes. The page of a single session is not built. Its code is divided into topics like that of the server, without layers, and only its topics `api` and `live` reach the server, which they do through ports: one asks, and the other listens to the events. It loads nothing from the internet, and the built page forbids it. [Web app](0010-web-app.md) explains it, and [Live updates](0015-live-updates.md) how it learns of changes.
 
@@ -46,11 +46,11 @@ There are nine topics so far:
 - `sessions` keeps the history of the sessions and tells the pages about them. It has all layers, and takes from `pricing` what a call costs.
 - `transcripts` follows the files of the sessions and turns a row of them into a fact. It also reads which sessions run now. `sessions` owns the port for this, and `transcripts` imports `sessions` for its type alone. It has no layers, because it only reads and saves nothing. From `pricing` it takes the type that splits the tokens of a call by what they are billed as.
 
-The files directly in `packages/server/src/` belong to no topic. They are the start-up code, which creates the parts, connects them, and ends them in order. It also holds the one place through which the server writes to the terminal.
+The files directly in `packages/server/src/` belong to no topic. They are the start-up code, which creates the parts, connects them, and ends them in order. It also holds the one place through which the server writes to the terminal or to its log.
 
 ## The local server
 
-The server listens on an address that only the user's own computer reaches. Every page that is open in the browser could still send requests to it, so it looks at where a request comes from before it does anything else, and answers only its own pages, programs that are no browser, and links that open a page. Only one server at a time can use the history, whatever its version. While it runs, a file beside the history says where it is found. What it writes to the terminal quotes nothing of a session, not even in an error. [HTTP server](0012-http-server.md) explains the start, the stop, these checks and what is written.
+The server listens on an address that only the user's own computer reaches. Every page that is open in the browser could still send requests to it, so it looks at where a request comes from before it does anything else, and answers only its own pages, programs that are no browser, and links that open a page. Only one server at a time can use the history, whatever its version. While it runs, a file beside the history says where it is found. What it writes to the terminal or to its log quotes nothing of a session, not even in an error. [HTTP server](0012-http-server.md) explains the start, the stop, these checks and what is written.
 
 ## What a session leaves behind
 

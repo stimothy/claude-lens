@@ -34,6 +34,11 @@ export type Finding = FoundServer | { state: "silent"; file: ServerFile } | { st
 export interface Servers {
   /** Looks for the server. It asks for nothing but the health, and only when the process of the server exists. */
   find(): Promise<Finding>;
+  /**
+   * Looks for the server only in one process, which has some milliseconds to answer. While the file names another process,
+   * nothing is asked and nothing counts as found.
+   */
+  findProcess(processId: number, longestAnswer: number): Promise<Finding>;
   /** Tells whether a server that was found has ended. */
   hasEnded(server: ServerFile): Promise<boolean>;
 }
@@ -61,19 +66,17 @@ export class ServerFinder implements Servers {
   /** Looks at the file, then at the process, and only then asks the port. */
   async find(): Promise<Finding> {
     const file: ServerFile | null = readServerFile(this.serverFile);
-    if (file === null || !this.isAlive(file.processId)) {
-      return { state: "absent" };
-    }
-    const connection = new PortConnection(file.port, this.longestAnswer);
-    const health: PortAnswer = await connection.health();
-    if (health === "no answer") {
-      return { state: "silent", file };
-    }
-    if (health === "another program" || !isSameServer(health, file)) {
-      return { state: "absent" };
-    }
 
-    return { state: "running", file, health, askToStop: (): Promise<boolean> => connection.askToStop() };
+    return file === null ? { state: "absent" } : this.ask(file, this.longestAnswer);
+  }
+
+  /** Looks at the file first, and asks only when it names the process. The usual limit holds when it is the shorter one. */
+  async findProcess(processId: number, longestAnswer: number): Promise<Finding> {
+    const file: ServerFile | null = readServerFile(this.serverFile);
+
+    return file?.processId === processId
+      ? this.ask(file, Math.min(this.longestAnswer, Math.ceil(longestAnswer)))
+      : { state: "absent" };
   }
 
   /**
@@ -88,6 +91,22 @@ export class ServerFinder implements Servers {
     const file: ServerFile | null = readServerFile(this.serverFile);
 
     return file === null ? !(await isListening(server.port)) : !isSameServer(file, server);
+  }
+
+  private async ask(file: ServerFile, longestAnswer: number): Promise<Finding> {
+    if (!this.isAlive(file.processId)) {
+      return { state: "absent" };
+    }
+    const connection = new PortConnection(file.port, longestAnswer);
+    const health: PortAnswer = await connection.health();
+    if (health === "no answer") {
+      return { state: "silent", file };
+    }
+    if (health === "another program" || !isSameServer(health, file)) {
+      return { state: "absent" };
+    }
+
+    return { state: "running", file, health, askToStop: (): Promise<boolean> => connection.askToStop() };
   }
 }
 

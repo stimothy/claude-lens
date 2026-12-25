@@ -111,6 +111,7 @@ test.each<[string, Partial<ServerHealth>, string, string]>([
           `  Build     ${build}`,
           `  Web app   ${webApp}`,
           "  Files     /home/ada/.claude-lens",
+          "  Log       /home/ada/.claude-lens/server.log, if it was started in the background",
         ].join("\n"),
       ],
     ]);
@@ -121,6 +122,14 @@ test.each<[string, Partial<ServerHealth>, string, string]>([
 test.each<[string, string, Finding, [string, string], number]>([
   ["status", "is not there", { state: "absent" }, ["say", "claude-lens does not run."], 1],
   ["status", "is silent", SILENT, ["warn", SILENCE], 1],
+  [
+    "open",
+    "is not there",
+    { state: "absent" },
+    ["warn", "claude-lens does not run. Start it with claude-lens start --detached."],
+    1,
+  ],
+  ["open", "is silent", SILENT, ["warn", `${SILENCE} No page was opened.`], 1],
   ["stop", "is not there", { state: "absent" }, ["say", "claude-lens does not run."], 0],
   ["stop", "is silent", SILENT, ["warn", `${SILENCE} It was not asked to stop.`], 1],
 ])(
@@ -137,6 +146,7 @@ test.each<[string, string, Finding, [string, string], number]>([
     const code: number = await runCommand([command], surroundings);
 
     expect(surroundings.lines).toEqual([line]);
+    expect(surroundings.browser.open).not.toHaveBeenCalled();
     expect(code).toBe(expectedCode);
   },
 );

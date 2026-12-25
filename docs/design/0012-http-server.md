@@ -3,7 +3,7 @@ id: "0012"
 title: HTTP server
 description: "How the local server starts and stops, which requests it answers and which it refuses, what it writes to the terminal, how it serves the web app, and where the later parts of the tool plug in."
 createdAt: 2026-12-24T19:31:29Z
-updatedAt: 2026-12-25T04:37:46Z
+updatedAt: 2026-12-25T05:26:51Z
 ---
 
 # HTTP server
@@ -16,7 +16,7 @@ The [command line](0014-command-line.md) starts the server. It reads the [transc
 
 - `runServer` in [run-server.ts](../../packages/server/src/run-server.ts) is the whole life of the server as a program: it reads the configuration, starts the server, waits for the wish to stop and ends the process. It is what the [command line](0014-command-line.md) calls. The caller passes the home folder in, and nothing in the package asks the system for it, so no test can reach the files of a real user by leaving something out.
 - `startServer` in [start-server.ts](../../packages/server/src/start-server.ts) takes the lock, the port and the database, connects the parts, starts the reading, and gives back what stops all of it again. It prints nothing and never ends the process.
-- `NodeProgram` in [node-program.ts](../../packages/server/src/node-program.ts) is the process that the server runs in, with its signals, its uncaught errors and the only way to its terminal. A test puts a made-up program in its place.
+- `NodeProgram` in [node-program.ts](../../packages/server/src/node-program.ts) is the process that the server runs in, with its signals, its uncaught errors and the only way to its terminal. For a server [in the background](0014-command-line.md#in-the-background), the command line gives it a log in place of the terminal. A test puts a made-up program in its place.
 - `createApplication` in [application.ts](../../packages/server/src/http-server/application.ts) puts the checks in front of the routes.
 - `NodeHttpServer` in [node-http-server.ts](../../packages/server/src/http-server/node-http-server.ts) ties the application to the HTTP server of Node.js.
 
@@ -112,11 +112,11 @@ Every request with another method than `GET` and `HEAD` has to say that its cont
 
 All headers of a request have to arrive within 5 seconds and the whole request within 10, and the headers may hold 16 KB, which is the default of Node.js. A body may hold 64 KB. An answer may take as long as it needs, because these limits end with the request. The [stream of events](0013-session-api.md#the-events) depends on that: it stays open until its page leaves or the server [stops](#health-and-stop).
 
-When a route fails, the answer says only that something went wrong. The terminal in which the server runs gets the error, without anything that could quote a session.
+When a route fails, the answer says only that something went wrong. The terminal or the log of the server gets the error, without anything that could quote a session.
 
 ### What the server writes
 
-The terminal can be read by others, and its output is easily copied into a report. **Everything that the process writes therefore goes through one place**, the class `Terminal` in [terminal.ts](../../packages/server/src/terminal.ts), which quotes nothing of a session. The parts that can meet an error, such as the application and the routes, are handed the function `report`, which leads there. The commands of the [command line](0014-command-line.md) write through the same class. Only its launcher writes by itself, because it runs before anything that is built, and it has read nothing of a session.
+The terminal can be read by others, and its output is easily copied into a report. **Everything that the process writes therefore goes through one place**, the class `Terminal` in [terminal.ts](../../packages/server/src/terminal.ts), which quotes nothing of a session. The parts that can meet an error, such as the application and the routes, are handed the function `report`, which leads there. A server in the background writes through it too, and what the following table leads to the two outputs then goes to [a log](0014-command-line.md#the-log), each with its time and its process ID. The commands of the [command line](0014-command-line.md) write through the same class. Only its launcher writes by itself, because it runs before anything that is built, and it has read nothing of a session.
 
 | When | What is written | Where |
 | --- | --- | --- |
@@ -130,7 +130,7 @@ The terminal can be read by others, and its output is easily copied into a repor
 | Node.js warns of something | `Node.js warns:` and the warning in its closed form | Standard error |
 | Other code writes to the console | One line for each value, which names the method and the type of the value and not the value itself. An error is written in its closed form | Standard error |
 
-A stop that goes well writes nothing.
+A stop that goes well writes nothing. The first two rows are written in the same turn in which the server begins to answer, so they are there before it can answer a second time. The command line [relies on this](0014-command-line.md#in-the-background).
 
 **The reason** stands on the same line when [the list](#what-is-logged-of-an-error) has the class of the error, such as that of a taken port. The user can do something about such an error, and its message says what. The list also says whether that message is enough. For a failed migration it is not, so the causes follow in their closed form. Any other error follows on the next lines in its closed form.
 
@@ -138,7 +138,7 @@ A stop that goes well writes nothing.
 
 **A warning of Node.js** is written once. Node.js has a listener of its own, which writes the message of a warning to the terminal. `NodeProgram` takes off the listeners that are there when it takes over, and listens itself.
 
-**Writing never fails.** When nobody reads the output any more, such as after a terminal was closed, the lines are dropped. The server is there for the history and not for its log, and a stop has to end then too.
+**Writing never fails.** When nobody reads the output any more, such as after a terminal was closed, or when a log cannot be written, the lines are dropped. The server is there for the history and not for its log, and a stop has to end then too.
 
 The console, the warnings and the signals belong to the process, so only `NodeProgram` takes them over, and no test runs it on its own process.
 

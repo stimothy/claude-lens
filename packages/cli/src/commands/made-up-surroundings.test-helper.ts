@@ -1,5 +1,6 @@
 import { Mock, vi } from "vitest";
 
+import { BackgroundServer } from "../background";
 import { Finding, FoundServer, Servers } from "../running-server";
 import { Surroundings } from "./surroundings";
 import { ServerHealth } from "@claude-lens/contract";
@@ -19,6 +20,8 @@ export const SERVER_FILE: ServerFile = {
 export class MadeUpServers implements Servers {
   /** Is asked whether the server has ended, which it has by itself unless a test says otherwise. */
   readonly hasEnded: Mock<Servers["hasEnded"]> = vi.fn((): Promise<boolean> => Promise.resolve(true));
+  /** Is asked for the server in one process, which answers by itself unless a test says otherwise. */
+  readonly findProcess: Mock<Servers["findProcess"]> = vi.fn((): Promise<Finding> => Promise.resolve(aRunningServer()));
   private readonly findings: Finding[];
 
   /** Takes what is found, in this order. */
@@ -42,6 +45,14 @@ export class MadeUpSurroundings implements Surroundings {
   readonly serverFiles: string[] = [];
   /** Is called in the place of the server. */
   readonly runServer: Mock<Surroundings["runServer"]> = vi.fn((): Promise<void> => Promise.resolve());
+  /** Is called in the place of a start in the background. It gives a server that goes on and has said nothing. */
+  readonly startInBackground: Mock<Surroundings["startInBackground"]> = vi.fn((): Promise<BackgroundServer> =>
+    Promise.resolve(aBackgroundServer()),
+  );
+  /** Keeps the addresses that would have been opened. */
+  readonly browser: { open: Mock<Surroundings["browser"]["open"]> } = {
+    open: vi.fn((): Promise<void> => Promise.resolve()),
+  };
   /** What the clock shows. It moves only while a command waits. */
   time = 7000;
   private readonly servers: Servers;
@@ -87,6 +98,16 @@ export class MadeUpSurroundings implements Surroundings {
 
     return this.servers;
   }
+}
+
+/** A server in the process of the made-up file. It goes on and has said nothing, unless a test says otherwise. */
+export function aBackgroundServer(changes: Partial<BackgroundServer> = {}): BackgroundServer {
+  return {
+    processId: SERVER_FILE.processId,
+    hasEnded: (): boolean => false,
+    words: (): string[] => [],
+    ...changes,
+  };
 }
 
 /** A server that answers and agrees to stop. */

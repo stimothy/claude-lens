@@ -1,11 +1,13 @@
 export { buildIdOnDisk } from "./build-on-disk";
 export type { CheckedPort, Places } from "./configuration";
-export { checkPort, placesIn } from "./configuration";
+export { checkPort, createDataFolder, placesIn } from "./configuration";
 export { reasonAfter } from "./error-disclosure";
 export { readServerHealth } from "./http-server";
 export type { Program } from "./node-program";
+export { NodeProgram } from "./node-program";
 export type { RunOptions } from "./run-server";
-export { runServer } from "./run-server";
+export { listensOn, runServer } from "./run-server";
 export type { ServerFile } from "./server-file";
 export { readServerFile } from "./server-file";
+export type { TextOutput } from "./terminal";
 export { Terminal } from "./terminal";
