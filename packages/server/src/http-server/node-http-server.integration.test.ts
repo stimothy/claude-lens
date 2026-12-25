@@ -57,7 +57,9 @@ test.each<[string, string, LimitOfRequest]>([
     const arrived: Promise<{ server: Server }> = nextRequestThatArrives();
     await send(server, "GET / HTTP/1.1\r\nHost: a\r\n\r\n");
     const { server: receiver }: { server: Server } = await arrived;
-    const connected: Promise<Socket> = nextConnection();
+    const connected = new Promise<Socket>((resolve: (socket: Socket) => void): void => {
+      receiver.once("connection", resolve);
+    });
     const socket: Socket = await send(server, request);
     await untilRead(await connected, request.length);
 
@@ -159,17 +161,6 @@ function nextRequestThatArrives(): Promise<{ server: Server }> {
     subscribe("http.server.request.start", hear);
     onTestFinished((): void => {
       unsubscribe("http.server.request.start", hear);
-    });
-  });
-}
-
-/** Node.js announces the server's side of every connection here. */
-function nextConnection(): Promise<Socket> {
-  return new Promise((resolve: (socket: Socket) => void): void => {
-    const hear = (message: unknown): void => resolve((message as { socket: Socket }).socket);
-    subscribe("net.server.socket", hear);
-    onTestFinished((): void => {
-      unsubscribe("net.server.socket", hear);
     });
   });
 }
