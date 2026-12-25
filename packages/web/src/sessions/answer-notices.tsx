@@ -22,6 +22,8 @@ export interface AnswerNoticesProps {
   connection: Connection;
   /** Says that the server failed at what was asked for. */
   serverFailure: string;
+  /** Says after any failure what of an older answer is still shown. It is `null` or left out when that needs no word. */
+  olderAnswer?: string | null;
   /** Asks the server once more. */
   askAgain: () => void;
 }
@@ -29,6 +31,7 @@ export interface AnswerNoticesProps {
 interface FailureNoticeProps {
   failure: Error;
   serverFailure: string;
+  olderAnswer: string | null;
   askAgain: () => void;
 }
 
@@ -43,7 +46,7 @@ interface NoticeProps {
  * @throws The failure itself if it is none of the server, so that the page for errors shows and the console holds it.
  */
 export function AnswerNotices(props: AnswerNoticesProps): React.ReactElement {
-  const { failure, serverFailure, askAgain }: AnswerNoticesProps = props;
+  const { failure, serverFailure, olderAnswer = null, askAgain }: AnswerNoticesProps = props;
 
   return (
     <>
@@ -51,31 +54,38 @@ export function AnswerNotices(props: AnswerNoticesProps): React.ReactElement {
         {stateToSay(props)}
       </div>
       {failure !== null && !(failure instanceof NoAnswerError) && (
-        <FailureNotice failure={failure} serverFailure={serverFailure} askAgain={askAgain} />
+        <FailureNotice failure={failure} serverFailure={serverFailure} olderAnswer={olderAnswer} askAgain={askAgain} />
       )}
     </>
   );
 }
 
 // What an older answer said, such as that there are no sessions yet, is no longer known after a failure.
-function stateToSay({ state, failure, connection }: AnswerNoticesProps): string | null {
+function stateToSay({ state, failure, connection, olderAnswer = null }: AnswerNoticesProps): string | null {
   if (failure === null) {
     return state;
   }
+  if (!(failure instanceof NoAnswerError)) {
+    return null;
+  }
 
   // The notice above every page says it already when the page is cut off as a whole.
-  return failure instanceof NoAnswerError && !isCutOff(connection) ? WORDING.noAnswer : null;
+  return isCutOff(connection) ? olderAnswer : withOlderAnswer(WORDING.noAnswer, olderAnswer);
 }
 
-function FailureNotice({ failure, serverFailure, askAgain }: FailureNoticeProps): React.ReactElement {
+function withOlderAnswer(text: string, olderAnswer: string | null): string {
+  return olderAnswer === null ? text : `${text} ${olderAnswer}`;
+}
+
+function FailureNotice({ failure, serverFailure, olderAnswer, askAgain }: FailureNoticeProps): React.ReactElement {
   const location: Location = useLocation();
 
   if (failure instanceof HistoryUnavailableError) {
-    return <Notice text={WORDING.historyUnavailable} />;
+    return <Notice text={withOlderAnswer(WORDING.historyUnavailable, olderAnswer)} />;
   }
   if (failure instanceof ServerFailureError) {
     return (
-      <Notice text={serverFailure}>
+      <Notice text={withOlderAnswer(serverFailure, olderAnswer)}>
         <button type="button" className={styles.button} onClick={askAgain}>
           {WORDING.tryAgain}
         </button>
@@ -91,7 +101,7 @@ function FailureNotice({ failure, serverFailure, askAgain }: FailureNoticeProps)
   }
   if (failure instanceof UnexpectedAnswerError) {
     return (
-      <Notice text={WORDING.unexpectedAnswer}>
+      <Notice text={withOlderAnswer(WORDING.unexpectedAnswer, olderAnswer)}>
         <Link to={location} reloadDocument>
           {WORDING.loadAnew}
         </Link>

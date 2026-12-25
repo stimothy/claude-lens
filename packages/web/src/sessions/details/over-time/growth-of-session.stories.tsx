@@ -2,7 +2,15 @@ import type { Meta, StoryContext, StoryObj } from "@storybook/react-vite";
 import { MemoryRouter } from "react-router";
 import { expect, userEvent, waitFor } from "storybook/test";
 
-import { detailsOfSession, NoAnswerError, seriesOfSession, ServerAnswers, ServerFailureError } from "../../../api";
+import {
+  detailsOfSession,
+  HistoryUnavailableError,
+  NoAnswerError,
+  seriesOfSession,
+  ServerAnswers,
+  ServerFailureError,
+  UnexpectedAnswerError,
+} from "../../../api";
 import { ApiInMemory } from "../../../api/api-in-memory.test-helper";
 import { heldAnswers } from "../../../api/server-answers.test-helper";
 import { aDetailedSession } from "../../../api/session-details.test-helper";
@@ -18,6 +26,9 @@ const EVERY_DOUBT: SessionDetails = aDetailedSession({
   isIncomplete: true,
   usage: anotherUsage({ webSearches: 2, callsWithoutPrice: 1 }),
 });
+const TWO_CALLS: SessionSeries = aSeries([{ bite: 1000 }, { bite: 1000 }]);
+const CAPTIONS_OF_NOW: string[] = ["BITE so far: 2K", "Cost so far: $0.01"];
+const CAPTIONS_OF_OLDER_CHARTS: string[] = ["BITE until 10:07 AM: 2K", "Cost until 10:07 AM: $0.01"];
 const HOUR_IN_MILLISECONDS = 3_600_000;
 // The library keeps an empty path for a line without a point.
 const LINE = ".recharts-line-curve[d]";
@@ -35,7 +46,10 @@ export const EveryDoubt: StoryObj<typeof GrowthOfSession> = { play: expectEveryR
 /** Only a call without a sure price. The totals before it are sure. */
 export const DoubtFromACallOn: StoryObj<typeof GrowthOfSession> = { play: expectSureStart };
 
-/** The longest amounts and times, in a language that writes them longer. That they fit is checked after every story. */
+/**
+ * The longest amounts and times, in a language that writes them longer, also in the captions of older charts. That they fit
+ * is checked after every story.
+ */
 export const LongFigures: StoryObj<typeof GrowthOfSession> = { play: showLongFigures };
 
 /** A session of one call. A sentence says why there is no chart, until a failure makes that uncertain. */
@@ -44,8 +58,14 @@ export const NothingToDraw: StoryObj<typeof GrowthOfSession> = { play: expectSen
 /** Calls that the server does not find although it knows the session. Whether it still does is asked once and not again. */
 export const UnknownCalls: StoryObj<typeof GrowthOfSession> = { play: expectQuestionForSession };
 
-/** A server that cannot answer. Older charts stay. */
+/**
+ * A server that cannot answer. Older charts stay, and neither they nor the notice say anything of now, whatever the failure
+ * is. The next answer brings that back.
+ */
 export const Failures: StoryObj<typeof GrowthOfSession> = { play: expectChartsToStay };
+
+/** A page that has said already that it gets nothing newer. Only what holds for the charts is said here then. */
+export const FailureWhileCutOff: StoryObj<typeof GrowthOfSession> = { play: expectOnlyWordOfCharts };
 
 /** A page that has said already why it knows nothing newer. No second notice and no older sentence stands here then. */
 export const FailureOfThePage: StoryObj<typeof GrowthOfSession> = { play: expectNoSecondNotice };
@@ -145,7 +165,7 @@ async function showLongFigures({ canvas, canvasElement, mount }: StoryContext<Gr
     ],
     9_999 * HOUR_IN_MILLISECONDS,
   );
-  const { api }: ShownGrowth = await showGrowth(mount, {
+  const { api, server }: ShownGrowth = await showGrowth(mount, {
     session: EVERY_DOUBT,
     formats: new Formats("de-DE", "UTC"),
   });
@@ -154,6 +174,11 @@ async function showLongFigures({ canvas, canvasElement, mount }: StoryContext<Gr
 
   await waitForLines(canvasElement, 2);
   await expect(await rowsOfTable(canvas)).toHaveLength(3);
+  server.gate.askAgain(seriesOfSession(EVERY_DOUBT.id));
+  api.seriesRequests.fail(new ServerFailureError());
+  await canvas.findByRole("alert");
+  await expect(canvas.getByText("BITE until 5. Apr. 2029, 16:05: at least 246 Mrd.")).toBeVisible();
+  await expect(canvas.getByText("Cost until 5. Apr. 2029, 16:05: at least 1.234.567,89 $")).toBeVisible();
 }
 
 async function expectSentence({ canvas, canvasElement, mount }: StoryContext<GrowthOfSessionProps>): Promise<void> {
@@ -200,22 +225,84 @@ async function expectQuestionForSession({ canvas, mount }: StoryContext<GrowthOf
 async function expectChartsToStay({ canvas, canvasElement, mount }: StoryContext<GrowthOfSessionProps>): Promise<void> {
   const { api, server }: ShownGrowth = await showGrowth(mount);
   api.seriesRequests.fail(new ServerFailureError());
-  await expect(await canvas.findByRole("alert")).toHaveTextContent("The chart could not be loaded.");
+  await expect((await canvas.findByRole("alert")).textContent).toBe(
+    "The chart could not be loaded. claude-lens has written the error to its output.Try again",
+  );
   await expect(canvas.getByRole("status")).toBeEmptyDOMElement();
   await expect(canvasElement.querySelector("figure")).toBeNull();
 
   await userEvent.click(canvas.getByRole("button", { name: "Try again" }));
-  api.seriesRequests.answer(aSeries([{ bite: 1000 }, { bite: 1000 }]));
+  api.seriesRequests.answer(TWO_CALLS);
   await waitForLines(canvasElement, 2);
   await expect(canvas.queryByRole("alert")).toBeNull();
 
+  await expect(captionsAndNotes(canvasElement)).toEqual(CAPTIONS_OF_NOW);
+
+  for (const [failure, role, text] of [
+    [
+      new ServerFailureError(),
+      "alert",
+      "Newer charts could not be loaded. claude-lens has written the error to its output. The charts below are from an earlier answer.Try again",
+    ],
+    [
+      new NoAnswerError({ cause: new TypeError("Failed to fetch") }),
+      "status",
+      "claude-lens gives no answer at the moment, so what is shown can be out of date. This page tries again by itself. The charts below are from an earlier answer.",
+    ],
+    [
+      new HistoryUnavailableError(),
+      "alert",
+      "The history of the sessions cannot be read at the moment. This page tries again by itself. The charts below are from an earlier answer.",
+    ],
+    [
+      new UnexpectedAnswerError(200),
+      "alert",
+      "This page and claude-lens do not fit together, as after an update. The charts below are from an earlier answer.Load this page anew",
+    ],
+  ] as const) {
+    server.gate.askAgain(seriesOfSession(ID));
+    api.seriesRequests.fail(failure);
+
+    await waitFor((): Promise<void> => expect(canvas.getByRole(role).textContent).toBe(text));
+    await expect(canvas.queryAllByRole("alert")).toHaveLength(role === "alert" ? 1 : 0);
+    await expect(captionsAndNotes(canvasElement)).toEqual(CAPTIONS_OF_OLDER_CHARTS);
+    await expect(namesOfCharts(canvas)).toEqual([
+      "BITE, from 10:05 AM to 10:07 AM. The table below holds the same figures.",
+      "Cost, from 10:05 AM to 10:07 AM. The table below holds the same figures.",
+    ]);
+  }
+
   server.gate.askAgain(seriesOfSession(ID));
-  api.seriesRequests.fail(new NoAnswerError({ cause: new TypeError("Failed to fetch") }));
-  await waitForState(canvas, "gives no answer at the moment");
-  await expect(canvas.getAllByRole("img")).toHaveLength(2);
+  api.seriesRequests.answer(TWO_CALLS);
+  await waitFor((): Promise<void> => expect(captionsAndNotes(canvasElement)).toEqual(CAPTIONS_OF_NOW));
+  await expect(canvas.queryByRole("alert")).toBeNull();
+  await expect(canvas.getByRole("status")).toBeEmptyDOMElement();
 }
 
-async function expectNoSecondNotice({ canvas, mount }: StoryContext<GrowthOfSessionProps>): Promise<void> {
+async function expectOnlyWordOfCharts({
+  canvas,
+  canvasElement,
+  mount,
+}: StoryContext<GrowthOfSessionProps>): Promise<void> {
+  const { api, server }: ShownGrowth = await showGrowth(mount, { connection: "lost" });
+  api.seriesRequests.answer(TWO_CALLS);
+  await waitForLines(canvasElement, 2);
+  await expect(captionsAndNotes(canvasElement)).toEqual(CAPTIONS_OF_NOW);
+
+  server.gate.askAgain(seriesOfSession(ID));
+  api.seriesRequests.fail(new NoAnswerError({ cause: new TypeError("Failed to fetch") }));
+
+  await waitFor((): Promise<void> =>
+    expect(canvas.getByRole("status").textContent).toBe("The charts below are from an earlier answer."),
+  );
+  await expect(captionsAndNotes(canvasElement)).toEqual(CAPTIONS_OF_OLDER_CHARTS);
+}
+
+async function expectNoSecondNotice({
+  canvas,
+  canvasElement,
+  mount,
+}: StoryContext<GrowthOfSessionProps>): Promise<void> {
   const { api, server }: ShownGrowth = await showGrowth(mount, { failureOfSession: new ServerFailureError() });
 
   api.seriesRequests.answer(null);
@@ -225,6 +312,13 @@ async function expectNoSecondNotice({ canvas, mount }: StoryContext<GrowthOfSess
   api.seriesRequests.fail(new ServerFailureError());
 
   await waitFor((): Promise<void> => expect(server.client.isFetching()).toBe(0));
+  await expect(canvas.queryByRole("alert")).toBeNull();
+  await expect(canvas.getByRole("status")).toBeEmptyDOMElement();
+
+  server.gate.askAgain(seriesOfSession(ID));
+  api.seriesRequests.answer(TWO_CALLS);
+  await waitForLines(canvasElement, 2);
+  await expect(captionsAndNotes(canvasElement)).toEqual(CAPTIONS_OF_OLDER_CHARTS);
   await expect(canvas.queryByRole("alert")).toBeNull();
   await expect(canvas.getByRole("status")).toBeEmptyDOMElement();
 }

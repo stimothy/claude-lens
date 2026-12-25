@@ -45,6 +45,7 @@ export function GrowthOfSession(props: GrowthOfSessionProps): React.ReactElement
   const keepsSpace: boolean = isAwaited && session.calls > 1;
   const isNotFound: boolean = answer === null;
   const instead: string | null = answer ? nothingToDraw(answer, formats) : null;
+  const hasCharts: boolean = Boolean(answer) && instead === null;
 
   // Whether the server still knows the session is said by the session as a whole.
   useEffect((): void => {
@@ -61,16 +62,24 @@ export function GrowthOfSession(props: GrowthOfSessionProps): React.ReactElement
           state={stateOf(isAwaited, isNotFound ? WORDING.callsNotFound : instead, failureOfSession)}
           failure={failureOfSession === null ? failure : null}
           connection={connection}
-          serverFailure={WORDING.chartFailure}
+          serverFailure={hasCharts ? WORDING.newerChartFailure : WORDING.chartFailure}
+          olderAnswer={hasCharts ? WORDING.olderCharts : null}
           askAgain={askAgain}
         />
         {keepsSpace && (
           <div className={styles.space}>
-            <GrowthCharts session={session} calls={null} formats={formats} />
+            <GrowthCharts session={session} calls={null} isOlder={false} formats={formats} />
           </div>
         )}
       </div>
-      {answer && instead === null && <GrowthCharts session={session} calls={callsOverTime(answer)} formats={formats} />}
+      {answer && hasCharts && (
+        <GrowthCharts
+          session={session}
+          calls={callsOverTime(answer)}
+          isOlder={failure !== null || failureOfSession !== null}
+          formats={formats}
+        />
+      )}
     </section>
   );
 }

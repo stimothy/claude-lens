@@ -12,24 +12,28 @@ export interface GrowthChartsProps {
   session: SessionDetails;
   /** What the calls had added up to over time, or `null` to lay out everything around the lines and draw none. */
   calls: CallsOverTime | null;
+  /** Whether a request has failed since, so that the totals are only known up to the last call that is drawn. */
+  isOlder: boolean;
   /** Writes the figures and the times. */
   formats: Formats;
 }
 
 /** How the BITE and the cost of a session grew, as two charts over the same time and as a table that can be unfolded. */
-export function GrowthCharts({ session, calls, formats }: GrowthChartsProps): React.ReactElement {
+export function GrowthCharts(props: GrowthChartsProps): React.ReactElement {
+  const { session, calls, formats }: GrowthChartsProps = props;
+
   return (
     <>
       <TotalsOverTime
         window={calls?.window ?? { from: 0, to: 0 }}
         charts={[
           {
-            ...chartOf("bite", session, calls, formats),
+            ...chartOf("bite", props),
             series: 1,
             writeAmount: (amount: number): string => formats.short(amount),
           },
           {
-            ...chartOf("costInDollars", session, calls, formats),
+            ...chartOf("costInDollars", props),
             series: 2,
             writeAmount: (amount: number): string => formats.shortDollars(amount),
           },
@@ -43,9 +47,7 @@ export function GrowthCharts({ session, calls, formats }: GrowthChartsProps): Re
 
 function chartOf(
   figure: GrowingFigure,
-  session: SessionDetails,
-  calls: CallsOverTime | null,
-  formats: Formats,
+  { session, calls, isOlder, formats }: GrowthChartsProps,
 ): Omit<TotalsChart, "series" | "writeAmount"> {
   const { usage }: SessionDetails = session;
   const last: TotalsAt | undefined = calls?.totals.at(-1);
@@ -53,10 +55,11 @@ function chartOf(
   const doubts: string[] = doubtsOfTotal(figure, session, hasUnsureCalls);
   const total: string = totalSoFar(figure, last?.[figure] ?? usage[figure], doubts.length > 0, formats);
   const [from = "", to = ""]: string[] = calls === null ? [] : formats.times([calls.window.from, calls.window.to]);
+  const plainName: string = figure === "bite" ? WORDING.bite : WORDING.cost;
 
   return {
-    caption: WORDING.growth(WORDING.soFar[figure], total),
-    name: WORDING.aboutChart(WORDING.soFar[figure], from, to),
+    caption: WORDING.growth(isOlder ? WORDING.untilTime(plainName, to) : WORDING.soFar[figure], total),
+    name: WORDING.aboutChart(isOlder ? plainName : WORDING.soFar[figure], from, to),
     note: doubts.length > 0 ? WORDING.dashed(doubts) : null,
     points: (calls?.totals ?? []).map((at: TotalsAt): TotalPoint => ({
       time: at.time,

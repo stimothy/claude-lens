@@ -3,7 +3,7 @@ id: "0016"
 title: Session pages
 description: "What the pages of the web app show of the sessions, what they say of what is not known, and what they do when the server gives no answer."
 createdAt: 2026-12-25T05:44:33Z
-updatedAt: 2026-12-25T10:53:42Z
+updatedAt: 2026-12-25T11:08:48Z
 ---
 
 # Session pages
@@ -56,7 +56,7 @@ The address `/sessions/:id` holds the ID that Claude Code gave the session. The 
 
 **The page updates by itself**, as [Live updates](0015-live-updates.md#what-a-page-asks-for) explains. It asks for the session when it is shown, when an event names the session or names none, and when an event says that other sessions run than before. The first two reasons also make it ask for its calls over time. The list is not asked for meanwhile, but on the way back. Above the facts, the page says [what the reading does and whether a change was not told](0015-live-updates.md#the-state-of-the-reading). It leaves out what is wrong with files, which is about all sessions.
 
-When a request brings no session, the page mostly does the same as the list. It says why, keeps what it showed except whether the session runs, and asks again in the same cases. One case is different: **a session that the server does not know**, status 404. The page then says so and shows nothing of an older answer, because that would no longer be true. This is no failure. An event can name a session before the history has it, and a session that was only just begun appears by itself, because the page asks again at the next event that can be about it. When a later request fails, the page says only why, because nobody knows then whether the server still does not know the session.
+When a request brings no session, the page mostly does the same as the list. It says why, keeps what it showed except whether the session runs and [what the charts say of now](#older-charts), and asks again in the same cases. One case is different: **a session that the server does not know**, status 404. The page then says so and shows nothing of an older answer, because that would no longer be true. This is no failure. An event can name a session before the history has it, and a session that was only just begun appears by itself, because the page asks again at the next event that can be about it. When a later request fails, the page says only why, because nobody knows then whether the server still does not know the session.
 
 **The tab of the browser is named by the first 8 characters of the session ID** and never by the title, also while the page waits. A browser keeps the names of tabs in its history, and may copy that to the servers of its maker when the user has it synchronize. A title says what a session was about.
 
@@ -95,9 +95,21 @@ In place of the charts, the page says why there are none:
 | No call has a known price | That there is nothing to draw, because a line at 0 would say that the calls cost nothing |
 | The first and the last call were answered in the same second | That there is no growth to draw |
 | The server knows the session but does not find its calls | That it did not find them. The page asks once more for the session as a whole, because it can be gone |
-| The request failed | Why, as for the session itself. Charts that were there before stay |
+| The request failed | Why, as for the session itself. [Charts that were there before](#older-charts) stay |
 
 When the last request for the session as a whole has failed too, only the notice at the top says so, and its button "Try again" asks for both. After any failure, none of the sentences above is said any longer, because each held only at the moment of an answer.
+
+#### Older charts
+
+Charts stay when a later request fails, because what they show has happened. Nothing around them speaks of now any longer:
+
+- **Above each chart** stands the time of the last call that is drawn in place of "so far", such as "Cost until 12:58 PM: $9.36". The name that a screen reader reads out leaves "so far" out too. This holds after a failed request for the calls over time and after one for the session as a whole, because the charts take some of their doubts from the session.
+- **The notice** adds to its reason that the charts below are from an earlier answer, whatever the failure is. On a page that is cut off from the server it says only this, because the notice above every page gives the reason. When the request for the session has failed as well, the notice at the top stays the only one.
+- **The table** keeps its heads "BITE so far" and "Cost so far". Each row names the time that its totals reach to, so it is true at any time.
+
+The time is written like those of the table, from the first and the last moment of the chart: with the day when these are on different days, with the year when they are a year or more apart, and with the seconds when they share a minute. "So far" returns once the last request for each of the two has brought an answer.
+
+A failed request for the calls over time does not change what the facts say, also not that the session runs. They follow the request for the session alone, and their answer can be the newer one. While a newer answer for the charts is only on its way, the amount above a chart can differ from the same figure among the facts for a moment, just as a session can still say "Running" for a moment.
 
 ## Where the look stands
 

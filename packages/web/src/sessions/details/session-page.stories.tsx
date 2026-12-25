@@ -16,6 +16,7 @@ import { aFailure, anExcerpt, aReading } from "../../api/reading-state.test-help
 import { heldAnswers } from "../../api/server-answers.test-helper";
 import { aDetailedSession } from "../../api/session-details.test-helper";
 import { anotherUsage } from "../../api/session-list.test-helper";
+import { aSeries } from "../../api/session-series.test-helper";
 import { Formats } from "../../figures";
 import { framedRoutes } from "../../frame";
 import { LiveUpdatesInMemory } from "../../live/live-updates-in-memory.test-helper";
@@ -348,6 +349,14 @@ async function expectLastAnswerToStay({ canvas, mount }: StoryContext<SessionPag
   );
   await expect(canvas.getByRole("table")).toBeVisible();
   await expect(canvas.getByText("Not known whether it runs")).toBeVisible();
+
+  api.seriesRequests.answer(aSeries([{ bite: 1000 }, { bite: 1000 }]));
+  await expect(await canvas.findByText("BITE until 10:07 AM: 2K")).toBeVisible();
+  await expect(canvas.getAllByRole("alert")).toHaveLength(1);
+  server.gate.askAgain(detailsOfSession(ID));
+  api.details.answer(aDetailedSession({ running: "running" }));
+  await expect(await canvas.findByText("BITE so far: 2K")).toBeVisible();
+  await expect(canvas.queryByRole("alert")).toBeNull();
 }
 
 async function expectDoubtWhetherItRuns({ canvas, mount }: StoryContext<SessionPageProps>): Promise<void> {

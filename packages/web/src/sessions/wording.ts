@@ -75,6 +75,7 @@ export const WORDING = {
 
   overTime: "Over time",
   soFar: { bite: "BITE so far", costInDollars: "Cost so far" },
+  untilTime: (figure: string, time: string): string => `${figure} until ${time}`,
   growth: (figure: string, total: string): string => `${figure}: ${total}`,
   aboutChart: (figure: string, from: string, to: string): string =>
     `${figure}, from ${from} to ${to}. The table below holds the same figures.`,
@@ -95,6 +96,8 @@ export const WORDING = {
   noPriceToDraw: "No call has a known price, so there is nothing to draw.",
   callsNotFound: "claude-lens did not find the calls of this session.",
   chartFailure: "The chart could not be loaded. claude-lens has written the error to its output.",
+  newerChartFailure: "Newer charts could not be loaded. claude-lens has written the error to its output.",
+  olderCharts: "The charts below are from an earlier answer.",
 
   tokens: "Tokens",
   kindOfToken: "Kind",
