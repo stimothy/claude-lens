@@ -60,7 +60,7 @@ Then open `http://localhost:6006` in your browser. Only your own computer can re
 | `npm run typecheck` | The types of the code and its tests | |
 | `npm run lint` | The code against the project's conventions | `npm run lint:fix` |
 | `npm run format` | The layout of every file except Markdown | `npm run format:fix` |
-| `npm test` | All the tests of the code, with the four commands below; needs the browser | |
+| `npm test` | The unit, integration and component tests, with the four commands below; needs the browser | |
 | `npm run test:unit` | The unit tests, and the import boundaries of the linter | |
 | `npm run test:integration` | The integration tests | |
 | `npm run test:component` | The components of the web app, in the browser | |
