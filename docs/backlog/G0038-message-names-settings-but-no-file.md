@@ -21,7 +21,7 @@ The message comes from `packages/server/src/http-server/port-taken-error.ts`. Th
 Another program already uses the port 57535. Choose another one with --port, or in the settings of claude-lens, such as {"port": 25368}.
 ```
 
-The help says of `--port <port>`: "Listen on this port this time, whatever the settings say; 0 takes any free port". Its text stands in `packages/cli/src/commands/run-command.ts`. `README.md` does not mention settings. Only [Database and configuration](../design/0006-database-and-configuration.md#the-settings) names the file. The advice itself is right: a port in `.claude-lens/settings.json` in the home folder worked at once.
+The help says of `--port <port>`: "Listen on this port this time, whatever the settings say; 0 takes any free port". Its text stands in `packages/cli/src/commands/run-command.ts`. `README.md` does not mention settings. Only [Database and configuration](../design/0006-database-and-configuration.md#the-settings) says where the file is. The advice itself is right: a port in `.claude-lens/settings.json` in the home folder worked at once.
 
 ## Proposed fix
 

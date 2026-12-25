@@ -11,7 +11,7 @@ createdAt: 2026-12-24T13:20:25Z
 
 ## Impact
 
-D0060 has every color stand in the theme, readable in all eight sets. Four ways around that pass every check today, so an unreadable or a stray color could reach a page unnoticed, above all where a component takes its colors in code.
+D0116 has every color stand in the theme, readable in all eight sets. Four ways around that pass every check today, so an unreadable or a stray color could reach a page unnoticed, above all where a component takes its colors in code.
 
 ## Details
 

@@ -21,4 +21,4 @@ A third place, `packages/server/src/disclosure/closed-error.ts:158`, looks at th
 
 ## Proposed fix
 
-Export the function that gives the kind from the topic `database`, and use it in `history-access.ts`. The topic `sessions` may import `database`. Leave `disclosure` as it is. This is worth doing when one of the two files is changed anyway.
+Put the function that gives the kind into a topic that both may import, such as `disclosure`, and use it in both files. It cannot come from `database`, because the linter lets only a repository import that topic, and `history-access.ts` is none. This is worth doing when one of the two files is changed anyway.

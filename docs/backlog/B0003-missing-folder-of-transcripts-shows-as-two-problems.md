@@ -1,7 +1,7 @@
 ---
 id: "B0003"
 area: Product
-summary: "While Claude Code has not made its folder for transcripts yet, the first screen reports two problems, of which one is untrue on macOS and neither names the folder."
+summary: "While Claude Code has not made its folder for transcripts yet, the first screen reports two problems on macOS, of which one is untrue, and one problem elsewhere, and none of them names the folder."
 priority: C4
 foundBy: Recruit
 createdAt: 2026-12-25T23:39:52Z
@@ -11,7 +11,7 @@ createdAt: 2026-12-25T23:39:52Z
 
 ## Impact
 
-Somebody who has never used Claude Code on the computer sees two problems on the first screen, although all is well. Both go away by themselves with the first session. Somebody who has moved the folder of Claude Code, which [G0016](G0016-claude-config-dir-is-not-read.md) is about, sees them too. They are then the only sign of what is wrong, and do not say it.
+Somebody who has never used Claude Code on the computer sees two problems on the first screen, or one where the system is not macOS, although all is well. They go away by themselves with the first session. Somebody who has moved the folder of Claude Code, which [G0016](G0016-claude-config-dir-is-not-read.md) is about, sees them too. They are then the only sign of what is wrong, and do not say it.
 
 ## Details
 
@@ -26,7 +26,7 @@ Somebody who has never used Claude Code on the computer sees two problems on the
 
 The first problem comes from `transcript-follower.ts` in `packages/server/src/transcripts/following/`, and the second from `files/node-transcript-files.ts` below it. [Following transcripts](../design/0008-following-transcripts.md#problems) describes a missing `projects` as an `unreadableFolder`.
 
-In the trial, the first session took 29.5 seconds to appear, and 1.3 seconds where the folder was there. This wait is not part of the defect, because the server watches nothing above that folder on purpose. All of this was tried on macOS only.
+In the trial, the first session took 29.5 seconds to appear, and 1.3 seconds where the folder was there. This wait is not part of the defect, because the server watches nothing above that folder on purpose. All of this was tried on macOS only. That one problem shows elsewhere was read from the code and not tried: there the page leaves out a `notWatched` without a code.
 
 ## Proposed fix
 

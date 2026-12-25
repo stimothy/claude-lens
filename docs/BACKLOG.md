@@ -17,7 +17,7 @@ An item's priority reflects how important it is and how much it affects the proj
 | ID | Area | Defect | Priority | Found By | Created At |
 | --- | --- | --- | --- | --- | --- |
 | [B0002](backlog/B0002-document-names-a-held-back-title.md) | Tooling | The design document of the session API says that a title can be missing because the reader held it back, but no reader holds a title back. | C4 | Raider | 2026-12-25T23:39:52Z |
-| [B0003](backlog/B0003-missing-folder-of-transcripts-shows-as-two-problems.md) | Product | While Claude Code has not made its folder for transcripts yet, the first screen reports two problems, of which one is untrue on macOS and neither names the folder. | C4 | Recruit | 2026-12-25T23:39:52Z |
+| [B0003](backlog/B0003-missing-folder-of-transcripts-shows-as-two-problems.md) | Product | While Claude Code has not made its folder for transcripts yet, the first screen reports two problems on macOS, of which one is untrue, and one problem elsewhere, and none of them names the folder. | C4 | Recruit | 2026-12-25T23:39:52Z |
 
 ## Gaps
 
