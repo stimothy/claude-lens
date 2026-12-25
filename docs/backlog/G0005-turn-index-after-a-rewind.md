@@ -15,7 +15,7 @@ The store keys a turn by its agent and by Claude Code's index of the turn, and t
 
 ## Details
 
-In 14 real transcripts with 847 prompts the index never went down and never came back, but none of them holds a rewind: no row is followed by two prompts that each start a turn. So the case was never seen. Nothing keeps a history yet, and a later migration can still rebuild the table of turns, so the gap has to be closed before the tool first saves real sessions.
+In 14 real transcripts with 847 prompts the index never went down and never came back, but none of them holds a rewind: no row is followed by two prompts that each start a turn. So the case was never seen. The server keeps a history from the moment a person starts it, and the gap is still open, because no rewind has been seen. While Claude Code still has a transcript, it can be read into the history again after a fix. For a session whose transcript is gone, the figures per turn stay as they were saved.
 
 ## Proposed fix
 

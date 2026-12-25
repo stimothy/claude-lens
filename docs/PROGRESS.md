@@ -9,7 +9,7 @@ It is not a changelog or a history.
 
 This section lists work being done now.
 
-- The first series of the product is being built: a thin slice from a transcript on disk to a chart on the screen, in the fifteen changes that study [S0001](study/S0001-product-architecture-and-roadmap.md) lists. The workspace with its checks, the model catalog, the database, the reading of transcript rows, the session store with its second migration, the following of transcript files, the frame of the web app, the ingestion, which follows the files and saves what they hold into the history, the HTTP server, which checks where a request comes from, tells its health, stops in order and serves the web app, the package of the types that the server and the web app share, the routes that tell the pages about the sessions, the page that lists the sessions, and the reading of the transcripts in the running server with its live events have landed. The list that updates by itself is next, then the command line and the page of a session.
+- The first series of the product is being built: a thin slice from a transcript on disk to a chart on the screen, in the fifteen changes that study [S0001](study/S0001-product-architecture-and-roadmap.md) lists. The workspace with its checks, the model catalog, the database, the reading of transcript rows, the session store with its second migration, the following of transcript files, the frame of the web app, the ingestion, which follows the files and saves what they hold into the history, the HTTP server, which checks where a request comes from, tells its health, stops in order and serves the web app, the package of the types that the server and the web app share, the routes that tell the pages about the sessions, the page that lists the sessions, and the reading of the transcripts in the running server with its live events have landed. The list that updates by itself, and marks a session that is incomplete, is next, then the command line and the page of a session.
 - The script that updates the model prices is built and waits, as a draft, for the answers to [Q0009](questions/Q0009-python-for-the-checks-of-the-scripts.md) and [Q0010](questions/Q0010-required-checks-for-the-python-scripts.md).
 
 ## Waiting on the Commander
@@ -33,4 +33,4 @@ This section lists work that is ready to start, in the order it should be picked
 
 This section lists work that cannot start or continue because of something other than the Commander, together with what blocks it.
 
-Nothing right now.
+- No change adds a migration before gap [G0003](backlog/G0003-no-backup-before-a-migration.md) is closed, because the database can hold history now and nothing copies it before a migration. No change that is planned next needs one.
