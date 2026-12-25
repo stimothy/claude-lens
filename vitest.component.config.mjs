@@ -32,8 +32,8 @@ export default defineConfig({
           // Runs every story a second time on the same page, and fails when either run does. A story that leaves
           // something behind, such as a router that stands on another address, so fails here.
           repeats: 1,
-          // Makes the window wide in the first run and narrow in the second, and fails a run in which something does not fit.
-          setupFiles: [join(STORYBOOK, "both-widths.ts")],
+          // The head of each file says what it does for every story.
+          setupFiles: ["warm-up.ts", "late-packages.ts", "both-widths.ts"].map((file) => join(STORYBOOK, file)),
           browser: {
             enabled: true,
             headless: true,
