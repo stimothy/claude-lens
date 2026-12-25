@@ -15,7 +15,7 @@ The server sends a content security policy that refuses a style written into the
 
 ## Details
 
-The Forgemaster of the charts opened the built page under the policy by hand, in the headless browser of the project, and found no violation with Recharts 3.11.3. [Web app](../design/0010-web-app.md#charts) describes that trial, and says that an upgrade of Recharts repeats it by hand until a test exists. `CLAUDE.md` says the same.
+The Forgemaster of the charts opened the built page under the policy by hand, in the headless browser of the project, and found no violation with Recharts 3.11.3. [Web app](../design/0010-web-app.md#what-the-policy-means-for-the-code) describes that trial, and says that an upgrade of Recharts repeats it by hand until a test exists. `CLAUDE.md` says the same.
 
 ## Proposed fix
 
