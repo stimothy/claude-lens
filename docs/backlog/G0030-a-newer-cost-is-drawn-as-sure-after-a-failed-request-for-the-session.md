@@ -11,7 +11,7 @@ createdAt: 2026-12-25T12:08:24Z
 
 ## Impact
 
-The charts learn from the answer for the session whether a charge for web searches is unknown and whether a part of the session is missing. When that request fails and the one for the calls over time succeeds, the charts grow on with the doubts of the older answer. A web search that was made since then adds to a solid line of the cost, without "at least". The captions say "until" in that state, and the notice at the top says that what is shown can be out of date.
+The charts learn from the answer for the session whether a charge for web searches is unknown and whether a part of the session is missing. When that request fails and the one for the calls over time succeeds, the charts grow on with the doubts of the older answer. A web search that was made since then adds to a solid line of the cost, without "at least". The captions say "until" in that state, and the notice at the top says that the request for the session failed.
 
 ## Details
 
