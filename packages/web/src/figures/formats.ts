@@ -51,8 +51,8 @@ export class Formats {
   }
 
   /**
-   * Writes the US dollars of a column in the same two ways, each to the cent. Those of the same cents that differ get as many
-   * further digits as tell them apart. When one is a least one, all are rounded down, so that none seems to fall.
+   * Writes the US dollars of a column, each to the cent. Those of the same cents that differ, and least ones below a cent, get
+   * as many further digits as they need. When one is a least one, all are rounded down, so that none seems to fall.
    */
   dollarsInColumn(totals: KnownTotal[]): string[] {
     return this.distinctDollars.inColumn(totals);

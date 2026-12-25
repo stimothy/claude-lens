@@ -47,7 +47,9 @@ export function GrowthOfSession(props: GrowthOfSessionProps): React.ReactElement
   const instead: string | null = answer ? nothingToDraw(answer, formats) : null;
   const hasCharts: boolean = Boolean(answer) && instead === null;
   const olderCharts: string | null = hasCharts ? WORDING.olderCharts : null;
-  const cutOffFromNewer: string | null = isCutOff(connection) ? olderCharts : null;
+  // What an answer said, such as that there is no call yet, is no longer known when the page may have missed a newer one.
+  const stateOfNow: string | null = isNotFound ? WORDING.callsNotFound : instead;
+  const stateOfAnswer: string | null = isCutOff(connection) ? olderCharts : stateOfNow;
 
   // Whether the server still knows the session is said by the session as a whole.
   useEffect((): void => {
@@ -61,11 +63,7 @@ export function GrowthOfSession(props: GrowthOfSessionProps): React.ReactElement
       <h2 className={styles.heading}>{WORDING.overTime}</h2>
       <div className={keepsSpace ? styles.awaited : undefined}>
         <AnswerNotices
-          state={stateOf(
-            isAwaited,
-            isNotFound ? WORDING.callsNotFound : (instead ?? cutOffFromNewer),
-            failureOfSession,
-          )}
+          state={stateOf(isAwaited, stateOfAnswer, failureOfSession)}
           failure={failureOfSession === null ? failure : null}
           connection={connection}
           serverFailure={hasCharts ? WORDING.newerChartFailure : WORDING.chartFailure}
@@ -90,11 +88,11 @@ export function GrowthOfSession(props: GrowthOfSessionProps): React.ReactElement
   );
 }
 
-// What an older answer said, such as that there is no call yet, is no longer known once any request of the page has failed.
-function stateOf(isAwaited: boolean, instead: string | null, failureOfSession: Error | null): string | null {
+// The notice at the top speaks for the whole page when the session itself could not be loaded.
+function stateOf(isAwaited: boolean, stateOfAnswer: string | null, failureOfSession: Error | null): string | null {
   if (isAwaited) {
     return WORDING.loadingChart;
   }
 
-  return failureOfSession === null ? instead : null;
+  return failureOfSession === null ? stateOfAnswer : null;
 }

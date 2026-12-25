@@ -57,6 +57,9 @@ export const LongFigures: StoryObj<typeof GrowthOfSession> = { play: showLongFig
 /** A session of one call. A sentence says why there is no chart, until a failure makes that uncertain. */
 export const NothingToDraw: StoryObj<typeof GrowthOfSession> = { play: expectSentence };
 
+/** The same session on a page that is cut off. A second call can have been answered since, so the sentence is not said. */
+export const NothingToDrawWhileCutOff: StoryObj<typeof GrowthOfSession> = { play: expectNoSentence };
+
 /** Calls that the server does not find although it knows the session. Whether it still does is asked once and not again. */
 export const UnknownCalls: StoryObj<typeof GrowthOfSession> = { play: expectQuestionForSession };
 
@@ -142,7 +145,7 @@ async function expectEveryReason({ canvas, canvasElement, mount }: StoryContext<
       "calls up to there have no sure price.",
   ]);
   await expect((await rowsOfTable(canvas)).slice(1)).toEqual([
-    ["11:05 AM", "1", "at least 1K", "at least $0.00"],
+    ["11:05 AM", "1", "at least 1K", "at least $0.005"],
     ["12:05 PM", "1", "at least 3.2K", "at least $0.01"],
   ]);
 }
@@ -231,6 +234,19 @@ async function expectSentence({ canvas, canvasElement, mount }: StoryContext<Gro
 
   await canvas.findByRole("alert");
   await expect(canvas.getByRole("status")).toBeEmptyDOMElement();
+}
+
+async function expectNoSentence({ canvas, mount }: StoryContext<GrowthOfSessionProps>): Promise<void> {
+  const { api, server }: ShownGrowth = await showGrowth(mount, {
+    session: { ...SESSION, calls: 1 },
+    connection: "lost",
+  });
+
+  api.seriesRequests.answer({ ...aSeries([{}]), to: aSeries([]).from });
+
+  await waitFor((): Promise<void> => expect(server.client.isFetching()).toBe(0));
+  await waitFor((): Promise<void> => expect(canvas.getByRole("status")).toBeEmptyDOMElement());
+  await expect(canvas.queryByRole("img")).toBeNull();
 }
 
 async function expectQuestionForSession({ canvas, mount }: StoryContext<GrowthOfSessionProps>): Promise<void> {

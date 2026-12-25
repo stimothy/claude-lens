@@ -3,7 +3,7 @@ id: "0016"
 title: Session pages
 description: "What the pages of the web app show of the sessions, what they say of what is not known, and what they do when the server gives no answer."
 createdAt: 2026-12-25T05:44:33Z
-updatedAt: 2026-12-25T12:04:45Z
+updatedAt: 2026-12-25T12:29:35Z
 ---
 
 # Session pages
@@ -82,7 +82,7 @@ Below the facts, two charts show how the BITE and the cost grew from the first c
 
 **The same as a table.** Below the charts, the same figures can be unfolded as a table with at most 12 rows, for whoever cannot see the charts or wants to read an amount. Its rows divide the time into stretches of the same length. A stretch without a call has no row. Each row says until when its totals hold, which is at most a 500th of the session after its last call, how many calls it has, and both totals up to there. The lines of the charts rise at the same moments. The rows are fewer when two of them would otherwise read the same time.
 
-A cost in the table has its cents, like every other amount of money on the page. Where two costs differ but have the same cents, as at the start of a session, these two get as many further digits as tell them apart, and enough that neither reads as nothing. The BITE has three digits, as on the axis. A total that is only a least one is rounded down, so that it never says too much. Its whole column is then rounded down with it, because the total would otherwise seem to fall where the doubt begins. This table has two forms for the same reason as [that of the tokens](#the-page-of-a-session): where it has less than 30rem of room, the time and the calls stand on one line and both totals below them, each below its own head.
+A cost in the table has its cents, like every other amount of money on the page. Where costs differ but have the same cents, as at the start of a session, these get as many further digits as tell them apart, and enough that none reads as nothing. A single sure cost below a cent reads "< $0.01", and a least one gets the digits it needs, such as "at least $0.006". Among the facts and above the chart, that one reads "at least $0.00". The BITE has three digits, as on the axis. A total that is only a least one is rounded down, so that it never says too much. Its whole column is then rounded down with it, because the total would otherwise seem to fall where the doubt begins. This table has two forms for the same reason as [that of the tokens](#the-page-of-a-session): where it has less than 30rem of room, the time and the calls stand on one line and both totals below them, each below its own head.
 
 The page asks for the calls over time once it knows the session, and not together with it. The charts need to know whether a part is missing and whether there were web searches, and the facts of a large session show sooner when nothing else is worked out beside them. Until the answer is there, the charts keep their space, so the table of the tokens does not move. The server gathers the calls into at most 500 stretches, which is about what a wide window can show.
 
@@ -97,7 +97,7 @@ In place of the charts, the page says why there are none:
 | The server knows the session but does not find its calls | That it did not find them. The page asks once more for the session as a whole, because it can be gone |
 | The request failed | Why, as for the session itself. [Charts that were there before](#older-charts) stay |
 
-When the last request for the session as a whole has failed too, only the notice at the top says so, and its button "Try again" asks for both. After any failure, none of the sentences above is said any longer, because each held only at the moment of an answer.
+When the last request for the session as a whole has failed too, only the notice at the top says so, and its button "Try again" asks for both. After any failure and while the page is cut off from the server, none of the sentences above is said any longer, because each held only at the moment of an answer. On a page that is cut off, nothing stands in their place, because the notice above every page gives the reason.
 
 #### Older charts
 
