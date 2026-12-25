@@ -3,7 +3,7 @@ id: "0017"
 title: Roadmap
 description: "The milestones in which claude-lens is built, what the first one holds, what each later one brings and has to watch for, and what the tool is not going to do."
 createdAt: 2026-12-25T22:33:31Z
-updatedAt: 2026-12-25T22:42:57Z
+updatedAt: 2026-12-25T22:51:17Z
 ---
 
 # Roadmap
@@ -143,7 +143,7 @@ A script that brings the [catalog of models](0005-pricing.md#the-catalog) up to 
 
 ## What can be lost until the fourth milestone
 
-Claude Code deletes a transcript 30 days after its last change, unless its setting `cleanupPeriodDays` says otherwise. The server reads only while it runs. What a transcript holds is lost for good when it is deleted before a server has read it, and nothing starts the server by itself before the fourth milestone. Until then, start it at least every few weeks, or raise `cleanupPeriodDays`.
+Claude Code deletes a transcript 30 days after its last change, unless its setting `cleanupPeriodDays` says otherwise. The server reads only while it runs. What a transcript holds is lost for good when it is deleted before a server has read it, and nothing starts the server by itself before the fourth milestone. Until then, start it more often than the period that `cleanupPeriodDays` sets, which is 30 days when nothing is set. A longer period gives more room, but does not replace the start.
 
 ## Ways not taken
 
