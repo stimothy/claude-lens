@@ -3,7 +3,7 @@ id: "0008"
 title: Following transcripts
 description: "How the server finds Claude Code's transcripts, reads what is added to them without disturbing a session, tells a replaced file from a grown one, and hands each complete line on."
 createdAt: 2026-12-24T10:23:46Z
-updatedAt: 2026-12-25T00:15:00Z
+updatedAt: 2026-12-25T01:21:16Z
 ---
 
 # Following transcripts
@@ -139,7 +139,7 @@ A file without a position is read from its start. This is also how files are rea
 
 ## Problems
 
-A problem with one file or folder never stops the others. The follower keeps a list of those that hold now, and `problems` hands it out. Each has its path, a reason from the table, the code of the operating system, if there is one, and the time at which it was first met. It also has the session, if the path tells one, and says whether rows of that session are out of reach because of it. It never holds anything of what a file says.
+A problem with one file or folder never stops the others. The follower keeps a list of those that hold now, and `problems` hands it out. Each has its path, a reason from the table, the code of the operating system, if there is one, and the time at which it was first met. It also has the session, if the path tells one, and says whether rows of that session are out of reach because of it. They are for the reasons `unreadableFolder`, `unreadableFile` and `symbolicLink`, unless the path is that of the small file of an agent. A pipe in the place of a transcript does not count, because `notAFile` holds only until the next list. A problem never holds anything of what a file says.
 
 | Reason | What happened | What follows |
 | --- | --- | --- |

@@ -1,4 +1,4 @@
-import { appendFileSync, chmodSync, mkdirSync, writeFileSync } from "node:fs";
+import { appendFileSync, chmodSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, expect, Mock, MockInstance, onTestFinished, test, vi } from "vitest";
 
@@ -28,6 +28,7 @@ import { ErrorAnswer, ReadingState, SessionDetails, SessionList } from "@claude-
 // No test waits this long: a stop that waited for it would run into the time limit of the test.
 const ENDLESS_GRACE_IN_MILLISECONDS = 60_000;
 const PAUSE_BETWEEN_SWEEPS = 30_000;
+const PAUSE_BETWEEN_LOOKS = 5000;
 
 let clock: MadeUpClock;
 let expectSilence: () => void;
@@ -186,6 +187,22 @@ test("an open page hears that a session starts to run", async (): Promise<void> 
   await untilHeard(page, "event: running\ndata: {}\n\n");
 
   expect(page.text).toContain("event: running");
+});
+
+test("a page that was told of a session that ran only between two looks hears that this has changed", async (): Promise<void> => {
+  const configuration: Configuration = configurationOfTheTest();
+  haveSession(configuration, SESSION_ID, { running: false });
+  const server: RunningServer = await startUntilTheTestEnds(configuration);
+  const page: Page = await Page.listenTo(server);
+
+  haveMarker(configuration);
+  const whileItRan: SessionDetails = await detailsFrom(server);
+  rmSync(markerIn(configuration));
+  await clock.pass(PAUSE_BETWEEN_LOOKS);
+  await until((): boolean => page.text.includes("event: running"));
+
+  expect(whileItRan.running).toBe("running");
+  expect((await detailsFrom(server)).running).toBe("notRunning");
 });
 
 test("a stream ends at a stop, however long requests may take", async (): Promise<void> => {
@@ -429,9 +446,14 @@ function linesOf(rows: MadeUpRow[]): string {
 }
 
 /** Has this very process run a session, because a marker counts only for a process that lives. */
-function haveMarker({ claudeFolder }: Configuration): void {
-  mkdirSync(join(claudeFolder, "sessions"), { recursive: true });
-  writeFileSync(join(claudeFolder, "sessions", `${process.pid}.json`), JSON.stringify({ sessionId: SESSION_ID }));
+function haveMarker(configuration: Configuration): void {
+  const marker: string = markerIn(configuration);
+  mkdirSync(dirname(marker), { recursive: true });
+  writeFileSync(marker, JSON.stringify({ sessionId: SESSION_ID }));
+}
+
+function markerIn({ claudeFolder }: Configuration): string {
+  return join(claudeFolder, "sessions", `${process.pid}.json`);
 }
 
 async function answerOf<Answer>({ address }: RunningServer, path: string): Promise<Answer> {

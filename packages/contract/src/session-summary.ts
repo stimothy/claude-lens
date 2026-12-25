@@ -45,8 +45,9 @@ export interface SessionSummary {
   usage: SessionUsage;
   /**
    * Whether the server knows that rows of the session are missing here, so that every figure can be too low. That is so
-   * for one of two reasons: a part of a transcript could not be saved, or a transcript cannot be opened. It says nothing
-   * of rows that are still to be read, which `activity` of the reading tells. While the reading has not caught up after a start, it can still be `false`.
+   * for one of two reasons: a part of a transcript could not be saved, or a transcript or the folder of its agents cannot
+   * be opened or is a link. After a start or a pause of the reading, it can be `false` until the reading meets the obstacle
+   * again. It says nothing of rows that are still to be read, which `activity` of the reading tells.
    */
   isIncomplete: boolean;
 }

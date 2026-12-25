@@ -21,7 +21,7 @@ import { ReadingController } from "./ingestion/status/reading-controller";
 import { EventHub } from "./live";
 import { EventController } from "./live/event-controller";
 import { claudeModelCatalog, ModelCatalog } from "./pricing";
-import { FiguresService, OverviewService, RunningSessions, SessionService } from "./sessions";
+import { FiguresService, OverviewService, SessionService } from "./sessions";
 import { DatabaseSessionRepository } from "./sessions/database-session-repository";
 import { DatabaseCallRepository } from "./sessions/figures/database-call-repository";
 import { DatabaseOverviewRepository } from "./sessions/overview/database-overview-repository";
@@ -173,8 +173,7 @@ function connectHistory(
   const figures = new FiguresService(new DatabaseCallRepository(database), catalog, (): Promise<void> =>
     SYSTEM_CLOCK.giveWay(),
   );
-  const running: RunningSessions = new RunningSessionFiles(claudeFolder);
-  const events = new EventHub({ clock: SYSTEM_CLOCK, running, report });
+  const events = new EventHub({ clock: SYSTEM_CLOCK, running: new RunningSessionFiles(claudeFolder), report });
   const ingestion = new IngestionService({
     files: new NodeTranscriptFiles(join(claudeFolder, TRANSCRIPT_FOLDER), process.platform),
     clock: SYSTEM_CLOCK,
@@ -186,7 +185,7 @@ function connectHistory(
   const overview = new OverviewService({
     history: new DatabaseOverviewRepository(database),
     figures,
-    running,
+    running: events.running,
     catalog,
     incompleteSessions: (): ReadonlySet<string> => ingestion.incompleteSessions(),
   });

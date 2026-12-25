@@ -3,7 +3,7 @@ id: "0011"
 title: Ingestion
 description: "How the server reads the transcripts into its history: which row becomes what, how turns and problems are counted, what happens when something fails, what the status tells, and when a file is read again."
 createdAt: 2026-12-24T16:01:57Z
-updatedAt: 2026-12-25T00:15:00Z
+updatedAt: 2026-12-25T01:21:16Z
 ---
 
 # Ingestion
@@ -196,9 +196,9 @@ When `onSessionsChanged` or `onStatusChanged` throws an error, the service notes
 
 ### Sessions that are incomplete
 
-The figures of a session are too low when rows of it were written that the history does not have. The service knows of this for two reasons: a transcript of the session is [set aside](#a-file-that-is-set-aside), or it [cannot be opened](0008-following-transcripts.md#problems), which is also so when the folder of its agents cannot be listed. The second counts only when the path tells the session. The small file of an agent does not count, because no figure comes from it.
+The figures of a session are too low when rows of it were written that the history does not have. The service knows of this for two reasons: a transcript of the session is [set aside](#a-file-that-is-set-aside), or it is out of reach. That is so when a transcript or the folder of its agents [cannot be opened or is a link](0008-following-transcripts.md#problems), which is not followed. The second counts only when the path tells the session. The small file of an agent does not count, because no figure comes from it.
 
-The service keeps this in memory and stores none of it. After a start or a pause, a session therefore counts as whole until the reading has met the obstacle again.
+The service keeps this in memory and stores none of it. After a start or a pause, a session therefore counts as whole until the reading has met the obstacle again. When the transcript behind the mark is deleted, the mark goes, although its unread rows are lost: at the next look when it was out of reach, and with the next follower when it was set aside.
 
 ## The status
 

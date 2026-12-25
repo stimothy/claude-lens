@@ -221,6 +221,49 @@ test.each<[string, RunningSessionsReading]>([
   expect(page.heard).toEqual([RUNNING]);
 });
 
+test.each<[string, RunningSessionsReading[], string[]]>([
+  ["a session ran", [{ sessionIds: new Set(["a"]), isComplete: true }], [RUNNING]],
+  ["a session ran, and then that it did not", [{ sessionIds: new Set(["a"]), isComplete: true }, NOBODY], [RUNNING]],
+  ["nobody knew", [{ sessionIds: new Set(), isComplete: false }], [RUNNING]],
+  ["nobody ran, as the look had found", [NOBODY], []],
+])(
+  "a page that was told between two looks that %s is corrected where it has to be",
+  async (_case: string, told: RunningSessionsReading[], events: string[]): Promise<void> => {
+    const madeUp = new MadeUpHub();
+    const page: Listener = await madeUp.listener();
+    const answers: RunningSessionsReading[] = [];
+    for (const reading of told) {
+      madeUp.running = reading;
+      answers.push(await madeUp.hub.running.now());
+    }
+
+    madeUp.running = NOBODY;
+    await madeUp.clock.pass(PAUSE_BETWEEN_LOOKS);
+    await madeUp.clock.pass(PAUSE_BETWEEN_LOOKS);
+
+    expect(answers).toEqual(told);
+    expect(page.heard).toEqual(events);
+  },
+);
+
+test("what is told while no page listens starts no look and leads to no event", async (): Promise<void> => {
+  const madeUp = new MadeUpHub();
+  await (await madeUp.listener()).leave();
+  madeUp.now.mockClear();
+
+  madeUp.running = { sessionIds: new Set(["a"]), isComplete: true };
+  await madeUp.hub.running.now();
+  await madeUp.clock.pass(PAUSE_BETWEEN_LOOKS);
+  const [looks, timers]: [number, number] = [madeUp.now.mock.calls.length, madeUp.clock.waitingTimers];
+  madeUp.running = NOBODY;
+  const page: Listener = await madeUp.listener();
+  await madeUp.clock.pass(PAUSE_BETWEEN_LOOKS);
+
+  // The one is the reading for the page itself.
+  expect([looks, timers]).toEqual([1, 0]);
+  expect(page.heard).toEqual([]);
+});
+
 test("the order in which running sessions are found is no change", async (): Promise<void> => {
   const madeUp = new MadeUpHub();
   madeUp.running = { sessionIds: new Set(["a", "b"]), isComplete: true };
@@ -289,6 +332,35 @@ test("a mistake while looking is reported and does not keep a stream from openin
 
   expect(madeUp.report).toHaveBeenCalledExactlyOnceWith(mistake);
   expect(page.heard).toEqual([READING]);
+});
+
+test("looks that fail are reported once, and the first good one tells what the pages may have missed", async (): Promise<void> => {
+  const madeUp = new MadeUpHub();
+  const [first, second]: [TypeError, TypeError] = [new TypeError("SECRET 1"), new TypeError("SECRET 2")];
+  madeUp.now.mockRejectedValueOnce(first).mockRejectedValueOnce(second);
+  const page: Listener = await madeUp.listener();
+  await madeUp.clock.pass(PAUSE_BETWEEN_LOOKS);
+  const heardWhileTheyFail: string[] = [...page.heard];
+
+  madeUp.running = { sessionIds: new Set(["a"]), isComplete: true };
+  await madeUp.clock.pass(PAUSE_BETWEEN_LOOKS);
+  await madeUp.clock.pass(PAUSE_BETWEEN_LOOKS);
+
+  expect(madeUp.report.mock.calls).toEqual([[first]]);
+  expect(heardWhileTheyFail).toEqual([]);
+  expect(page.heard).toEqual([RUNNING]);
+});
+
+test("a look that fails after a good one is reported again", async (): Promise<void> => {
+  const madeUp = new MadeUpHub();
+  const mistake = new TypeError("SECRET");
+  madeUp.now.mockRejectedValueOnce(mistake).mockResolvedValueOnce(NOBODY).mockRejectedValueOnce(mistake);
+  await madeUp.listener();
+
+  await madeUp.clock.pass(PAUSE_BETWEEN_LOOKS);
+  await madeUp.clock.pass(PAUSE_BETWEEN_LOOKS);
+
+  expect(madeUp.report.mock.calls).toEqual([[mistake], [mistake]]);
 });
 
 test("a stream with a mistake in it is reported and closed, and never fails", async (): Promise<void> => {

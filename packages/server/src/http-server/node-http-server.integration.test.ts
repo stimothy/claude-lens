@@ -86,13 +86,13 @@ test("an answer that goes on for longer than a request may take is not cut off",
   // The limits become short only now, so that a busy machine cannot make the first request exceed them.
   Object.assign((await arrived).server, { headersTimeout: 20, requestTimeout: 20 });
 
-  // A request that comes later and is cut off shows that the limits were looked at while the answer was under way.
+  // A request that comes later and is cut off shows that the limits were looked at while the answer was under way. How it
+  // is cut off is left open: when this process is held up, it writes to a connection that is closed already.
   const later: Socket = await send(server, "GET / HTTP/1.1\r\nHost: a\r\n");
-  const answerToTheLater: string = await text(later);
+  await new Promise((resolve: (value: unknown) => void): void => void later.on("close", resolve).resume());
   const writer: WritableStreamDefaultWriter<Uint8Array> = writable.getWriter();
   void writer.write(new TextEncoder().encode("late")).then((): Promise<void> => writer.close());
 
-  expect(answerToTheLater).toContain("408 Request Timeout");
   expect(await answer.text()).toBe("late");
 });
 

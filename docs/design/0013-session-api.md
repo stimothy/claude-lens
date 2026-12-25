@@ -3,7 +3,7 @@ id: "0013"
 title: Session API
 description: "Which routes tell the pages about sessions and the reading, which events say that something changed, what each answer holds and may leave open, how the figures are worked out, how a running session is recognized, and what a page has to keep to."
 createdAt: 2026-12-24T22:16:05Z
-updatedAt: 2026-12-25T02:46:41Z
+updatedAt: 2026-12-25T02:47:01Z
 ---
 
 # Session API
@@ -67,7 +67,7 @@ The list and the answer about one session show the session's title and the folde
 
 The `usage` holds the BITE, the cost, the tokens by kind and the web searches. Two counts say how far it can be trusted. `callsWithoutPrice` counts the calls that [have no price](0005-pricing.md#what-is-reported): their tokens are in the sums, and nothing of them is in the BITE and the cost. `callsInDoubt` counts the calls whose usage has a part that the reader does not know.
 
-**A session is incomplete** for one of two reasons: a part of a transcript could not be saved, so that the transcript was [set aside](0011-ingestion.md#a-file-that-is-set-aside), or a transcript cannot be opened, such as when its access rights forbid it. The second counts only when the place of the file tells its session. `isIncomplete` says nothing of rows that are still to be read, which the `activity` of [the reading](#the-state-of-the-reading) tells. After a start it is `false` until the reading has met the obstacle.
+**A session is incomplete** for one of two reasons: a part of a transcript could not be saved, so that the transcript was [set aside](0011-ingestion.md#a-file-that-is-set-aside), or a transcript or the folder of its agents cannot be opened, such as when its access rights forbid it, or is a link, which is not followed. The second counts only when the place of the file or folder tells its session. `isIncomplete` says nothing of rows that are still to be read, which the `activity` of [the reading](#the-state-of-the-reading) tells. After a start or a pause of the reading it can be `false` until the reading meets the obstacle again. The mark also goes when such a transcript is deleted, although its unread rows are lost.
 
 **The order.** The session that was active last comes first. Sessions of the same time follow the order in which the history got to know them, the newest first, and those without a time come last of all. `next` is the place of the last session of the page in this order, and `null` on the last page. The page hands it back as `before` and takes nothing from it, because its form may change.
 
@@ -148,11 +148,11 @@ sequenceDiagram
 
 **No event is remembered.** A page that was away learns nothing of what it missed, and asks for everything when its stream opens. The events have no ID, and the server ignores one that a browser sends.
 
-**Which sessions run is looked at every 5 seconds**, because no transcript changes when a session starts or ends. The server looks only while a stream is open, and once before each stream opens. A session that starts and ends between two looks is not told of.
+**Which sessions run is looked at every 5 seconds**, because no transcript changes when a session starts or ends. The server looks only while a stream is open, and once before each stream opens. A session that starts and ends between two looks is not told of, unless a page was told that it runs. The routes read [the markers](#whether-a-session-runs) anew for each request, so a page that asks between two looks can learn something that no look finds. The server therefore compares what a route tells with the last look. When the two differ, the next look sends `running`, whatever it finds itself, and the page asks again.
 
 **At most 100 streams are open at once**, over all pages and programs. A page that leaves makes room. A `HEAD` request is answered without a stream, because nobody would read or end it.
 
-**A stream never breaks off by an error.** When a mistake in the code keeps an event from being sent, the server logs it and ends the stream as usual, and the page opens another one. The same happens at [a stop](0012-http-server.md#health-and-stop).
+**A stream never breaks off by an error.** When a mistake in the code keeps an event from being sent, the server logs it and ends the stream as usual, and the page opens another one. A mistake while looking which sessions run ends no stream. It is logged once and not again while it lasts, the looks go on, and the first good one sends `running`. The streams also end as usual at [a stop](0012-http-server.md#health-and-stop).
 
 ## How the figures are worked out
 
@@ -186,7 +186,7 @@ A computation stops after its slice once every page that waits for it has gone. 
 
 ## Whether a session runs
 
-Claude Code writes a marker for each program that runs a session: a file in the folder `sessions` of its own folder, `.claude` in the user's home folder. The file is named after the number of the process and holds the ID of the session. The format is not documented and can change. `RunningSessionFiles` in the topic `transcripts` reads the markers anew for each request. In between, only [the events](#the-events) look at them. It takes the ID from them and nothing else.
+Claude Code writes a marker for each program that runs a session: a file in the folder `sessions` of its own folder, `.claude` in the user's home folder. The file is named after the number of the process and holds the ID of the session. The format is not documented and can change. `RunningSessionFiles` in the topic `transcripts` reads the markers anew for each request. [The events](#the-events) look at them too. It takes the ID from them and nothing else.
 
 A session is `running` when one of its markers counts. A marker counts only under these conditions:
 
@@ -207,6 +207,7 @@ What this cannot tell:
 - **It asks for everything that it shows each time its stream opens**, also when it opens again by itself. The `EventSource` of a browser says so with its event `open`. It asks after that and not before, so nothing can change unseen between the answer and the stream.
 - **It opens a new stream itself after a refusal.** An `EventSource` connects again by itself when a stream ends, but gives up when the answer is an error such as the status 503.
 - **All pages of a browser share one stream.** A browser keeps at most six connections to one address open, and a stream holds one for as long as it lasts. With a stream for each page, the sixth open page would leave no connection for any request, not even for the one that stops the server.
+- **It takes the status 404 for a session from an event as nothing to show**, and not as an error. The event can name a session that the history does not have, or not yet, such as one whose only transcript cannot be opened.
 - **It has at most one request in flight for a session.** When it learns meanwhile that the session has changed, it asks once more after the answer. It never cancels a request because of a change: while a session is being saved to again and again, no request would ever end.
 - **It loads everything of the list that it shows again when it learns of a change**, and shows each ID once. A page that shows one part at a time asks for this part again, and one that joins several parts asks for them again from the start. Adding only the next part to what was loaded before can [leave a session out or show it twice](#in-the-list).
 - **It lets its request end when the user goes to another page of the app**, because the answer is kept for the way back. When the user closes the page or loads it anew, the browser cancels the request, and the server stops working on it.

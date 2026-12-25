@@ -1,5 +1,9 @@
-import { FollowingProblem } from "./files/following-problem";
+import { FollowingProblem, ProblemReason } from "./files/following-problem";
 import { followedFileAt, sessionAt } from "./files/transcript-path";
+
+// What keeps the rows behind a path from being read. A file in another place is no transcript, and a pipe in the place of
+// one is a problem only until the next list.
+const OBSTACLES: ReadonlySet<ProblemReason> = new Set(["unreadableFolder", "unreadableFile", "symbolicLink"]);
 
 /** A problem that holds now, with what whoever shows it needs to know. */
 export interface LastingProblem extends FollowingProblem {
@@ -69,7 +73,7 @@ export class LastingProblems {
 }
 
 function hidesTranscript({ path, reason }: FollowingProblem): boolean {
-  return reason === "unreadableFolder" || (reason === "unreadableFile" && followedFileAt(path)?.kind === "transcript");
+  return OBSTACLES.has(reason) && followedFileAt(path)?.kind !== "agentFile";
 }
 
 function keyOf({ path, reason, code }: FollowingProblem): string {

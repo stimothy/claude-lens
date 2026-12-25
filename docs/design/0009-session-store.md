@@ -3,12 +3,12 @@ id: "0009"
 title: Session store
 description: "Which tables hold the history of the sessions and what each value means, how saving the same thing again changes nothing, and what the queries over the history have to watch for."
 createdAt: 2026-12-24T10:15:28Z
-updatedAt: 2026-12-25T00:15:00Z
+updatedAt: 2026-12-25T01:21:16Z
 ---
 
 # Session store
 
-Claude Code deletes its transcripts after 30 days. The topic `sessions` in `packages/server/src/sessions/` keeps what the tool needs of them in the SQLite database, which [Database and configuration](0006-database-and-configuration.md) describes. It can save what was read of a transcript and of the small files beside the transcripts of agents, and tell how far a file was read. The [ingestion](0011-ingestion.md) saves with it, but nothing starts that yet outside the tests. The same topic answers the pages, as [Session API](0013-session-api.md) describes.
+Claude Code deletes its transcripts after 30 days. The topic `sessions` in `packages/server/src/sessions/` keeps what the tool needs of them in the SQLite database, which [Database and configuration](0006-database-and-configuration.md) describes. It can save what was read of a transcript and of the small files beside the transcripts of agents, and tell how far a file was read. The [ingestion](0011-ingestion.md) saves with it while the server runs. The same topic answers the pages, as [Session API](0013-session-api.md) describes.
 
 The history holds figures, names and paths, and four kinds of [text](#texts): the initial prompt of a session, its titles, its recaps and the descriptions of its agents. Nothing that is derived from these is stored, neither the BITE and the cost of a call nor the project of a session. The only money in it is what Claude Code itself says that a session has cost.
 

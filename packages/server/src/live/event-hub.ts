@@ -28,6 +28,8 @@ export type StreamRefusal = Extract<ErrorCode, "stopping" | "too-many-streams">;
 export class EventHub {
   private readonly connections: EventHubConnections;
   private readonly streams = new Set<EventStream>();
+  /** Tells the routes which sessions run now. A page that they tell something soon outdated hears of it here. */
+  readonly running: RunningSessions;
   private readonly runningWatch: RunningWatch;
   private isClosed = false;
 
@@ -38,13 +40,14 @@ export class EventHub {
       ...connections,
       onChange: (): void => this.tell({ kind: "running" }),
     });
+    this.running = this.runningWatch;
   }
 
   /**
    * Opens a stream for a page, which ends when the page leaves, or says why there is none.
    *
    * The stream hears of every change from the moment of this call on. It is handed out only after a look at which sessions
-   * run, so whatever the page asks for afterwards is at least as new as what the next look is compared with.
+   * run, because what the page is told afterwards through {@link EventHub.running} is compared with that look.
    */
   async open(page: AbortSignal): Promise<ReadableStream<Uint8Array> | StreamRefusal> {
     if (this.isClosed) {

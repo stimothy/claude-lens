@@ -102,6 +102,80 @@ test("a session with a transcript that cannot be opened is incomplete until it c
   expect(ingestion.onSessionsChanged.mock.calls).toEqual([[["session-1"]], [["session-1"]], [["session-1"]]]);
 });
 
+test("a folder that cannot be listed marks its session, also when it takes the place of another one", async (): Promise<void> => {
+  const ingestion = new MadeUpIngestion();
+  ingestion.files.problems = [{ path: "bakery/session-1/subagents", reason: "unreadableFolder", code: "EACCES" }];
+  await ingestion.start();
+  const incompleteBefore: ReadonlySet<string> = ingestion.service.incompleteSessions();
+
+  ingestion.files.problems = [{ path: "garden/session-2/subagents", reason: "unreadableFolder", code: "EACCES" }];
+  await ingestion.clock.pass(SWEEP_PAUSE);
+
+  expect(incompleteBefore).toEqual(new Set(["session-1"]));
+  expect(ingestion.service.incompleteSessions()).toEqual(new Set(["session-2"]));
+});
+
+test("a link marks its session, unless it stands for the small file of an agent", async (): Promise<void> => {
+  const ingestion = new MadeUpIngestion();
+  ingestion.files.problems = [
+    { path: BAKERY, reason: "symbolicLink", code: null },
+    { path: "garden/session-2/subagents", reason: "symbolicLink", code: null },
+    { path: "garden/session-3/subagents/agent-7.meta.json", reason: "symbolicLink", code: null },
+  ];
+
+  await ingestion.start();
+
+  expect(ingestion.service.incompleteSessions()).toEqual(new Set(["session-1", "session-2"]));
+});
+
+test("a session whose transcript can be opened again after a pause is no longer incomplete", async (): Promise<void> => {
+  const ingestion = new MadeUpIngestion();
+  ingestion.files.write(GARDEN, LINE);
+  ingestion.files.write(BAKERY, LINE);
+  ingestion.files.refuseAccess(BAKERY, "EACCES");
+  ingestion.history.refuse(GARDEN, LOCKED);
+  await ingestion.start();
+  const before: [string, ReadonlySet<string>] = [ingestion.activity.name, ingestion.service.incompleteSessions()];
+
+  ingestion.files.allow(BAKERY);
+  await ingestion.clock.pass(FIRST_PAUSE);
+
+  expect(before).toEqual(["paused", new Set(["session-1"])]);
+  expect(ingestion.service.incompleteSessions()).toEqual(new Set());
+});
+
+test("whoever listens hears of a session whose transcript is gone after a pause and no longer set aside", async (): Promise<void> => {
+  const ingestion = new MadeUpIngestion();
+  ingestion.files.write(GARDEN, LINE);
+  ingestion.files.write(BAKERY, LINE);
+  ingestion.history.refuse(BAKERY, new TypeError("SECRET"));
+  ingestion.history.refuse(GARDEN, LOCKED);
+  await ingestion.start();
+  const before: [string, ReadonlySet<string>] = [ingestion.activity.name, ingestion.service.incompleteSessions()];
+  ingestion.onSessionsChanged.mockClear();
+
+  ingestion.files.remove(BAKERY);
+  await ingestion.clock.pass(FIRST_PAUSE);
+
+  expect(before).toEqual(["paused", new Set(["session-1"])]);
+  expect(ingestion.onSessionsChanged.mock.calls).toEqual([[["session-1"]]]);
+});
+
+test("another problem in the place of the one of a small file is a change of the status", async (): Promise<void> => {
+  const ingestion = new MadeUpIngestion();
+  ingestion.files.write(HELPER_FILE, agentFileContent({ ovenLight: true }));
+  await ingestion.start();
+  ingestion.onStatusChanged.mockClear();
+
+  ingestion.files.write(HELPER_FILE, agentFileContent({ ovenDoor: true }));
+  await ingestion.clock.pass(SWEEP_PAUSE);
+
+  expect(ingestion.onStatusChanged).toHaveBeenCalledOnce();
+  expect(ingestion.service.status().smallFileProblems).toEqual([
+    { kind: "unknownPart", name: "ovenDoor", fileCount: 1 },
+  ]);
+});
+
 test("whoever listens hears each change of the status, and nothing while it stays the same", async (): Promise<void> => {
   const ingestion = new MadeUpIngestion();
   const { files, history, onStatusChanged, service }: MadeUpIngestion = ingestion;
