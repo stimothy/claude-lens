@@ -88,7 +88,8 @@ test("a process that the system cannot start is told", async (): Promise<void> =
   onTestFinished((): void => {
     process.execPath = execPath;
   });
-  process.execPath = join(tmpdir(), "claude-lens-no-such-program");
+  // In a folder in which no other user of the computer can put a program.
+  process.execPath = join(temporaryFolder(), "no-such-program");
 
   await expect(startInBackground("made-up-server.cjs", undefined, placesOfTheTest())).rejects.toMatchObject({
     code: "ENOENT",

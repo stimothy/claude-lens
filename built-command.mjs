@@ -23,6 +23,9 @@ const NOT_RUNNING = /^claude-lens does not run\.\n$/;
 const PAUSE_IN_MILLISECONDS = 50;
 // Only a guard against a server that never writes its file, far longer than any needs to start on a busy machine.
 const LONGEST_START_IN_MILLISECONDS = 10_000;
+// A server that is killed is gone in a moment. Its process ID can stay for good, in a container whose first process does not
+// look after the processes that others have left.
+const LONGEST_END_IN_MILLISECONDS = 5000;
 const FIRST_LINE = /^claude-lens listens on (http:\/\/127\.0\.0\.1:\d+)\n$/;
 
 /**
@@ -187,10 +190,7 @@ async function endServerInBackground(homeFolder, programs) {
   const serverFile = join(homeFolder, ".claude-lens/server.json");
   const wasCutOff = programs.some(({ child }) => child.signalCode !== null && child.spawnargs.includes("--detached"));
   if (wasCutOff && existsSync(join(homeFolder, ".claude-lens/server.log"))) {
-    const end = performance.now() + LONGEST_START_IN_MILLISECONDS;
-    while (!existsSync(serverFile) && performance.now() < end) {
-      await wait(PAUSE_IN_MILLISECONDS);
-    }
+    await waitUntil(() => existsSync(serverFile), LONGEST_START_IN_MILLISECONDS);
   }
   const named = existsSync(serverFile) ? [JSON.parse(readFileSync(serverFile, "utf8")).processId] : [];
   for (const { errorOutput } of programs) {
@@ -200,10 +200,18 @@ async function endServerInBackground(homeFolder, programs) {
     }
   }
   for (const processId of named) {
-    while (isAlive(processId)) {
+    if (isAlive(processId)) {
       process.kill(processId, "SIGKILL");
-      await wait(PAUSE_IN_MILLISECONDS);
+      await waitUntil(() => !isAlive(processId), LONGEST_END_IN_MILLISECONDS);
     }
+  }
+}
+
+/** Waits until something holds, or for as long as it may take. */
+async function waitUntil(holds, longestWait) {
+  const end = performance.now() + longestWait;
+  while (!holds() && performance.now() < end) {
+    await wait(PAUSE_IN_MILLISECONDS);
   }
 }
 

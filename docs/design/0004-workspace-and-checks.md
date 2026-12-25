@@ -3,7 +3,7 @@ id: "0004"
 title: Workspace and checks
 description: "How the monorepo is laid out and built, how its imports resolve, and how the type check, the linter, the formatter, the tests and the coverage mark hold the code to its conventions."
 createdAt: 2026-12-24T06:52:18Z
-updatedAt: 2026-12-25T06:34:00Z
+updatedAt: 2026-12-25T07:46:32Z
 ---
 
 # Workspace and checks
@@ -222,7 +222,7 @@ All but the second have to end with code 0, and what the first three write is co
 
 The fourth one, [check-built-command.mjs](../../check-built-command.mjs), runs the [command](0014-command-line.md) through the link that `npm ci` makes in `node_modules/.bin/`, so it goes the whole way from the launcher to the server. It starts the server on a port that the system gives, asks for its status, stops it and asks again. It does so twice: first with a server in the terminal, and then with one in the background, which has to warn of a setting that is not known, and whose log it reads at the end. It leaves `claude-lens open` out, because no check may open a browser. While the first server runs, it also asks for the status without reading the answer, and uses the command in a wrong way. What each command writes to the standard output, what it writes to the standard error and the code with which it ends are each compared as a whole, also those of the start. The one exception is the usage, which follows the refusal of a wrong use: only its first line is compared. It first makes sure that the command would use the temporary home folder of the check, because the server would otherwise read and save the sessions of the person who runs it. The environment names a proxy, which has to hear nothing. It has the same limit of two minutes.
 
-This fourth program also ends a server in the background that is left when something goes wrong, by the process ID that its file or the words of the command name. A signal, such as that of Ctrl and C, is one of these cases. When it comes while the server still starts, the program waits up to 10 seconds for the file, because nothing else names the server. Two cases stay open: a server that takes longer than that, and a check that is itself killed at once. The server then goes on, and its temporary home folder stays. Its command line holds `detached-server.js`, by which a person finds the process and ends it.
+This fourth program also ends a server in the background that is left when something goes wrong, by the process ID that its file or the words of the command name. A signal, such as that of Ctrl and C, is one of these cases. When it comes while the server still starts, the program waits up to 10 seconds for the file, because nothing else names the server. It waits at most 5 seconds until a server that it has ended is gone, because in a container whose first process does not look after orphans the process ID can stay. Two cases stay open: a server that takes longer than that, and a check that is itself killed at once. The server then goes on, and its temporary home folder stays. Its command line holds `detached-server.js`, by which a person finds the process and ends it.
 
 The tests of all four programs run with the unit tests. Those of the third use made-up servers with one fault each, and those of the fourth made-up commands.
 

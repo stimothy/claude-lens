@@ -140,28 +140,52 @@ test("a refused start of which the log says nothing is told as such, with the wa
   expect(code).toBe(1);
 });
 
-test("a start that takes long is no longer waited for after thirty seconds, and goes on", async (): Promise<void> => {
+test("a server that ends after its first answer does not run", async (): Promise<void> => {
   const servers = new MadeUpServers();
+  servers.findProcess.mockResolvedValue(ABSENT).mockResolvedValueOnce(aRunningServer());
   const surroundings = new MadeUpSurroundings(servers);
-  const begin: number = surroundings.time;
-  const waits: number[] = [];
-  servers.findProcess.mockImplementation((_processId: number, longestAnswer: number): Promise<Finding> => {
-    waits.push(longestAnswer);
-    // The port is there, and gives no answer before the usual limit.
-    surroundings.time += Math.min(10_000, longestAnswer);
-
-    return Promise.resolve(SILENT);
-  });
+  const hasEnded = (): boolean => servers.findProcess.mock.calls.length > 1;
+  const words = (): string[] => [LISTENS, "claude-lens ends because something went wrong."];
+  surroundings.startInBackground.mockResolvedValue(aBackgroundServer({ hasEnded, words }));
 
   const code: number = await runCommand(["start", "--detached"], surroundings);
 
-  expect(waits).toEqual([30_000, 19_950, 9900]);
-  expect(surroundings.time - begin).toBe(30_000 + 50);
   expect(surroundings.lines).toEqual([
-    ["warn", `claude-lens still starts (process 4711). claude-lens status tells when it is ready.\n${LOG}`],
+    ["warn", LISTENS],
+    ["warn", "claude-lens ends because something went wrong."],
+    ["warn", HAS_ENDED],
   ]);
   expect(code).toBe(1);
 });
+
+test.each<[string, Finding[], number[]]>([
+  ["gives no answer", [], [30_000, 19_950, 9900]],
+  ["answers only once", [SILENT, aRunningServer()], [30_000, 19_950, 9950]],
+])(
+  "a server that %s is no longer waited for after thirty seconds, and goes on",
+  async (_name: string, findings: Finding[], expectedWaits: number[]): Promise<void> => {
+    const servers = new MadeUpServers();
+    const surroundings = new MadeUpSurroundings(servers);
+    const begin: number = surroundings.time;
+    const waits: number[] = [];
+    servers.findProcess.mockImplementation((_processId: number, longestAnswer: number): Promise<Finding> => {
+      waits.push(longestAnswer);
+      // Every answer, and the wait for one that never comes, takes as long as the usual limit allows.
+      surroundings.time += Math.min(10_000, longestAnswer);
+
+      return Promise.resolve(findings[waits.length - 1] ?? SILENT);
+    });
+
+    const code: number = await runCommand(["start", "--detached"], surroundings);
+
+    expect(waits).toEqual(expectedWaits);
+    expect(surroundings.time - begin).toBe(30_000 + 50);
+    expect(surroundings.lines).toEqual([
+      ["warn", `claude-lens still starts (process 4711). claude-lens status tells when it is ready.\n${LOG}`],
+    ]);
+    expect(code).toBe(1);
+  },
+);
 
 test.each<[string, Error, RegExp]>([
   [

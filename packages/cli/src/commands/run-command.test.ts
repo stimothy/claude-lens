@@ -86,6 +86,27 @@ test.each<[string, Partial<ServerHealth>, string[]]>([
   },
 );
 
+test.each<[string[], "say" | "warn"]>([
+  [["start"], "warn"],
+  [["start", "--detached"], "say"],
+])(
+  "a server that already runs is told by %j also when the build on the disk cannot be read",
+  async (words: string[], kind: "say" | "warn"): Promise<void> => {
+    const surroundings = new MadeUpSurroundings(new MadeUpServers(aRunningServer()));
+    vi.spyOn(surroundings, "buildIdOnDisk").mockImplementation((): never => {
+      throw new TypeError("SECRET");
+    });
+
+    const code: number = await runCommand(words, surroundings);
+
+    expect(surroundings.lines).toEqual([
+      [kind, "claude-lens already runs on http://127.0.0.1:4000 (process 4711, since 2026-01-05 09:05)."],
+      ["warn", expect.stringMatching(/^claude-lens start has failed\.\nTypeError: <withheld>\n/)],
+    ]);
+    expect(code).toBe(1);
+  },
+);
+
 test.each<[string, Partial<ServerHealth>, string, string]>([
   ["the build of this disk", {}, "0123456789ab, the one on this disk", "ready"],
   ["another build", { build: "9f31c2ab77e0" }, OTHER_BUILD, "ready"],

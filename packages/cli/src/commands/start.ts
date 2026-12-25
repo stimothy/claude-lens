@@ -15,7 +15,9 @@ export async function start(
 ): Promise<ExitCode> {
   const found: Finding = await servers.find();
   if (found.state === "running") {
-    [alreadyRuns(found), ...warningsOfBuild(found, buildIdOnDisk())].forEach((line: string): void => output.warn(line));
+    // Comes first, because the build on the disk may be one that cannot be read.
+    output.warn(alreadyRuns(found));
+    warningsOfBuild(found, buildIdOnDisk()).forEach((line: string): void => output.warn(line));
 
     return ExitCode.NotDone;
   }

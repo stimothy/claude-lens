@@ -138,11 +138,27 @@ const STILL_STARTS = [
    return setInterval(() => {}, 1000);`,
 ];
 
+// The server has a parent that never asks how it ended, so its process ID stays for as long as the parent goes on. The same
+// happens to every server in a container whose first process does not look after the processes that others have left.
+const KEEPS_ID = [
+  'const server = spawn(process.execPath, ["-e", wait, homedir()], { detached: true, stdio: "ignore" });',
+  `const sleep = (time) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, time);
+   const start = "const { pid } = child_process.spawn(process.execPath, ['-e', ...process.argv.slice(2)], { stdio: 'ignore' });"
+     + "fs.writeFileSync(process.argv[1], String(pid)); (" + sleep + ")(60_000);";
+   const child = join(__dirname, "child");
+   const parent = spawn(process.execPath, ["-e", start, child, wait, homedir()], { detached: true, stdio: "ignore" });
+   parent.unref();
+   writeFileSync(join(__dirname, "parent"), String(parent.pid));
+   for (let tries = 0; tries < 6000 && !(existsSync(child) && readFileSync(child, "utf8")); tries++) sleep(10);
+   const server = { pid: Number(readFileSync(child, "utf8")), unref: () => {} };`,
+];
+
 // Every program runs here and not in a test, because a test has a time limit that a busy machine can exceed. The checks
 // run at the same time, because each of them waits for one program after the other.
-const [good, missing, ...faulty] = await Promise.all([
+const [good, missing, keepsId, ...faulty] = await Promise.all([
   check(GOOD_COMMAND),
   check(null),
+  checkWithIdThatStays(),
   ...FAULTS.map(([name, right, wrong]) => checkWithFault(name, right, wrong)),
 ]);
 const refusals = new Map(faulty);
@@ -207,6 +223,10 @@ test("no server and no folder is left when signals end the check", () => {
   });
 });
 
+test("a server that has ended holds nothing up, also when its process ID stays", () => {
+  expect(keepsId).toEqual({ error: undefined, isIdStillThere: true });
+});
+
 test("a temporary folder may have any name", () => {
   expect(inOddFolder.error).toBeUndefined();
   expect(inOddFolder.calls[0]).toContain(ODD_NAME);
@@ -234,6 +254,16 @@ function withFault(right, wrong) {
   }
 
   return GOOD_COMMAND.replaceAll(right, wrong);
+}
+
+/** Checks a command whose server keeps its process ID, and tells whether it still had it when the check was done. */
+async function checkWithIdThatStays() {
+  const { error, leftServers, parent } = await check(withFault(...KEEPS_ID));
+  if (isAlive(parent)) {
+    process.kill(parent, "SIGKILL");
+  }
+
+  return { error, isIdStillThere: leftServers[0] };
 }
 
 async function checkInOddFolder() {
@@ -313,6 +343,7 @@ async function check(command, options = {}) {
       error,
       calls: linesOf(calls),
       leftServers: leftServersOf(project),
+      parent: Number(linesOf(join(project, "node_modules/.bin/parent"))[0]),
     };
   } finally {
     rmSync(project, { recursive: true });

@@ -3,7 +3,7 @@ id: "0014"
 title: Command line
 description: "How the command claude-lens starts the server in the terminal or in the background with a log, finds the one that runs, tells its status, opens its page and stops it, how it is set up and updated, and how it notices an old or a missing build."
 createdAt: 2026-12-25T03:34:06Z
-updatedAt: 2026-12-25T07:16:32Z
+updatedAt: 2026-12-25T07:46:32Z
 ---
 
 # Command line
@@ -39,7 +39,7 @@ flowchart TD
     first{"The command looks for the running server"} -->|"it answers"| already["The command says that it already runs: code 0"]
     first -->|"none, or it is silent"| begin["The command creates the data folder, opens the log and starts the process"]
     begin --> wait{"The command waits for up to 30 seconds"}
-    wait -->|"server.json names the process, and its health matches"| runs["The command tells the address, the process ID and the log: code 0"]
+    wait -->|"server.json names the process, and its health matches twice"| runs["The command tells the address, the process ID and the log: code 0"]
     wait -->|"neither within 30 seconds"| still["The command says that the server still starts: code 1"]
     wait -->|"the process has ended"| again{"The command looks once more for a running server"}
     again -->|"one answers"| already
@@ -49,7 +49,7 @@ flowchart TD
 - **The process** has no input, works in the data folder, so that it holds no other folder or disk busy, and leads a session of its own on macOS and Linux. Ctrl and C or the end of the terminal therefore do not reach it. On Windows it gets a console of its own, whose window is hidden.
 - **While it waits, the command asks only the process that it has started.** As long as `server.json` names another one, no request is sent.
 - **A refusal reads as in the terminal**, because the words are those that the server wrote, without the head of each entry of the log. When another server is there but silent, the command adds this. In every case it says that the process has ended, and names the log. When the log holds no word of the process, such as when the disk is full, the command says so, and that a start in the terminal may show the reason.
-- **Warnings of the start** are shown too, such as that of a setting that is not known. The first answer of the server can arrive a moment before it has written them. The command therefore waits for a second answer, before which [they are written](0012-http-server.md#what-the-server-writes).
+- **Warnings of the start** are shown too, such as that of a setting that is not known. The first answer of the server can arrive a moment before it has written them. The command therefore waits for a second answer, before which [they are written](0012-http-server.md#what-the-server-writes). Only then does the server count as running, and one that ends after its first answer is told like a refusal.
 - **Two starts at the same time** are no failure. The lock refuses one of the servers, its command looks once more, finds the other server and says that it already runs. When that one does not answer yet, because it migrates the database, the command says so with code 1.
 - **A start that takes longer than 30 seconds** goes on. The command names its process, and `status` tells when it is ready.
 - **A log that cannot be opened** keeps the server from being started, because nobody would hear what it has to say.

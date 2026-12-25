@@ -123,8 +123,11 @@ test("what a program tells of an error stands in the log in its closed form, as 
   expect(contentOf(file)).not.toContain("SECRET");
 });
 
-test("what was added is read from a place on, also when the log has begun anew since", (): void => {
-  writeFileSync(file, "a".repeat(MOST_BYTES - 60));
+test.each<[string, number]>([
+  ["before the first entry", 0],
+  ["between two entries", 60],
+])("what was added is read whole when the log begins anew %s", (_name: string, rest: number): void => {
+  writeFileSync(file, "a".repeat(MOST_BYTES - rest));
   const size: number = log.size();
 
   log.write("The oven is on.\n");

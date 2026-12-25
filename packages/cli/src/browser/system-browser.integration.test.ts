@@ -12,7 +12,6 @@ const SHORT_WAIT_IN_MILLISECONDS = 50;
 // Nearly as long as a test may take, because a busy machine can need long to start a program.
 const LONGEST_WAIT_IN_MILLISECONDS = 4500;
 const ADDRESS = "http://127.0.0.1:4000";
-const NO_PROGRAM: OpeningProgram = { name: join(tmpdir(), "claude-lens-no-such-program"), words: [] };
 
 // No test here may ever start the program of the system: each one gives a program that it has written itself.
 test("the program gets the address behind its own words, as they are and without a terminal", async (): Promise<void> => {
@@ -39,7 +38,7 @@ test("what the program writes reaches no terminal", async (): Promise<void> => {
 });
 
 test("a program that is not there is told", async (): Promise<void> => {
-  await expect(new SystemBrowser(NO_PROGRAM).open(ADDRESS)).rejects.toMatchObject({
+  await expect(new SystemBrowser(noProgram()).open(ADDRESS)).rejects.toMatchObject({
     name: "BrowserNotOpenedError",
     cause: { code: "ENOENT" },
   });
@@ -71,7 +70,7 @@ test("a program has three seconds to fail unless its browser says otherwise", as
   const timeout: Mock = vi.spyOn(AbortSignal, "timeout");
   onTestFinished((): void => timeout.mockRestore());
 
-  await expect(new SystemBrowser(NO_PROGRAM).open(ADDRESS)).rejects.toThrow(BrowserNotOpenedError);
+  await expect(new SystemBrowser(noProgram()).open(ADDRESS)).rejects.toThrow(BrowserNotOpenedError);
 
   expect(timeout).toHaveBeenCalledExactlyOnceWith(3000);
 });
@@ -100,12 +99,23 @@ function browserWith(
   return new SystemBrowser({ name: process.execPath, words: [program, ...words] }, longestOpening);
 }
 
+/** Names a program that is not there, in a folder in which no other user of the computer can put one. */
+function noProgram(): OpeningProgram {
+  return { name: join(temporaryFolder(), "no-such-program"), words: [] };
+}
+
+function temporaryFolder(): string {
+  const folder: string = mkdtempSync(join(tmpdir(), "claude-lens browser-"));
+  onTestFinished((): void => rmSync(folder, { recursive: true }));
+
+  return folder;
+}
+
 /** Writes a program that keeps what it was given and then does what the test says. */
 function programThat(code: string): MadeUpProgram {
-  const folder: string = mkdtempSync(join(tmpdir(), "claude-lens browser-"));
+  const folder: string = temporaryFolder();
   const name: string = join(folder, "made-up-browser.cjs");
   const file: string = join(folder, "heard.json");
-  onTestFinished((): void => rmSync(folder, { recursive: true }));
   writeFileSync(
     name,
     `const fs = require("node:fs");

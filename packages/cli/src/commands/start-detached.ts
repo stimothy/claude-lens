@@ -63,20 +63,25 @@ export async function startDetached(
   }
 }
 
+/**
+ * Waits until the server has answered twice. The first answer can arrive a moment before the server has written its warnings
+ * to the log. It has written them once it answers again, because it does so in the same turn as it begins to answer.
+ */
 async function beginningOf(
   server: BackgroundServer,
   servers: Servers,
   clock: Surroundings["clock"],
 ): Promise<Beginning> {
   const end: number = clock.now() + LONGEST_START_IN_MILLISECONDS;
+  let hasAnswered = false;
   for (let rest: number = LONGEST_START_IN_MILLISECONDS; rest > 0; rest = end - clock.now()) {
     const found: Finding = await servers.findProcess(server.processId, rest);
     if (found.state === "running") {
-      // The first answer can arrive a moment before the server has written its warnings to the log. It has written them
-      // once it answers again, because it does so in the same turn as it begins to answer.
-      await servers.findProcess(server.processId, rest);
-
-      return found;
+      if (hasAnswered) {
+        return found;
+      }
+      hasAnswered = true;
+      continue;
     }
     if (server.hasEnded()) {
       return "ended";
