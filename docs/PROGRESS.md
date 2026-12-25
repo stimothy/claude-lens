@@ -9,7 +9,7 @@ It is not a changelog or a history.
 
 This section lists work being done now.
 
-- The first series of the product has landed, in fifteen changes: a thin slice from a transcript on disk to a chart on the screen. [Architecture](design/0001-architecture.md) describes what it built, and [Roadmap](design/0017-roadmap.md) what the later milestones bring. Its last step runs now: three reviewers go through the whole series together, and a first-time user tries what it added. What they confirm goes to the backlog.
+- The first series of the product has landed: a thin slice from a transcript on disk to a chart on the screen. [Architecture](design/0001-architecture.md) describes what it built, and [Roadmap](design/0017-roadmap.md) what the later milestones bring. Its last step runs now: three reviewers go through the whole series together, and a first-time user tries what it added. What they confirm goes to the backlog.
 - The script that updates the model prices is built and waits, as a draft, for the answers to [Q0009](questions/Q0009-python-for-the-checks-of-the-scripts.md) and [Q0010](questions/Q0010-required-checks-for-the-python-scripts.md).
 
 ## Waiting on the Commander

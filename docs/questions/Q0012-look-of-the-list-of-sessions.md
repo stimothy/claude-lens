@@ -12,7 +12,7 @@ createdAt: 2026-12-24T21:28:39Z
 
 ## Context
 
-The start page of the web app is going to list the sessions. How a page looks and feels is the Commander's alone to decide. The Forgemaster of that page drew three drafts of the list and found nine smaller choices of the same kind. The review of the list added one, and the change that keeps the list up to date by itself seven more. The look as a whole, with the themes, belongs to the second milestone, so these answers only have to carry the first series.
+The start page of the web app lists the sessions. How a page looks and feels is the Commander's alone to decide. The Forgemaster of that page drew three drafts of the list and found nine smaller choices of the same kind. The review of the list added one, and the change that keeps the list up to date by itself seven more. The look as a whole, with the themes, belongs to the second milestone, so these answers only have to carry the first series.
 
 ## Details
 
