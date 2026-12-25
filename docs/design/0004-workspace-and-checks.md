@@ -3,7 +3,7 @@ id: "0004"
 title: Workspace and checks
 description: "How the monorepo is laid out and built, how its imports resolve, and how the type check, the linter, the formatter, the tests and the coverage mark hold the code to its conventions."
 createdAt: 2026-12-24T06:52:18Z
-updatedAt: 2026-12-25T15:03:02Z
+updatedAt: 2026-12-25T15:45:40Z
 ---
 
 # Workspace and checks
@@ -213,7 +213,7 @@ All limits stand in the configuration. Each is well above what was measured on a
 
 | Limit | For | Longest seen |
 | --- | --- | --- |
-| 60 seconds | A wait for something that shows, a click, or the opening of a page | 30 seconds for new rows, and 15 for anything else |
+| 60 seconds | A wait for something that shows, a click, or the opening of a page | 30 seconds for new rows, and 16 for anything else |
 | 3 minutes | A whole test, the start of the server included | 52 seconds |
 
 The longest wait is by design: on Linux the server finds a new row only with its [regular sweep](0008-following-transcripts.md), after up to 30 seconds. Rows that belong together are therefore written at once. Nothing runs again after a failure. A failed test writes to the log what each server wrote, what the proxy noted, what each open page shows as text and how long each step took. That has to be enough to find the cause, because the project never runs a failed check again.
