@@ -1,4 +1,4 @@
-import { expect, Mock, test, vi } from "vitest";
+import { afterEach, expect, Mock, test, vi } from "vitest";
 
 import {
   HistoryUnavailableError,
@@ -12,6 +12,28 @@ import { aList, aSession } from "./session-list.test-helper";
 import { SessionList } from "@claude-lens/contract";
 
 const LIST: SessionList = aList([aSession()], "a-place");
+
+afterEach((): void => {
+  vi.unstubAllGlobals();
+});
+
+test("the browser itself sends the requests unless told otherwise", async (): Promise<void> => {
+  const asked: string[] = [];
+  vi.stubGlobal("fetch", function (this: unknown, address: string): Promise<Response> {
+    // The browser refuses to run its function as the method of another object.
+    if (this !== undefined && this !== globalThis) {
+      throw new TypeError("Illegal invocation");
+    }
+    asked.push(address);
+
+    return Promise.resolve(new Response(JSON.stringify(LIST)));
+  });
+
+  const list: SessionList = await new HttpApi().sessions({ before: null, limit: 50 });
+
+  expect(list).toEqual(LIST);
+  expect(asked).toEqual(["/api/sessions?limit=50"]);
+});
 
 test.each([
   [null, "/api/sessions?limit=50"],

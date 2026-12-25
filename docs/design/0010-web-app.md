@@ -3,7 +3,7 @@ id: "0010"
 title: Web app
 description: "How the web app is laid out and built, what its frame gives every page, how it lists the sessions and asks the server for them, how it fits a narrow screen, how its theme works, how it is kept from loading anything from outside, and how its stories are run as component tests."
 createdAt: 2026-12-24T11:24:00Z
-updatedAt: 2026-12-25T00:14:00Z
+updatedAt: 2026-12-25T01:00:19Z
 ---
 
 # Web app
@@ -57,7 +57,7 @@ Every story is held to this, as [Both widths](#both-widths) explains, so a new p
 
 The first page lists the sessions, the one that was active last at the top. An entry shows the title, which leads to the page of the session, the project, the cost and the BITE, the models, the start and the last activity, and whether the session runs now. It holds nothing else of a session.
 
-**What is not known is said**, and never shown as 0 or as an empty text. A session without a title is named by the first 8 characters of its ID, and a model without a name by its own ID. When some calls have no known price, or were priced from incomplete figures, the cost and the BITE say "at least", are rounded down and stand above a sentence that says how many calls it is. When no call has a price, both are "Unknown". A session whose running state the server does not know says so in words.
+**What is not known is said**, and never shown as 0 or as an empty text. A session without a title is named by the first 8 characters of its ID, and a model without a name by its own ID. When some calls have no known price, or have a usage that is not fully understood, the cost and the BITE say "at least" and are rounded down. A sentence below them says for each of the two how many calls it is, and one call can count in both. When no call has a price, both figures are "Unknown". The server leaves the charge for web searches out of the cost, so the cost of a session that made any says "at least" too, and a sentence says how many searches are not in it. The BITE, which counts only tokens, stays exact then. Models that share a name, as an ID with a date and the same one without it do, are named once. A session whose running state the server does not know says so in words.
 
 **The list is shown in parts of 50.** "Older sessions" leads to the next part. Its address holds the place that the server gave, as in `/?before=...`, so "Back" and loading the page anew keep the part. An answer holds each session once, and only one answer is shown at a time, so no session can stand in the list twice. That a session can move between two parts [belongs to the order](0013-session-api.md#in-the-list), and the part that is shown is always asked for as a whole.
 
@@ -83,7 +83,7 @@ A component never sends a request. It uses a hook of the topic `api`, such as `u
 
 ### When a page asks
 
-[TanStack Query](https://tanstack.com/query), in version 5.108.9, holds the answers and tells the components of new ones. Its own reasons to ask are turned off but one: it sends a request whenever something begins to be shown, whatever it holds already. The list of another part begins anew, so paging asks as well.
+[TanStack Query](https://tanstack.com/query), in version 5.108.9, holds the answers and tells the components of new ones. Its own reasons to ask are turned off but one: it sends a request whenever something begins to be shown, whatever it holds already. The list of another part begins anew, so paging asks as well. Every answer is kept until the page is closed or loaded anew. A part of 50 sessions takes about 36 KB of memory. Asking again replaces an answer, so only a new place in the list adds one.
 
 Every other request goes through the class `RequestGate`. It keeps to one request in flight for each answer and cancels none. The following diagram shows what it does with a reason to ask.
 
@@ -98,12 +98,12 @@ flowchart TD
 
 There are two kinds of reasons:
 
-- **A doubt of the page or the user**, `askAgain`. The page has become visible, the browser has brought it back from its memory, or the user has pressed "Try again". It always asks.
+- **A doubt of the page or the user**, `askAgain`. The page has become visible, the browser has brought it back from its memory or goes on with it after having frozen it (the event `resume`), or the user has pressed "Try again". It always asks.
 - **News from the server**, `askForNews`. No code calls it yet: it is the place where the live events are going to plug in. It does not ask after a failure of the server, and not while the page may not ask by itself.
 
 A wish belongs to the answer and not to the page that shows it. When the user leaves the list during a request and comes back, the change that was told meanwhile is still asked for.
 
-After a failure that can end by itself, the gate asks again 5 seconds later. A page that nobody sees makes neither these attempts nor a wish come true, because it asks for everything anyway once it is seen. It only makes the one request of its start.
+After a failure that can end by itself, the gate asks again 5 seconds later. A page that nobody sees makes neither these attempts nor a wish come true, because it asks for everything anyway once it is seen. It only makes the one request of its start, and asks when the browser goes on with it after having frozen it.
 
 ### Checking the answers
 

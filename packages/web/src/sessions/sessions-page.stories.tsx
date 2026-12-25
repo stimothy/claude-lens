@@ -32,13 +32,19 @@ export const NoSessions: StoryObj<typeof SessionsPage> = { play: expectNoSession
 /** The order changes while a link in the list has the focus, which stays on its session. */
 export const OrderChanges: StoryObj<typeof SessionsPage> = { play: expectFocusToStay };
 
-/** A history that cannot be read at first. The notice stays while the page asks again, and goes with the answer. */
+/**
+ * A history that cannot be read. The notice stays while the page asks again, and goes with the answer, which stays when
+ * the history cannot be read once more.
+ */
 export const HistoryUnavailable: StoryObj<typeof SessionsPage> = { play: expectNoticeUntilAnswer };
 
 /** A server that fails. The page keeps its last answer and asks again only when the user wants it. */
 export const ServerFailure: StoryObj<typeof SessionsPage> = { play: tryAgainAfterFailure };
 
-/** A server that is gone. The page keeps its last answer, but no longer says of any session whether it runs. */
+/**
+ * A server that is gone, first before any answer and then after one. The page keeps its last answer, but no longer says of
+ * any session whether it runs.
+ */
 export const NoAnswer: StoryObj<typeof SessionsPage> = { play: expectDoubtUntilAnswer };
 
 /** An address with a place that the server does not know. A link leads to the newest sessions. */
@@ -73,6 +79,17 @@ async function expectEveryMark({ canvas, mount }: StoryContext<SessionsPageProps
       aSession({ id: "g", title: " ", calls: 0, startedAt: null, lastActiveAt: null, models: [] }),
       aSession({ id: "h", calls: 0, usage: anotherUsage({ costInDollars: 0, bite: 0 }) }),
       aSession({ id: "i", usage: anotherUsage({ costInDollars: 0.001 }) }),
+      aSession({ id: "j", usage: anotherUsage({ costInDollars: 0.409, webSearches: 200 }) }),
+      aSession({ id: "k", usage: anotherUsage({ webSearches: 1 }) }),
+      aSession({ id: "l", calls: 1, usage: anotherUsage({ callsWithoutPrice: 1, callsInDoubt: 1 }) }),
+      aSession({
+        id: "m",
+        models: [
+          { id: "claude-haiku-4-5-20251001", name: "Haiku 4.5" },
+          { id: "claude-opus-5-6", name: "Opus 5.6" },
+          { id: "claude-haiku-4-5", name: "Haiku 4.5" },
+        ],
+      }),
     ]),
   );
 
@@ -81,12 +98,16 @@ async function expectEveryMark({ canvas, mount }: StoryContext<SessionsPageProps
     "Fix the flaky login test ● Running /home/ada/work/shop Cost $12.48 BITE 2.5M Models Opus 5.6, claude-made-up Started Dec 24, 2026, 10:05 AM Last active Dec 24, 2026, 12:05 PM",
     "Fix the flaky login test /home/ada/work/shop Cost at least $4.21 BITE at least 1.23M Models Opus 5.6 Started Dec 24, 2026, 10:05 AM Last active Dec 24, 2026, 12:05 PM 3 calls have no known price, so the cost and the BITE are higher than shown.",
     "Fix the flaky login test /home/ada/work/shop Cost Unknown BITE Unknown Models Opus 5.6 Started Dec 24, 2026, 10:05 AM Last active Dec 24, 2026, 12:05 PM 1 call has no known price.",
-    "Fix the flaky login test /home/ada/work/shop Cost at least $0.00 BITE at least 2.5M Models Opus 5.6 Started Dec 24, 2026, 10:05 AM Last active Dec 24, 2026, 12:05 PM 1 call has no known price, so the cost and the BITE are higher than shown. 2 calls were priced from incomplete figures.",
-    "Fix the flaky login test /home/ada/work/shop Cost at least $0.00 BITE at least 2.5M Models Opus 5.6 Started Dec 24, 2026, 10:05 AM Last active Dec 24, 2026, 12:05 PM 1 call was priced from incomplete figures.",
+    "Fix the flaky login test /home/ada/work/shop Cost at least $0.00 BITE at least 2.5M Models Opus 5.6 Started Dec 24, 2026, 10:05 AM Last active Dec 24, 2026, 12:05 PM 1 call has no known price, so the cost and the BITE are higher than shown. The usage of 2 calls is not fully understood.",
+    "Fix the flaky login test /home/ada/work/shop Cost at least $0.00 BITE at least 2.5M Models Opus 5.6 Started Dec 24, 2026, 10:05 AM Last active Dec 24, 2026, 12:05 PM The usage of 1 call is not fully understood.",
     "Untitled session f/012345 Not known whether it runs Unknown project Cost $12.48 BITE 2.5M Models Opus 5.6 Started Unknown Last active Dec 24, 2026, 12:05 PM",
     "Untitled session g /home/ada/work/shop Cost $12.48 BITE 2.5M Models None yet Started Unknown Last active Unknown",
     "Fix the flaky login test /home/ada/work/shop Cost $0.00 BITE 0 Models Opus 5.6 Started Dec 24, 2026, 10:05 AM Last active Dec 24, 2026, 12:05 PM",
     "Fix the flaky login test /home/ada/work/shop Cost < $0.01 BITE 2.5M Models Opus 5.6 Started Dec 24, 2026, 10:05 AM Last active Dec 24, 2026, 12:05 PM",
+    "Fix the flaky login test /home/ada/work/shop Cost at least $0.40 BITE 2.5M Models Opus 5.6 Started Dec 24, 2026, 10:05 AM Last active Dec 24, 2026, 12:05 PM The charge for 200 web searches is not in the cost.",
+    "Fix the flaky login test /home/ada/work/shop Cost at least $12.48 BITE 2.5M Models Opus 5.6 Started Dec 24, 2026, 10:05 AM Last active Dec 24, 2026, 12:05 PM The charge for 1 web search is not in the cost.",
+    "Fix the flaky login test /home/ada/work/shop Cost Unknown BITE Unknown Models Opus 5.6 Started Dec 24, 2026, 10:05 AM Last active Dec 24, 2026, 12:05 PM 1 call has no known price. The usage of 1 call is not fully understood.",
+    "Fix the flaky login test /home/ada/work/shop Cost $12.48 BITE 2.5M Models Haiku 4.5, Opus 5.6 Started Dec 24, 2026, 10:05 AM Last active Dec 24, 2026, 12:05 PM",
   ]);
   await expect(canvas.getByRole("link", { name: "Untitled session f/012345" })).toHaveAttribute(
     "href",
@@ -114,13 +135,22 @@ async function showLongTexts({ canvas, mount }: StoryContext<SessionsPageProps>)
         models: [{ id: LONG_WORD, name: null }],
         startedAt: "2026-12-24T22:38:00.000Z",
         calls: 1_234_567,
-        usage: anotherUsage({ costInDollars: 1_234_567.891, bite: 1_234_567_890_123, callsWithoutPrice: 1_234_566 }),
+        usage: anotherUsage({
+          costInDollars: 1_234_567.891,
+          bite: 1_234_567_890_123,
+          webSearches: 1_234_565,
+          callsWithoutPrice: 1_234_566,
+          callsInDoubt: 1_234_564,
+        }),
       }),
     ]),
   );
 
   const cost: HTMLElement = await canvas.findByText("at least $1,234,567.89");
   await expect(canvas.getByText("at least 1.23T")).toBeVisible();
+  await expect(canvas.getByText(/^1,234,566 calls have no known price/)).toBeVisible();
+  await expect(canvas.getByText(/ 1,234,564 calls /)).toBeVisible();
+  await expect(canvas.getByText(/ 1,234,565 web searches /)).toBeVisible();
   await expect(canvas.getByRole("link", { name: LONG_WORD })).toBeVisible();
   // A number that lacks the room has to fail the check that follows instead of being cut in two.
   await expect(getComputedStyle(cost).overflowWrap).not.toBe("anywhere");
@@ -160,6 +190,7 @@ async function expectFocusToStay({ canvas, mount }: StoryContext<SessionsPagePro
 
   await waitFor((): Promise<void> => expect(canvas.getAllByRole("link")[0]).toHaveTextContent("Second"));
   await expect(link).toHaveFocus();
+  await expect(link).toHaveTextContent("Second");
 }
 
 async function expectNoticeUntilAnswer({ canvas, mount }: StoryContext<SessionsPageProps>): Promise<void> {
@@ -179,6 +210,12 @@ async function expectNoticeUntilAnswer({ canvas, mount }: StoryContext<SessionsP
 
   await expect(await canvas.findByRole("listitem")).toBeVisible();
   await expect(canvas.queryByRole("alert")).toBeNull();
+
+  server.gate.askAgain(SESSION_LISTS);
+  api.fail(new HistoryUnavailableError());
+
+  await expect(await canvas.findByRole("alert")).toBeVisible();
+  await expect(canvas.getByRole("listitem")).toBeVisible();
 }
 
 async function tryAgainAfterFailure({ canvas, mount }: StoryContext<SessionsPageProps>): Promise<void> {
@@ -205,6 +242,11 @@ async function expectDoubtUntilAnswer({ canvas, mount }: StoryContext<SessionsPa
   const server: SessionsPageProps["server"] = heldAnswers(api);
   const list: SessionList = aList([aSession({ id: "a", running: "running" }), aSession({ id: "b" })]);
   await mount(<RouterProvider router={routerAt("/", api, server)} />);
+  api.fail(new NoAnswerError({ cause: new TypeError("Failed to fetch") }));
+  await waitFor((): Promise<void> =>
+    expect(canvas.getByRole("status")).toHaveTextContent("If claude-lens was stopped, start it again."),
+  );
+  server.gate.askAgain(SESSION_LISTS);
   api.answer(list);
   await canvas.findByText("Running");
 

@@ -3,10 +3,11 @@ import { expect, test } from "vitest";
 
 import { createQueryClient } from "./query-client";
 
-test("the library asks only when something is shown, and leaves every other reason to the gate", (): void => {
+test("the library holds every answer for good, and asks only when something begins to be shown", (): void => {
   const { queries, mutations }: DefaultOptions = createQueryClient().getDefaultOptions();
 
   expect(queries).toEqual({
+    gcTime: Infinity,
     networkMode: "always",
     refetchOnMount: "always",
     refetchOnReconnect: false,

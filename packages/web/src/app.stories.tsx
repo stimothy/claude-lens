@@ -106,10 +106,10 @@ async function walkThroughTheList({ canvas, mount }: StoryContext<AppProps>): Pr
   await mount(<App router={routerAt("/", routesTo(api))} />);
   // React shows the page twice while it is developed, and the library still sends one request.
   await expect(api.asked).toEqual([NEWEST]);
-  api.answer(aList([aSession({ title: "Newest" })], "a place"));
+  api.answer(aList([aSession({ title: "Newest" })], "a+place&more"));
 
   await userEvent.click(await canvas.findByRole("link", { name: "Older sessions" }));
-  await waitFor((): Promise<void> => expect(api.asked).toEqual([NEWEST, { before: "a place", limit: 50 }]));
+  await waitFor((): Promise<void> => expect(api.asked).toEqual([NEWEST, { before: "a+place&more", limit: 50 }]));
   await expect(canvas.queryByRole("link", { name: "Newest" })).toBeNull();
   await expect(canvas.getByRole("main")).toHaveFocus();
   api.answer(aList([aSession({ title: "Older" })]));

@@ -22,8 +22,10 @@ export const WORDING = {
     `${calls} ${isOne ? "call has" : "calls have"} no known price, so the cost and the BITE are higher than shown.`,
   allWithoutPrice: (calls: string, isOne: boolean): string =>
     `${calls} ${isOne ? "call has" : "calls have"} no known price.`,
-  inDoubt: (calls: string, isOne: boolean): string =>
-    `${calls} ${isOne ? "call was" : "calls were"} priced from incomplete figures.`,
+  notUnderstood: (calls: string, isOne: boolean): string =>
+    `The usage of ${calls} ${isOne ? "call" : "calls"} is not fully understood.`,
+  searchesNotInCost: (searches: string, isOne: boolean): string =>
+    `The charge for ${searches} web ${isOne ? "search" : "searches"} is not in the cost.`,
 
   loading: "Loading the sessions...",
   noSessions: "No sessions yet.",

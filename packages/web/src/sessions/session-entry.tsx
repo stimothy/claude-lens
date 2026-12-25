@@ -96,19 +96,21 @@ function titleOf({ id, title }: SessionSummary): string {
   return title === null || title.trim() === "" ? WORDING.untitled(id) : title;
 }
 
+// The IDs of one model with and without a date have the same name.
 function modelsOf({ models }: SessionSummary): string {
-  return models.length === 0
-    ? WORDING.noModels
-    : models.map(({ id, name }: SessionModel): string => name ?? id).join(", ");
+  const names = new Set(models.map(({ id, name }: SessionModel): string => name ?? id));
+
+  return names.size === 0 ? WORDING.noModels : [...names].join(", ");
 }
 
 function costOf(session: SessionSummary, formats: Formats): string {
-  const { costInDollars }: SessionSummary["usage"] = session.usage;
+  const { costInDollars, webSearches }: SessionSummary["usage"] = session.usage;
   if (hasNoPriceAtAll(session)) {
     return WORDING.unknown;
   }
 
-  return isLeastFigure(session)
+  // The charge for a web search comes without tokens, so the server leaves it out of the cost, but the BITE is whole.
+  return isLeastFigure(session) || webSearches > 0
     ? WORDING.atLeast(formats.dollarsRoundedDown(costInDollars))
     : formats.dollars(costInDollars);
 }
@@ -123,7 +125,7 @@ function biteOf(session: SessionSummary, formats: Formats): string {
 }
 
 function doubtsOf(session: SessionSummary, formats: Formats): string[] {
-  const { callsWithoutPrice, callsInDoubt }: SessionSummary["usage"] = session.usage;
+  const { callsWithoutPrice, callsInDoubt, webSearches }: SessionSummary["usage"] = session.usage;
   const doubts: string[] = [];
 
   if (callsWithoutPrice > 0) {
@@ -133,7 +135,10 @@ function doubtsOf(session: SessionSummary, formats: Formats): string[] {
     doubts.push(sayWithoutPrice(formats.count(callsWithoutPrice), callsWithoutPrice === 1));
   }
   if (callsInDoubt > 0) {
-    doubts.push(WORDING.inDoubt(formats.count(callsInDoubt), callsInDoubt === 1));
+    doubts.push(WORDING.notUnderstood(formats.count(callsInDoubt), callsInDoubt === 1));
+  }
+  if (webSearches > 0) {
+    doubts.push(WORDING.searchesNotInCost(formats.count(webSearches), webSearches === 1));
   }
 
   return doubts;
