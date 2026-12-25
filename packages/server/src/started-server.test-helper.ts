@@ -24,6 +24,9 @@ import {
 } from "./sessions/transcript-section.test-helper";
 import { RunningServer, StartOptions, startServer } from "./start-server";
 
+// Nearly as long as a test may take, because a busy machine can need more than the second that Vitest gives by itself.
+const LONGEST_WAIT_IN_MILLISECONDS = 4500;
+
 interface Closes {
   close: (this: DatabaseSync) => void;
 }
@@ -103,6 +106,11 @@ export function haveSection({ dataFolder, databaseFile }: Configuration, changes
   repository.save(section);
   repository.saveAgentFiles([anAgentFile({ sessionId: section.sessionId })]);
   database.close();
+}
+
+/** Waits for something that a server does by itself, and fails when it does not come. */
+export async function until(isSo: () => boolean | Promise<boolean>): Promise<void> {
+  await vi.waitUntil(isSo, { timeout: LONGEST_WAIT_IN_MILLISECONDS });
 }
 
 /** A call whose BITE is 1,000, because it read nothing but 1,000 tokens that were not in the cache. */

@@ -73,15 +73,18 @@ test.each<[string, string, LimitOfRequest]>([
 
 test("an answer that goes on for longer than a request may take is not cut off", async (): Promise<void> => {
   const server: NodeHttpServer = await listenUntilTheTestEnds({
-    headersTimeout: 20,
-    requestTimeout: 20,
+    headersTimeout: 5000,
+    requestTimeout: 10_000,
     connectionsCheckingInterval: 10,
   });
+  const arrived: Promise<{ server: Server }> = nextRequestThatArrives();
   const { readable, writable }: TransformStream<Uint8Array, Uint8Array> = new TransformStream();
   const application = new Hono();
   application.get("/", (): Response => new Response(readable, { headers: { "Content-Type": "text/event-stream" } }));
   server.answerWith(application);
   const answer: Response = await fetch(server.address);
+  // The limits become short only now, so that a busy machine cannot make the first request exceed them.
+  Object.assign((await arrived).server, { headersTimeout: 20, requestTimeout: 20 });
 
   // A request that comes later and is cut off shows that the limits were looked at while the answer was under way.
   const later: Socket = await send(server, "GET / HTTP/1.1\r\nHost: a\r\n");

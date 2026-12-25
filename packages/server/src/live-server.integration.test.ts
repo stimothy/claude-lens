@@ -18,6 +18,7 @@ import {
   haveSession,
   optionsOfTheTest,
   startUntilTheTestEnds,
+  until,
 } from "./started-server.test-helper";
 import { MadeUpClock } from "./transcripts/following/made-up-clock.test-helper";
 import { SYSTEM_CLOCK } from "./transcripts/following/system-clock";
@@ -193,7 +194,7 @@ test("a stream ends at a stop, however long requests may take", async (): Promis
   const pages: Page[] = [await Page.listenTo(server), await Page.listenTo(server)];
 
   await server.stop(ENDLESS_GRACE_IN_MILLISECONDS);
-  await vi.waitUntil((): boolean => pages.every(({ hasEnded }: Page): boolean => hasEnded));
+  await until((): boolean => pages.every(({ hasEnded }: Page): boolean => hasEnded));
 
   expect(clock.waitingTimers).toBe(0);
   await expectLockToBeFree(configuration);
@@ -212,7 +213,7 @@ test("a hundred pages can listen, one more is refused, and those that leave make
 
   expect(heads.status).toBe(200);
   expect([refused.status, (await refused.json()) as ErrorAnswer]).toEqual([503, { error: "too-many-streams" }]);
-  await vi.waitUntil(async (): Promise<boolean> => {
+  await until(async (): Promise<boolean> => {
     const answer: Response = await fetch(`${server.address}/api/events`);
     await answer.body?.cancel();
 
@@ -232,7 +233,7 @@ test("a mistake in a stream is reported once, and nobody else writes it to the c
   });
 
   haveMarker(configuration);
-  await vi.waitUntil(async (): Promise<boolean> => {
+  await until(async (): Promise<boolean> => {
     await clock.pass(5000);
 
     return page.hasEnded;
@@ -273,7 +274,7 @@ test("a stop waits for a reading that takes longer than the requests, and nothin
   order.length = 0;
 
   const stop: Promise<void> = server.stop();
-  await vi.waitUntil((): boolean => order.includes("requests ended"));
+  await until((): boolean => order.includes("requests ended"));
   await new Promise((resolve: (value: unknown) => void): void => void setImmediate(resolve));
   const whileItReads: string[] = [...order];
   reading.resolve(undefined);
@@ -336,7 +337,7 @@ test("a reading that ends by a mistake is told to the owner of the server, who c
   const onFailure: Mock<(error: unknown) => void> = vi.fn();
 
   const server: RunningServer = await startServer(configuration, { ...optionsOfTheTest(), onFailure });
-  await vi.waitUntil((): boolean => onFailure.mock.calls.length > 0);
+  await until((): boolean => onFailure.mock.calls.length > 0);
   await server.stop();
 
   expect(onFailure.mock.calls).toEqual([[mistake]]);
@@ -451,12 +452,12 @@ function detailsFrom(server: RunningServer): Promise<SessionDetails> {
 
 /** Waits until all is read that was there when the server started. */
 async function untilTheReadingFollows(server: RunningServer): Promise<void> {
-  await vi.waitUntil(async (): Promise<boolean> => (await readingOf(server)).activity === "following");
+  await until(async (): Promise<boolean> => (await readingOf(server)).activity === "following");
 }
 
 /** Lets time pass on the clock of the server until a page has got an event. */
 async function untilHeard(page: Page, event: string): Promise<void> {
-  await vi.waitUntil(async (): Promise<boolean> => {
+  await until(async (): Promise<boolean> => {
     await clock.pass(PAUSE_BETWEEN_SWEEPS);
 
     return page.text.includes(event);
