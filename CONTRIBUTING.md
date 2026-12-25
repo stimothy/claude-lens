@@ -43,7 +43,7 @@ To run your build, link the command once with `npm link` and use it as the [READ
 HOME=/tmp/claude-lens-trial node_modules/.bin/claude-lens start --port 0
 ```
 
-The commands `status` and `stop` find that server with the same `HOME`. After a change, build again, or the command warns that its build is old.
+The other commands find that server with the same `HOME`. One that you start with `--detached` goes on until you stop it. After a change, build again, or the command warns that its build is old.
 
 To look at the parts of the web app and try them by hand, start Storybook, which shows each of them in every state that has a story:
 
@@ -65,7 +65,7 @@ Then open `http://localhost:6006` in your browser. Only your own computer can re
 | `npm run test:integration` | The integration tests | |
 | `npm run test:component` | The components of the web app, in the browser | |
 | `npm run test:coverage` | That the last run of all three kinds of tests ran at least 80% of the lines of each package | |
-| `npm run test:build` | That what `npm run build` made can be loaded, that the built web app loads nothing from outside, that the built server starts, answers and stops, and that the command `claude-lens` runs it; run the build first | |
+| `npm run test:build` | That what `npm run build` made can be loaded, that the built web app loads nothing from outside, that the built server starts, answers and stops, and that the command `claude-lens` runs it, in the terminal and in the background; run the build first | |
 | `npm run lint:md` | The Markdown files | `npm run lint:md:fix` |
 | `npm run test:scripts` | The script in `scripts/`; needs bash and [jq](https://jqlang.org/) | |
 

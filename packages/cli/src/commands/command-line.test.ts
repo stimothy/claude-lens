@@ -3,12 +3,15 @@ import { expect, test } from "vitest";
 import { readCommandLine, Wish } from "./command-line";
 
 test.each<[string, Wish]>([
-  ["start", { command: "start", port: undefined }],
-  ["start --port 4000", { command: "start", port: 4000 }],
-  ["--port=4000 start", { command: "start", port: 4000 }],
-  ["start --port 0", { command: "start", port: 0 }],
+  ["start", { command: "start", detached: false, port: undefined }],
+  ["start --port 4000", { command: "start", detached: false, port: 4000 }],
+  ["--port=4000 start", { command: "start", detached: false, port: 4000 }],
+  ["start --port 0", { command: "start", detached: false, port: 0 }],
+  ["start --detached", { command: "start", detached: true, port: undefined }],
+  ["start --detached --port 4000", { command: "start", detached: true, port: 4000 }],
   ["stop", { command: "stop" }],
   ["status", { command: "status" }],
+  ["open", { command: "open" }],
   ["--help", { command: "help" }],
   ["start --help", { command: "help" }],
 ])("claude-lens %s is understood", (line: string, wish: Wish): void => {
@@ -25,9 +28,16 @@ test.each([
   "start now",
   "start --detach",
   "start --port",
+  "start --detached=no",
+  "--detached",
   "start --port -1",
   "stop --port 4000",
+  "stop --detached",
   "status --port 0",
+  "status --detached",
+  "open --port 4000",
+  "open --detached",
+  "open 4000",
   "status --help=yes",
 ])("claude-lens %s is not understood", (line: string): void => {
   expect(readCommandLine(line.split(" "))).toEqual({

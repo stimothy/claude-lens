@@ -186,6 +186,44 @@ test("a server has ten seconds to answer unless its finder says otherwise", asyn
   expect(timeout).toHaveBeenCalledExactlyOnceWith(10_000);
 });
 
+test("a server is found in the process that it is looked for in", async (): Promise<void> => {
+  const port: number = await portOf((_request: IncomingMessage, response: ServerResponse): void => {
+    response.end(JSON.stringify(HEALTH));
+  });
+
+  const found: Finding = await finderWith(port).findProcess(HEALTH.processId, 5000);
+
+  expect(found).toMatchObject({ state: "running", file: fileOf(port), health: HEALTH });
+});
+
+test("nothing is asked while the file names another process than the one that is looked for", async (): Promise<void> => {
+  const listener: Mock<RequestListener> = vi.fn((_request: IncomingMessage, response: ServerResponse): void => {
+    response.end(JSON.stringify(HEALTH));
+  });
+  const finder: ServerFinder = finderWith(await portOf(listener));
+
+  const found: Finding = await finder.findProcess(4712, 5000);
+
+  expect(found).toEqual({ state: "absent" });
+  expect(listener).not.toHaveBeenCalled();
+});
+
+test.each([
+  [0.5, 1],
+  [2000.1, 2001],
+  [60_000, 10_000],
+])(
+  "a process that has %d milliseconds left to answer is waited for %d",
+  async (longestAnswer: number, limit: number): Promise<void> => {
+    const timeout: Mock = vi.spyOn(AbortSignal, "timeout");
+    onTestFinished((): void => timeout.mockRestore());
+
+    await finderWith(PORT_OF_NOBODY).findProcess(HEALTH.processId, longestAnswer);
+
+    expect(timeout).toHaveBeenCalledExactlyOnceWith(limit);
+  },
+);
+
 test.each<[string, EndOfServer]>([
   ["process is gone", { isAlive: false, hasFile: true, listens: true, hasEnded: true }],
   [

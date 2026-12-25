@@ -23,8 +23,9 @@ const SERVER_TOPICS = [
 // The same for the topics of the web app: the pages stand in the frame, and the frame knows no page.
 const WEB_TOPICS = ["theme", "frame", "figures", "api", "live", "connection", "reading", "sessions"];
 
-// The same for the topics of the command line: the commands know how a server is found, and that knows no command.
-const CLI_TOPICS = ["running-server", "commands"];
+// The same for the topics of the command line: the commands know how a server is found and started in the background and
+// how a page is opened, and none of these knows a command.
+const CLI_TOPICS = ["running-server", "background", "browser", "commands"];
 
 // The HTTP library, and the adapter that ties it to Node.js.
 const HTTP_LIBRARY = ["hono", "hono/**"];

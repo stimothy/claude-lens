@@ -29,6 +29,16 @@ export function buildOf({ health }: FoundServer, buildIdOnDisk: string | null): 
     : `${build}, but the one on this disk is ${buildIdOnDisk ?? "none"}. Stop claude-lens and start it again to run it.`;
 }
 
+/** Tells whoever wants to start a server that it is there already. */
+export function alreadyRuns({ file }: FoundServer): string {
+  return `claude-lens already runs on ${addressOf(file)} (process ${file.processId}, since ${localTime(file.startedAt)}).`;
+}
+
+/** Warns of a server that runs another build than the one that a start would run now. Gives nothing when it is the same. */
+export function warningsOfBuild(found: FoundServer, buildIdOnDisk: string | null): string[] {
+  return found.health.build === buildIdOnDisk ? [] : [`It runs the build ${buildOf(found, buildIdOnDisk)}`];
+}
+
 /** Tells of a server whose process is there but that gives no answer. */
 export function silenceOf({ processId, startedAt }: ServerFile): string {
   return (

@@ -65,7 +65,8 @@ export async function runServer(homeFolder: string, options: RunOptions = {}): P
       },
     );
     sentence = HAS_FAILED;
-    program.say(`claude-lens listens on ${server.address}`);
+    // Follows in the same turn as the first answer, so whoever has two answers of the server finds all of this written.
+    program.say(listensOn(server.address));
     server.warnings.forEach((warning: string): void => program.warn(warning));
     if (!stop.signal.aborted) {
       await once(stop.signal, "abort");
@@ -78,4 +79,9 @@ export async function runServer(homeFolder: string, options: RunOptions = {}): P
     }
   }
   program.exit(exitCode);
+}
+
+/** The line that a server writes once it answers. */
+export function listensOn(address: string): string {
+  return `claude-lens listens on ${address}`;
 }
