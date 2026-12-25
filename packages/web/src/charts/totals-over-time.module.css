@@ -34,7 +34,12 @@
   color: var(--color-text-muted);
 }
 
+/*
+ * The row is as high as the drawing, whatever is in it. The SVG would otherwise take its height from its old shape whenever it
+ * gets wider, and be drawn over what stands below it.
+ */
 .drawing {
+  grid-template-rows: 100%;
   height: 200px;
   font-size: 0.8125rem;
 }

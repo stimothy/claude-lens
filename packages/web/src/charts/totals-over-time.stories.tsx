@@ -30,9 +30,10 @@ export const AnotherLanguage: StoryObj<typeof TotalsOverTime> = { play: expectLa
 
 /**
  * Times that have less room than they need, and amounts whose axis the library would divide in another way. This holds also
- * after the window has become narrower: the charts are drawn anew then, and not shrunk with their labels.
+ * after the window has become narrower and wider again: the charts are drawn anew then, and neither shrunk with their labels
+ * nor drawn higher than the room they have.
  */
-export const NarrowerWindow: StoryObj<typeof TotalsOverTime> = { play: expectChartsDrawnAnew };
+export const AnotherWidth: StoryObj<typeof TotalsOverTime> = { play: expectChartsDrawnAnew };
 
 export default { component: TotalsOverTime } satisfies Meta<typeof TotalsOverTime>;
 
@@ -98,15 +99,23 @@ async function expectChartsDrawnAnew({
   await waitForCharts(canvasElement);
   await expectLabelsWithRoom(canvasElement);
 
-  canvas.getByTestId("place").style.width = NARROWER_PLACE;
+  for (const width of [NARROWER_PLACE, "100%"]) {
+    canvas.getByTestId("place").style.width = width;
 
-  await waitFor(async (): Promise<void> => {
-    for (const text of canvasElement.querySelectorAll<SVGTextElement>("text")) {
-      // The library draws in whole pixels, so half a pixel of the width can be missing.
-      await expect(text.getScreenCTM()?.a).toBeCloseTo(1);
-    }
-  });
-  await expectLabelsWithRoom(canvasElement);
+    await waitFor((): Promise<void> => expectOwnSize(canvasElement));
+    await expectLabelsWithRoom(canvasElement);
+  }
+}
+
+async function expectOwnSize(canvasElement: HTMLElement): Promise<void> {
+  for (const drawing of canvasElement.querySelectorAll("[role=img]")) {
+    const { width, height }: DOMRect = drawing.querySelector("svg")?.viewBox.baseVal ?? new DOMRect();
+    const room: DOMRect | undefined = drawing.querySelector("svg")?.parentElement?.getBoundingClientRect();
+
+    // The library draws in whole pixels.
+    await expect(Math.abs(width - (room?.width ?? Number.NaN))).toBeLessThanOrEqual(UNSEEN_PIXELS);
+    await expect(Math.abs(height - drawing.getBoundingClientRect().height)).toBeLessThanOrEqual(UNSEEN_PIXELS);
+  }
 }
 
 async function expectLabelsWithRoom(canvasElement: HTMLElement): Promise<void> {
