@@ -3,7 +3,7 @@ id: "0017"
 title: Roadmap
 description: "The milestones in which claude-lens is built, what the first one holds, what each later one brings and has to watch for, and what the tool is not going to do."
 createdAt: 2026-12-25T22:33:31Z
-updatedAt: 2026-12-25T22:33:31Z
+updatedAt: 2026-12-25T22:36:01Z
 ---
 
 # Roadmap
@@ -85,7 +85,7 @@ This milestone shows everything about one session:
 - the compactions with what each saved, and the API errors;
 - the initial prompt and the recaps, which [no route shows](0013-session-api.md#what-an-answer-shows-of-a-session) today.
 
-**All charts of a page share one window.** The state of the page holds it: an axis, a start and an end. The axis is time, API calls or turns. Zooming in one chart changes the window, so every other chart follows, and the server then gives finer buckets, down to single calls. A slider rail below the charts is drawn over an overview of the whole session. It moves the window and changes its size, and a button resets it. The zoom and the rail are components of the project and not of the chart library, so that the library [can still be replaced](0010-web-app.md#charts). A value under the pointer, which [D0112](../decisions/2026-12-25.md#d0112-the-page-of-a-session-draws-how-its-bite-and-its-cost-grew-in-two-charts-and-a-table) left out of the first charts, fits here too.
+**All charts of a page share one window.** The state of the page holds it: an axis, a start and an end. The axis is time, API calls or turns. Zooming in one chart changes the window, so every other chart follows, and the server then gives finer buckets, down to single calls. A slider rail below the charts is drawn over an overview of the whole session. It moves the window and changes its size, and a button resets it. The zoom and the rail are components of the project and not of the chart library, so that the library [can still be replaced](0010-web-app.md#charts). A value under the pointer, which [D0112](../decisions/2026-12-25.md#d0112-the-page-of-a-session-draws-how-its-bite-and-its-cost-grew-in-two-charts-and-a-table) left out of the first charts, fits here too. That decision speaks of the second milestone for the zoom, the shared window and the cost of each call, but the third is meant.
 
 The [series of the server](0013-session-api.md#over-time) knows only the axis of time so far. Where the calls of an agent stand on the axis of turns is open, as [D0057](../decisions/2026-12-24.md#d0057-a-turn-is-claude-codes-own-turn-and-a-queued-message-starts-none) says.
 
