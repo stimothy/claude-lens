@@ -26,3 +26,4 @@ A question's priority says how urgently it needs an answer, and the priorities a
 | [Q0011](questions/Q0011-type-checker-for-the-python-scripts.md) | Dependencies | Does a type checker check the Python scripts? | R1 | P4 | Forgemaster | 2026-12-24T18:37:23Z |
 | [Q0012](questions/Q0012-look-of-the-list-of-sessions.md) | Product | How does the list of sessions look and behave? | R1 | P4 | Forgemaster | 2026-12-24T21:28:39Z |
 | [Q0013](questions/Q0013-look-of-the-page-of-a-session.md) | Product | How does the page of a session look and behave? | R1 | P4 | Forgemaster | 2026-12-25T06:22:15Z |
+| [Q0014](questions/Q0014-trace-of-a-failed-run-of-the-whole-flow.md) | Security | Does a failed run of the tests of the whole flow in CI upload its trace? | R1 | P4 | Forgemaster | 2026-12-25T15:46:20Z |

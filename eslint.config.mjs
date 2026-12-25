@@ -8,6 +8,7 @@ import typescript from "typescript-eslint";
 
 import { boundaryRules, boundarySettings } from "./eslint.boundaries.mjs";
 import { onlyTypes } from "./eslint.contract.mjs";
+import { flowHelperSyntax, flowImportRules, flowSyntax, flowTestSyntax } from "./eslint.end-to-end.mjs";
 import { networkRules } from "./eslint.network.mjs";
 import { everyStoryIsATest } from "./eslint.stories.mjs";
 import { transactionRules } from "./eslint.transactions.mjs";
@@ -297,6 +298,19 @@ export default defineConfig([
     extends: [reactHooks.configs.flat.recommended],
   },
   networkRules,
+  flowImportRules,
+  {
+    files: ["end-to-end/**/*.{ts,tsx}"],
+    rules: { "no-restricted-syntax": ["error", ...typescriptSyntax, ...flowHelperSyntax] },
+  },
+  {
+    files: ["end-to-end/**/*.end-to-end.test.ts"],
+    rules: { "no-restricted-syntax": ["error", ...typescriptSyntax, ...flowSyntax] },
+  },
+  {
+    files: ["end-to-end/whole-flow.test-helper.ts"],
+    rules: { "no-restricted-syntax": ["error", ...typescriptSyntax, ...flowTestSyntax] },
+  },
   {
     files: ["packages/*/src/**/*.test-helper.{ts,tsx}"],
     rules: {
@@ -353,7 +367,7 @@ export default defineConfig([
   },
   {
     // The boundaries, the tests and the coverage mark know only .ts and .tsx, so no other kind of file may hold code.
-    files: ["**/*.{mts,cts}", "packages/*/src/**/*.{js,jsx,mjs,cjs}"],
+    files: ["**/*.{mts,cts}", "{packages/*/src,end-to-end}/**/*.{js,jsx,mjs,cjs}"],
     languageOptions: { parser: typescript.parser },
     rules: {
       "no-restricted-syntax": [

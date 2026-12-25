@@ -32,7 +32,7 @@ const FIRST_LINE = /^claude-lens listens on (http:\/\/127\.0\.0\.1:\d+)\n$/;
  * Starts the server with the command, asks for its status, stops it and asks again, in a home folder of its own. It does so
  * twice, first with a server in the terminal and then with one in the background. It also uses the command in a wrong way,
  * and asks for the status without reading the answer. The command that opens the page is left out, because no check may
- * open a browser.
+ * open the browser of the user.
  *
  * The environment names a proxy, which may hear nothing of all this.
  *
