@@ -45,15 +45,10 @@ export class WatchedPages {
   }
 
   /**
-   * Expects that no page has met an error, broken its content security policy or asked another server than the given ones.
-   * Then it has every open page break its policy, to see that this would have been heard.
+   * Has every open page break its content security policy, to see that this is heard. Then it expects that no page has met
+   * an error, broken its policy in any other way or asked another server than the given ones.
    */
   async expectNoFault(servers: string[]): Promise<void> {
-    expect(this.errors, "errors that nothing caught in a page").toEqual([]);
-    expect(
-      [...this.origins].filter((origin: string): boolean => !servers.includes(origin)),
-      "servers that a page asked and should not have",
-    ).toEqual([]);
     const pages: Page[] = this.context.pages();
     for (const page of pages) {
       await page.evaluate((html: string): void => {
@@ -68,6 +63,12 @@ export class WatchedPages {
         "pages that have reported the control",
       )
       .toBe(pages.length);
+    // Only now, because something can still go wrong in a page while the test waits for its control.
+    expect(this.errors, "errors that nothing caught in a page").toEqual([]);
+    expect(
+      [...this.origins].filter((origin: string): boolean => !servers.includes(origin)),
+      "servers that a page asked and should not have",
+    ).toEqual([]);
     expect(
       this.violations
         .map(({ text }: Violation): string => text)

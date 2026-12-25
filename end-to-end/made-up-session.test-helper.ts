@@ -37,7 +37,12 @@ export class MadeUpSession {
    * part of them.
    */
   addCalls(...models: string[]): void {
-    this.write(models.flatMap((model: string): Row[] => [this.prompt(), this.call(model)]));
+    this.write(models.flatMap((model: string): Row[] => [this.prompt(), this.call(model, 0)]));
+  }
+
+  /** Does the same with calls that each searched the web once, whose charge claude-lens does not know. */
+  addCallsWithWebSearches(...models: string[]): void {
+    this.write(models.flatMap((model: string): Row[] => [this.prompt(), this.call(model, 1)]));
   }
 
   /** Removes the transcript, as Claude Code does with an old one. */
@@ -72,7 +77,7 @@ export class MadeUpSession {
     };
   }
 
-  private call(model: string): Row {
+  private call(model: string, webSearches: number): Row {
     const row: Row = this.nextInConversation();
 
     return {
@@ -92,7 +97,7 @@ export class MadeUpSession {
           cache_read_input_tokens: 0,
           cache_creation_input_tokens: 0,
           cache_creation: { ephemeral_5m_input_tokens: 0, ephemeral_1h_input_tokens: 0 },
-          server_tool_use: { web_search_requests: 0 },
+          server_tool_use: { web_search_requests: webSearches },
           service_tier: "standard",
           inference_geo: "global",
           speed: "standard",

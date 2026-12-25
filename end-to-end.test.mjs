@@ -1,5 +1,6 @@
 // Tests what the tests of the whole flow rest on, without a browser and without a build: that no server is left when one of
-// them ends, that their proxy hears what is asked of it, also by a server, and that only a stream of events counts as one.
+// them ends, that their proxy hears what is asked of it, also by a server, that only a stream of events counts as one, and
+// that nothing that goes wrong late is missed.
 
 import { spawn } from "node:child_process";
 import { EventEmitter, once } from "node:events";
@@ -18,6 +19,7 @@ import { OpenStreams } from "./end-to-end/open-streams.test-helper.ts";
 import { RunningCommand } from "./end-to-end/running-command.test-helper.ts";
 import { SilentProxy } from "./end-to-end/silent-proxy.test-helper.ts";
 import { TemporaryHome } from "./end-to-end/temporary-home.test-helper.ts";
+import { WatchedPages } from "./end-to-end/watched-pages.test-helper.ts";
 import config from "./playwright.config.mjs";
 
 const RUNNER = join(import.meta.dirname, "node_modules/@playwright/test/cli.js");
@@ -31,6 +33,8 @@ const LONGEST_CLEAN_UP_IN_MILLISECONDS = 60_000;
 const PAUSE_IN_MILLISECONDS = 50;
 
 const SAYS_ADDRESS = 'console.log("claude-lens listens on http://127.0.0.1:4000");';
+// A server that is started with it says more than its address, a moment later. No server listens on any port.
+const PORT_OF_THE_TALKATIVE = 1;
 // Stands in for the command claude-lens. It ends by itself after two minutes, so that none is left for good when the
 // clean-up is wrong.
 const COMMAND = `import { appendFileSync } from "node:fs";
@@ -44,7 +48,16 @@ const told = {
 appendFileSync(import.meta.dirname + "/servers", JSON.stringify(told) + "\\n");
 setTimeout(() => {}, 120_000);
 ${SAYS_ADDRESS}
+if (process.argv.includes("${PORT_OF_THE_TALKATIVE}")) {
+  setTimeout(() => {
+    console.log("The oven is on.");
+    appendFileSync(import.meta.dirname + "/said-more", "");
+  }, 100);
+}
 `;
+// Holds the process until the server has said more, so that the process has read nothing of it when the flow has passed.
+const PASSES_TOO_EARLY = `await home.start(${PORT_OF_THE_TALKATIVE});
+  while (!existsSync(join(__dirname, "said-more"))) {}`;
 const FAILS = 'throw new Error("The oven is cold.");';
 const ENDS_ITS_PROCESS = "process.exit(1);";
 // The clean-up runs beside a flow that is interrupted, and nothing stops the flow. This one then makes its folder again.
@@ -56,8 +69,9 @@ const GOES_ON = `writeFileSync(join(__dirname, "goes-on"), "");
   await new Promise(() => undefined);`;
 
 // The runs start here and not in a test, because a test has a time limit that a busy machine can exceed.
-const [failed, exited, ...interrupted] = await allDone([
+const [failed, passedTooEarly, exited, ...interrupted] = await allDone([
   runFlow(FAILS),
+  runFlow(PASSES_TOO_EARLY),
   runFlow(ENDS_ITS_PROCESS),
   ...["SIGINT", "SIGTERM", "SIGHUP", "SIGKILL"].map((signal) => runFlow(GOES_ON, signal)),
 ]);
@@ -83,6 +97,13 @@ test("a flow that fails leaves no server and no folder, and tells what the serve
     leftFolders: [],
   });
   expect(failed.words).toContain("The oven is cold.");
+});
+
+test("a flow fails when a server says more than its address at the very end, and still leaves nothing", () => {
+  expect(passedTooEarly).toMatchObject({ code: 1, leftFolders: [] });
+  expect(passedTooEarly.words).toContain("claude-lens did not only write its address:");
+  expect(passedTooEarly.words).toContain("The oven is on.");
+  expect(passedTooEarly.servers.map(({ isAlive }) => isAlive)).toEqual([false, false, false]);
 });
 
 test.each([
@@ -142,28 +163,50 @@ test("the proxy notes what is asked of it, answers nothing and tells each reques
   expect(proxy.takeRequests()).toEqual([]);
 });
 
-test("only a stream of events that is still open in an open page counts as an open stream", () => {
-  const context = new EventEmitter();
-  const streams = new OpenStreams(context);
-  const [leads, waits, ended, failed, closed] = [false, false, false, false, true].map((isClosed) => ({
-    isClosed: () => isClosed,
-  }));
-  const ask = (page, path) => {
-    const request = { url: () => `http://127.0.0.1:4000${path}`, frame: () => ({ page: () => page }) };
-    context.emit("request", request);
+test("a stream of events counts from its request to its end, and is open once the server has answered it", () => {
+  const { context, streams, pages, ask, answer } = madeUpStreams();
+  const [leads, waits, isRefused, ended, failedPage] = pages;
 
-    return request;
-  };
+  answer(ask(leads, "/api/events"));
+  ask(waits, "/api/events");
+  answer(ask(isRefused, "/api/events"), 503);
+  context.emit("requestfinished", answer(ask(ended, "/api/events")));
+  context.emit("requestfailed", ask(failedPage, "/api/events"));
 
-  ask(leads, "/api/events");
+  expect(streams.pages()).toEqual([leads, waits, isRefused]);
+  expect(streams.openPages()).toEqual([leads]);
+});
+
+test("neither another request nor the stream of a closed page counts as a stream", () => {
+  const { streams, pages, ask, answer } = madeUpStreams();
+  const [page, closed] = pages;
+
   // A request that is slow to be answered is pending just like a stream.
-  ask(waits, "/api/sessions");
-  ask(closed, "/api/events");
-  context.emit("requestfinished", ask(ended, "/api/events"));
-  context.emit("requestfailed", ask(failed, "/api/events"));
+  answer(ask(page, "/api/sessions"));
+  answer(ask(closed, "/api/events"));
+  closed.isClosed = () => true;
 
-  expect(streams.pages()).toEqual([leads]);
-  expect(streams.pages()[0]).toBe(leads);
+  expect(streams.pages()).toEqual([]);
+  expect(streams.openPages()).toEqual([]);
+});
+
+test.each([
+  [
+    "meets an error",
+    ({ context }) => context.emit("weberror", { error: () => new Error("The dough is gone.") }),
+    "gone",
+  ],
+  [
+    "asks elsewhere",
+    ({ context }) => context.emit("request", { url: () => "http://127.0.0.1:1/dough" }),
+    "127.0.0.1:1",
+  ],
+])("a page that %s while the pages are looked at has a fault", async (_, goWrong, words) => {
+  const context = madeUpContext();
+  const pages = await WatchedPages.of(context);
+  context.whenLookedAt = () => goWrong({ context });
+
+  await expect(pages.expectNoFault(["http://127.0.0.1:4000"])).rejects.toThrow(words);
 });
 
 test("no flow runs again after a failure, and none runs alone", () => {
@@ -266,6 +309,51 @@ async function withCommandFile(code, use) {
   } finally {
     rmSync(folder, { recursive: true });
   }
+}
+
+/** Made-up pages of a browser with what counts their streams, and with ways to ask and to answer something. */
+function madeUpStreams() {
+  const context = new EventEmitter();
+  const streams = new OpenStreams(context);
+  const pages = ["first", "second", "third", "fourth", "fifth"].map((name) => ({ name, isClosed: () => false }));
+
+  return {
+    context,
+    streams,
+    pages,
+    ask: (page, path) => {
+      const request = { url: () => `http://127.0.0.1:4000${path}`, frame: () => ({ page: () => page }) };
+      context.emit("request", request);
+
+      return request;
+    },
+    answer: (request, status = 200) => {
+      context.emit("response", { request: () => request, status: () => status });
+
+      return request;
+    },
+  };
+}
+
+/** A made-up browser with one page, which reports the control of its policy and does what a test wants just before. */
+function madeUpContext() {
+  let tellTheTest;
+  const page = {
+    evaluate: async (_, html) => {
+      context.whenLookedAt();
+      tellTheTest({ page }, `style-src-attr inline ${html}`);
+    },
+  };
+  const context = Object.assign(new EventEmitter(), {
+    whenLookedAt: () => undefined,
+    pages: () => [page],
+    exposeBinding: async (_, tell) => {
+      tellTheTest = tell;
+    },
+    addInitScript: async () => undefined,
+  });
+
+  return context;
 }
 
 /** Asks a proxy for a page and tells all that it answers. */

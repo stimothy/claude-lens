@@ -54,6 +54,11 @@ export const test: TestType<FlowArguments, PlaywrightWorkerArgs & PlaywrightWork
       }
       await home.remove();
     }
+    if (testInfo.status === "passed") {
+      // Only now can no server say or ask anything any more. Asking one for its address also finds more than that.
+      home.commands.forEach(({ address }: RunningCommand): string => address);
+      expect(proxy.takeRequests(), "requests to elsewhere at the end of the servers").toEqual([]);
+    }
   },
   context: async (
     { context, browser, home }: FlowArguments & PlaywrightWorkerArgs,
@@ -65,9 +70,8 @@ export const test: TestType<FlowArguments, PlaywrightWorkerArgs & PlaywrightWork
     let isFaultless = false;
     try {
       if (testInfo.status === "passed") {
-        // Asking a server for its address also finds one that has written more than that in the meantime.
-        await pages.expectNoFault(home.commands.map(({ address }: RunningCommand): string => address));
         await expectNothingElsewhere(browser);
+        await pages.expectNoFault(home.commands.map(({ address }: RunningCommand): string => address));
         isFaultless = true;
       }
     } finally {

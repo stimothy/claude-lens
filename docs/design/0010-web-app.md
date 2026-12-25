@@ -3,7 +3,7 @@ id: "0010"
 title: Web app
 description: "How the web app is laid out and built, what its frame gives every page, how it asks the server, how it fits a narrow screen, how its theme works, how it draws charts, how it is kept from loading anything from outside, and how its stories are run as component tests."
 createdAt: 2026-12-24T11:24:00Z
-updatedAt: 2026-12-25T14:53:02Z
+updatedAt: 2026-12-25T20:48:18Z
 ---
 
 # Web app
@@ -186,7 +186,7 @@ The check does not look for addresses in the scripts, because the texts of React
 
 The policy refuses styles written into the page, which are a `<style>` element and a `style` attribute in HTML. The `style` property of a React component still works, because React sets it through a script. A library that adds a `<style>` element would be refused, so a change that brings one has to respect the policy or change it knowingly. Recharts respects it.
 
-The component tests and Vite's development server do not run under the policy, so neither shows a violation of it. The [tests of the whole flow](0004-workspace-and-checks.md#the-tests-of-the-whole-flow) do: they open the built app in Chromium and fail at every violation. One of them has the charts draw a solid and a dashed line, in a wide and in a narrow window, so an upgrade of Recharts that writes a style into the page fails there. These tests are also the only ones that run `main.tsx`, which picks the kind of addresses, the place where the choice of theme is kept, the adapters that reach the server and the other pages, and the moments at which a page is seen again.
+The component tests and Vite's development server do not run under the policy, so neither shows a violation of it. The [tests of the whole flow](0004-workspace-and-checks.md#the-tests-of-the-whole-flow) do: they open the built app in Chromium and fail at every violation. One of them has the charts draw each kind of line that they have: solid, solid and from some moment on dashed, and dashed from its start. It looks at each in a wide and in a narrow window, so an upgrade of Recharts that writes a style into the page with one of them fails there. Charts whose lines are the same and whose texts differ, such as those of a session of several days or with very long figures, are not opened under the policy. These tests are also the only ones that run `main.tsx`, which picks the kind of addresses, the place where the choice of theme is kept, the adapters that reach the server and the other pages, and the moments at which a page is seen again.
 
 ### What the app needs from the server
 
