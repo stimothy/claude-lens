@@ -31,6 +31,7 @@ export const SESSION_LIST: z.ZodType<SessionList> = schemaOf<SessionList>()(
           callsWithoutPrice: z.number(),
           callsInDoubt: z.number(),
         }),
+        isIncomplete: z.boolean(),
       }),
     ),
     next: z.string().nullable(),

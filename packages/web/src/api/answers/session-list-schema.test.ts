@@ -9,7 +9,7 @@ const LIST: SessionList = aList([aSession()], "a-place");
 test("a list passes as it is, with everything that can be unknown", (): void => {
   const list: SessionList = aList(
     [
-      aSession({ running: "running", models: [{ id: "<withheld>", name: null }] }),
+      aSession({ running: "running", models: [{ id: "<withheld>", name: null }], isIncomplete: true }),
       aSession({ running: "unknown", title: null, project: null, startedAt: null, lastActiveAt: null, models: [] }),
     ],
     "a-place",
@@ -30,7 +30,7 @@ test("what a newer server adds is left out", (): void => {
 
 test.each(pathsIn(LIST))("a list without the right value at %s is refused", (path: string): void => {
   const missing: unknown = changed(path, undefined);
-  const wrong: unknown = changed(path, true);
+  const wrong: unknown = changed(path, path === "sessions.0.isIncomplete" ? 1 : true);
 
   expect(SESSION_LIST.safeParse(missing).success).toBe(false);
   expect(SESSION_LIST.safeParse(wrong).success).toBe(false);
