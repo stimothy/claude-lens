@@ -3,7 +3,7 @@ id: "0017"
 title: Roadmap
 description: "The milestones in which claude-lens is built, what the first one holds, what each later one brings and has to watch for, and what the tool is not going to do."
 createdAt: 2026-12-25T22:33:31Z
-updatedAt: 2026-12-25T22:36:01Z
+updatedAt: 2026-12-25T22:42:57Z
 ---
 
 # Roadmap
@@ -62,7 +62,7 @@ The table lists what the Commander asked for, how much of it exists and which mi
 
 A command starts a local server. It reads the transcripts of Claude Code into a history of its own and tells the web app about them. The web app lists the sessions and gives each a page with its facts and with two charts, of the BITE and of the cost as they grew. Everything updates by itself. The look is plain on purpose.
 
-The history already keeps what the later milestones show, although no page shows it yet. Claude Code deletes its transcripts, so a later milestone would otherwise begin with an empty past. [Session store](0009-session-store.md#the-tables) lists what is kept, and [Transcripts](0007-transcripts.md#rows-that-wait-for-a-later-change) names three kinds of rows that are not. By [D0015](../decisions/2026-12-24.md#d0015-the-history-keeps-figures-and-a-few-named-texts), little text is ever kept, so a later wish for more of it would start without a past.
+The history already keeps what the later milestones take from the transcripts, although no page shows it yet. Claude Code deletes its transcripts, so a later milestone would otherwise begin with an empty past. [Session store](0009-session-store.md#the-tables) lists what is kept, and [Transcripts](0007-transcripts.md#rows-that-wait-for-a-later-change) names three kinds of rows that are not. By [D0015](../decisions/2026-12-24.md#d0015-the-history-keeps-figures-and-a-few-named-texts), little text is ever kept, so a later wish for more of it would start without a past.
 
 ### 2. Look, themes and settings
 
@@ -115,7 +115,7 @@ Each of these cases needs a test. If no server runs, the hook starts one in the 
 - After its own start, the server has to wait a few seconds, so that pages that were already open can connect again.
 - Some browsers put a tab to sleep, or discard it, when it is not used. It can then look like a closed one, and the tool would open a second. This has to be tried in real browsers.
 
-**The usage limits reach only the status line.** Claude Code hands the 5-hour and the weekly limit with their reset times to the command of the status line and to nothing else. [D0027](../decisions/2026-12-24.md#d0027-usage-limits-come-from-the-status-line) therefore adds a command that a status line script passes them to. It also says what is shown for Fable, for which no local source of a limit is known. The pages show each limit with a countdown to its reset.
+**The usage limits reach only the status line.** Claude Code hands the 5-hour and the weekly limit with their reset times to the command of the status line and to nothing else. [D0027](../decisions/2026-12-24.md#d0027-usage-limits-come-from-the-status-line) therefore adds a command that a status line script passes them to. It also says what is shown for Fable, for which no local source of a limit is known. The study of this milestone looks at everything that Claude Code hands to the status line, to find out whether a Fable limit can be read there like the other two. The pages show each limit with a countdown to its reset.
 
 ### 5. Agents
 
@@ -139,7 +139,7 @@ This milestone lets Claude read the session data without spending many tokens on
 
 ### The price script
 
-A script that brings the [catalog of models](0005-pricing.md#the-catalog) up to date belongs to no milestone, because it touches only the folder `scripts` and the catalog. It is not part of the repository yet. The tool never runs it. Claude does, outside the tool: the script reads Claude's pages on prices and models, writes the catalog and prints what changed, and Claude checks the result and opens a pull request. [D0012](../decisions/2026-12-24.md#d0012-maintenance-scripts-may-be-bash-or-python) and [D0031](../decisions/2026-12-24.md#d0031-ruff-and-coverage-check-the-python-scripts) settle its language and its checks.
+A script that brings the [catalog of models](0005-pricing.md#the-catalog) up to date belongs to no milestone, because it touches only the folder `scripts` and the catalog. It is not part of the repository yet. The tool never runs it. Claude does, outside the tool: the script reads Claude's pages on prices and models, writes the catalog and prints what changed, and Claude checks the result and opens a pull request. [D0012](../decisions/2026-12-24.md#d0012-maintenance-scripts-may-be-bash-or-python) lets it be written in Python, and [D0031](../decisions/2026-12-24.md#d0031-ruff-and-coverage-check-the-python-scripts) names the tools that check it. The script waits for the answers to two questions in the [questions log](../QUESTIONS.md): Q0009 asks which Python these checks use, and Q0010 which of them are required.
 
 ## What can be lost until the fourth milestone
 
