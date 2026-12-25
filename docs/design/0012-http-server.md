@@ -3,7 +3,7 @@ id: "0012"
 title: HTTP server
 description: "How the local server starts and stops, which requests it answers and which it refuses, what it writes to the terminal, how it serves the web app, and where the later parts of the tool plug in."
 createdAt: 2026-12-24T19:31:29Z
-updatedAt: 2026-12-25T05:26:51Z
+updatedAt: 2026-12-25T10:07:17Z
 ---
 
 # HTTP server
@@ -197,7 +197,7 @@ An answer with a body also has a `Content-Type`, and Node.js adds what the conne
 
 ## The web app
 
-At the start, the server reads the whole build of the web app into memory, about 450 KB. A build that is made while the server runs therefore does not mix with the old one: the new one shows after a restart. The web app counts as there only when every file that its page names was read, so a build that was cut short counts as missing.
+At the start, the server reads the whole build of the web app into memory, about 860 KB. A build that is made while the server runs therefore does not mix with the old one: the new one shows after a restart. The web app counts as there only when every file that its page names was read, so a build that was cut short counts as missing.
 
 - **The policy.** The page holds its [content security policy](0010-web-app.md#nothing-from-outside). The server reads it from there, adds `frame-ancestors 'none'` and sends it as a header.
 - **The paths.** A file of the build is sent as it is. An unknown path under `/api` or `/assets/` answers with the status 404. Every other path answers with the page, because the web app itself knows its pages and shows one for an address that it does not know.

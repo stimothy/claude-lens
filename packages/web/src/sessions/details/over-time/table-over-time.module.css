@@ -1,0 +1,30 @@
+.table {
+  width: 100%;
+  max-width: 40rem;
+  margin-top: 0.5rem;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.table th,
+.table td {
+  padding: 0.25rem 0;
+  border-top: 1px solid var(--color-border);
+  font-weight: normal;
+  text-align: end;
+  vertical-align: top;
+}
+
+.table td,
+.table th + th {
+  padding-inline-start: 0.5rem;
+}
+
+.table th:first-child {
+  text-align: start;
+}
+
+.table thead th {
+  border-top: 0;
+  color: var(--color-text-muted);
+}

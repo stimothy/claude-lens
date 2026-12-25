@@ -3,9 +3,10 @@ import { PARAMETER_ERROR_ANSWER } from "./answers/parameter-error-answer-schema"
 import { READING_STATE } from "./answers/reading-state-schema";
 import { SESSION_DETAILS } from "./answers/session-details-schema";
 import { SESSION_LIST } from "./answers/session-list-schema";
+import { SESSION_SERIES } from "./answers/session-series-schema";
 import { STOP_ANSWER } from "./answers/stop-answer-schema";
 import { z } from "./answers/zod";
-import { Api, SessionListPlace } from "./api";
+import { Api, SeriesQuestion, SessionListPlace } from "./api";
 import {
   HistoryUnavailableError,
   NoAnswerError,
@@ -13,7 +14,7 @@ import {
   UnexpectedAnswerError,
   UnknownPlaceError,
 } from "./api-errors";
-import { ReadingState, SessionDetails, SessionList, StopAnswer } from "@claude-lens/contract";
+import { ReadingState, SessionDetails, SessionList, SessionSeries, StopAnswer } from "@claude-lens/contract";
 
 const GOOD = 200;
 const AGREED = 202;
@@ -56,12 +57,12 @@ export class HttpApi implements Api {
 
   /** @inheritDoc */
   async session(id: string): Promise<SessionDetails | null> {
-    const answer: ReceivedAnswer = await this.receive(`/api/sessions/${encodeURIComponent(id)}`);
-    if (answer.status === 404 && contentOf(answer, ERROR_ANSWER).error === "not-found") {
-      return null;
-    }
+    return contentOfKnown(await this.receive(addressOf(id)), SESSION_DETAILS);
+  }
 
-    return goodContentOf(answer, SESSION_DETAILS);
+  /** @inheritDoc */
+  async series({ id, points }: SeriesQuestion): Promise<SessionSeries | null> {
+    return contentOfKnown(await this.receive(`${addressOf(id)}/series?points=${points}`), SESSION_SERIES);
   }
 
   /** @inheritDoc */
@@ -88,6 +89,17 @@ export class HttpApi implements Api {
       throw new NoAnswerError({ cause: error });
     }
   }
+}
+
+function addressOf(id: string): string {
+  return `/api/sessions/${encodeURIComponent(id)}`;
+}
+
+/** Reads what was asked for of a session, or gives `null` when the server does not know the session. */
+function contentOfKnown<Content>(answer: ReceivedAnswer, schema: z.ZodType<Content>): Content | null {
+  return answer.status === 404 && contentOf(answer, ERROR_ANSWER).error === "not-found"
+    ? null
+    : goodContentOf(answer, schema);
 }
 
 /**

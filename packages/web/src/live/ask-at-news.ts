@@ -7,6 +7,8 @@ import {
   READING_STATE_KEY,
   RequestGate,
   SeenDocument,
+  SERIES_OF_SESSIONS,
+  seriesOfSession,
   SESSION_LISTS,
 } from "../api";
 import { LiveUpdates, News } from "./live-updates";
@@ -30,9 +32,10 @@ export function askAtNews(
       case "sessions":
         // Any change can move a session to another place in the list, so its ID does not matter there.
         gate.askForNews(SESSION_LISTS);
-        changedDetails(news.sessionIds).forEach((questions: QueryKey): void => gate.askForNews(questions));
+        changedSessions(news.sessionIds).forEach((questions: QueryKey): void => gate.askForNews(questions));
         break;
       case "running":
+        // The calls of a session over time say nothing of whether it runs.
         gate.askForNews(SESSION_LISTS);
         gate.askForNews(DETAILS_OF_SESSIONS);
         break;
@@ -43,6 +46,8 @@ export function askAtNews(
   });
 }
 
-function changedDetails(sessionIds: string[] | null): QueryKey[] {
-  return sessionIds === null ? [DETAILS_OF_SESSIONS] : sessionIds.map(detailsOfSession);
+function changedSessions(sessionIds: string[] | null): QueryKey[] {
+  return sessionIds === null
+    ? [DETAILS_OF_SESSIONS, SERIES_OF_SESSIONS]
+    : sessionIds.flatMap((id: string): QueryKey[] => [detailsOfSession(id), seriesOfSession(id)]);
 }

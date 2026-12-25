@@ -3,7 +3,7 @@ id: "0004"
 title: Workspace and checks
 description: "How the monorepo is laid out and built, how its imports resolve, and how the type check, the linter, the formatter, the tests and the coverage mark hold the code to its conventions."
 createdAt: 2026-12-24T06:52:18Z
-updatedAt: 2026-12-25T07:46:32Z
+updatedAt: 2026-12-25T10:04:42Z
 ---
 
 # Workspace and checks
@@ -118,7 +118,7 @@ All of them may import files that name no layer, such as domain objects, plain d
 
 **The HTTP library.** Only a controller and the topic `http-server` may import `hono`, and only that topic its adapter, `@hono/node-server`. A service therefore knows nothing of requests and answers, and the library can be replaced without touching the rules of the product.
 
-**The web app.** Each folder in `packages/web/src/` is a topic too, with the same rule for its entry file, and `WEB_TOPICS` holds their order. It has no layers. It may import no module of Node.js, because it runs in a browser. Only one file of it imports Zod, which it [sets up for all others](0010-web-app.md#checking-the-answers). Only a story or a test helper imports Storybook, and only a story or a test imports a story.
+**The web app.** Each folder in `packages/web/src/` is a topic too, with the same rule for its entry file, and `WEB_TOPICS` holds their order. It has no layers. It may import no module of Node.js, because it runs in a browser. Only one file of it imports Zod, which it [sets up for all others](0010-web-app.md#checking-the-answers). Only the topic `charts` imports the [chart library](0010-web-app.md#charts), Recharts, so that a page knows charts and not how they are drawn. Only a story or a test helper imports Storybook, and only a story or a test imports a story.
 
 **The command line.** Each folder in `packages/cli/src/` is a topic too, with the same rule for its entry file, and `CLI_TOPICS` holds their order. It has no layers.
 

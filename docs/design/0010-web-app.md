@@ -1,9 +1,9 @@
 ---
 id: "0010"
 title: Web app
-description: "How the web app is laid out and built, what its frame gives every page, how it asks the server, how it fits a narrow screen, how its theme works, how it is kept from loading anything from outside, and how its stories are run as component tests."
+description: "How the web app is laid out and built, what its frame gives every page, how it asks the server, how it fits a narrow screen, how its theme works, how it draws charts, how it is kept from loading anything from outside, and how its stories are run as component tests."
 createdAt: 2026-12-24T11:24:00Z
-updatedAt: 2026-12-25T10:00:20Z
+updatedAt: 2026-12-25T10:49:06Z
 ---
 
 # Web app
@@ -21,6 +21,7 @@ Each folder in `src/` is a topic, as in the server, and other topics reach it on
 | `src/theme/` | The colors, the choice of the user and the switch for it |
 | `src/frame/` | What stands around every page, and the pages for an unknown address and for a failure |
 | `src/figures/` | How amounts, counts and times are written |
+| `src/charts/` | How totals over time are [drawn](#charts) |
 | `src/api/` | What the app asks the server, how it checks the answers and [when it asks](#asking-the-server) |
 | `src/live/`, `connection/`, `reading/` | The [live updates](0015-live-updates.md), the notice of a lost server with the stop button, and the state of the reading |
 | `src/sessions/` | The [pages of the sessions](0016-session-pages.md): the list, which is the first page, in `list/`, and the page behind each entry in `details/` |
@@ -64,7 +65,7 @@ A component never sends a request. It uses a hook of the topic `api`, such as `u
 
 ### When a page asks
 
-[TanStack Query](https://tanstack.com/query), in version 5.108.9, holds the answers and tells the components of new ones. Its own reasons to ask are turned off but one: it sends a request whenever something begins to be shown, whatever it holds already. Another part of the list and another session begin anew, so going there asks as well. Every answer is kept until the page is closed or loaded anew. A part of 50 sessions takes about 36 KB of memory. The answer about one session takes far less. Asking again replaces an answer, so only a new place in the list or a session that was not looked at before adds one.
+[TanStack Query](https://tanstack.com/query), in version 5.108.9, holds the answers and tells the components of new ones. Its own reasons to ask are turned off but one: it sends a request whenever something begins to be shown, whatever it holds already. Another part of the list and another session begin anew, so going there asks as well. Every answer is kept until the page is closed or loaded anew. A part of 50 sessions takes about 36 KB of memory. The answer about one session takes far less, but its calls over time take up to 150 KB. Asking again replaces an answer, so only a new place in the list or a session that was not looked at before adds one.
 
 Every other request goes through the class `RequestGate`. It keeps to one request in flight for each answer and cancels none. The following diagram shows what it does with a reason to ask.
 
@@ -113,7 +114,7 @@ Every color is written as a pair, `light-dark(light, dark)`, so none can lack on
 
 No other style sheet may name a color. The test [theme-colors.test.mjs](../../theme-colors.test.mjs) refuses a color in the theme that is not a pair, and any color in the other style sheets, whether it is written as a number, with a function or by its name, such as `red`. The names of the system's colors, such as `CanvasText`, count too, and so does `transparent`: it is a color of its own and can hide a text, so a style sheet that needs it has to take it from the theme. The theme holds only pairs so far, so the test has to learn of it there first. `currentColor` is allowed on purpose. It names no color but takes the one that the theme gave the element, as icons and borders need.
 
-The test reads only style sheets. A color that is given to a component in a `.tsx` file, as a chart library takes it, is not covered yet. Neither is a name that is written with an escape, such as `C\61nvas`.
+The test reads only style sheets, and does not know a name that is written with an escape, such as `C\61nvas`. Neither does it see a color that is given to a component in a `.tsx` file, as the chart library takes it. The colors of the charts are therefore checked by [their story](#charts), which looks at what the browser shows. A color in any other component is left to the review.
 
 The function `light-dark()` needs Chrome 123, Firefox 120 or Safari 17.5. These versions are therefore the oldest that the app supports, which is a choice of the product and the Commander's to change. The build is told so in `cssTarget`. Without it, Vite would rewrite the pairs for older browsers, and the page would ship other styles than the ones that the stories test.
 
@@ -143,6 +144,22 @@ sequenceDiagram
 
 The script is written in TypeScript in `src/first-script.ts` and uses the same code as the app for the names, the values and the storage. A small Vite plugin of the project, [page-head.mjs](../../packages/web/page-head.mjs), builds it into a file of its own and puts it at the top of the page.
 
+## Charts
+
+[Recharts](https://recharts.github.io), in version 3.11.3, draws the charts. Only the topic `charts` knows it: a page hands over its totals and gets the finished charts, so another library could take its place there. The package `react-is` is installed beside it, in the version of React, because Recharts asks for it.
+
+The component `TotalsOverTime` draws totals that only grow, each in a chart of its own below the others, over the same stretch of time. It keeps to these rules:
+
+- **A total rises only where something was added.** The line is a stair without a gap, so a pause is level. It is solid as far as the total is sure, and dashed from the moment on at which it can have been higher.
+- **No two labels of an axis say the same.** The amounts are at most five round steps from 0 up. The times stand at equal distances, and name the day, the second or the year only when they need it to differ. They are fewer when the stretch is too short for five. When even its two ends read alike there is no label at all, and the page says something in the place of the chart.
+- **No width is worked out from a number of characters.** The amounts are ordinary text in the first column of a grid that all charts share, so the browser makes this column as wide as the longest of them, in whatever language and font. The axes of time therefore stay in line. The library measures how much room the times have, and leaves out those that have none.
+- **It is one image for a screen reader**, with a name that says what it shows. The library could also let the arrow keys walk through the points, and this is turned off, because a chart has up to 500 of them. A page therefore gives the same figures as a table.
+- **It appears without an animation.** The chart of a running session is drawn anew again and again, and would never rest.
+
+**The library loads with the app**, also for a user who never opens a session. It takes the scripts of the app from about 470 KB to 850 KB. The page then shows its first content about 35 ms later on the computer that it was measured on, and also when the browser slows its processor to a quarter. A part that loads only when it is needed would save this, but it would add a state in which the chart is still loading, and one in which its file is gone after an update. The build warns of a script above 500 KB, and this warning is left as it is. To draw both charts of 500 points anew takes that computer about 17 ms, and up to 35 ms right after the page has loaded.
+
+A story draws both kinds of line in all eight sets of the theme. It fails when the browser shows a color that is not of the theme, also one that the library brings itself, and when a text or a line can be seen through, because the contrast of the theme was measured without that.
+
 ## Nothing from outside
 
 The app loads nothing from another address: no font, script, style or image. Three things hold it to this.
@@ -166,9 +183,11 @@ The check does not look for addresses in the scripts, because the texts of React
 
 ### What the policy means for the code
 
-The policy refuses styles written into the page, which are a `<style>` element and a `style` attribute in HTML. The `style` property of a React component still works, because React sets it through a script. A chart library that adds a `<style>` element would be refused, so a change that brings one has to respect the policy or change it knowingly.
+The policy refuses styles written into the page, which are a `<style>` element and a `style` attribute in HTML. The `style` property of a React component still works, because React sets it through a script. A library that adds a `<style>` element would be refused, so a change that brings one has to respect the policy or change it knowingly. Recharts respects it.
 
 The component tests and Vite's development server do not run under the policy, so neither shows a violation of it. Only a test that opens the built app in a browser can do that, and there is none yet. Until then, no test runs `main.tsx` either, which picks the kind of addresses, the place where the choice of theme is kept, the adapters that reach the server and the other pages, and the moments at which a page is seen again.
+
+**An upgrade of Recharts is therefore tried by hand** until such a test exists, because a version that writes a style into the page would pass every check and show a broken chart. The trial starts the built server with an empty temporary home folder and the port 0, and opens the page of a session in the project's own Chromium without a window, with made-up answers for the session and its series. It does so for each state of the charts, at both widths. Before the app starts, it listens for the event `securitypolicyviolation`, and there may be none. As a control, it then puts an element with a `style` attribute into the page as HTML, which the browser has to report. Without the control, a trial that hears nothing would look like a success.
 
 ### What the app needs from the server
 

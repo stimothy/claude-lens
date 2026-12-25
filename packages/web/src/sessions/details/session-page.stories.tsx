@@ -327,14 +327,19 @@ async function expectLastAnswerToStay({ canvas, mount }: StoryContext<SessionPag
   await canvas.findByRole("table");
   await expect(canvas.queryByRole("alert")).toBeNull();
 
+  api.seriesRequests.fail(new ServerFailureError());
+  await canvas.findByText(/^The chart could not be loaded/);
   server.gate.askAgain(detailsOfSession(ID));
   api.details.fail(new ServerFailureError());
-  await expect(await canvas.findByRole("alert")).toHaveTextContent("The session could not be loaded.");
+  await canvas.findByText(/^The session could not be loaded/);
+  await expect(canvas.getAllByRole("alert")).toHaveLength(1);
   await expect(canvas.getByRole("table")).toBeVisible();
   await expect(canvas.getByText("Not known whether it runs")).toBeVisible();
 
   await userEvent.click(canvas.getByRole("button", { name: "Try again" }));
   await expect(api.details.asked).toEqual([ID, ID, ID, ID]);
+  // The charts leave it to this notice to speak for them, so its button asks for them too.
+  await waitFor((): Promise<void> => expect(api.seriesRequests.asked).toHaveLength(2));
   api.details.fail(new UnexpectedAnswerError(200));
 
   await expect(await canvas.findByRole("link", { name: "Load this page anew" })).toHaveAttribute(
@@ -413,9 +418,9 @@ function contextOfOneToken(): SessionDetails["context"] {
   return context === null ? null : { ...context, promptTokens: 1 };
 }
 
-// The page has another state above it, that of the reading.
+// The state of the reading stands above that of the page, and that of the charts below it.
 function stateOfPage(canvas: StoryContext["canvas"]): HTMLElement {
-  return canvas.getAllByRole("status").slice(-1)[0] ?? document.body;
+  return canvas.getAllByRole("status")[1] ?? document.body;
 }
 
 function factsOf(canvas: StoryContext["canvas"]): string[] {

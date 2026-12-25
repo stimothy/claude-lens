@@ -1,3 +1,5 @@
+import { DistinctMoments } from "./distinct-moments";
+
 const LEAST_DOLLARS_SHOWN = 0.01;
 const DOLLARS: Intl.NumberFormatOptions = { style: "currency", currency: "USD" };
 const SHORT: Intl.NumberFormatOptions = { notation: "compact", maximumSignificantDigits: 3 };
@@ -12,10 +14,13 @@ const MOMENT: Intl.DateTimeFormatOptions = { dateStyle: "medium", timeStyle: "sh
 export class Formats {
   private readonly dollarFormat: Intl.NumberFormat;
   private readonly leastDollarFormat: Intl.NumberFormat;
+  private readonly shortDollarFormat: Intl.NumberFormat;
+  private readonly leastShortDollarFormat: Intl.NumberFormat;
   private readonly shortFormat: Intl.NumberFormat;
   private readonly leastShortFormat: Intl.NumberFormat;
   private readonly countFormat: Intl.NumberFormat;
   private readonly momentFormat: Intl.DateTimeFormat;
+  private readonly distinctMoments: DistinctMoments;
   private readonly dayFormat: Intl.NumberFormat;
   private readonly hourFormat: Intl.NumberFormat;
   private readonly minuteFormat: Intl.NumberFormat;
@@ -25,10 +30,13 @@ export class Formats {
   constructor(locale?: string, timeZone?: string) {
     this.dollarFormat = new Intl.NumberFormat(locale, DOLLARS);
     this.leastDollarFormat = new Intl.NumberFormat(locale, { ...DOLLARS, ...ROUNDED_DOWN });
+    this.shortDollarFormat = new Intl.NumberFormat(locale, { ...DOLLARS, ...SHORT });
+    this.leastShortDollarFormat = new Intl.NumberFormat(locale, { ...DOLLARS, ...SHORT, ...ROUNDED_DOWN });
     this.shortFormat = new Intl.NumberFormat(locale, SHORT);
     this.leastShortFormat = new Intl.NumberFormat(locale, { ...SHORT, ...ROUNDED_DOWN });
     this.countFormat = new Intl.NumberFormat(locale);
     this.momentFormat = new Intl.DateTimeFormat(locale, { ...MOMENT, timeZone });
+    this.distinctMoments = new DistinctMoments(locale, timeZone);
     // Intl.DurationFormat would do this alone, but the oldest browsers that the app supports do not have it.
     this.dayFormat = new Intl.NumberFormat(locale, { ...DURATION, unit: "day" });
     this.hourFormat = new Intl.NumberFormat(locale, { ...DURATION, unit: "hour" });
@@ -46,6 +54,16 @@ export class Formats {
   /** Writes US dollars of which there are at least this many, so the text never says more. */
   dollarsRoundedDown(amount: number): string {
     return this.leastDollarFormat.format(amount);
+  }
+
+  /** Writes US dollars with three digits, so that small amounts beside each other can be told apart, such as $0.00025. */
+  shortDollars(amount: number): string {
+    return this.shortDollarFormat.format(amount);
+  }
+
+  /** Writes US dollars in the same way when there are at least this many, so the text never says more. */
+  shortDollarsRoundedDown(amount: number): string {
+    return this.leastShortDollarFormat.format(amount);
   }
 
   /** Writes a large number with three digits and its unit, such as 2.51M. */
@@ -66,6 +84,26 @@ export class Formats {
   /** Writes the date and the time of a moment in the form of ISO 8601. */
   moment(moment: string): string {
     return this.momentFormat.format(new Date(moment));
+  }
+
+  /**
+   * Writes several times that stand near each other, each with the time of day and with no more than tells them apart.
+   *
+   * @param moments - The times in milliseconds, from the earliest to the latest.
+   * @returns Their texts. Two of them are alike only when they fall into the same second.
+   */
+  times(moments: number[]): string[] {
+    return this.distinctMoments.times(moments);
+  }
+
+  /**
+   * Writes the labels of an axis of time, each with no more than tells them apart: the day alone when they are days apart.
+   *
+   * @param moments - The times in milliseconds, from the earliest to the latest.
+   * @returns Their texts. Two of them are alike only when they fall into the same second.
+   */
+  timeLabels(moments: number[]): string[] {
+    return this.distinctMoments.labels(moments);
   }
 
   /**

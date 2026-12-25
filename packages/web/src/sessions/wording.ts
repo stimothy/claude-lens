@@ -73,6 +73,29 @@ export const WORDING = {
       ? "1 row of the transcripts was not understood. What it says is missing here, so a figure can be too low if it is a call."
       : `${rows} rows of the transcripts were not understood. What they say is missing here, so a figure can be too low if a call is among them.`,
 
+  overTime: "Over time",
+  soFar: { bite: "BITE so far", costInDollars: "Cost so far" },
+  growth: (figure: string, total: string): string => `${figure}: ${total}`,
+  aboutChart: (figure: string, from: string, to: string): string =>
+    `${figure}, from ${from} to ${to}. The table below holds the same figures.`,
+  dashed: (reasons: string[]): string => `Dashed: at least this much, because ${ENGLISH_LIST.format(reasons)}.`,
+  whyDashed: {
+    incomplete: "a part of this session is missing",
+    unsureCalls: "calls up to there have no sure price",
+    webSearches: "the charge for web searches is not known",
+  },
+  sameAsTable: "The same as a table",
+  until: "Until",
+  callsInBetween: "Calls",
+
+  loadingChart: "Loading the chart...",
+  noCallToDraw: "No call yet, so there is nothing to draw.",
+  oneCallToDraw: "One call so far, so there is no growth to draw.",
+  oneMomentToDraw: "All calls so far were answered at the same moment, so there is no growth to draw.",
+  noPriceToDraw: "No call has a known price, so there is nothing to draw.",
+  callsNotFound: "claude-lens did not find the calls of this session.",
+  chartFailure: "The chart could not be loaded. claude-lens has written the error to its output.",
+
   tokens: "Tokens",
   kindOfToken: "Kind",
   kindsOfTokens: {

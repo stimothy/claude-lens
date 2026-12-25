@@ -1,6 +1,6 @@
 import { Link } from "react-router";
 
-import { ServerAnswers, ShownAnswer, useSessionDetails } from "../../api";
+import { seriesOfSession, ServerAnswers, ShownAnswer, useSessionDetails } from "../../api";
 import { Formats } from "../../figures";
 import { Page } from "../../frame";
 import { Connection, LiveUpdates, useConnection } from "../../live";
@@ -11,6 +11,7 @@ import { runningNow } from "../running-now";
 import { titleOf } from "../session-figures";
 import { shortIdOf, WORDING } from "../wording";
 import { FactsOfSession } from "./facts-of-session";
+import { GrowthOfSession } from "./over-time/growth-of-session";
 import { TableOfTokens } from "./table-of-tokens";
 import { SessionDetails } from "@claude-lens/contract";
 
@@ -30,6 +31,11 @@ export interface DetailsOfSessionProps {
 export function DetailsOfSession({ id, server, live, formats }: DetailsOfSessionProps): React.ReactElement {
   const { answer, failure, askAgain }: ShownAnswer<SessionDetails | null> = useSessionDetails(server, id);
   const connection: Connection = useConnection(live);
+  // The notice at the top speaks for both answers when both requests have failed.
+  const askForAllAgain = (): void => {
+    askAgain();
+    server.gate.askAgain(seriesOfSession(id));
+  };
 
   return (
     // A browser keeps the names of its tabs in its history and may copy that elsewhere, so the title stays in the page.
@@ -43,11 +49,19 @@ export function DetailsOfSession({ id, server, live, formats }: DetailsOfSession
         failure={failure}
         connection={connection}
         serverFailure={WORDING.sessionFailure}
-        askAgain={askAgain}
+        askAgain={askForAllAgain}
       />
       {answer && (
         <>
           <FactsOfSession session={answer} running={runningNow(answer, failure, connection)} formats={formats} />
+          <GrowthOfSession
+            id={id}
+            session={answer}
+            failureOfSession={failure}
+            server={server}
+            connection={connection}
+            formats={formats}
+          />
           <TableOfTokens session={answer} formats={formats} />
         </>
       )}

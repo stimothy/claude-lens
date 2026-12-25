@@ -40,6 +40,21 @@ test("a large number that is a least one is never rounded up", (): void => {
   expect(AMERICAN.shortRoundedDown(1_238_000)).toBe("1.23M");
 });
 
+test.each([
+  [0, "$0"],
+  [0.00025, "$0.00025"],
+  [0.0075, "$0.0075"],
+  [12.478, "$12.5"],
+  [1250, "$1.25K"],
+  [2_500_000, "$2.5M"],
+])("dollars beside each other are written short, with three digits: %d as %s", (amount: number, text: string): void => {
+  expect(AMERICAN.shortDollars(amount)).toBe(text);
+});
+
+test("short dollars that are least ones are never rounded up", (): void => {
+  expect(AMERICAN.shortDollarsRoundedDown(12.478)).toBe("$12.4");
+});
+
 test("a count keeps every digit", (): void => {
   expect(AMERICAN.count(12_345)).toBe("12,345");
 });
@@ -71,6 +86,8 @@ test("everything follows the language and the time zone", (): void => {
     GERMAN.dollarsRoundedDown(12.478),
     GERMAN.short(2_500_000),
     GERMAN.shortRoundedDown(2_500_000),
+    GERMAN.shortDollars(2_500_000),
+    GERMAN.shortDollarsRoundedDown(2_500_000),
     GERMAN.count(12_345),
     GERMAN.duration(94_000_000),
     GERMAN.duration(1000),
@@ -84,6 +101,8 @@ test("everything follows the language and the time zone", (): void => {
     "12,47 $",
     "2,5 Mio.",
     "2,5 Mio.",
+    "2,5 Mio. $",
+    "2,5 Mio. $",
     "12.345",
     "1 Tg., 2 Std.",
     "< 1 Min.",
