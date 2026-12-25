@@ -1,6 +1,6 @@
 # Contributing
 
-Thank you for your interest in this project. It is at its very start, so this guide covers only what is already settled. Everyone who takes part is expected to follow the [code of conduct](CODE_OF_CONDUCT.md).
+Thank you for your interest in this project. The first of its eight milestones is done, and the [Roadmap](docs/design/0017-roadmap.md) says what comes next. This guide covers what is settled so far. Everyone who takes part is expected to follow the [code of conduct](CODE_OF_CONDUCT.md).
 
 ## Opening an issue
 

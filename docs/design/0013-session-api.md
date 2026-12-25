@@ -3,7 +3,7 @@ id: "0013"
 title: Session API
 description: "Which routes tell the pages about sessions and the reading, which events say that something changed, what each answer holds and may leave open, how the figures are worked out, how a running session is recognized, and what a page has to keep to."
 createdAt: 2026-12-24T22:16:05Z
-updatedAt: 2026-12-25T10:07:17Z
+updatedAt: 2026-12-25T22:33:31Z
 ---
 
 # Session API
@@ -240,4 +240,6 @@ Four limits follow from the way the figures are worked out:
 
 The counters, the order of saving and asking, and the controller have unit tests without a database. The queries are tested against a real one, and a test reads SQLite's plan for the calls of a session and for the last one of a conversation. Integration tests save between two slices, read made-up markers in a temporary folder, and ask a running server for all routes. Some of these fail when a text shows in an answer that must not be there, when the server answers nobody else while it works, and when it works on after the page has left. The events and their second are tested with a clock that the test moves on. Tests with a running server add a row to a made-up transcript, forbid the reading of one and allow it again, and start a made-up session, and wait each time for the event. No test measures time.
 
-Not tested are Linux and Windows, the marker of another user, and a computer that is started again while a marker stays behind. The last one is tested only with a made-up time of the start.
+The checks in CI run all of these tests on Linux. They also run the [tests of the whole flow](0004-workspace-and-checks.md#the-tests-of-the-whole-flow) there, in which pages ask the built server and listen to its events. The markers and transcripts of all these tests are made up, so those that a real Claude Code writes on Linux are untried.
+
+Not tested are Windows, the marker of another user, and a computer that is started again while a marker stays behind. The last one is tested only with a made-up time of the start.

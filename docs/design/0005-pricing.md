@@ -3,7 +3,7 @@ id: "0005"
 title: Pricing
 description: "How BITE and the cost of a call are worked out, what the catalog of models holds, how a call gets its price from it, and what is reported instead of guessed."
 createdAt: 2026-12-24T08:05:05Z
-updatedAt: 2026-12-24T22:16:05Z
+updatedAt: 2026-12-25T22:42:57Z
 ---
 
 # Pricing
@@ -135,7 +135,7 @@ The table shows what each text means for a model with the multiplier in question
 
 A call that says nothing could have been either where the model offers a choice, and can only have been standard where it does not.
 
-Updating the catalog does not help every call. A call that says nothing where the model offers a choice stays without a price, and so does one with a text that `priceCall` does not know. Only a change of the rule in the code can price these. The tier shows it best: every price in the catalog has a multiplier for a batch, so a call whose transcript names no service tier is never priced. In the transcripts seen so far, every call names its speed, its place and its tier.
+Updating the catalog does not help every call. A call that says nothing where the model offers a choice stays without a price, and so does one with a text that `priceCall` does not know. Only a change of the rule in the code can price these. The tier shows it best: every price in the catalog has a multiplier for a batch, so a call whose transcript names no service tier is never priced. In the transcripts seen so far, every call names its speed, its place and its tier. None of them was in fast mode, so the text `fast` is an assumption that has to be checked against a real call once one appears.
 
 The place has a rule of its own. Models before the 4.6 generation do not support the choice of a place, and Claude's pricing page says that they "always use standard pricing". An unknown text for the place of such a call therefore changes nothing about its price. Only `us` is reported, because it claims something that the model does not offer.
 

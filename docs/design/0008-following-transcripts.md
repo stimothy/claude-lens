@@ -3,7 +3,7 @@ id: "0008"
 title: Following transcripts
 description: "How the server finds Claude Code's transcripts, reads what is added to them without disturbing a session, tells a replaced file from a grown one, and hands each complete line on."
 createdAt: 2026-12-24T10:23:46Z
-updatedAt: 2026-12-25T14:49:33Z
+updatedAt: 2026-12-25T22:33:31Z
 ---
 
 # Following transcripts
@@ -115,7 +115,7 @@ Events are only hints: when they are late, missing or wrong, the next sweep find
 
 On every other platform nothing is watched, and only the sweeps find new lines. Node.js 24 cannot have Linux watch a whole tree. It walks through the tree instead, while everything else in the server waits, and puts a watch on every single file. These watches come from a limited number that Claude Code itself uses, so the tool could take them away from a session. The start-up code chooses the pause between two sweeps and the gathering time, and can shorten the pause on such a platform. That nothing is watched is then one of the [problems](#problems).
 
-The follower was tried on macOS only. On Windows, it is also not known whether a file keeps its `fileId`.
+The follower was tried beside a real Claude Code on macOS only. On Linux, the checks in CI run its [tests](#how-it-is-tested) and those of the whole flow, all with made-up transcripts. It was never run on Windows, where it is also not known whether a file keeps its `fileId`.
 
 ## The first import
 

@@ -3,7 +3,7 @@ id: "0004"
 title: Workspace and checks
 description: "How the monorepo is laid out and built, how its imports resolve, and how the type check, the linter, the formatter, the tests and the coverage mark hold the code to its conventions."
 createdAt: 2026-12-24T06:52:18Z
-updatedAt: 2026-12-25T21:50:52Z
+updatedAt: 2026-12-25T22:36:01Z
 ---
 
 # Workspace and checks
@@ -105,7 +105,7 @@ Every import is refused unless a policy allows it. There are three levels, and a
 | `web` | `contract` |
 | `cli` | `contract` and `server` |
 
-**Topics.** Each folder directly in `packages/server/src/` is a topic. A topic imports another one only through that topic's entry file, `index.ts`. The list `SERVER_TOPICS` in the configuration puts the topics in an order, and a topic may import only those above it. This makes a circle of topics impossible. A folder that is not in the list can import no topic and be imported by none, so a new topic has to be given its place. The list was written with the topics that the [design study](../study/S0001-product-architecture-and-roadmap.md) planned at that time, and a change that brings another topic adds it.
+**Topics.** Each folder directly in `packages/server/src/` is a topic. A topic imports another one only through that topic's entry file, `index.ts`. The list `SERVER_TOPICS` in the configuration puts the topics in an order, and a topic may import only those above it. This makes a circle of topics impossible. A folder that is not in the list can import no topic and be imported by none, so a new topic has to be given its place.
 
 **Layers.** The end of a file's name tells its layer: `-controller`, `-service` or `-repository`. The topic `database` is the data layer. The following diagram shows which layer imports which.
 
@@ -221,7 +221,7 @@ All limits stand in the configuration. Each is well above what was measured on a
 
 The longest wait is by design: on Linux the server finds a new row only with its [regular sweep](0008-following-transcripts.md), after up to 30 seconds. Rows that belong together are therefore written at once, and each test adds rows only once while its server runs. Nothing runs again after a failure. A failed test writes to the log what each server wrote, what the proxy noted, what each open page shows as text and how long each step took. One that fails only after the end of its servers writes the words of the server that said too much or what the proxy noted, and how long each step took. That has to be enough to find the cause, because the project never runs a failed check again.
 
-**One risk is known.** The second start of the server asks for the port that the first one had, because the open pages know only that address. Another program could take the port in the moment between the two. The system gives out such ports in turn on macOS, and by chance among about 28,000 on Linux. Starting again on the same port was not tried on Linux before the first run in CI. If the port is taken, the test fails with the words of the command.
+**One risk is known.** The second start of the server asks for the port that the first one had, because the open pages know only that address. Another program could take the port in the moment between the two. The system gives out such ports in turn on macOS, and by chance among about 28,000 on Linux. Starting again on the same port works on both systems. On Linux it passed in the first two runs in CI, in about 3 seconds each time. That does not rule out that another program takes the port one day. If the port is taken, the test fails with the words of the command.
 
 #### What they leave behind
 

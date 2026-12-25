@@ -19,4 +19,4 @@ The reader of the transcripts names these rows `call-started`, `pr-link` and `re
 
 ## Proposed fix
 
-Decide with the pages of the second milestone whether any of the three is shown. If so, add its table in a migration of its own before that page is built.
+Decide with the pages of the third milestone, which show a session in depth, whether any of the three is shown. If so, add its table in a migration of its own before that page is built.
