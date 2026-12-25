@@ -17,6 +17,7 @@ const LOADED_PACKAGES = [
   "react-router/dom",
   "react/jsx-dev-runtime",
   "react/jsx-runtime",
+  "recharts",
   "zod",
 ];
 const STORYBOOK = join(import.meta.dirname, "packages/web/.storybook");
