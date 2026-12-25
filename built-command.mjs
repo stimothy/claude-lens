@@ -142,8 +142,9 @@ async function checkCommands(command, homeFolder, run) {
 async function checkBackground(command, homeFolder, run) {
   const logFile = join(homeFolder, ".claude-lens/server.log");
   const start = run(command, "start", "--detached", "--port", "0");
+  // The port of the tool is refused, because a server that takes it has not heard that the system should choose one.
   const words = new RegExp(
-    "^claude-lens runs in the background on (http://127\\.0\\.0\\.1:\\d+) \\(process (\\d+)\\)\\.\n" +
+    "^claude-lens runs in the background on (http://127\\.0\\.0\\.1:(?!25367\\b)\\d+) \\(process (\\d+)\\)\\.\n" +
       `Its log: ${RegExp.escape(logFile)}\n$`,
   );
   await expectEnd(start, 0, words);

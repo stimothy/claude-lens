@@ -106,6 +106,11 @@ const FAULTS = [
     'writeFileSync(join(folder, "server.json"), JSON.stringify({ processId: server.pid }));',
     'console.error("claude-lens still starts (process " + server.pid + ")."); process.exit(1);',
   ],
+  [
+    "starts a server in the background on the port of the tool",
+    "in the background on http://127.0.0.1:4000",
+    "in the background on http://127.0.0.1:25367",
+  ],
   ["writes something else to its log", 'claude-lens listens on http://127.0.0.1:4000";', 'The oven is on.";'],
   ["asks the proxy", "commands[words]();", `${ASKS_PROXY} commands[words](); });`],
 ];
@@ -152,6 +157,7 @@ test.each([
   ["starts nothing in the background", 'ended with code 0 after "start --detached --port 0"'],
   ["does not say which process it leaves in the background", 'ended with code 0 after "start --detached --port 0"'],
   ["gives up on a server in the background that still starts", 'ended with code 1 after "start --detached --port 0"'],
+  ["starts a server in the background on the port of the tool", 'ended with code 0 after "start --detached --port 0"'],
   ["writes something else to its log", "wrote this to its log"],
   ["asks the proxy", "sent a request to the proxy"],
 ])("a command that %s is refused", (name, message) => {

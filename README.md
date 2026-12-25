@@ -27,7 +27,7 @@ claude-lens open
 
 The first command starts the server in the background, where it goes on when you close the terminal. The second one opens its page in your browser, usually at `http://127.0.0.1:25367`. The server reads the sessions that Claude Code keeps in `.claude` in your home folder, without changing them, and saves its history in `.claude-lens` beside it. What is saved stays there when the server stops. It adds to the history only while it runs: the next start also reads what Claude Code has written meanwhile, unless Claude Code has deleted it by then.
 
-`claude-lens status` tells whether the server runs and where, and `claude-lens stop` stops it. It also ends when you restart your computer, and then has to be started again. What a server in the background has to say goes to the file `server.log` in `.claude-lens`. To see it in your terminal instead, run the server there with `claude-lens start`, and stop it with Ctrl and C. With both, `--port 4000` uses another port for this one time.
+`claude-lens status` tells whether the server runs and where, and `claude-lens stop` stops it. The server also ends when you restart your computer, and then has to be started again. What a server in the background has to say goes to the file `server.log` in `.claude-lens`. To see it in your terminal instead, run the server there with `claude-lens start`, and stop it with Ctrl and C. Both ways to start it take `--port 4000`, which uses another port for this one time.
 
 To update, stop the server first, because no command works while the tool is being built. Then pull, and install and build again as above. The link stays as it is. [Command line](docs/design/0014-command-line.md) explains the commands and the update.
 
