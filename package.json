@@ -15,7 +15,7 @@
   },
   "scripts": {
     "build": "node build.mjs",
-    "typecheck": "npm run typecheck --workspaces",
+    "typecheck": "npm run typecheck --workspaces && tsc --project end-to-end",
     "test:build": "node load-built-entries.mjs && node check-built-page.mjs && node check-built-server.mjs && node check-built-command.mjs",
     "lint": "eslint . --max-warnings 0",
     "lint:fix": "eslint . --fix",
@@ -26,6 +26,7 @@
     "test:integration": "vitest run --project integration --coverage --reporter default --reporter blob --outputFile.blob test-reports/integration.json",
     "test:component": "vitest run --config vitest.component.config.mjs --coverage --reporter default --reporter blob --outputFile.blob test-reports/component.json",
     "test:coverage": "vitest run --config vitest.coverage.config.mjs --merge-reports test-reports",
+    "test:end-to-end": "playwright test",
     "storybook": "storybook dev --config-dir packages/web/.storybook --host 127.0.0.1 --port 6006 --no-version-updates",
     "browser:install": "playwright install --only-shell chromium",
     "lint:md": "markdownlint-cli2",
@@ -34,6 +35,7 @@
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
+    "@playwright/test": "1.66.1",
     "@storybook/addon-a11y": "11.1.0",
     "@storybook/addon-vitest": "11.1.0",
     "@storybook/react-vite": "11.1.0",

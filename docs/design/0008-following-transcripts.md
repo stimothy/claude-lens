@@ -3,7 +3,7 @@ id: "0008"
 title: Following transcripts
 description: "How the server finds Claude Code's transcripts, reads what is added to them without disturbing a session, tells a replaced file from a grown one, and hands each complete line on."
 createdAt: 2026-12-24T10:23:46Z
-updatedAt: 2026-12-25T01:21:16Z
+updatedAt: 2026-12-25T14:49:33Z
 ---
 
 # Following transcripts
@@ -161,4 +161,4 @@ Any other error is a mistake in the code, also one with which Node.js refuses an
 
 The file system and the clock are ports. The unit tests use a made-up folder and a clock whose time passes only when the test says so, which makes every order of events repeatable. The integration tests list and read real files in a temporary folder.
 
-No test waits for a real event, because it could come late and make the test flaky. That macOS delivers the events, and that they lead to new lines, was tried by hand. In that trial, new lines were handed on between 0.04 and 0.25 seconds after the time that Claude Code had written into them.
+No unit or integration test waits for a real event, because it could come late and make the test flaky. The [tests of the whole flow](0004-workspace-and-checks.md#the-tests-of-the-whole-flow) add rows to a made-up transcript on the disk and wait until a page shows them, which macOS brings about by its events and Linux by the sweep. They do not tell which of the two it was, and have a limit far above both. That the events of macOS lead to new lines at once was tried by hand. In that trial, new lines were handed on between 0.04 and 0.25 seconds after the time that Claude Code had written into them.

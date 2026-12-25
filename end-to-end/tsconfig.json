@@ -1,0 +1,10 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    // The tests run in Node.js, and what they hand to a page runs in the browser.
+    "types": ["node"],
+    "lib": ["es2024", "dom"]
+  },
+  "include": ["."]
+}

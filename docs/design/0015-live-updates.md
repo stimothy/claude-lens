@@ -3,7 +3,7 @@ id: "0015"
 title: Live updates
 description: "How the pages of a browser share one stream of events, what each event makes a page ask for, what a page says when it has lost the server or has stopped it, and how it shows the state of the reading."
 createdAt: 2026-12-25T03:39:37Z
-updatedAt: 2026-12-25T12:00:14Z
+updatedAt: 2026-12-25T14:49:33Z
 ---
 
 # Live updates
@@ -113,11 +113,12 @@ All of this is provisional. The texts stand in `connection/wording.ts` and `read
 
 The rules of the sharing have unit tests with a made-up browser of several pages, whose clock the test moves on. They hold that a page never has two requests for the lock. Stories run two and three such pages with the lock and the channel of the real Chromium and a made-up stream. Stories of the whole app send news, lose the connection and stop the server.
 
-These are not tested, because a story cannot hold several real pages or a real server:
+A story cannot hold several real pages or a real server. The [tests of the whole flow](0004-workspace-and-checks.md#the-tests-of-the-whole-flow) do, with the start-up code in `main.tsx` that connects the parts. Three pages of the built app share the real stream of the running server, and all of them hear its news. They go on when their leader hangs, when it goes on after that and when it is closed, and also when the server is stopped and started again. A page that is told that it is seen again asks again.
 
-- the real `EventSource` against the running server, and with it the connection again after a stream has ended;
-- a leader that is really closed, crashes or is frozen by the browser;
-- the start-up code in `main.tsx`, which connects these parts;
+These are not tested:
+
+- a leader that crashes, or that the browser itself freezes. The leader that hangs in the test is held by the debugger;
+- the events `resume` and `pageshow` of a real browser, which only unit tests send;
 - browsers other than Chromium.
 
-They were tried by hand once, with eight pages in Chromium's headless shell and the built server.
+A leader that crashes was tried by hand once, with eight pages in Chromium's headless shell and the built server.

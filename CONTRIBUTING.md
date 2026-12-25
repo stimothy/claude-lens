@@ -29,7 +29,7 @@ npm ci --ignore-scripts
 npm run build
 ```
 
-`npm test` also shows the parts of the web app in a real browser. Download that browser once, and again when the version of Playwright changes:
+`npm test` also shows the parts of the web app in a real browser, and `npm run test:end-to-end` opens the built app in it. Download that browser once, and again when the version of Playwright changes:
 
 ```sh
 npm run browser:install
@@ -66,12 +66,13 @@ Then open `http://localhost:6006` in your browser. Only your own computer can re
 | `npm run test:component` | The components of the web app, in the browser | |
 | `npm run test:coverage` | That the last run of all three kinds of tests ran at least 80% of the lines of each package | |
 | `npm run test:build` | That what `npm run build` made can be loaded, that the built web app loads nothing from outside, that the built server starts, answers and stops, and that the command `claude-lens` runs it, in the terminal and in the background; run the build first | |
+| `npm run test:end-to-end` | That what `npm run build` made works as a whole, from the files of a session to the pages in the browser; run the build first; needs the browser | |
 | `npm run lint:md` | The Markdown files | `npm run lint:md:fix` |
 | `npm run test:scripts` | The script in `scripts/`; needs bash and [jq](https://jqlang.org/) | |
 
-While you work on one test, `npx vitest run <file>` runs only that file and leaves the mark of 80% out. For a component test, it is `npx vitest run --config vitest.component.config.mjs <file>`.
+While you work on one test, `npx vitest run <file>` runs only that file and leaves the mark of 80% out. For a component test, it is `npx vitest run --config vitest.component.config.mjs <file>`, and for a test of the whole flow `npx playwright test <file>`.
 
-A unit test sits beside the code it tests, in `<file>.test.ts`. An integration test uses something real outside the code, such as a database or a folder, and is named `<file>.integration.test.ts`. Only an integration test may open a database. A component of the web app is tested by its stories, which stand beside it in `<file>.stories.tsx`, as [Web app](docs/design/0010-web-app.md#stories-and-component-tests) explains. A test under another name is never run, so the linter refuses it. [Workspace and checks](docs/design/0004-workspace-and-checks.md) explains this and the rules of the linter, among them which file may import which.
+A unit test sits beside the code it tests, in `<file>.test.ts`. An integration test uses something real outside the code, such as a database or a folder, and is named `<file>.integration.test.ts`. Only an integration test may open a database. A component of the web app is tested by its stories, which stand beside it in `<file>.stories.tsx`, as [Web app](docs/design/0010-web-app.md#stories-and-component-tests) explains. A test of the whole flow stands in `end-to-end/`, in `<flow>.end-to-end.test.ts`. It knows the tool only from the outside, and has [rules of its own](docs/design/0004-workspace-and-checks.md#the-tests-of-the-whole-flow). A test under another name is never run, so the linter refuses it. [Workspace and checks](docs/design/0004-workspace-and-checks.md) explains this and the rules of the linter, among them which file may import which.
 
 ## Finding your way around
 

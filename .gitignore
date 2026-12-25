@@ -39,3 +39,4 @@ dist/
 .build-hash
 coverage/
 test-reports/
+test-results/

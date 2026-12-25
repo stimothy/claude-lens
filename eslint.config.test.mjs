@@ -5,6 +5,7 @@ import { ESLint } from "eslint";
 import { expect, test } from "vitest";
 
 import { onlyTypes } from "./eslint.contract.mjs";
+import { flowHelperSyntax, flowSyntax, flowTestSyntax } from "./eslint.end-to-end.mjs";
 import { networkRules } from "./eslint.network.mjs";
 import { everyStoryIsATest } from "./eslint.stories.mjs";
 
@@ -24,6 +25,18 @@ const beforeTheCheck = Object.fromEntries(
 );
 const contract = await linter.calculateConfigForFile("packages/contract/src/index.ts");
 const contractHelper = await linter.calculateConfigForFile("packages/contract/src/session.test-helper.ts");
+const [flow, flowHelper, flowTest, configurationOfFlows, builder] = await Promise.all(
+  [
+    "end-to-end/session-on-screen.end-to-end.test.ts",
+    "end-to-end/open-streams.test-helper.ts",
+    "end-to-end/whole-flow.test-helper.ts",
+    "playwright.config.mjs",
+    "build.mjs",
+  ].map((file) => linter.calculateConfigForFile(file)),
+);
+const [flowInJavaScript] = await linter.lintText("const answer = 7;", {
+  filePath: "end-to-end/flow.end-to-end.test.mjs",
+});
 
 test("a story is held to being a whole test", () => {
   expect(story.rules["no-restricted-syntax"]).toEqual(expect.arrayContaining([2, ...everyStoryIsATest]));
@@ -67,6 +80,27 @@ test.each([
   ["test helpers", contractHelper],
 ])("the %s of the contract may hold only types", (_, { rules }) => {
   expect(rules["no-restricted-syntax"]).toEqual(expect.arrayContaining([2, ...onlyTypes]));
+});
+
+test.each([
+  ["a flow", flow, flowSyntax],
+  ["a helper of the flows", flowHelper, flowHelperSyntax],
+  ["the file that makes the test of the flows", flowTest, flowTestSyntax],
+])("%s is held to the rules for its kind of file, and to where it may import from", (_, { rules }, selectors) => {
+  expect(rules["no-restricted-syntax"]).toEqual(expect.arrayContaining([2, ...selectors]));
+  expect(rules["whole-flow/own-imports"]).toEqual([2]);
+});
+
+test("the tests of the flows hold no JavaScript, which would never run", () => {
+  expect(flowInJavaScript.messages).toContainEqual(
+    expect.objectContaining({ message: expect.stringContaining("Name this file .ts or .tsx") }),
+  );
+});
+
+test("only the configuration of the flows may import their runner", () => {
+  expect(configurationOfFlows.rules["whole-flow/runner-stays-here"]).toBeUndefined();
+  expect(component.rules["whole-flow/runner-stays-here"]).toEqual([2]);
+  expect(builder.rules["whole-flow/runner-stays-here"]).toEqual([2]);
 });
 
 /** Tells of each line of code whether the linter refuses it in this file of the launcher for being too new. */

@@ -3,7 +3,7 @@ id: "0012"
 title: HTTP server
 description: "How the local server starts and stops, which requests it answers and which it refuses, what it writes to the terminal, how it serves the web app, and where the later parts of the tool plug in."
 createdAt: 2026-12-24T19:31:29Z
-updatedAt: 2026-12-25T10:07:17Z
+updatedAt: 2026-12-25T14:49:33Z
 ---
 
 # HTTP server
@@ -263,4 +263,4 @@ The 2 seconds, the 10 seconds and the wait for the lock are parameters, and the 
 
 The tests of the start and the stop hand in a made-up program and watch the console and the output of the process that runs them. They fail when anything reaches these, such as the line that the adapter of Hono writes when an answer breaks off. The tests of `NodeProgram` hand in made-up events, a console of their own and made-up outputs. [The check of the build](0004-workspace-and-checks.md#the-check-of-the-build) starts the built server as a process of its own and compares everything that it writes, also after a warning, a text on the console and an error that nothing catches.
 
-Not tested are Windows, browsers other than Chromium, and a second user of the same computer. The rules above were compared with what Chromium sends, but no test opens the served web app in a browser.
+Not tested are Windows, browsers other than Chromium, and a second user of the same computer. The rules above were compared with what Chromium sends, and the [tests of the whole flow](0004-workspace-and-checks.md#the-tests-of-the-whole-flow) open the served web app in it.

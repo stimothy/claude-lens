@@ -3,7 +3,7 @@ id: "0014"
 title: Command line
 description: "How the command claude-lens starts the server in the terminal or in the background with a log, finds the one that runs, tells its status, opens its page and stops it, how it is set up and updated, and how it notices an old or a missing build."
 createdAt: 2026-12-25T03:34:06Z
-updatedAt: 2026-12-25T07:46:32Z
+updatedAt: 2026-12-25T14:49:33Z
 ---
 
 # Command line
@@ -169,8 +169,8 @@ From the server, the package takes `runServer`, the program that a server runs i
 
 ## How it is tested
 
-The unit tests give the commands a made-up server and a clock that they move, so none waits. The integration tests ask real ports how a server is found, and one test runs a real server in its own process through start, status and stop, in a temporary home folder. The launcher, the hash and the build program are run by tests at the root in made-up projects. The start in the background is tested with small made-up programs in real processes, and the log with real files. The [check of the built command](0004-workspace-and-checks.md#the-check-of-the-build) runs the whole, once in the terminal and once in the background.
+The unit tests give the commands a made-up server and a clock that they move, so none waits. The integration tests ask real ports how a server is found, and one test runs a real server in its own process through start, status and stop, in a temporary home folder. The launcher, the hash and the build program are run by tests at the root in made-up projects. The start in the background is tested with small made-up programs in real processes, and the log with real files. The [check of the built command](0004-workspace-and-checks.md#the-check-of-the-build) runs the whole, once in the terminal and once in the background. The [tests of the whole flow](0004-workspace-and-checks.md#the-tests-of-the-whole-flow) start the server with the command too, and stop it from one of its pages.
 
-**No test and no check opens a browser**, and none runs `claude-lens open` with the program of the system. The commands get a made-up browser, and what starts the program is tested with programs that the tests write themselves. That the page really opens is therefore untried, and only a person can try it.
+**No test and no check has the command open a browser**, and none runs `claude-lens open` with the program of the system. The commands get a made-up browser, and what starts the program is tested with programs that the tests write themselves. That the page really opens is therefore untried, and only a person can try it.
 
 Not tested either are Windows, two starts at the same time with real servers, a server that another user has started, closing the terminal of a start in the background, and a plain `npm link`, which writes outside the project.
