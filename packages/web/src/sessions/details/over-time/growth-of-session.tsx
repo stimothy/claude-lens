@@ -44,7 +44,7 @@ export function GrowthOfSession(props: GrowthOfSessionProps): React.ReactElement
   // A session of one call gets a sentence, so space for the charts would only be taken away again.
   const keepsSpace: boolean = isAwaited && session.calls > 1;
   const isNotFound: boolean = answer === null;
-  const instead: string | null = answer ? nothingToDraw(answer, formats) : null;
+  const instead: string | null = answer ? nothingToDraw(answer) : null;
   const hasCharts: boolean = Boolean(answer) && instead === null;
   const olderCharts: string | null = hasCharts ? WORDING.olderCharts : null;
   // What an answer said, such as that there is no call yet, is no longer known when the page may have missed a newer one.

@@ -3,7 +3,7 @@ id: "0010"
 title: Web app
 description: "How the web app is laid out and built, what its frame gives every page, how it asks the server, how it fits a narrow screen, how its theme works, how it draws charts, how it is kept from loading anything from outside, and how its stories are run as component tests."
 createdAt: 2026-12-24T11:24:00Z
-updatedAt: 2026-12-25T10:49:06Z
+updatedAt: 2026-12-25T13:05:09Z
 ---
 
 # Web app
@@ -151,7 +151,7 @@ The script is written in TypeScript in `src/first-script.ts` and uses the same c
 The component `TotalsOverTime` draws totals that only grow, each in a chart of its own below the others, over the same stretch of time. It keeps to these rules:
 
 - **A total rises only where something was added.** The line is a stair without a gap, so a pause is level. It is solid as far as the total is sure, and dashed from the moment on at which it can have been higher.
-- **No two labels of an axis say the same.** The amounts are at most five round steps from 0 up. The times stand at equal distances, and name the day, the second or the year only when they need it to differ. They are fewer when the stretch is too short for five. When even its two ends read alike there is no label at all, and the page says something in the place of the chart.
+- **No two labels of an axis say the same.** The amounts are at most five round steps from 0 up. The times stand at equal distances, and name the day, the second or the year only when they need it to differ. In an hour that comes twice because the clocks go back, they also name the time zone, such as "1:30 AM EDT" and "1:30 AM EST". They are fewer when the stretch is too short for five. When even its two ends read alike, only the first one stands there.
 - **No width is worked out from a number of characters.** The amounts are ordinary text in the first column of a grid that all charts share, so the browser makes this column as wide as the longest of them, in whatever language and font. The axes of time therefore stay in line. The library measures how much room the times have, and leaves out those that have none.
 - **It is one image for a screen reader**, with a name that says what it shows. The library could also let the arrow keys walk through the points, and this is turned off, because a chart has up to 500 of them. A page therefore gives the same figures as a table.
 - **It appears without an animation.** The chart of a running session is drawn anew again and again, and would never rest.

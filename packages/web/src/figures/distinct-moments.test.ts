@@ -3,6 +3,7 @@ import { expect, test } from "vitest";
 import { DistinctMoments } from "./distinct-moments";
 
 const AMERICAN = new DistinctMoments("en-US", "UTC");
+const NEW_YORK = new DistinctMoments("en-US", "America/New_York");
 const GERMAN = new DistinctMoments("de-DE", "Europe/Berlin");
 
 test.each([
@@ -55,6 +56,28 @@ test.each([
   "the labels of an axis need no time where the day tells them apart: %s",
   (_: string, moments: string[], texts: string[]): void => {
     expect(AMERICAN.labels(moments.map(Date.parse))).toEqual(texts);
+  },
+);
+
+// The clocks of New York go back at 6:00 in UTC on this day, so the hour from 1:00 to 2:00 comes twice there.
+test.each([
+  ["the ends of an hour that read alike", ["05:30:00", "06:30:00"], ["1:30 AM EDT", "1:30 AM EST"]],
+  [
+    "times that would seem to go back",
+    ["04:30:00", "05:45:00", "06:15:00", "07:30:00"],
+    ["12:30 AM EDT", "1:45 AM EDT", "1:15 AM EST", "2:30 AM EST"],
+  ],
+  ["one time that comes twice, beside one that does not", ["06:59:59", "07:59:00"], ["1:59 AM EST", "2:59 AM EST"]],
+  ["seconds of that hour", ["05:30:10", "05:30:40"], ["1:30:10 AM EDT", "1:30:40 AM EDT"]],
+  ["times before that hour", ["04:00:00", "04:59:59"], ["12:00 AM", "12:59 AM"]],
+  ["times after that hour", ["07:00:00", "08:00:00"], ["2:00 AM", "3:00 AM"]],
+])(
+  "the time zone is named where the clock shows a time twice: %s",
+  (_: string, times: string[], texts: string[]): void => {
+    const moments: number[] = times.map((time: string): number => Date.parse(`2026-11-01T${time}Z`));
+
+    expect(NEW_YORK.times(moments)).toEqual(texts);
+    expect(NEW_YORK.labels(moments)).toEqual(texts);
   },
 );
 

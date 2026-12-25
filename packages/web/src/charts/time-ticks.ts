@@ -21,7 +21,7 @@ export interface TimeTick {
 
 /**
  * The labels on the axis of a stretch of time, at equal distances from its first moment to its last one, no two of them
- * alike. They are fewer when the stretch is too short for the most, and none when even its two ends read alike.
+ * alike. They are fewer when the stretch is too short for the most, and only the first one when even its two ends read alike.
  */
 export function timeTicks({ from, to }: TimeWindow, formats: Formats): TimeTick[] {
   for (let labels: number = MOST_LABELS; labels >= FEWEST_LABELS; labels -= 1) {
@@ -35,5 +35,5 @@ export function timeTicks({ from, to }: TimeWindow, formats: Formats): TimeTick[
     }
   }
 
-  return [];
+  return [{ time: from, text: formats.times([from, to])[0] ?? "" }];
 }

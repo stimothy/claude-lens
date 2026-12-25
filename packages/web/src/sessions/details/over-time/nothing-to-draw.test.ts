@@ -1,11 +1,8 @@
 import { expect, test } from "vitest";
 
 import { anEmptySeries, aSeries } from "../../../api/session-series.test-helper";
-import { Formats } from "../../../figures";
 import { nothingToDraw } from "./nothing-to-draw";
 import { SessionSeries } from "@claude-lens/contract";
-
-const FORMATS = new Formats("en-US", "UTC");
 
 test.each<[string, SessionSeries, string | null]>([
   ["no call", anEmptySeries(), "No call yet, so there is nothing to draw."],
@@ -25,6 +22,7 @@ test.each<[string, SessionSeries, string | null]>([
     aSeries([{}, {}], 499),
     "All calls so far were answered at the same moment, so there is no growth to draw.",
   ],
+  ["calls in two seconds that follow each other", aSeries([{}, {}], 500), null],
   [
     "calls of which none has a price",
     aSeries([{ calls: 2, callsWithoutPrice: 2 }, { callsWithoutPrice: 1 }]),
@@ -35,6 +33,6 @@ test.each<[string, SessionSeries, string | null]>([
 ])(
   "what is said in place of the charts of a session with %s",
   (_: string, series: SessionSeries, text: string | null): void => {
-    expect(nothingToDraw(series, FORMATS)).toBe(text);
+    expect(nothingToDraw(series)).toBe(text);
   },
 );

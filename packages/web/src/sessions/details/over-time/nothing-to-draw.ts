@@ -1,11 +1,11 @@
-import { timeTicks } from "../../../charts";
-import { Formats } from "../../../figures";
 import { WORDING } from "../../wording";
 import { CallsOverTime, callsOverTime } from "./calls-over-time";
 import { SeriesBucket, SessionSeries } from "@claude-lens/contract";
 
+const SECOND_IN_MILLISECONDS = 1000;
+
 /** Says why the calls of a session make no chart, or gives `null` when they do. */
-export function nothingToDraw(series: SessionSeries, formats: Formats): string | null {
+export function nothingToDraw(series: SessionSeries): string | null {
   const calls: CallsOverTime | null = callsOverTime(series);
   if (calls === null) {
     return WORDING.noCallToDraw;
@@ -18,5 +18,9 @@ export function nothingToDraw(series: SessionSeries, formats: Formats): string |
     return WORDING.noPriceToDraw;
   }
 
-  return timeTicks(calls.window, formats).length === 0 ? WORDING.oneMomentToDraw : null;
+  return secondOf(calls.window.from) === secondOf(calls.window.to) ? WORDING.oneMomentToDraw : null;
+}
+
+function secondOf(moment: number): number {
+  return Math.floor(moment / SECOND_IN_MILLISECONDS);
 }

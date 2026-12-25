@@ -91,7 +91,8 @@ export class Formats {
   }
 
   /**
-   * Writes several times that stand near each other, each with the time of day and with no more than tells them apart.
+   * Writes several times that stand near each other, each with the time of day and with no more than tells them apart. In an
+   * hour that comes twice because the clocks go back, that is also the name of the time zone.
    *
    * @param moments - The times in milliseconds, from the earliest to the latest.
    * @returns Their texts. Two of them are alike only when they fall into the same second.
