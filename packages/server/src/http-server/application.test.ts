@@ -183,7 +183,9 @@ test.each(["/", "/sessions/1", "/assets/app-1.js"])(
     const answer: Response = await application(null).request(`${OWN}${path}`, { headers: { Host: "127.0.0.1:4000" } });
 
     expect(answer.status).toBe(503);
-    expect(await answer.text()).toBe("The web app is not built. Run npm run build, and start claude-lens again.");
+    expect(await answer.text()).toBe(
+      "The web app is not built. Stop claude-lens, run npm run build, and start it again.",
+    );
     expect(headersOf(answer)).toMatchObject({ "cache-control": "no-store", "content-security-policy": CLOSED_POLICY });
   },
 );

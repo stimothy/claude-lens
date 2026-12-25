@@ -3,7 +3,7 @@ id: "0012"
 title: HTTP server
 description: "How the local server starts and stops, which requests it answers and which it refuses, what it writes to the terminal, how it serves the web app, and where the later parts of the tool plug in."
 createdAt: 2026-12-24T19:31:29Z
-updatedAt: 2026-12-25T04:19:36Z
+updatedAt: 2026-12-25T04:37:46Z
 ---
 
 # HTTP server
@@ -178,7 +178,7 @@ Besides the page, the files of the web app and the data of a route, the server a
 | 413 | The body is larger than 64 KB | `{"error":"too-large"}` |
 | 415 | A change does not say that it is JSON | `{"error":"json-only"}` |
 | 500 | A route failed | `{"error":"internal-error"}` |
-| 503 | A page or a file is asked for, and the web app is not built | `The web app is not built. Run npm run build, and start claude-lens again.` |
+| 503 | A page or a file is asked for, and the web app is not built | `The web app is not built. Stop claude-lens, run npm run build, and start it again.` |
 
 Node.js itself answers some requests before the server sees them: with 400 one that it cannot read or that names no host, with 408 one that takes too long, with 417 one that expects something unknown of the server, and with 431 one with too large headers. A request to pass a connection on, with the method `CONNECT`, gets no answer at all. These answers have neither a body nor the headers below.
 

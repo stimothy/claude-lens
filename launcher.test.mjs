@@ -13,10 +13,10 @@ import { isSupported, NEEDED_NODE_IN_WORDS } from "./packages/cli/bin/node-versi
 
 const LAUNCHER = "packages/cli/bin/claude-lens.mjs";
 const BUILD_IT = "npm ci --ignore-scripts && npm run build";
-// Tells its words, and ends with a code of its own.
 const WARNING =
   "The source of claude-lens has changed since it was built, so this is the old code. " +
   `Stop claude-lens, and then run this in <project>: ${BUILD_IT}\n`;
+// Tells its words, and ends with a code of its own.
 const COMMAND = 'exports.main = async (words) => { console.log(words.join("|")); process.exitCode = 7; };';
 const OLD_NODE = 'data:text/javascript,Object.defineProperty(process, "versions", { value: { node: "22.1.0" } });';
 

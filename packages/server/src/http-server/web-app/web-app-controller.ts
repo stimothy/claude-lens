@@ -7,7 +7,7 @@ import { ErrorAnswer } from "@claude-lens/contract";
 
 const FOLDER_OF_NAMED_BY_CONTENT = "/assets/";
 const KEPT_FOR_A_YEAR = "public, max-age=31536000, immutable";
-const NOT_BUILT = "The web app is not built. Run npm run build, and start claude-lens again.";
+const NOT_BUILT = "The web app is not built. Stop claude-lens, run npm run build, and start it again.";
 
 /** Answers with the files of the built web app, and with its page for every address that is no file. */
 export class WebAppController {

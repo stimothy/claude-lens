@@ -113,10 +113,20 @@ test.each<[string, (response: ServerResponse) => unknown]>([
 test.each<[string, string]>([
   ["speaks no HTTP", "220 mail.example ESMTP\r\n"],
   ["changes to another protocol", `HTTP/1.1 101 Switching Protocols\r\n${UPGRADE}\r\n`],
-])("a program that %s is not the server", async (_name: string, words: string): Promise<void> => {
-  const port: number = await tcpPortOf((socket: Socket): unknown => socket.write(words));
+])("a program that %s is not the server, and is left", async (_name: string, words: string): Promise<void> => {
+  const closed: PromiseWithResolvers<undefined> = Promise.withResolvers<undefined>();
+  const port: number = await tcpPortOf((socket: Socket): void => {
+    socket.on("close", (): void => closed.resolve(undefined));
+    // Only a connection that is read tells its end.
+    socket.resume();
+    socket.write(words);
+  });
 
-  expect(await finderWith(port).find()).toEqual({ state: "absent" });
+  const found: Finding = await finderWith(port).find();
+
+  expect(found).toEqual({ state: "absent" });
+  // A command does not end while its connection is open.
+  await closed.promise;
 });
 
 test.each<[string, (socket: Socket) => unknown]>([
