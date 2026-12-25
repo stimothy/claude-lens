@@ -3,7 +3,7 @@ id: "0010"
 title: Web app
 description: "How the web app is laid out and built, what its frame gives every page, how it asks the server, how it fits a narrow screen, how its theme works, how it is kept from loading anything from outside, and how its stories are run as component tests."
 createdAt: 2026-12-24T11:24:00Z
-updatedAt: 2026-12-25T09:27:34Z
+updatedAt: 2026-12-25T09:53:37Z
 ---
 
 # Web app
@@ -54,7 +54,9 @@ The styles are written for the narrow window first. What stands side by side mov
 
 The frame breaks a word or an address in a running text when it is longer than its line. A table cell, an item of a flex or grid row, an item that is centered in a flex column, an `inline-block`, a `fieldset` and a button are different: they never get narrower than their longest word, so that a number in a table is not cut in two. Where such an element holds a long address, the check fails until its own style lets the address break. An item of a row needs `min-width: 0`, and each of the others needs `overflow-wrap: anywhere`.
 
-Every story is held to this, as [Both widths](#both-widths) explains, so a new page needs no test of its own for it. It needs a story that shows it.
+The app names no font of its own but asks for `system-ui`, the font of the user's system, so the same text is wider on one computer than on another. What fits has to fit in each of them.
+
+Every story is held to this, as [Both widths](#both-widths) and [A wide font](#a-wide-font) explain, so a new page needs no test of its own for it. It needs a story that shows it.
 
 ## Asking the server
 
@@ -222,6 +224,19 @@ The check does not notice these, which are left to the review:
 - what appears only after the story has ended, so the `play` function of a story that loads something has to wait for it.
 
 [both-widths.ts](../../packages/web/.storybook/both-widths.ts) does this for the component tests, which load it before the stories. Storybook sets a width of its own when a test starts, so the preview has to set that of the run afterwards. It does so only when `both-widths.ts` has asked for it. In Storybook's interface nobody does, and there the user sets the width. The stories in [window-fit.stories.tsx](../../packages/web/src/window-fit.stories.tsx) test with made-up elements what the check finds, and are left out of the interface. [both-widths.test.mjs](../../both-widths.test.mjs) holds that every run of a story is held to it.
+
+### A wide font
+
+The component tests draw every story in a wide font and not in the font of the app. A table of numbers once fitted into the narrow window on a Mac and was 10 pixels too wide on the Linux runner of the code workflow, because it had been measured only in the font of one computer. A size therefore has to hold in a font that is wider than the one of the computer on which it is built. In a wide font, a story that is too tight for the runner mostly fails on that computer already.
+
+[wide-font.css](../../packages/web/.storybook/wide-font.css) names the fonts, and `both-widths.ts` loads it. It holds only names of fonts that a computer may already have, so nothing is loaded from anywhere, and it ends in `sans-serif`, so that a computer without them still draws something:
+
+- **On macOS** it is Verdana, which comes with the system. It is one of the widest fonts in common use.
+- **On the Linux runner** it is most likely DejaVu Sans, whose digits are as wide as those of Verdana. This is not known for sure: it follows from the width of the table that did not fit, and no log names the font.
+
+This has a cost: the component tests no longer draw the font that the app has on the computer at hand. Storybook's interface still does. No story therefore shows a fault that only a narrower font has, such as a line that breaks at another place.
+
+Whoever writes a story does nothing for this, but has to know two things. A width or a place that a `play` function compares comes from the wide font, and differs a little from one computer to another. It is therefore compared with another element, never with a number of pixels. And a text that fits by a few pixels in one font is no proof for the next, so what holds many digits needs a layout that gives way.
 
 ### The warm-up
 

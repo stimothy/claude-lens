@@ -1,0 +1,7 @@
+/*
+ * Draws the stories in a wide font when they run as tests, so that what fits here also fits on a computer with another
+ * font. Only names of fonts that a computer may have, never a file that is loaded. docs/design/0010-web-app.md explains it.
+ */
+:root body {
+  font-family: Verdana, "DejaVu Sans", sans-serif;
+}
