@@ -3,7 +3,7 @@ id: "0016"
 title: Session pages
 description: "What the pages of the web app show of the sessions, what they say of what is not known, and what they do when the server gives no answer."
 createdAt: 2026-12-25T05:44:33Z
-updatedAt: 2026-12-25T10:49:06Z
+updatedAt: 2026-12-25T10:53:42Z
 ---
 
 # Session pages
@@ -49,7 +49,7 @@ The address `/sessions/:id` holds the ID that Claude Code gave the session. The 
 - [how the BITE and the cost grew](#how-a-session-grew), as two charts;
 - a table of the tokens by kind, for all calls and for the last call of the main conversation.
 
-**What is not known is said** as in the list. When the start is not known, neither is the time from there to the last activity. While the main conversation has made no call, the context reads "None yet", and the table has no column for the last call. This page also says more about two doubts:
+**What is not known is said** as in the list. When the start is not known, neither is the time from there to the last activity. While the main conversation has made no call, the context reads "None yet", and the table of the tokens has no column for the last call. This page also says more about two doubts:
 
 - **Calls without a price.** The sentence about them names what [the price list](0005-pricing.md#what-is-reported) does not know, such as the model or the speed, each with the number of its calls.
 - **Rows that were not understood.** A sentence says how many rows of the transcripts these are, and that a figure can be too low if a call is among them. The figures do not say "at least" because of it. The list does not learn of these rows, so the two pages would otherwise differ, and nobody knows how many of the rows are calls.
@@ -80,7 +80,9 @@ Below the facts, two charts show how the BITE and the cost grew from the first c
 - A part of the session is missing. Nobody knows which, so the whole line is dashed.
 - The charge for web searches is not known. The server does not tell when they were made, so the whole line is dashed. This holds for the cost alone.
 
-**The same as a table.** Below the charts, the same figures can be unfolded as a table with at most 12 rows, for whoever cannot see the charts or wants to read an amount. Its rows divide the time into stretches of the same length. A stretch without a call has no row, and each row says when the last calls in it were answered, how many they were, and both totals up to there. The rows are fewer when two of them would otherwise read the same time. The amounts have three digits, so that small ones can be told apart.
+**The same as a table.** Below the charts, the same figures can be unfolded as a table with at most 12 rows, for whoever cannot see the charts or wants to read an amount. Its rows divide the time into stretches of the same length. A stretch without a call has no row, and each row says when the last calls in it were answered, how many they were, and both totals up to there. The rows are fewer when two of them would otherwise read the same time.
+
+A cost in the table has its cents, like every other amount of money on the page. Where two costs differ but have the same cents, as at the start of a session, these two get as many further digits as tell them apart. The BITE has three digits, as on the axis. This table has two forms for the same reason as [that of the tokens](#the-page-of-a-session): where it has less than 30rem of room, the time and the calls stand on one line and both totals below them, each below its own head.
 
 The page asks for the calls over time once it knows the session, and not together with it. The charts need to know whether a part is missing and whether there were web searches, and the facts of a large session show sooner when nothing else is worked out beside them. Until the answer is there, the charts keep their space, so the table of the tokens does not move. The server gathers the calls into at most 500 stretches, which is about what a wide window can show.
 

@@ -89,7 +89,7 @@ async function expectGrowthAndTable({
   await expect(await rowsOfTable(canvas)).toEqual([
     ["Until", "Calls", "BITE so far", "Cost so far"],
     ["11:05 AM", "2", "1K", "$0.005"],
-    ["1:05 PM", "4", "1.5K", "$0.0075"],
+    ["1:05 PM", "4", "1.5K", "$0.008"],
   ]);
 }
 
@@ -109,8 +109,8 @@ async function expectEveryReason({ canvas, canvasElement, mount }: StoryContext<
       "calls up to there have no sure price.",
   ]);
   await expect((await rowsOfTable(canvas)).slice(1)).toEqual([
-    ["11:05 AM", "1", "at least 1K", "at least $0.00504"],
-    ["12:05 PM", "1", "at least 3.2K", "at least $0.016"],
+    ["11:05 AM", "1", "at least 1K", "at least $0.00"],
+    ["12:05 PM", "1", "at least 3.2K", "at least $0.01"],
   ]);
 }
 
@@ -131,7 +131,7 @@ async function expectSureStart({ canvas, canvasElement, mount }: StoryContext<Gr
     "Dashed: at least this much, because calls up to there have no sure price.",
   ]);
   await expect((await rowsOfTable(canvas)).slice(1)).toEqual([
-    ["11:05 AM", "1", "1K", "$0.005"],
+    ["11:05 AM", "1", "1K", "< $0.01"],
     ["12:05 PM", "1", "at least 2K", "at least $0.01"],
   ]);
 }

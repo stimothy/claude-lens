@@ -1,6 +1,6 @@
+import { DistinctDollars, DollarTotal } from "./distinct-dollars";
 import { DistinctMoments } from "./distinct-moments";
 
-const LEAST_DOLLARS_SHOWN = 0.01;
 const DOLLARS: Intl.NumberFormatOptions = { style: "currency", currency: "USD" };
 const SHORT: Intl.NumberFormatOptions = { notation: "compact", maximumSignificantDigits: 3 };
 const ROUNDED_DOWN: Intl.NumberFormatOptions = { roundingMode: "floor" };
@@ -12,10 +12,8 @@ const MOMENT: Intl.DateTimeFormatOptions = { dateStyle: "medium", timeStyle: "sh
 
 /** How the pages write amounts, counts and times. It is the one place that decides on their look. */
 export class Formats {
-  private readonly dollarFormat: Intl.NumberFormat;
-  private readonly leastDollarFormat: Intl.NumberFormat;
+  private readonly distinctDollars: DistinctDollars;
   private readonly shortDollarFormat: Intl.NumberFormat;
-  private readonly leastShortDollarFormat: Intl.NumberFormat;
   private readonly shortFormat: Intl.NumberFormat;
   private readonly leastShortFormat: Intl.NumberFormat;
   private readonly countFormat: Intl.NumberFormat;
@@ -28,10 +26,8 @@ export class Formats {
 
   /** Takes the language and the time zone. The browser of the user has the say in each that is left out. */
   constructor(locale?: string, timeZone?: string) {
-    this.dollarFormat = new Intl.NumberFormat(locale, DOLLARS);
-    this.leastDollarFormat = new Intl.NumberFormat(locale, { ...DOLLARS, ...ROUNDED_DOWN });
+    this.distinctDollars = new DistinctDollars(locale);
     this.shortDollarFormat = new Intl.NumberFormat(locale, { ...DOLLARS, ...SHORT });
-    this.leastShortDollarFormat = new Intl.NumberFormat(locale, { ...DOLLARS, ...SHORT, ...ROUNDED_DOWN });
     this.shortFormat = new Intl.NumberFormat(locale, SHORT);
     this.leastShortFormat = new Intl.NumberFormat(locale, { ...SHORT, ...ROUNDED_DOWN });
     this.countFormat = new Intl.NumberFormat(locale);
@@ -46,24 +42,25 @@ export class Formats {
 
   /** Writes US dollars to the cent, and says of anything between nothing and a cent that it is less than one. */
   dollars(amount: number): string {
-    return amount > 0 && amount < LEAST_DOLLARS_SHOWN
-      ? `< ${this.dollarFormat.format(LEAST_DOLLARS_SHOWN)}`
-      : this.dollarFormat.format(amount);
+    return this.distinctDollars.inCents({ amount, isLeast: false });
   }
 
   /** Writes US dollars of which there are at least this many, so the text never says more. */
   dollarsRoundedDown(amount: number): string {
-    return this.leastDollarFormat.format(amount);
+    return this.distinctDollars.inCents({ amount, isLeast: true });
+  }
+
+  /**
+   * Writes the US dollars of a column in the same two ways, each to the cent. Those of the same cents that differ get as many
+   * further digits as tell them apart.
+   */
+  dollarsInColumn(totals: DollarTotal[]): string[] {
+    return this.distinctDollars.inColumn(totals);
   }
 
   /** Writes US dollars with three digits, so that small amounts beside each other can be told apart, such as $0.00025. */
   shortDollars(amount: number): string {
     return this.shortDollarFormat.format(amount);
-  }
-
-  /** Writes US dollars in the same way when there are at least this many, so the text never says more. */
-  shortDollarsRoundedDown(amount: number): string {
-    return this.leastShortDollarFormat.format(amount);
   }
 
   /** Writes a large number with three digits and its unit, such as 2.51M. */

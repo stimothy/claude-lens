@@ -1,4 +1,4 @@
-import { Formats } from "../../../figures";
+import { DollarTotal, Formats } from "../../../figures";
 import { WORDING } from "../../wording";
 import { CallsOverTime } from "./calls-over-time";
 import { doubtsOfTotal, GrowingFigure } from "./doubts-over-time";
@@ -16,28 +16,51 @@ export interface TableOverTimeProps {
   formats: Formats;
 }
 
-/** The figures of the charts in words, for whoever cannot see them or wants to know them exactly. It begins folded. */
+/**
+ * The figures of the charts in words, for whoever cannot see them or wants to know them exactly. It begins folded. Its narrow
+ * form is not laid out as a table, for which some browsers take its rows and cells away from a screen reader. The roles are
+ * therefore written out.
+ */
 export function TableOverTime({ session, calls, formats }: TableOverTimeProps): React.ReactElement {
+  const rows: RowOverTime[] = calls === null ? [] : rowsOverTime(calls, formats);
+  const costs: string[] = formats.dollarsInColumn(
+    rows.map((row: RowOverTime): DollarTotal => ({
+      amount: row.costInDollars,
+      isLeast: isLeastTotal("costInDollars", session, row),
+    })),
+  );
+
   return (
-    <details>
+    <details className={styles.place}>
       <summary>{WORDING.sameAsTable}</summary>
       {calls !== null && (
-        <table className={styles.table}>
-          <thead>
-            <tr>
-              <th scope="col">{WORDING.until}</th>
-              <th scope="col">{WORDING.callsInBetween}</th>
-              <th scope="col">{WORDING.soFar.bite}</th>
-              <th scope="col">{WORDING.soFar.costInDollars}</th>
+        <table role="table" className={styles.table}>
+          <thead role="rowgroup">
+            <tr role="row">
+              {[WORDING.until, WORDING.callsInBetween, WORDING.soFar.bite, WORDING.soFar.costInDollars].map(
+                (head: string): React.ReactElement => (
+                  <th key={head} scope="col" role="columnheader">
+                    {head}
+                  </th>
+                ),
+              )}
             </tr>
           </thead>
-          <tbody>
-            {rowsOverTime(calls, formats).map((row: RowOverTime): React.ReactElement => (
-              <tr key={row.until}>
-                <th scope="row">{row.until}</th>
-                <td>{formats.count(row.calls)}</td>
-                <td>{amountOf("bite", session, row, formats)}</td>
-                <td>{amountOf("costInDollars", session, row, formats)}</td>
+          <tbody role="rowgroup">
+            {rows.map((row: RowOverTime, index: number): React.ReactElement => (
+              <tr key={row.until} role="row">
+                <th scope="row" role="rowheader">
+                  {row.until}
+                </th>
+                <td role="cell">{formats.count(row.calls)}</td>
+                <td role="cell">
+                  {isLeastTotal("bite", session, row)
+                    ? WORDING.atLeast(formats.shortRoundedDown(row.bite))
+                    : formats.short(row.bite)}
+                </td>
+                <td role="cell">
+                  {isLeastTotal("costInDollars", session, row) ? WORDING.atLeast(costs[index] ?? "") : costs[index]}
+                </td>
               </tr>
             ))}
           </tbody>
@@ -47,13 +70,6 @@ export function TableOverTime({ session, calls, formats }: TableOverTimeProps): 
   );
 }
 
-/** Writes a total with as many digits as the axis of its chart, so that the rows can be told apart like the lines there. */
-function amountOf(figure: GrowingFigure, session: SessionDetails, row: RowOverTime, formats: Formats): string {
-  const isLeast: boolean = doubtsOfTotal(figure, session, row.isUnsure).length > 0;
-  const total: number = row[figure];
-  if (figure === "bite") {
-    return isLeast ? WORDING.atLeast(formats.shortRoundedDown(total)) : formats.short(total);
-  }
-
-  return isLeast ? WORDING.atLeast(formats.shortDollarsRoundedDown(total)) : formats.shortDollars(total);
+function isLeastTotal(figure: GrowingFigure, session: SessionDetails, { isUnsure }: RowOverTime): boolean {
+  return doubtsOfTotal(figure, session, isUnsure).length > 0;
 }

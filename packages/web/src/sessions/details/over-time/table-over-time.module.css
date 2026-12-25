@@ -1,3 +1,8 @@
+/* The place that the table stands in. The table takes its form from the width of this place. */
+.place {
+  container-type: inline-size;
+}
+
 .table {
   width: 100%;
   max-width: 40rem;
@@ -9,7 +14,6 @@
 .table th,
 .table td {
   padding: 0.25rem 0;
-  border-top: 1px solid var(--color-border);
   font-weight: normal;
   text-align: end;
   vertical-align: top;
@@ -25,6 +29,23 @@
 }
 
 .table thead th {
-  border-top: 0;
   color: var(--color-text-muted);
+}
+
+.table tbody tr {
+  border-top: 1px solid var(--color-border);
+}
+
+/* Each row takes two lines, and each figure ends at the end of its half: the time beside the calls, and below them the totals. */
+@container (width < 30rem) {
+  .table,
+  .table thead,
+  .table tbody {
+    display: block;
+  }
+
+  .table tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
