@@ -21,15 +21,16 @@ test("exactly these errors are known to quote nothing of a session", (): void =>
     "PortTakenError",
     "ProgressMismatchError",
     "ServerAlreadyRunningError",
+    "ServerFileError",
   ]);
 });
 
-test("only a failed migration is told with its causes", (): void => {
+test("only a failed migration and a file that cannot be written are told with their causes", (): void => {
   const names: string[] = QUIET_ERRORS.filter(({ needsCauses }: QuietError): boolean => needsCauses).map(
     ({ errorClass }: QuietError): string => errorClass.name,
   );
 
-  expect(names).toEqual(["MigrationError"]);
+  expect(names).toEqual(["MigrationError", "ServerFileError"]);
 });
 
 test.each<[string, Error, RegExp]>([

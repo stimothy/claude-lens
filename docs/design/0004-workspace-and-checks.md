@@ -3,7 +3,7 @@ id: "0004"
 title: Workspace and checks
 description: "How the monorepo is laid out and built, how its imports resolve, and how the type check, the linter, the formatter, the tests and the coverage mark hold the code to its conventions."
 createdAt: 2026-12-24T06:52:18Z
-updatedAt: 2026-12-25T02:52:10Z
+updatedAt: 2026-12-25T04:59:36Z
 ---
 
 # Workspace and checks
@@ -12,7 +12,7 @@ The code of the project is a TypeScript monorepo of npm workspaces. This documen
 
 ## The packages
 
-Every folder in `packages/` is a package of its own, named `@claude-lens/<folder>`. A package is added when a change needs it. There are three so far: `packages/contract`, the types that the others share, `packages/server`, the backend, and `packages/web`, the [web app](0010-web-app.md). The tools are installed once, at the root, and most of their configuration stands there too. A package adds only what differs for it: its scripts `build` and `typecheck`, its `tsconfig` files, and the installed packages that its own code needs when it runs, such as zod for the server and the web app.
+Every folder in `packages/` is a package of its own, named `@claude-lens/<folder>`. A package is added when a change needs it. There are four: `packages/contract`, the types that the others share, `packages/server`, the backend, `packages/web`, the [web app](0010-web-app.md), and `packages/cli`, the [command line](0014-command-line.md). The tools are installed once, at the root, and most of their configuration stands there too. A package adds only what differs for it: its scripts `build` and `typecheck`, its `tsconfig` files, and the installed packages that its own code needs when it runs, such as zod for the server and the web app.
 
 The commands `npm run build` and `npm run typecheck` at the root run the script of that name in every package. npm reports an error for a package that lacks the script, so a new package cannot be left out by mistake. They run in the order in which `workspaces` in [package.json](../../package.json) lists the packages: `contract` first, then `server`, then every other one. A package is built after those that it imports, so one that another package imports is named there before that package.
 
@@ -24,9 +24,11 @@ The project needs Node.js 24.15 or later. The tool itself asks only for version 
 
 ## The build
 
-Each package is built into its folder `dist/`, which Git ignores. The build first removes the old `dist/`, so that no file outlives its source. Vite builds the web app, as [Web app](0010-web-app.md) describes. The TypeScript compiler builds the server: it turns `src/` into JavaScript, leaves out the tests and their helpers, and copies a JSON file that the code imports.
+Each package is built into its folder `dist/`, which Git ignores. The build first removes the old `dist/`, so that no file outlives its source. Vite builds the web app, as [Web app](0010-web-app.md) describes. `npm run build` is the small program [build.mjs](../../build.mjs). It runs the script `build` of every package, and when all of them have succeeded, it saves a hash of the source, with which the command line notices [an old build](0014-command-line.md#an-old-or-a-missing-build).
 
-The configurations of the compiler build on [tsconfig.base.json](../../tsconfig.base.json). The `tsconfig.json` of each package covers all its code, the tests included, and it is what the type check, the linter and an editor read. That of the web app also covers the configuration of Storybook in `.storybook/`. The `tsconfig.build.json` of each package covers only what is built, without the tests, the stories and their helpers. The server is compiled with it. For the web app, which Vite builds, it serves only the type check. The compiler also builds `contract`, whose build writes type declarations beside the JavaScript.
+The TypeScript compiler builds the server and the command line: it turns `src/` into JavaScript, leaves out the tests and their helpers, and copies a JSON file that the code imports.
+
+The configurations of the compiler build on [tsconfig.base.json](../../tsconfig.base.json). The `tsconfig.json` of each package covers all its code, the tests included, and it is what the type check, the linter and an editor read. That of the web app also covers the configuration of Storybook in `.storybook/`. The `tsconfig.build.json` of each package covers only what is built, without the tests, the stories and their helpers. The server and the command line are compiled with it. For the web app, which Vite builds, it serves only the type check. The compiler also builds `contract`. The builds of `contract` and `server` write type declarations beside the JavaScript, because other packages import these two.
 
 ### How imports resolve
 
@@ -36,12 +38,12 @@ In every package, an import names a file without its extension, as the examples 
 import { TokenCounts } from "./token-counts";
 ```
 
-Vite finds such a file for the web app. Node.js finds it only in the CommonJS module system. In ES modules, every import has to name the file with its extension. The server is therefore compiled to CommonJS, which `"type": "commonjs"` in its `package.json` says. The source is still written with `import` and `export`, and the compiler turns these into `require` calls.
+Vite finds such a file for the web app. Node.js finds it only in the CommonJS module system. In ES modules, every import has to name the file with its extension. The server and the command line are therefore compiled to CommonJS, which `"type": "commonjs"` in their `package.json` says. The source is still written with `import` and `export`, and the compiler turns these into `require` calls.
 
 This has three consequences:
 
 - The code cannot use `import.meta` or an `await` outside a function. The compiler reports both.
-- The server does not import its own files with `import()`. Such an import stays an ES module import in the output, so the compiler asks for an extension, and the linter does not find the file under the name with that extension.
+- Neither imports its own files with `import()`. Such an import stays an ES module import in the output, so the compiler asks for an extension, and the linter does not find the file under the name with that extension.
 - The tests do not run what ships, because Vitest runs the source as ES modules and only the build is CommonJS. The difference shows with an installed package that exists only as ES modules. Node.js 24 can load one with `require`, unless the package has an `await` outside a function. Such a package passes the type check and the tests, and fails only when the built server starts, with the error `ERR_REQUIRE_ASYNC_MODULE`. [The check of the build](#the-check-of-the-build) finds this.
 
 The two alternatives were set aside. ES modules with an extension on every import would not look like the conventions. A bundler or a loader that adds the extensions would be another tool between the source and what runs.
@@ -51,15 +53,15 @@ The two alternatives were set aside. ES modules with an extension on every impor
 A package imports another one by its name, such as `@claude-lens/contract`. It lists that package among the `dependencies` in its `package.json`, and npm links the name to the folder in `packages/`. For this, the imported package has a `version`, and the importing one lists exactly that version. When the two do not fit, npm asks the public registry for a package of that name, which nobody of this project has published. Where the name leads then depends on who asks. The `exports` in the `package.json` of the imported package name two places:
 
 - **Its source**, `src/index.ts`, under the condition `@claude-lens/source`. [tsconfig.base.json](../../tsconfig.base.json) names this condition in `customConditions`, so the type check, the linter and an editor read the source. They need no build, and they notice a change at once.
-- **Its build**, in `dist/`, for everyone else. The `tsconfig.build.json` of the server empties `customConditions`, so its build reads the type declarations that the build of `contract` has written before. The server is then compiled against what `contract` ships, and the source of `contract` is not checked a second time.
+- **Its build**, in `dist/`, for everyone else. The `tsconfig.build.json` of the server and that of the command line empty `customConditions`, so their builds read the type declarations that the packages before them have built. Each is then compiled against what the other one ships, and the source of that one is not checked a second time.
 
 [package-sources.test.mjs](../../package-sources.test.mjs) holds the matching versions, and which of the two places each configuration of the compiler reads. The build itself would not show the place, because it also passes from the source. The order of the packages is held by the job `Type check` in CI, which starts without any build: there, the build of the server fails when `contract` is not built before it. On a computer where an earlier build of `contract` is left, a wrong order is not noticed.
 
-An import of a type is gone once the code is compiled, so neither Vitest nor Vite ever looks for `contract`. That changes with the first package that imports a **value** of another one, which is going to be the command line. Without a build, the unit and integration tests then fail with "Failed to resolve entry for package". With an old build left behind they do not fail for that reason, but run the old build. The change that adds such an import therefore also names the condition in `ssr.resolve.conditions` of [vitest.config.mjs](../../vitest.config.mjs). The list there replaces the one of Vite, so it also has to hold Vite's `defaultServerConditions`. The setting `resolve.conditions` has no effect on these tests. It is the one that the component tests would need, in [vitest.component.config.mjs](../../vitest.component.config.mjs) and with `defaultClientConditions`, should the web app ever import a value of another package.
+An import of a type is gone once the code is compiled, so neither Vitest nor Vite ever looks for `contract`. The command line also imports **values**, those of the server. Without a build, its tests would fail with "Failed to resolve entry for package", and with an old build left behind they would run that one. [vitest.config.mjs](../../vitest.config.mjs) therefore names the condition in `ssr.resolve.conditions`, so the unit and integration tests run the source of every package. The list there replaces the one of Vite, so it also holds Vite's `defaultServerConditions`. The setting `resolve.conditions` has no effect on these tests. It is the one that the component tests would need, in [vitest.component.config.mjs](../../vitest.component.config.mjs) and with `defaultClientConditions`, should the web app ever import a value of another package.
 
 ## The type check
 
-`npm run typecheck` runs the compiler over all the code without writing anything. It is strict, and it also treats an entry read from an array as possibly missing. The type declarations of installed packages are not checked, because the project cannot fix an error there. Only the server knows the types of Node.js, from the package `@types/node`, because its `tsconfig.json` asks for them. The stories and the tests of the web app load packages that bring these types in as well, so its script `typecheck` runs the compiler twice: over all the code, and with `tsconfig.build.json` over the app's own code, where these types are then unknown. [web-types.test.mjs](../../web-types.test.mjs) holds this. The major version of that package is that of the oldest Node.js that the project supports, so that the code cannot use what only a newer major version has.
+`npm run typecheck` runs the compiler over all the code without writing anything. It is strict, and it also treats an entry read from an array as possibly missing. The type declarations of installed packages are not checked, because the project cannot fix an error there. Only the server and the command line know the types of Node.js, from the package `@types/node`, because their `tsconfig.json` asks for them. The stories and the tests of the web app load packages that bring these types in as well, so its script `typecheck` runs the compiler twice: over all the code, and with `tsconfig.build.json` over the app's own code, where these types are then unknown. [web-types.test.mjs](../../web-types.test.mjs) holds this. The major version of that package is that of the oldest Node.js that the project supports, so that the code cannot use what only a newer major version has.
 
 ## The linter
 
@@ -78,7 +80,7 @@ The linter also refuses SQL text that begins or ends a transaction, such as `BEG
 
 In the web app, the linter also refuses `fetch` and the other ways in which a page reaches a server or another page, outside the adapters that [eslint.network.mjs](../../eslint.network.mjs) names. [Web app](0010-web-app.md#the-ways-out-of-a-page) says what this can hold and what it cannot, and [its tests](../../eslint.network.test.mjs) hold what has to be refused and what has to be allowed.
 
-The server may not use the `console`, by the rule `no-console` for all files in `packages/server/src/`. What it writes has to go through [the one place that quotes nothing of a session](0012-http-server.md#what-the-server-writes). The rule holds for the tests too. It sees only the global `console`: a test can use one that it has made itself or was handed, and can put a spy in the place of a method of the real one. It does not see `process.stdout` and `process.stderr`, which only `NodeProgram` uses.
+The server and the command line may not use the `console`, by the rule `no-console` for all files in `packages/server/src/` and `packages/cli/src/`. What they write has to go through [the one place that quotes nothing of a session](0012-http-server.md#what-the-server-writes). The rule holds for the tests too. It sees only the global `console`: a test can use one that it has made itself or was handed, and can put a spy in the place of a method of the real one. It does not see `process.stdout` and `process.stderr`, which only `NodeProgram` uses, and `main.ts` of the command line.
 
 A value shows its own type when it is written out, as a number or a text is, when it is created with `new`, when it is a function, or when it is cast. Any other value needs a written type, also where a reader might guess it.
 
@@ -118,12 +120,15 @@ All of them may import files that name no layer, such as domain objects, plain d
 
 **The web app.** Each folder in `packages/web/src/` is a topic too, with the same rule for its entry file, and `WEB_TOPICS` holds their order. It has no layers. It may import no module of Node.js, because it runs in a browser. Only one file of it imports Zod, which it [sets up for all others](0010-web-app.md#checking-the-answers). Only a story or a test helper imports Storybook, and only a story or a test imports a story.
 
-The files directly in the `src/` of the server or the web app are the start-up code, which creates the parts and connects them. They may import every file of their package, and so may their tests. Other tests may import every layer of their own topic. They reach another topic like any other code, and may also use its test helpers. Only tests import test helpers.
+**The command line.** Each folder in `packages/cli/src/` is a topic too, with the same rule for its entry file, and `CLI_TOPICS` holds their order. It has no layers.
+
+The files directly in the `src/` of the server, the web app or the command line are the start-up code, which creates the parts and connects them. They may import every file of their package, and so may their tests. Other tests may import every layer of their own topic. They reach another topic like any other code, and may also use its test helpers. Only tests import test helpers.
 
 A unit test may import neither `node:sqlite` nor the topic `database`, not even an error class of it, because only an integration test opens a real database. [Only an integration test opens a database](#only-an-integration-test-opens-a-database) explains what the linter does not see of this.
 
 ### What the linter cannot see
 
+- The launcher of the command and what it loads in `packages/cli/bin/`. These are JavaScript files outside of `src/`, because they have to run when nothing is built. They are linted, and in the two that run before the version of Node.js is checked, the linter also refuses syntax and imports that [an old Node.js](0014-command-line.md#an-old-or-a-missing-build) does not know. But they are beyond the import boundaries, the type check and the coverage mark. They are kept small, and tests at the root run them.
 - A file that acts as a layer but does not say so in its name. It is stopped only when it imports a layer.
 - The adapter of an outside service, which only start-up code and tests may import. No name marks it.
 - An entry file that hands out more than it should, or a service whose name does not end in `Service`.
@@ -196,11 +201,11 @@ flowchart LR
 
 The reports are the `blob` reports of Vitest, which it can merge itself. A line that a unit test and a story both ran counts once. In a `.tsx` file, the browser counts one line more than Node.js does, the first one, which holds what the compiler adds. The mark stands in [vitest.coverage.config.mjs](../../vitest.coverage.config.mjs), which only `test:coverage` uses.
 
-Each package is held to the mark alone, so a well-tested one cannot hide another. The configuration finds the packages by itself, so a new one is held to the mark from its first line of code. `contract` has no line that could run, so it counts for nothing and passes. Every source file counts, also one that no test loads. Only the tests, the stories and the test helpers do not count, and neither does what stands at the root, because it belongs to no package: the configuration, which includes the stand-in for `node:sqlite`, and the programs that check the build.
+Each package is held to the mark alone, so a well-tested one cannot hide another. The configuration finds the packages by itself, so a new one is held to the mark from its first line of code. `contract` has no line that could run, so it counts for nothing and passes. Every source file counts, also one that no test loads. Only the tests, the stories and the test helpers do not count, and neither does what stands at the root, because it belongs to no package: the configuration, which includes the stand-in for `node:sqlite`, the program that builds, and those that check the build.
 
 ## The check of the build
 
-`npm run test:build` checks what was built with three programs. The first loads every entry file that the build made, which is each `index.js` in the `dist/` of a package. It fails when one of them does not load, such as when it needs a package that cannot be loaded with `require` or a file that is missing from `dist/`. It also fails when it finds no entry file in any package. It does not notice a single package without one while another package has some. It loads the files with `require`, as the built server does.
+`npm run test:build` checks what was built with four programs. The first loads every entry file that the build made, which is each `index.js` in the `dist/` of a package. It fails when one of them does not load, such as when it needs a package that cannot be loaded with `require` or a file that is missing from `dist/`. It also fails when it finds no entry file in any package. It does not notice a single package without one while another package has some. It loads the files with `require`, as the built server does.
 
 This program runs none of the functions in these files, and it does not see a file that no entry file leads to. It is [load-built-entries.mjs](../../load-built-entries.mjs).
 
@@ -215,7 +220,9 @@ The third one starts the built server, because the tests run the source and not 
 
 All but the second have to end with code 0, and what the first three write is compared as a whole. A server that hangs is stopped after two minutes, and none is left running: each ends when the check ends, however that happens. [HTTP server](0012-http-server.md) describes what the check asks for.
 
-The tests of all three programs run with the unit tests. Those of the third use made-up servers with one fault each.
+The fourth one, [check-built-command.mjs](../../check-built-command.mjs), runs the [command](0014-command-line.md) through the link that `npm ci` makes in `node_modules/.bin/`, so it goes the whole way from the launcher to the server. It starts the server on a port that the system gives, asks for its status, stops it and asks again. While the server runs, it also asks for the status without reading the answer, and uses the command in a wrong way. What each command writes to the standard output, what it writes to the standard error and the code with which it ends are each compared as a whole, also those of the start. The one exception is the usage, which follows the refusal of a wrong use: only its first line is compared. It first makes sure that the command would use the temporary home folder of the check, because the server would otherwise read and save the sessions of the person who runs it. The environment names a proxy, which has to hear nothing. It has the same limit of two minutes and leaves nothing running either.
+
+The tests of all four programs run with the unit tests. Those of the third use made-up servers with one fault each, and those of the fourth made-up commands.
 
 ## The checks in CI
 

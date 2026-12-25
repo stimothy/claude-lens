@@ -8,6 +8,9 @@ import { onlyTypes } from "./eslint.contract.mjs";
 import { networkRules } from "./eslint.network.mjs";
 import { everyStoryIsATest } from "./eslint.stories.mjs";
 
+const NEW_SYNTAX = ["await 1;", "f?.();", "f(1 ?? 2);", "x ||= 1;", "class A { b = 1; }"];
+const NEW_IMPORTS = ['import "node:console";', 'import "./run-build.mjs";'];
+
 // The linter looks up its configuration itself, as npm run lint does, so that a second configuration which takes the
 // place of the real one is noticed. It does so here and not in a test or a hook, because these have a time limit that a
 // busy machine can exceed.
@@ -15,6 +18,10 @@ const linter = new ESLint({ cwd: import.meta.dirname });
 const story = await linter.calculateConfigForFile("packages/web/src/frame/footer.stories.tsx");
 const component = await linter.calculateConfigForFile("packages/web/src/frame/frame.tsx");
 const server = await linter.calculateConfigForFile("packages/server/src/live/event-hub.ts");
+const command = await linter.calculateConfigForFile("packages/cli/src/main.ts");
+const beforeTheCheck = Object.fromEntries(
+  await Promise.all(["claude-lens", "node-version", "run-build"].map(async (name) => [name, await problemsIn(name)])),
+);
 const contract = await linter.calculateConfigForFile("packages/contract/src/index.ts");
 const contractHelper = await linter.calculateConfigForFile("packages/contract/src/session.test-helper.ts");
 
@@ -33,8 +40,26 @@ test("the web app reaches the server only through its adapters", () => {
   ]);
 });
 
-test("the server writes nothing to the console", () => {
-  expect(server.rules["no-console"][0]).toBe(2);
+test.each([
+  ["server", server],
+  ["command line", command],
+])("the %s writes nothing to the console", (_, { rules }) => {
+  expect(rules["no-console"]?.[0]).toBe(2);
+});
+
+// An old Node.js stops at the first of these that it does not know, and then says nothing of the version that is needed.
+test.each(["claude-lens", "node-version"])("%s.mjs of the launcher is written for an old Node.js", (name) => {
+  const { newSyntax, newImports } = beforeTheCheck[name];
+
+  expect(newSyntax).toEqual(Object.fromEntries(NEW_SYNTAX.map((code) => [code, true])));
+  expect(newImports).toEqual(Object.fromEntries(NEW_IMPORTS.map((code) => [code, true])));
+});
+
+test("the launcher may use everything once it has checked the version", () => {
+  const { newSyntax, newImports } = beforeTheCheck["run-build"];
+
+  expect(Object.values(newSyntax)).not.toContain(true);
+  expect(Object.values(newImports)).not.toContain(true);
 });
 
 test.each([
@@ -43,3 +68,19 @@ test.each([
 ])("the %s of the contract may hold only types", (_, { rules }) => {
   expect(rules["no-restricted-syntax"]).toEqual(expect.arrayContaining([2, ...onlyTypes]));
 });
+
+/** Tells of each line of code whether the linter refuses it in this file of the launcher for being too new. */
+async function problemsIn(name) {
+  const refuses = async (code) => {
+    const [{ messages }] = await linter.lintText(code, { filePath: `packages/cli/bin/${name}.mjs` });
+
+    return messages.some(({ fatal, message }) => fatal || message.includes("an old Node.js"));
+  };
+  const [newSyntax, newImports] = await Promise.all(
+    [NEW_SYNTAX, NEW_IMPORTS].map(async (lines) =>
+      Object.fromEntries(await Promise.all(lines.map(async (code) => [code, await refuses(code)]))),
+    ),
+  );
+
+  return { newSyntax, newImports };
+}

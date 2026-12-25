@@ -1,21 +1,38 @@
 # claude-lens
 
-claude-lens is going to be a tool that runs on your own computer, beside Claude Code, and shows what your sessions do and cost: their context, their tokens and their cost over time, live and as a history. The project is at its very start. What is built so far is a local server that reads the files in which Claude Code keeps its sessions into a history of its own as they grow, works out what each API call costs from the prices of Claude's models, answers what a page can ask about the sessions and tells it when something changes, and a web app that lists these sessions but does not update by itself yet. No command starts the server yet. The [design study](docs/study/S0001-product-architecture-and-roadmap.md) sets out what is planned.
+claude-lens is going to be a tool that runs on your own computer, beside Claude Code, and shows what your sessions do and cost: their context, their tokens and their cost over time, live and as a history. The project is at its very start. What is built so far is a command that starts a local server and stops it. The server reads the files in which Claude Code keeps its sessions into a history of its own as they grow, works out what each API call costs from the prices of Claude's models, answers what a page can ask about the sessions and tells it when something changes. A web app lists these sessions, but does not update by itself yet. The [design study](docs/study/S0001-product-architecture-and-roadmap.md) sets out what is planned.
 
 ## Status
 
-There is no tool to run yet, and nothing has been released. The repository is set up as a TypeScript monorepo with npm workspaces, and `packages/` holds its first three packages: the server, the web app and the types that the two share.
+Nothing has been released, so the tool runs from a checkout of this repository. The repository is set up as a TypeScript monorepo with npm workspaces, and `packages/` holds its four packages: the command line, the server, the web app and the types that they share.
 
 ## Setting up
 
-The project needs [Node.js](https://nodejs.org/) 24.15 or later, but not version 25, which Vitest does not support. Install its dependencies and build it:
+The project needs [Node.js](https://nodejs.org/) 24.15 or later, but not version 25, which Vitest does not support. Install its dependencies, build it and link the command `claude-lens` to your checkout:
 
 ```sh
 npm ci --ignore-scripts
 npm run build
+npm link
 ```
 
-[Contributing](CONTRIBUTING.md#checking-a-change) lists the commands that check a change. The main one, `npm test`, also needs a browser of its own, which `npm run browser:install` downloads. [Workspace and checks](docs/design/0004-workspace-and-checks.md) explains how the build and the checks work, [Web app](docs/design/0010-web-app.md) how the web app does, and [HTTP server](docs/design/0012-http-server.md) how the server does. The repository also holds a script, [wait-for-pr.sh](scripts/wait-for-pr.sh), which waits for the checks and reviews of a pull request and is explained in [Waiting for pull requests](docs/design/0003-waiting-for-pull-requests.md).
+`npm link` puts the command where npm keeps those that are installed for your whole computer.
+
+## Using it
+
+```sh
+claude-lens start
+```
+
+This runs the server in your terminal and tells the address of its page, usually `http://127.0.0.1:25367`. Open it in your browser. The server reads the sessions that Claude Code keeps in `.claude` in your home folder, without changing them, and saves its history in `.claude-lens` beside it. What is saved stays there when the server stops. It adds to the history only while it runs: the next start also reads what Claude Code has written meanwhile, unless Claude Code has deleted it by then. Ctrl and C stops the server.
+
+From another terminal, `claude-lens status` tells whether the server runs and where, and `claude-lens stop` stops it. `claude-lens start --port 4000` uses another port for this one time.
+
+To update, stop the server first, because no command works while the tool is being built. Then pull, and install and build again as above. The link stays as it is. [Command line](docs/design/0014-command-line.md) explains the commands and the update.
+
+## Developing
+
+[Contributing](CONTRIBUTING.md#checking-a-change) lists the commands that check a change. The main one, `npm test`, also needs a browser of its own, which `npm run browser:install` downloads. [Workspace and checks](docs/design/0004-workspace-and-checks.md) explains how the build and the checks work, [Web app](docs/design/0010-web-app.md) how the web app does, [HTTP server](docs/design/0012-http-server.md) how the server does, and [Command line](docs/design/0014-command-line.md) how the command does. The repository also holds a script, [wait-for-pr.sh](scripts/wait-for-pr.sh), which waits for the checks and reviews of a pull request and is explained in [Waiting for pull requests](docs/design/0003-waiting-for-pull-requests.md).
 
 ## Finding your way around
 

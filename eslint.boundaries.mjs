@@ -23,6 +23,9 @@ const SERVER_TOPICS = [
 // The same for the topics of the web app: the pages stand in the frame, and the frame knows no page.
 const WEB_TOPICS = ["theme", "frame", "figures", "api", "sessions"];
 
+// The same for the topics of the command line: the commands know how a server is found, and that knows no command.
+const CLI_TOPICS = ["running-server", "commands"];
+
 // The HTTP library, and the adapter that ties it to Node.js.
 const HTTP_LIBRARY = ["hono", "hono/**"];
 const HTTP_ADAPTER = ["@hono/**"];
@@ -37,6 +40,8 @@ const TOPIC = { element: { type: "topic" } };
 const START_UP = { element: { type: "package", captured: { package: "server" } } };
 const WEB_TOPIC = { element: { type: "web-topic" } };
 const WEB_START_UP = { element: { type: "package", captured: { package: "web" } } };
+const CLI_TOPIC = { element: { type: "cli-topic" } };
+const CLI_START_UP = { element: { type: "package", captured: { package: "cli" } } };
 const DATA_LAYER = { element: { type: "topic", captured: { topic: "database" } } };
 
 /** Tells eslint-plugin-boundaries which part of the project each file belongs to. */
@@ -48,6 +53,7 @@ export const boundarySettings = {
     // The files directly in src/ belong to no topic: they are the start-up code.
     { type: "topic", pattern: "packages/server/src/*", capture: ["topic"], partialMatch: false },
     { type: "web-topic", pattern: "packages/web/src/*", capture: ["topic"], partialMatch: false },
+    { type: "cli-topic", pattern: "packages/cli/src/*", capture: ["topic"], partialMatch: false },
     // A pattern reaches into a folder whose name starts with a dot only when it names it. The brackets keep the plugin
     // from taking the name for that of a file.
     { type: "package", pattern: "packages/*/[.]storybook", capture: ["package"], partialMatch: false },
@@ -58,6 +64,7 @@ export const boundarySettings = {
     { category: "source", pattern: "packages/*/src/**" },
     { category: "entry", pattern: "packages/server/src/*/index.ts" },
     { category: "entry", pattern: "packages/web/src/*/index.ts" },
+    { category: "entry", pattern: "packages/cli/src/*/index.ts" },
     { category: "story", pattern: "packages/web/src/**/*.stories.tsx" },
     // The one file of the web app that sets up the library with which answers are checked.
     { category: "checking-setup", pattern: "packages/web/src/api/answers/zod.ts" },
@@ -85,6 +92,7 @@ export const boundaryRules = {
         ...httpPolicies(),
         ...testPolicies(),
         ...webPolicies(),
+        ...cliPolicies(),
       ],
     },
   ],
@@ -113,22 +121,7 @@ function packagePolicies() {
 }
 
 function topicPolicies() {
-  return [
-    { from: START_UP, allow: { to: TOPIC } },
-    {
-      from: TOPIC,
-      allow: { to: { element: { type: "topic", captured: { topic: "{{ from.element.captured.topic }}" } } } },
-    },
-    ...SERVER_TOPICS.slice(1).map((topic, topicsAbove) => ({
-      from: { element: { type: "topic", captured: { topic } } },
-      allow: {
-        to: {
-          element: { type: "topic", captured: { topic: SERVER_TOPICS.slice(0, topicsAbove + 1) } },
-          file: { categories: "entry" },
-        },
-      },
-    })),
-  ];
+  return [{ from: START_UP, allow: { to: TOPIC } }, ...topicsInOrder("topic", SERVER_TOPICS)];
 }
 
 function layerPolicies() {
@@ -159,7 +152,7 @@ function layerPolicies() {
 }
 
 function httpPolicies() {
-  const anywhere = { element: { type: ["package", "topic", "web-topic"] } };
+  const anywhere = { element: { type: ["package", "topic", "web-topic", "cli-topic"] } };
   const httpServer = { element: { type: "topic", captured: { topic: "http-server" } } };
 
   return [
@@ -196,19 +189,7 @@ function webPolicies() {
   return [
     { from: WEB_START_UP, allow: { to: WEB_TOPIC } },
     { from: WEB_TOPIC, allow: { dependency: { source: CONTRACT } } },
-    {
-      from: WEB_TOPIC,
-      allow: { to: { element: { type: "web-topic", captured: { topic: "{{ from.element.captured.topic }}" } } } },
-    },
-    ...WEB_TOPICS.slice(1).map((topic, topicsAbove) => ({
-      from: { element: { type: "web-topic", captured: { topic } } },
-      allow: {
-        to: {
-          element: { type: "web-topic", captured: { topic: WEB_TOPICS.slice(0, topicsAbove + 1) } },
-          file: { categories: "entry" },
-        },
-      },
-    })),
+    ...topicsInOrder("web-topic", WEB_TOPICS),
     {
       from: { ...WEB_TOPIC, file: { categories: ["story", ...TESTS] } },
       allow: { to: { ...WEB_TOPIC, file: { categories: "test-helper" } } },
@@ -229,6 +210,42 @@ function webPolicies() {
       { to: { file: { categories: ["story", ...TESTS] } } },
       "Only a story or a test imports a story, a test or a test helper.",
     ),
+  ];
+}
+
+function cliPolicies() {
+  return [
+    { from: CLI_START_UP, allow: { to: CLI_TOPIC } },
+    { from: CLI_TOPIC, allow: { dependency: { source: [CONTRACT, SERVER] } } },
+    ...topicsInOrder("cli-topic", CLI_TOPICS),
+    {
+      from: { ...CLI_TOPIC, file: { categories: TESTS } },
+      allow: { to: { ...CLI_TOPIC, file: { categories: "test-helper" } } },
+    },
+    refuse(
+      [CLI_START_UP, CLI_TOPIC].map((part) => ({ ...part, file: { categories: { noneOf: TESTS } } })),
+      { to: { file: { categories: TESTS } } },
+      "Only a test imports a test or a test helper.",
+    ),
+  ];
+}
+
+/** Lets a topic import every file of its own, and of the topics above it in the list the entry file. */
+function topicsInOrder(type, topics) {
+  return [
+    {
+      from: { element: { type } },
+      allow: { to: { element: { type, captured: { topic: "{{ from.element.captured.topic }}" } } } },
+    },
+    ...topics.slice(1).map((topic, topicsAbove) => ({
+      from: { element: { type, captured: { topic } } },
+      allow: {
+        to: {
+          element: { type, captured: { topic: topics.slice(0, topicsAbove + 1) } },
+          file: { categories: "entry" },
+        },
+      },
+    })),
   ];
 }
 

@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { defaultServerConditions } from "vite";
 import { defineConfig } from "vitest/config";
 
 const TESTS = "packages/*/src/**/*.test.{ts,tsx}";
@@ -11,6 +12,9 @@ const STORIES = "packages/*/src/**/*.stories.tsx";
 const TEST_HELPERS = "packages/*/src/**/*.test-helper.{ts,tsx}";
 
 export default defineConfig({
+  // An import of another package of the project leads to its source, so the tests need no build and never run an old one.
+  // This list replaces the one of Vite. resolve.conditions has no effect on tests that run in Node.js.
+  ssr: { resolve: { conditions: ["@claude-lens/source", ...defaultServerConditions] } },
   test: {
     projects: [
       {

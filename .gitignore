@@ -36,5 +36,6 @@ node_modules/
 
 # Build output and coverage reports
 dist/
+.build-hash
 coverage/
 test-reports/

@@ -2,6 +2,9 @@
   "name": "claude-lens",
   "private": true,
   "license": "MIT",
+  "bin": {
+    "claude-lens": "packages/cli/bin/claude-lens.mjs"
+  },
   "workspaces": [
     "packages/contract",
     "packages/server",
@@ -11,9 +14,9 @@
     "node": "^24.15.0 || >=26.0.0"
   },
   "scripts": {
-    "build": "npm run build --workspaces",
+    "build": "node build.mjs",
     "typecheck": "npm run typecheck --workspaces",
-    "test:build": "node load-built-entries.mjs && node check-built-page.mjs && node check-built-server.mjs",
+    "test:build": "node load-built-entries.mjs && node check-built-page.mjs && node check-built-server.mjs && node check-built-command.mjs",
     "lint": "eslint . --max-warnings 0",
     "lint:fix": "eslint . --fix",
     "format": "prettier --check .",

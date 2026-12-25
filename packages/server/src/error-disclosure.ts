@@ -9,6 +9,7 @@ import { ClosedError, disclosureOf, ErrorDisclosure, QuietErrorClass, textOfErro
 import { PortTakenError } from "./http-server";
 import { ProgressMismatchError } from "./ingestion";
 import { InvalidModelCatalogError } from "./pricing";
+import { ServerFileError } from "./server-file-error";
 import { HistoryRefusalError, HistoryUnavailableError } from "./sessions";
 
 /**
@@ -26,6 +27,7 @@ export const QUIET_ERRORS: readonly QuietError[] = [
   { errorClass: PortTakenError, needsCauses: false },
   { errorClass: ProgressMismatchError, needsCauses: false },
   { errorClass: ServerAlreadyRunningError, needsCauses: false },
+  { errorClass: ServerFileError, needsCauses: true },
 ];
 
 /** The one function through which every error passes before it is shown or logged. */

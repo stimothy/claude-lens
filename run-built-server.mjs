@@ -28,6 +28,6 @@ process.stdin.setEncoding("utf8").on("data", (wishes) => {
   }
 });
 
-// Loads the server as the command line is going to load it.
+// Loads the server as the command line loads it.
 const { runServer } = createRequire(import.meta.url)(entry);
 await runServer(homeFolder, { port: 0 });

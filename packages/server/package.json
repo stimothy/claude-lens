@@ -1,8 +1,16 @@
 {
   "name": "@claude-lens/server",
+  "version": "0.0.0",
   "private": true,
   "license": "MIT",
   "type": "commonjs",
+  "exports": {
+    ".": {
+      "@claude-lens/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
   "scripts": {
     "build": "rm -rf dist && tsc --project tsconfig.build.json",
     "typecheck": "tsc --project tsconfig.json"

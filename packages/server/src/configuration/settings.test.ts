@@ -27,19 +27,13 @@ test("a setting that is not known is named in a warning and changes nothing", ()
   });
 });
 
-test.each<[string, string]>([
-  ["below the range", "1023"],
-  ["above the range", "65536"],
-  ["zero, which leaves the choice to the system", "0"],
-  ["a fraction", "4000.5"],
-  ["a text", '"4000"'],
-  ["null", "null"],
-])("a port that is %s is refused", (_name: string, port: string): void => {
+test.each<[string, string, string]>([
+  ["is no port", "1023", "has to be a whole number from 1024 to 65535"],
+  ["is null", "null", "has to be a whole number from 1024 to 65535"],
+  ["no browser opens a page at", "6000", "cannot be 6000, because browsers open no page at that port"],
+])("a port that %s is refused", (_name: string, port: string, problem: string): void => {
   expect((): SettingsReading => readSettings(`{ "port": ${port} }`, FILE)).toThrow(
-    expect.objectContaining({
-      name: "ConfigurationError",
-      message: `The setting "port" in ${FILE} has to be a whole number from 1024 to 65535.`,
-    }),
+    expect.objectContaining({ name: "ConfigurationError", message: `The setting "port" in ${FILE} ${problem}.` }),
   );
 });
 

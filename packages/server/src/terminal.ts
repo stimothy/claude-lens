@@ -34,9 +34,9 @@ export interface TextOutput {
 export type WritingConsole = Pick<Console, (typeof WRITING_METHODS)[number]>;
 
 /**
- * The one place through which the server writes to the terminal, so that nothing of a session gets there by mistake: an
- * error passes the one list of the classes that quote nothing, and what other code writes to the console is only counted
- * up by its type.
+ * The one place through which the server and the command line write to the terminal, so that nothing of a session gets
+ * there by mistake: an error passes the one list of the classes that quote nothing, and what other code writes to the
+ * console is only counted up by its type.
  *
  * It never throws and never uses the console itself. What cannot be written is dropped, because the server is there for
  * the history and not for its log, and a stop has to end also when nobody reads what it says.
