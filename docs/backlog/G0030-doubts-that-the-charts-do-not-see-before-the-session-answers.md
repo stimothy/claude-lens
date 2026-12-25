@@ -26,3 +26,5 @@ Each needs a request for the session that fails, or an answer that is a moment b
 ## Proposed fix
 
 Have the answer for the calls over time carry its own doubts for the whole session: whether a part is missing, and whether there are web searches. The charts then need nothing from the answer for the session, and the page no longer has to compare the two.
+
+That a missing part makes both totals doubtful and a web search only the cost is decided in `packages/web/src/sessions/details/over-time/doubts-over-time.ts` and once more in `packages/web/src/sessions/session-figures.ts`, so join the two when the charts get these doubts from another answer.
