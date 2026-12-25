@@ -3,7 +3,7 @@ id: "0010"
 title: Web app
 description: "How the web app is laid out and built, what its frame gives every page, how it lists the sessions and asks the server for them, how it fits a narrow screen, how its theme works, how it is kept from loading anything from outside, and how its stories are run as component tests."
 createdAt: 2026-12-24T11:24:00Z
-updatedAt: 2026-12-25T02:48:39Z
+updatedAt: 2026-12-25T02:52:10Z
 ---
 
 # Web app
@@ -109,7 +109,7 @@ After a failure that can end by itself, the gate asks again 5 seconds later. A p
 
 An answer comes from outside the app, so a schema checks it before a page uses it. Each answer has a file of its own in `api/answers/`. The schema is tied to the type in `packages/contract` with `schemaOf`, which compiles only when the two describe exactly the same: a field, a name or a `null` that only one of them has is an error. [contract-schemas.test.mjs](../../contract-schemas.test.mjs) holds that each kind of difference is noticed. A field that the server sends beyond the contract is dropped and breaks nothing.
 
-`schemaOf` can compare interfaces and unions, but takes an intersection for something else than the object it describes. The types of the contract therefore hold none. A `readonly` field needs a schema with `.readonly()`.
+`schemaOf` can compare interfaces and unions, but takes an intersection for something else than the object it describes. The types of the contract therefore hold none. An object without a property is `Record<string, never>` there, because an empty interface accepts nearly any value, and its schema is `z.object({})`. A `readonly` field needs a schema with `.readonly()`.
 
 The schemas are written with Zod. It normally makes JavaScript out of a schema while the page runs, which the content security policy refuses. The file `api/answers/zod.ts` turns this off with `jitless` before it hands out `z`, and it is the only file of the web app that may import Zod, so no schema can be made too early. A unit test fails when an answer is checked with code that was made while it ran.
 

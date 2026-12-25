@@ -3,7 +3,7 @@ id: "0004"
 title: Workspace and checks
 description: "How the monorepo is laid out and built, how its imports resolve, and how the type check, the linter, the formatter, the tests and the coverage mark hold the code to its conventions."
 createdAt: 2026-12-24T06:52:18Z
-updatedAt: 2026-12-25T02:46:41Z
+updatedAt: 2026-12-25T02:52:10Z
 ---
 
 # Workspace and checks
@@ -20,7 +20,7 @@ The project needs Node.js 24.15 or later. The tool itself asks only for version 
 
 ### The shared types
 
-`packages/contract` describes what passes between the server and its callers through the API. It holds only types: interfaces, and unions of texts where a value is one of a few names. It has no enum, constant, function or schema, so its JavaScript is empty and nothing of it reaches the page or the running server. A value that both sides need reaches the web app through the API. The linter refuses anything else in the package, with a rule of the project's own in [eslint.contract.mjs](../../eslint.contract.mjs), and [its tests](../../eslint.contract.test.mjs) hold what has to be refused and what has to be allowed.
+`packages/contract` describes what passes between the server and its callers through the API. It holds only types: interfaces, unions of texts where a value is one of a few names, and `Record<string, never>` for an object without a property. It has no enum, constant, function or schema, so its JavaScript is empty and nothing of it reaches the page or the running server. A value that both sides need reaches the web app through the API. The linter refuses anything else in the package, with a rule of the project's own in [eslint.contract.mjs](../../eslint.contract.mjs), and [its tests](../../eslint.contract.test.mjs) hold what has to be refused and what has to be allowed.
 
 ## The build
 

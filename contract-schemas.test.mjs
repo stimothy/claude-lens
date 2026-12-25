@@ -28,9 +28,21 @@ const DRIFTS = {
   "another field further inside": { models: "z.array(z.object({ id: z.string(), name: z.string() }))" },
   "a value that is not checked": { title: "z.any()" },
 };
+// The contract writes an object without a property in this way, because an empty interface accepts nearly any value.
+const NO_PROPERTY = "Record<string, never>";
+const NOT_WITHOUT_A_PROPERTY = {
+  "an object with a property": "z.object({ calls: z.number() })",
+  "an object that may have a property": "z.object({ calls: z.number().optional() })",
+  "a text": "z.string()",
+  "a value that is not checked": "z.any()",
+};
 
 // The compiler runs once here and not in a test, because a test has a time limit that a busy machine can exceed.
-const messages = await messagesOf([{}, ...Object.values(DRIFTS)]);
+const messages = await messagesOf([
+  ...[{}, ...Object.values(DRIFTS)].map((difference) => ["Answer", schemaWith(difference)]),
+  ...["z.object({})", ...Object.values(NOT_WITHOUT_A_PROPERTY)].map((schema) => [NO_PROPERTY, schema]),
+]);
+const messagesWithoutAProperty = messages.splice(Object.keys(DRIFTS).length + 1);
 
 test("a schema that fits its type compiles", () => {
   expect(messages[0]).toEqual([]);
@@ -40,14 +52,27 @@ test.each(Object.keys(DRIFTS).map((drift, index) => [drift, index + 1]))("%s doe
   expect(messages[index]).toEqual([expect.stringContaining("is not assignable")]);
 });
 
-// Each schema stands in a line of its own, by which its messages are found.
-async function messagesOf(differences) {
-  const schemas = differences.map((difference, index) => {
-    const fields = Object.entries({ ...SCHEMA, ...difference }).filter(([, schema]) => schema !== undefined);
-    const shape = fields.map(([name, schema]) => `${name}: ${schema}`).join(", ");
+test("a schema of an object without a property compiles", () => {
+  expect(messagesWithoutAProperty[0]).toEqual([]);
+});
 
-    return `export const schema${index} = schemaOf<Answer>()(z.object({ ${shape} }));`;
-  });
+test.each(Object.keys(NOT_WITHOUT_A_PROPERTY).map((other, index) => [other, index + 1]))(
+  "%s does not compile in the place of an object without a property",
+  (_, index) => {
+    expect(messagesWithoutAProperty[index]).toEqual([expect.stringContaining("is not assignable")]);
+  },
+);
+
+function schemaWith(difference) {
+  const fields = Object.entries({ ...SCHEMA, ...difference }).filter(([, schema]) => schema !== undefined);
+
+  return `z.object({ ${fields.map(([name, schema]) => `${name}: ${schema}`).join(", ")} })`;
+}
+
+// Takes each type with the schema that is tied to it. Each pair stands in a line of its own, by which its messages are
+// found.
+async function messagesOf(pairs) {
+  const schemas = pairs.map(([type, schema], index) => `export const schema${index} = schemaOf<${type}>()(${schema});`);
   const code = `import { schemaOf } from "./schema-of"; import { z } from "./zod"; ${TYPE.replace("\n", " ")}\n${schemas.join("\n")}`;
   const { failed, output } = await runProgram([PROGRAM, PROJECT, FILE, code]);
   if (failed) {
