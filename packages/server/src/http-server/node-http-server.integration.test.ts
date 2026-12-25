@@ -63,8 +63,8 @@ test.each<[string, string, LimitOfRequest]>([
     const socket: Socket = await send(server, request);
     await untilRead(await connected, request.length);
 
-    // The limit starts only now that the server has read all that this sender ever sends. On a busy computer, the sender
-    // could otherwise still write to a connection that is closed already, and would then lose the answer.
+    // The limit is set only now that the server has read all that this sender ever sends. On a busy computer, the server
+    // could otherwise close the connection while the sender still writes, and the sender would lose the answer.
     receiver[limit] = 20;
 
     expect(await text(socket)).toContain("408 Request Timeout");
