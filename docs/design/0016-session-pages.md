@@ -3,7 +3,7 @@ id: "0016"
 title: Session pages
 description: "What the pages of the web app show of the sessions, what they say of what is not known, and what they do when the server gives no answer."
 createdAt: 2026-12-25T05:44:33Z
-updatedAt: 2026-12-25T07:34:04Z
+updatedAt: 2026-12-25T09:39:38Z
 ---
 
 # Session pages
@@ -20,12 +20,12 @@ The first page lists the sessions, the one that was active last at the top. An e
 
 **The list updates by itself.** Whenever the server tells of a change, the page asks again for the part that it shows, as [Live updates](0015-live-updates.md) explains. Above the list, it says [how the reading goes](0015-live-updates.md#the-state-of-the-reading).
 
-When a request brings no list, the page says why. The sessions that it showed before stay, but not what is only true at the moment of an answer: every session says that it is not known whether it runs, and an empty list no longer says that there are no sessions yet and that they appear by themselves. This holds until a request brings a list again. The reasons are:
+When a request brings no list, the page says why. The sessions that it showed before stay, but not what is only true at the moment of an answer: every session says that it is not known whether it runs, and an empty list no longer says that there are no sessions yet and that they appear by themselves. This holds until a request brings a list again. A page that is cut off from the server has no failed request, and differs in two things: it says that it is not known whether a session runs only until the stream opens again, and an empty list keeps its words. The reasons are:
 
 | What happened | What the page says and offers | Whether it asks again by itself |
 | --- | --- | --- |
 | The server gives no answer, but the stream of events is open | That what it shows can be out of date | Every 5 seconds |
-| The page is [cut off from the server](0015-live-updates.md#when-the-server-is-gone) | Nothing of its own, because the notice above the page says it. It is not known either whether a session runs | Once the stream opens again |
+| The page is [cut off from the server](0015-live-updates.md#when-the-server-is-gone) | Nothing of its own, because the notice above the page says it. It is not known whether a session runs, until the stream opens again | Once the stream opens again |
 | The history cannot be read, status 503 | That it tries again by itself | Every 5 seconds |
 | The server failed, status 500 | That the server wrote the error to its output, with a button to try again | Only when the page is seen again or the stream opens again, because each attempt fails and is logged once more |
 | The address names no place, status 400 | A link to the newest sessions | When the page is seen again, the stream opens again or the server tells of a change |
