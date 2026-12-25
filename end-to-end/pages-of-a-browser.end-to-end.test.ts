@@ -29,20 +29,34 @@ test("the pages of a browser share one stream and go on without their leader", a
     await expectRunning(context.pages(), true);
   });
 
+  await test.step("a page that nobody sees asks for nothing, and asks again once it is seen", async (): Promise<void> => {
+    // The leader passes news on and decides about itself in the same turn, so it has asked, if it does, before another page
+    // can show them. It does not look for a leader when it is seen, so nothing else than being seen has it ask then.
+    const leader: Page = await streams.leader();
+    const asked: string[] = [];
+    await tellWhetherItIsHidden(leader, true);
+    leader.on("request", (request: Request): void => {
+      if (asksForTheList(request)) {
+        asked.push(request.url());
+      }
+    });
+    rolls.end();
+    await expectRunning(allBut(leader), false);
+    // The page answers in order, so the test has heard of all that it asked for until now.
+    expect(await leader.evaluate((): boolean => document.hidden)).toBe(true);
+    expect(asked, "requests for the list by the page that nobody sees").toEqual([]);
+    await tellWhetherItIsHidden(leader, false);
+    await expectRunning([leader], false);
+    rolls.begin();
+    await expectRunning(context.pages(), true);
+  });
+
   await test.step("a session that begins shows on all of them", async (): Promise<void> => {
     // Has no call and comes while nothing else happens, because any other news would have the pages ask for the list too.
     new MadeUpSession(home.folder, 2, "Bagels");
     for (const page of context.pages()) {
       await expect(listed(page, "Bagels")).toHaveCount(1);
     }
-  });
-
-  await test.step("a page that is seen again asks again", async (): Promise<void> => {
-    // The leader does not look for a leader when it is seen, so nothing else than being seen has it ask.
-    const page: Page = await streams.leader();
-    const asked: Promise<Request> = page.waitForRequest((request: Request): boolean => asksForTheList(request));
-    await tellThatItIsSeen(page);
-    await asked;
   });
 
   await test.step("another page leads while the leader hangs", async (): Promise<void> => {
@@ -52,7 +66,7 @@ test("the pages of a browser share one stream and go on without their leader", a
     await debuggerOfPage.send("Debugger.enable");
     // Holds the page at its next line of code, so at the latest when another page asks it whether it still leads.
     await debuggerOfPage.send("Debugger.pause");
-    await Promise.all(others.map(tellThatItIsSeen));
+    await Promise.all(others.map((page: Page): Promise<void> => tellWhetherItIsHidden(page, false)));
     await expect.poll((): boolean => streams.pages().some((page: Page): boolean => page !== hung)).toBe(true);
     rolls.end();
     await expectRunning(others, false);
@@ -101,9 +115,12 @@ async function expectRunning(pages: Page[], runs: boolean): Promise<void> {
   }
 }
 
-/** Sends a page the event of the browser that says that a person can see it again. */
-async function tellThatItIsSeen(page: Page): Promise<void> {
-  await page.evaluate((): void => void document.dispatchEvent(new Event("visibilitychange")));
+/** Has a page take itself for one that nobody sees, or that is seen again, and sends it the event of the browser for it. */
+async function tellWhetherItIsHidden(page: Page, isHidden: boolean): Promise<void> {
+  await page.evaluate((hidden: boolean): void => {
+    Object.defineProperty(document, "hidden", { configurable: true, value: hidden });
+    document.dispatchEvent(new Event("visibilitychange"));
+  }, isHidden);
 }
 
 function asksForTheList(request: Request): boolean {
