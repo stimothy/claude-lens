@@ -1,8 +1,7 @@
+import { MOMENT } from "./moment";
 import { schemaOf } from "./schema-of";
 import { z } from "./zod";
 import { SessionList } from "@claude-lens/contract";
-
-const MOMENT: z.ZodType<string> = z.string().refine((text: string): boolean => !Number.isNaN(Date.parse(text)));
 
 /** Checks the list of sessions. */
 export const SESSION_LIST: z.ZodType<SessionList> = schemaOf<SessionList>()(

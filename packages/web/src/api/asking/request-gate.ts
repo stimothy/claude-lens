@@ -2,6 +2,9 @@ import { Query, QueryCacheNotifyEvent, QueryClient, QueryKey } from "@tanstack/r
 
 import { HistoryUnavailableError, NoAnswerError, ServerFailureError } from "../api-errors";
 
+/** The key under which every answer is asked for again. */
+export const EVERYTHING: QueryKey = [];
+
 const RETRY_AFTER_MILLISECONDS = 5000;
 
 /** What came while a request was in flight. After a failure of the server, only a doubt of the page asks once more. */
@@ -35,7 +38,7 @@ export class RequestGate {
   /**
    * Asks again because the page or the user doubts what is shown, such as when the page becomes visible.
    *
-   * @param questions - How the keys of the answers begin. An empty key means everything.
+   * @param questions - How the keys of the answers begin. `EVERYTHING` reaches them all.
    */
   askAgain(questions: QueryKey): void {
     for (const query of this.queriesOf(questions)) {

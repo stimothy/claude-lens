@@ -1,5 +1,6 @@
 import { RouteObject } from "react-router";
 
+import { ConnectionNotice, StopButton } from "./connection";
 import { framedRoutes } from "./frame";
 import { SessionPage, SessionsPage, SessionsPageProps } from "./sessions";
 import { ThemeChoices } from "./theme";
@@ -11,12 +12,16 @@ export interface AppRoutesProps extends SessionsPageProps {
 }
 
 /** Names every address of the app and the page that it shows. */
-export function appRoutes({ themeChoices, server, formats }: AppRoutesProps): RouteObject[] {
+export function appRoutes({ themeChoices, server, live, formats }: AppRoutesProps): RouteObject[] {
   return framedRoutes(
     [
-      { index: true, element: <SessionsPage server={server} formats={formats} /> },
+      { index: true, element: <SessionsPage server={server} live={live} formats={formats} /> },
       { path: "sessions/:id", element: <SessionPage /> },
     ],
-    themeChoices,
+    {
+      themeChoices,
+      actions: <StopButton server={server} live={live} />,
+      notice: <ConnectionNotice live={live} />,
+    },
   );
 }

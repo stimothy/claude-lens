@@ -1,0 +1,122 @@
+---
+id: "0015"
+title: Live updates
+description: "How the pages of a browser share one stream of events, what each event makes a page ask for, what a page says when it has lost the server or has stopped it, and how it shows the state of the reading."
+createdAt: 2026-12-25T03:39:37Z
+updatedAt: 2026-12-25T04:54:44Z
+---
+
+# Live updates
+
+A page of the [web app](0010-web-app.md) shows new figures without being loaded anew. The server tells through a [stream of events](0013-session-api.md#the-events) that something has changed, and the page asks for it again. This document explains the three topics of the web app that do this:
+
+| Topic | What it holds |
+| --- | --- |
+| `live` | The stream, how the pages share it, and what an event makes a page ask for |
+| `connection` | The notice of a page that gets no updates, and the button that stops the server |
+| `reading` | What a page says of the reading of the transcripts |
+
+One rule stands above all others: **asking too often is harmless, and a missed change shows old figures for good.** Whenever a page can have missed something, it asks for everything that it shows.
+
+## One stream for all pages
+
+A browser opens only six connections to one address, and a stream takes one of them for as long as it lasts. All pages of a browser therefore share one stream. One page is the leader: it has the stream and passes on what it hears. The others follow it.
+
+The browser itself chooses the leader, through a lock of its Web Locks API. Each page asks for the lock once, and the browser gives it to one page at a time. When the leader is closed, navigates away or crashes, the browser gives the lock to the next page in the queue. The pages talk to each other through a `BroadcastChannel`. The following diagram shows a change that reaches two pages, and then the end of the leader.
+
+```mermaid
+sequenceDiagram
+    participant Server
+    participant Leader
+    participant Browser
+    participant Follower
+    Leader->>Browser: asks for the lock and gets it
+    Follower->>Browser: asks for the lock and waits
+    Leader->>Server: opens the stream
+    Leader->>Follower: tells that the stream is open
+    Leader->>Server: asks for all that it shows
+    Follower->>Server: asks for all that it shows
+    Server-->>Leader: event sessions
+    Leader->>Follower: passes the event on
+    Leader->>Server: asks for the list again
+    Follower->>Server: asks for the list again
+    Leader->>Browser: is closed, so its lock is free
+    Browser->>Follower: gives it the lock
+    Follower->>Server: opens a stream and asks for all that it shows
+```
+
+`SharedLiveUpdates` holds these rules. It reaches the lock, the channel and the stream through ports, whose adapters stand in `live/browser/`, and it takes its waits as parameters. The rest of the app knows only the port `LiveUpdates`.
+
+### When the leader says nothing
+
+A page can hold the lock and still be of no use, such as when the browser has frozen it. A follower that somebody sees therefore says hello to the leader: when it is loaded, when it becomes visible, when the browser goes on with it, and every 30 seconds. When it has heard nothing at all of a leader 2 seconds later, it takes the lock away and leads. The old leader learns of this once it runs again. It closes its stream, waits for the lock like any other page and asks for everything. What it knows of the stream is old by then, and it may have told the others so. It therefore says hello once more, and the answer of the new leader sets all pages right.
+
+A new leader speaks before its stream is open, so that no second page takes the lock from it meanwhile. A page that nobody sees says no hello, because the browser slows its timers down and it would take a good leader for a silent one. The one exception is the hello of a page that the browser has taken the lock from, or whose waiting request for it the browser has dropped. The page takes nobody's place after it.
+
+### When a page leaves and comes back
+
+A browser can keep a page in its memory after the user has left it, and bring it back with "Back". Such a page would hold the lock without running. A page therefore steps down when it is left, and takes part again like a new one when it is brought back.
+
+### When the stream breaks
+
+The `EventSource` of a browser connects again by itself when a stream ends. It gives up when the server answers with an error, such as the status 503 for too many streams or for a server that is stopping, and it cannot tell the page which one it was. The leader then opens another stream 5 seconds later, whatever the reason was. When a page says hello meanwhile, the leader tries at once. A page that was just loaded comes from a server that runs, and would otherwise say that it is lost or has stopped.
+
+### When the browser cannot share
+
+A page that has no channel, because the browser lacks it or refuses it, or whose request for the lock ends with any error but one, has a stream of its own. Whatever the reason of the browser is, the page could otherwise neither lead nor count on a leader, and would get no events at all. The one exception is the `AbortError`, with which the browser ends a request that it dropped, or whose lock another page has taken. The lock works then, so the page asks for it again. Streams of their own work for up to five pages. The sixth takes the last connection: from then on no request of any page goes out, so the open pages keep old figures without a notice, the server cannot be stopped from them, and a further page does not load.
+
+### Pages of another build
+
+A page that stays open while claude-lens is updated runs the older code. The messages between pages are therefore checked like an answer of the server, and a page that does not understand one asks for everything. The name of the lock and the channel ends with a number, which a change of the messages has to raise. Pages of two builds then share nothing, and each build has a leader and a stream of its own. The test of the messages holds what they look like beside the number.
+
+## What a page asks for
+
+The start-up code connects the news with the [gate](0010-web-app.md#when-a-page-asks), through which every request goes:
+
+| What the page hears | What it asks for, if it shows it |
+| --- | --- |
+| `sessions`, with or without IDs | The list, because any change can move a session to another place |
+| `running` | The list |
+| `reading` | The state of the reading |
+| The stream has opened, or something cannot be understood or can have been missed | Everything |
+
+A page that nobody sees asks for nothing, and asks for everything once it is seen. The data of an event is checked with a schema of the contract's type, as every answer is.
+
+A request has no time limit of the page's own, because the first list of a large history [can take many seconds](0013-session-api.md#what-it-costs). A request whose server ends does not hang, because the browser ends it with an error.
+
+## When the server is gone
+
+A page is cut off from the server when the stream is lost or when the server was stopped. It then says so in a notice above its content. What it showed stays, except for what holds only at this moment: no session is said to run, and nothing is said of what the reading does. While it is cut off, the page asks for nothing by itself. Its leader only goes on trying to open the stream. As soon as that works, the notice goes and every page asks for everything. Returning to a page, or pressing "Try again" in it, still asks at once.
+
+**The stop.** The button "Stop claude-lens" stands in the header of every page. It asks first, because a stop ends the reading for all pages. The question begins on "Keep running", so a key that is held too long stops nothing. When the server agrees, every page of the browser says that claude-lens has stopped, and not that it was lost. This holds until a stream opens again, also when another page leads by then. When the server does not agree or gives no answer, the question stays open and says so.
+
+A page of another browser, or one whose server was stopped in another way, only sees that the stream is gone. Its notice therefore names both possibilities.
+
+## The state of the reading
+
+Above the list, the page says how far its figures can be trusted, as [the server tells it](0013-session-api.md#the-state-of-the-reading). When the reading has caught up and nothing is wrong, nothing shows.
+
+- **What the reading does.** One sentence says that the transcripts are still being read, that the reading is paused and why, or that it does not run.
+- **What is wrong with files.** One line each counts the transcripts that could not be saved in full, the problems with following the transcripts, and the problems with the small files about agents. It unfolds to the single items. When the server has cut a list, the page says how many it shows.
+- **Whether the pages were told of every change.** When an error kept the server from telling them, one more line counts how often that happened since the server was started, and unfolds to the class, the code and the time of the last error, with its message where the server shows it. A page that was not told can show old figures although it is not cut off, until it asks again for another reason, such as when it is loaded anew. This line is the only sign of that. It can come late itself: the server sends no event for an error that came up while it was telling of the reading.
+
+The server names no path, so the page shows none. It names a session or an agent by its ID. A system that never tells of changes to files is no problem, so the page leaves this one out. When it names an error, it is counted.
+
+A session that lacks something carries [a mark in the list](0010-web-app.md#the-list-of-sessions). The server keeps this mark only in its memory, so it can be missing after a start until the reading meets the obstacle again. The text beside it promises nothing more.
+
+## Where the texts and the look stand
+
+All of this is provisional. The texts stand in `connection/wording.ts` and `reading/wording.ts`, and the look in the style sheet beside each.
+
+## How it is tested
+
+The rules of the sharing have unit tests with a made-up browser of several pages, whose clock the test moves on. They hold that a page never has two requests for the lock. Stories run two and three such pages with the lock and the channel of the real Chromium and a made-up stream. Stories of the whole app send news, lose the connection and stop the server.
+
+These are not tested, because a story cannot hold several real pages or a real server:
+
+- the real `EventSource` against the running server, and with it the connection again after a stream has ended;
+- a leader that is really closed, crashes or is frozen by the browser;
+- the start-up code in `main.tsx`, which connects these parts;
+- browsers other than Chromium.
+
+They were tried by hand once, with eight pages in Chromium's headless shell and the built server.

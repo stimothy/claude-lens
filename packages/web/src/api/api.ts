@@ -1,4 +1,4 @@
-import { SessionList } from "@claude-lens/contract";
+import { ReadingState, SessionList, StopAnswer } from "@claude-lens/contract";
 
 /** Which part of the list of sessions is asked for. */
 export interface SessionListPlace {
@@ -15,4 +15,8 @@ export interface SessionListPlace {
 export interface Api {
   /** Asks for a part of the list of sessions, the one that was active last first. */
   sessions(place: SessionListPlace): Promise<SessionList>;
+  /** Asks how the reading of the transcripts goes. */
+  reading(): Promise<ReadingState>;
+  /** Asks the server to stop. It answers before it does. */
+  stop(): Promise<StopAnswer>;
 }

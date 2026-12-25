@@ -10,6 +10,10 @@ import { Header } from "./header";
 export interface FrameProps {
   /** Keeps what the user chooses in the theme switch. */
   themeChoices: ThemeChoices;
+  /** What the user can do from every page. It stands at the end of the header. */
+  actions?: React.ReactNode;
+  /** What every page says above its own content. */
+  notice?: React.ReactNode;
 }
 
 /**
@@ -17,7 +21,7 @@ export interface FrameProps {
  * page or another part of a list is shown, the focus moves to it, because the link that led there may be gone. A new page
  * begins at its top, and "Back" leads to the place that the user had left.
  */
-export function Frame({ themeChoices }: FrameProps): React.ReactElement {
+export function Frame({ themeChoices, actions, notice }: FrameProps): React.ReactElement {
   const content: RefObject<HTMLElement | null> = useRef<HTMLElement>(null);
   const { pathname, search }: Location = useLocation();
   const address: string = pathname + search;
@@ -37,8 +41,9 @@ export function Frame({ themeChoices }: FrameProps): React.ReactElement {
       <button type="button" className={styles.skip} onClick={(): void => content.current?.focus()}>
         Skip to the content
       </button>
-      <Header themeChoices={themeChoices} />
+      <Header themeChoices={themeChoices} actions={actions} />
       <main ref={content} tabIndex={-1} className={styles.content}>
+        {notice}
         <Outlet />
       </main>
       <Footer />

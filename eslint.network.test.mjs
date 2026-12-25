@@ -6,6 +6,9 @@ import { networkRules } from "./eslint.network.mjs";
 
 const COMPONENT = "packages/web/src/sessions/session-list.tsx";
 const ADAPTER = "packages/web/src/api/http-api.ts";
+const LEADER_LOCK = "packages/web/src/live/browser/browser-leader-lock.ts";
+const PAGE_CHANNEL = "packages/web/src/live/browser/browser-page-channel.ts";
+const EVENT_SOURCE = "packages/web/src/live/browser/browser-event-source.ts";
 
 const linter = new ESLint({
   overrideConfigFile: true,
@@ -40,12 +43,15 @@ test.each([
 ])("the web app may not hold: %s", async (code) => {
   const refusals = await refusalsOf(COMPONENT, code);
 
-  expect(refusals).toEqual([expect.stringContaining("Reach the server through the port Api")]);
+  expect(refusals).toEqual([expect.stringContaining("through the ports Api and LiveUpdates")]);
 });
 
 test.each([
   "packages/web/src/main.tsx",
   "packages/web/src/api/api.ts",
+  "packages/web/src/live/live-updates.ts",
+  "packages/web/src/live/sharing/shared-live-updates.ts",
+  "packages/web/src/live/browser/browser-event-source.test.ts",
   "packages/web/src/api/http-api.test.ts",
   "packages/web/src/api/api-in-memory.test-helper.ts",
   "packages/web/src/sessions/sessions-page.stories.tsx",
@@ -58,6 +64,9 @@ test.each([
 
 test.each([
   [ADAPTER, "const send = (address: string): Promise<Response> => fetch(address);"],
+  [LEADER_LOCK, "navigator.locks.request(name, run);"],
+  [PAGE_CHANNEL, "new BroadcastChannel(name);"],
+  [EVENT_SOURCE, 'new EventSource("/api/events");'],
   [COMPONENT, "api.sessions(place); queryClient.fetchQuery(question); document.hidden; navigator.language;"],
   ["packages/server/src/http-server/node-http-server.ts", 'new Worker("worker.js");'],
 ])("%s may hold: %s", async (file, code) => {

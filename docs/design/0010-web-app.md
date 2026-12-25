@@ -3,12 +3,12 @@ id: "0010"
 title: Web app
 description: "How the web app is laid out and built, what its frame gives every page, how it lists the sessions and asks the server for them, how it fits a narrow screen, how its theme works, how it is kept from loading anything from outside, and how its stories are run as component tests."
 createdAt: 2026-12-24T11:24:00Z
-updatedAt: 2026-12-25T02:52:10Z
+updatedAt: 2026-12-25T04:33:52Z
 ---
 
 # Web app
 
-The package `packages/web` holds the pages in which a user sees their sessions. So far these are a frame, with a header, a footer and a theme that can be switched, and in it the [list of the sessions](#the-list-of-sessions). The page of a single session is not built yet, and an address of its own says so. The app is written in React and built with Vite into files that the [local server](0012-http-server.md) serves.
+The package `packages/web` holds the pages in which a user sees their sessions. So far these are a frame, with a header, a footer and a theme that can be switched, and in it the [list of the sessions](#the-list-of-sessions), which [updates by itself](0015-live-updates.md). The page of a single session is not built yet, and an address of its own says so. The app is written in React and built with Vite into files that the [local server](0012-http-server.md) serves.
 
 Its look is deliberately plain. The design, the logo and the final colors are chosen later.
 
@@ -22,6 +22,7 @@ Each folder in `src/` is a topic, as in the server, and other topics reach it on
 | `src/frame/` | What stands around every page, and the pages for an unknown address and for a failure |
 | `src/figures/` | How amounts, counts and times are written |
 | `src/api/` | What the app asks the server, how it checks the answers and [when it asks](#asking-the-server) |
+| `src/live/`, `connection/`, `reading/` | The [live updates](0015-live-updates.md), the notice of a lost server with the stop button, and the state of the reading |
 | `src/sessions/` | The list of the sessions, which is the first page, and the page behind each entry |
 | `src/main.tsx`, `app.tsx`, `routes.tsx` | The start of the app and the list of its addresses |
 | `src/first-script.ts` | What runs before the app, as [The first script](#the-first-script) explains |
@@ -38,6 +39,8 @@ The compiler options differ from those of the server in three points. The code r
 React Router decides by the address which page is shown. The addresses are real paths and not fragments after a `#`.
 
 `framedRoutes` in the topic `frame` takes the pages and puts them into the frame. The frame stays when a page fails: an error page takes the place of the page, and the browser's console holds the error. An address that belongs to no page gets a page that says so.
+
+The frame also takes what every page shows without knowing it: the actions at the end of the header, such as the button that stops the server, and the notice above the page. `routes.tsx` hands them in.
 
 To add a page, write a component in the folder of its topic and give it an address in `routes.tsx`. The component renders exactly one `Page`, which takes the title and sets both the main heading and the title of the browser's tab. The file `index.html` holds no title, because the browser would show that one instead.
 
@@ -57,21 +60,22 @@ Every story is held to this, as [Both widths](#both-widths) explains, so a new p
 
 The first page lists the sessions, the one that was active last at the top. An entry shows the title, which leads to the page of the session, the project, the cost and the BITE, the models, the start and the last activity, and whether the session runs now. It holds nothing else of a session.
 
-**What is not known is said**, and never shown as 0 or as an empty text. A session without a title is named by the first 8 characters of its ID, and a model without a name by its own ID. When some calls have no known price, or have a usage that is not fully understood, the cost and the BITE say "at least" and are rounded down. A sentence below them says for each of the two how many calls it is, and one call can count in both. When no call has a price, both figures are "Unknown". The server leaves the charge for web searches out of the cost. The cost of a session that made any therefore says "at least" too, unless it is "Unknown", and a sentence says how many searches are not in it. The BITE counts only tokens, so searches change nothing about it. Models that share a name, as an ID with a date and the same one without it do, are named once. A session whose running state the server does not know says so in words. The server also tells [when a session is incomplete](0013-session-api.md#in-the-list), which the list does not show yet.
+**What is not known is said**, and never shown as 0 or as an empty text. A session without a title is named by the first 8 characters of its ID, and a model without a name by its own ID. When some calls have no known price, or have a usage that is not fully understood, the cost and the BITE say "at least" and are rounded down. A sentence below them says for each of the two how many calls it is, and one call can count in both. When no call has a price, both figures are "Unknown". The server leaves the charge for web searches out of the cost. The cost of a session that made any therefore says "at least" too, unless it is "Unknown", and a sentence says how many searches are not in it. The BITE counts only tokens, so searches change nothing about it. Models that share a name, as an ID with a date and the same one without it do, are named once. A session whose running state the server does not know says so in words. When the server knows that [a session is incomplete](0013-session-api.md#in-the-list), both figures say "at least" unless they are "Unknown", and a sentence says that a part could not be read or saved.
 
 **The list is shown in parts of 50.** "Older sessions" leads to the next part. Its address holds the place that the server gave, as in `/?before=...`, so "Back" and loading the page anew keep the part. An answer holds each session once, and only one answer is shown at a time, so no session can stand in the list twice. That a session can move between two parts [belongs to the order](0013-session-api.md#in-the-list), and the part that is shown is always asked for as a whole.
 
-**The list does not update by itself yet.** It asks at the moments that [Asking the server](#asking-the-server) names. The live events of the server are going to reach it with a later change.
+**The list updates by itself.** Whenever the server tells of a change, the page asks again for the part that it shows, as [Live updates](0015-live-updates.md) explains. Above the list, it says [how the reading goes](0015-live-updates.md#the-state-of-the-reading).
 
 When a request brings no list, the page says why, and what it showed before stays:
 
 | What happened | What the page says and offers | Whether it asks again by itself |
 | --- | --- | --- |
-| The server cannot be reached | That what it shows can be out of date. What an older answer said of running sessions is no longer known | Every 5 seconds |
+| The server gives no answer, but the stream of events is open | That what it shows can be out of date. What an older answer said of running sessions is no longer known | Every 5 seconds |
+| The page is [cut off from the server](0015-live-updates.md#when-the-server-is-gone) | The same of the running sessions. The notice above the page says the rest | Once the stream opens again |
 | The history cannot be read, status 503 | That it tries again by itself | Every 5 seconds |
-| The server failed, status 500 | That the server wrote the error to its output, with a button to try again | Only when the page is seen again, because each attempt fails and is logged once more |
-| The address names no place, status 400 | A link to the newest sessions | Only when the page is seen again |
-| Any other status, or an answer of another shape | That page and server do not fit together, with a link that loads the page anew | Only when the page is seen again |
+| The server failed, status 500 | That the server wrote the error to its output, with a button to try again | Only when the page is seen again or the stream opens again, because each attempt fails and is logged once more |
+| The address names no place, status 400 | A link to the newest sessions | When the page is seen again, the stream opens again or the server tells of a change |
+| Any other status, or an answer of another shape | That page and server do not fit together, with a link that loads the page anew | When the page is seen again, the stream opens again or the server tells of a change |
 
 An error that is none of these is a mistake in the app. It reaches the error page of the frame, and the browser's console holds it.
 
@@ -79,7 +83,7 @@ The look is provisional, and each part of it stands in one place: an entry in `s
 
 ## Asking the server
 
-A component never sends a request. It uses a hook of the topic `api`, such as `useSessionList`, which gives it the last good answer and the last failure beside each other. The topic reaches the server through the port `Api`. Its adapter `HttpApi` calls the [routes of the server](0013-session-api.md), and turns every failure into one of a few classes of errors, so that no page looks at a status. The stories plug in an adapter that holds made-up answers in memory.
+A component never sends a request. It uses a hook of the topic `api`, such as `useSessionList`, which gives it the last good answer and the last failure beside each other. The hook `useStop` is the only one that changes something, and it asks the server to stop once at a time. The topic reaches the server through the port `Api`. Its adapter `HttpApi` calls the [routes of the server](0013-session-api.md), and turns every failure into one of a few classes of errors, so that no page looks at a status. The stories plug in an adapter that holds made-up answers in memory.
 
 ### When a page asks
 
@@ -89,7 +93,7 @@ Every other request goes through the class `RequestGate`. It keeps to one reques
 
 ```mermaid
 flowchart TD
-    reason["A page, the user or later an event gives a reason to ask"] --> flight{"The gate looks whether a request is in flight"}
+    reason["A page, the user or an event gives a reason to ask"] --> flight{"The gate looks whether a request is in flight"}
     flight -->|no| ask["The gate has the library ask, if something shows the answer"]
     flight -->|yes| wish["The gate remembers one wish for this answer"]
     wish --> ended["The request ends, in vain or not"]
@@ -98,12 +102,12 @@ flowchart TD
 
 There are two kinds of reasons:
 
-- **A doubt of the page or the user**, `askAgain`. The page has become visible, the browser has brought it back from its memory or goes on with it after having frozen it (the event `resume`), or the user has pressed "Try again". It always asks.
-- **News from the server**, `askForNews`. No code calls it yet: it is the place where the live events are going to plug in. It does not ask after a failure of the server, and not while the page may not ask by itself.
+- **A doubt of the page or the user**, `askAgain`. The page has become visible, the browser has brought it back from its memory or goes on with it after having frozen it (the event `resume`), the stream of events has opened, or the user has pressed "Try again". It always asks.
+- **News from the server**, `askForNews`. An [event](0015-live-updates.md#what-a-page-asks-for) has told of a change. It does not ask after a failure of the server, and not while the page may not ask by itself.
 
 A wish belongs to the answer and not to the page that shows it. When the user leaves the list during a request and comes back, the change that was told meanwhile is still asked for.
 
-After a failure that can end by itself, the gate asks again 5 seconds later. A page that nobody sees makes neither these attempts nor a wish come true, because it asks for everything anyway once it is seen. It only makes the one request of its start, and asks when the browser goes on with it after having frozen it.
+After a failure that can end by itself, the gate asks again 5 seconds later. A page that nobody sees makes neither these attempts nor a wish come true, because it asks for everything anyway once it is seen. It only makes the one request of its start, and asks when the browser goes on with it after having frozen it. A page that is cut off from the server waits in the same way, until the stream opens.
 
 ### Checking the answers
 
@@ -187,7 +191,7 @@ The check does not look for addresses in the scripts, because the texts of React
 
 The policy refuses styles written into the page, which are a `<style>` element and a `style` attribute in HTML. The `style` property of a React component still works, because React sets it through a script. A chart library that adds a `<style>` element would be refused, so a change that brings one has to respect the policy or change it knowingly.
 
-The component tests and Vite's development server do not run under the policy, so neither shows a violation of it. Only a test that opens the built app in a browser can do that, and there is none yet. Until then, no test runs `main.tsx` either, which picks the kind of addresses, the place where the choice of theme is kept, the adapter that asks the server and the moments at which a page is seen again.
+The component tests and Vite's development server do not run under the policy, so neither shows a violation of it. Only a test that opens the built app in a browser can do that, and there is none yet. Until then, no test runs `main.tsx` either, which picks the kind of addresses, the place where the choice of theme is kept, the adapters that reach the server and the other pages, and the moments at which a page is seen again.
 
 ### What the app needs from the server
 
@@ -283,10 +287,10 @@ When the user goes to another page of the app, or to another part of a list, the
 
 Everything in the frame that is pressed is at least 24 by 24 CSS pixels large, which a story measures, so that a finger can hit it. For every story, the accessibility check asks the same of what is pressed, or enough room around it, as WCAG 2.2 does. It does not ask it of a link inside a text or of a field inside its label, so the size of such a field is left to its own story.
 
-The switch is made of two native `select` elements with labels, so the browser makes them work with the keyboard. A story checks that the Tab key reaches the button, the link and both fields in this order, and then the links of the list. How a native field answers the other keys is the browser's to test, and the simulated keys of a story do not reach it.
+The switch is made of two native `select` elements with labels, so the browser makes them work with the keyboard. A story checks that the Tab key reaches the first button, the link, both fields and the button that stops the server in this order, and then the links of the list. The question before a stop is a native `dialog`, so the browser keeps the focus inside it and closes it with Escape. How a native field answers the other keys is the browser's to test, and the simulated keys of a story do not reach it.
 
 A story shows every color of the theme in all eight sets and measures the contrast from what the browser shows. It fails when `theme.css` holds a color that it does not know, and when a choice does not show the light or the dark half that it should. Text needs 4.5 to 1, and the border, the outline of the focus and the series of a chart need 3 to 1, each on both backgrounds. The story also fails when two sets are the same. It does not look at colors inside a block such as `@media`, so a change that adds one to `theme.css` has to extend the story.
 
-A screen reader is told of a notice of the list when it appears and not again with every attempt that fails. The mark of a running session is a word beside its dot, so it does not depend on the color. After "Try again" has worked, the button is gone and the browser decides where the focus goes. No test uses a screen reader, or a browser other than Chromium.
+A screen reader is told of a notice when it appears and not again with every attempt that fails. It is not told when the list changes. The mark of a running session is a word beside its dot, so it does not depend on the color. After "Try again" has worked, the button is gone and the browser decides where the focus goes. No test uses a screen reader, or a browser other than Chromium.
 
 No test checks that the colors of a set can be told apart by the people it is made for. The provisional values were chosen with a simulation of each type of color blindness.

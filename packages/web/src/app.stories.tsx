@@ -4,11 +4,14 @@ import { expect, userEvent, waitFor } from "storybook/test";
 
 import { ServerAnswers, SESSION_LISTS, SessionListPlace } from "./api";
 import { ApiInMemory } from "./api/api-in-memory.test-helper";
+import { aReading } from "./api/reading-state.test-helper";
 import { heldAnswers } from "./api/server-answers.test-helper";
 import { aList, aSession } from "./api/session-list.test-helper";
 import { App, AppProps } from "./app";
 import { Formats } from "./figures";
 import { framedRoutes, Page } from "./frame";
+import { askAtNews } from "./live/ask-at-news";
+import { LiveUpdatesInMemory } from "./live/live-updates-in-memory.test-helper";
 import { appRoutes } from "./routes";
 import { ThemeChoices } from "./theme";
 import { ThemeChoicesInMemory } from "./theme/theme-choices.test-helper";
@@ -30,6 +33,15 @@ export const WayToASession: StoryObj<typeof App> = { play: goToASessionAndBack }
 /** "Back" while the first request is still in flight. The list waits for it and asks once more only after a change. */
 export const BackDuringARequest: StoryObj<typeof App> = { play: comeBackDuringARequest };
 
+/**
+ * What the server says of a change reaches the list, also when it comes during a request. When the stream is lost, a notice
+ * stands above the page, and once it is open again, the page asks for everything.
+ */
+export const LiveList: StoryObj<typeof App> = { play: followTheServer };
+
+/** The server is stopped from a page. Its last figures stay below the notice until a server is there again. */
+export const StopTheServer: StoryObj<typeof App> = { play: stopTheServer };
+
 /** "Back" brings the place in the list into view that the user had left. */
 export const PlaceInView: StoryObj<typeof App> = { play: expectPlaceToBeKept };
 
@@ -45,6 +57,9 @@ export const FailingPage: StoryObj<typeof App> = { play: expectErrorInFrame };
 /** A mistake in the code that asks the server. It is not taken for a failure of the server. */
 export const MistakeWhileAsking: StoryObj<typeof App> = { play: expectMistakeToShow };
 
+/** The same mistake in the request for the state of the reading, which stands on the page beside the list. */
+export const MistakeWhileAskingForReading: StoryObj<typeof App> = { play: expectMistakeOfReadingToShow };
+
 export default { component: App } satisfies Meta<typeof App>;
 
 async function walkThroughByKeyboard({ canvas, mount }: StoryContext<AppProps>): Promise<void> {
@@ -56,6 +71,7 @@ async function walkThroughByKeyboard({ canvas, mount }: StoryContext<AppProps>):
   const skip: HTMLElement = canvas.getByRole("button", { name: "Skip to the content" });
   const theme: HTMLElement = canvas.getByRole("combobox", { name: "Theme" });
   const colors: HTMLElement = canvas.getByRole("combobox", { name: "Colors" });
+  const stop: HTMLElement = canvas.getByRole("button", { name: "Stop claude-lens" });
   await expect(canvas.getByRole("heading", { level: 1 })).toHaveTextContent("Sessions");
   await expect(document.head).toContainHTML("<title>Sessions - claude-lens</title>");
   await expect(canvas.getByRole("banner")).toBeVisible();
@@ -65,7 +81,7 @@ async function walkThroughByKeyboard({ canvas, mount }: StoryContext<AppProps>):
   const links: HTMLElement[] = ["claude-lens", "First", "Second", "Older sessions"].map((name: string): HTMLElement =>
     canvas.getByRole("link", { name }),
   );
-  for (const next of [skip, ...links.slice(0, 1), theme, colors, ...links.slice(1)]) {
+  for (const next of [skip, ...links.slice(0, 1), theme, colors, stop, ...links.slice(1)]) {
     await userEvent.tab();
     await expect(next).toHaveFocus();
     await expect(getComputedStyle(next)).toMatchObject({ clipPath: "none", outlineStyle: "solid" });
@@ -73,7 +89,7 @@ async function walkThroughByKeyboard({ canvas, mount }: StoryContext<AppProps>):
   await userEvent.tab();
   await expect(canvas.getByRole("main")).not.toHaveFocus();
   // The accessibility check asks the same of the links in the page, which may instead have enough room around them.
-  for (const pressed of [skip, ...links.slice(0, 1), theme, colors]) {
+  for (const pressed of [skip, ...links.slice(0, 1), theme, colors, stop]) {
     await expect(shorterSideOf(pressed)).toBeGreaterThanOrEqual(LEAST_SIZE_FOR_TOUCH);
   }
 
@@ -168,6 +184,55 @@ async function comeBackDuringARequest({ canvas, mount }: StoryContext<AppProps>)
   await expect(api.asked).toHaveLength(2);
 }
 
+async function followTheServer({ canvas, mount }: StoryContext<AppProps>): Promise<void> {
+  const api = new ApiInMemory();
+  const live = new LiveUpdatesInMemory();
+  const server: ServerAnswers = heldAnswers(api);
+  askAtNews(live, server.gate, { hidden: false });
+  await mount(<App router={routerAt("/", routesTo(api, new ThemeChoicesInMemory(), server, live))} />);
+
+  live.send({ kind: "sessions", sessionIds: ["made-up"] });
+  live.send({ kind: "running" });
+  await expect(api.asked).toHaveLength(1);
+  api.answer(aList([aSession({ title: "First", running: "running" })]));
+  await canvas.findByRole("link", { name: "First" });
+  await waitFor((): Promise<void> => expect(api.asked).toHaveLength(2));
+  api.answer(aList([aSession({ title: "Second", running: "running" })]));
+  await canvas.findByRole("link", { name: "Second" });
+  await expect(api.inFlight).toBe(0);
+
+  live.become("lost");
+  await expect(await canvas.findByText(/^This page gets no updates at the moment/)).toBeVisible();
+  await expect(canvas.getByText("Not known whether it runs")).toBeVisible();
+  live.become("open");
+  live.send({ kind: "everything" });
+  await waitFor((): Promise<void> => expect(api.asked).toHaveLength(3));
+  api.answer(aList([aSession({ title: "Third" })]));
+
+  await expect(await canvas.findByRole("link", { name: "Third" })).toBeVisible();
+  await expect(canvas.queryByText(/^This page gets no updates/)).toBeNull();
+  // The state of the reading was asked for at the start, and everything includes it.
+  api.readings.answer(aReading());
+  await waitFor((): Promise<void> => expect(api.readings.asked).toHaveLength(2));
+}
+
+async function stopTheServer({ canvas, mount }: StoryContext<AppProps>): Promise<void> {
+  const api = new ApiInMemory();
+  const live = new LiveUpdatesInMemory();
+  await mount(<App router={routerAt("/", routesTo(api, new ThemeChoicesInMemory(), heldAnswers(api), live))} />);
+  api.answer(aList([aSession()]));
+  await canvas.findByRole("listitem");
+
+  await userEvent.click(canvas.getByRole("button", { name: "Stop claude-lens" }));
+  await userEvent.click(canvas.getByRole("button", { name: "Stop" }));
+  api.stops.answer({ stopping: true });
+
+  await expect(await canvas.findByText("claude-lens has stopped. Start it again to go on.")).toBeVisible();
+  await expect(canvas.queryByRole("dialog")).toBeNull();
+  await expect(canvas.getByRole("listitem")).toHaveTextContent("Not known whether it runs");
+  await expect(live.connection).toBe("stopped");
+}
+
 async function expectPlaceToBeKept({ canvas, mount }: StoryContext<AppProps>): Promise<void> {
   const api = new ApiInMemory();
   const router: DataRouter = routerAt("/", routesTo(api));
@@ -204,7 +269,9 @@ async function showLongWords({ canvas, mount }: StoryContext<AppProps>): Promise
       <p>https://example.com/{word}</p>
     </Page>
   );
-  const routes: RouteObject[] = framedRoutes([{ index: true, element: page }], new ThemeChoicesInMemory());
+  const routes: RouteObject[] = framedRoutes([{ index: true, element: page }], {
+    themeChoices: new ThemeChoicesInMemory(),
+  });
 
   await mount(<App router={routerAt("/", routes)} />);
 
@@ -215,7 +282,9 @@ async function showLongWords({ canvas, mount }: StoryContext<AppProps>): Promise
 }
 
 async function expectErrorInFrame({ canvas, mount }: StoryContext<AppProps>): Promise<void> {
-  const routes: RouteObject[] = framedRoutes([{ index: true, element: <Failing /> }], new ThemeChoicesInMemory());
+  const routes: RouteObject[] = framedRoutes([{ index: true, element: <Failing /> }], {
+    themeChoices: new ThemeChoicesInMemory(),
+  });
   await mount(<App router={routerAt("/", routes)} />);
   await expect(canvas.getByRole("heading", { level: 1 })).toHaveTextContent("Something went wrong");
   await expect(canvas.getByRole("link", { name: "claude-lens" })).toBeVisible();
@@ -226,6 +295,15 @@ async function expectMistakeToShow({ canvas, mount }: StoryContext<AppProps>): P
   await mount(<App router={routerAt("/", routesTo(api))} />);
 
   api.fail(new TypeError("This request fails on purpose."));
+
+  await expect(await canvas.findByRole("heading", { level: 1, name: "Something went wrong" })).toBeVisible();
+}
+
+async function expectMistakeOfReadingToShow({ canvas, mount }: StoryContext<AppProps>): Promise<void> {
+  const api = new ApiInMemory();
+  await mount(<App router={routerAt("/", routesTo(api))} />);
+
+  api.readings.fail(new TypeError("This request fails on purpose."));
 
   await expect(await canvas.findByRole("heading", { level: 1, name: "Something went wrong" })).toBeVisible();
 }
@@ -244,8 +322,9 @@ function routesTo(
   api: ApiInMemory,
   themeChoices: ThemeChoices = new ThemeChoicesInMemory(),
   server: ServerAnswers = heldAnswers(api),
+  live: LiveUpdatesInMemory = new LiveUpdatesInMemory(),
 ): RouteObject[] {
-  return appRoutes({ themeChoices, server, formats: new Formats("en-US", "UTC") });
+  return appRoutes({ themeChoices, server, live, formats: new Formats("en-US", "UTC") });
 }
 
 function routerAt(address: string, routes: RouteObject[]): DataRouter {

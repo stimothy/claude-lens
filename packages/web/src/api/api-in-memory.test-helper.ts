@@ -1,50 +1,26 @@
 import { Api, SessionListPlace } from "./api";
-import { SessionList } from "@claude-lens/contract";
+import { RequestsInMemory } from "./requests-in-memory.test-helper";
+import { ReadingState, SessionList, StopAnswer } from "@claude-lens/contract";
 
-/** Stands in for the server. Every request waits until the test answers it, so that a test decides the order of things. */
-export class ApiInMemory implements Api {
-  /** The place that each request asked for, the first one first. */
-  readonly asked: SessionListPlace[] = [];
-  private readonly waiting: PromiseWithResolvers<SessionList>[] = [];
-
-  /** How many requests have no answer yet. */
-  get inFlight(): number {
-    return this.waiting.length;
-  }
+/** Stands in for the server. It is itself the requests for the list, which most tests are about, and holds the others. */
+export class ApiInMemory extends RequestsInMemory<SessionListPlace, SessionList> implements Api {
+  /** The requests for the state of the reading. A page that shows none of it can leave them without an answer. */
+  readonly readings = new RequestsInMemory<undefined, ReadingState>();
+  /** The wishes to stop the server. */
+  readonly stops = new RequestsInMemory<undefined, StopAnswer>();
 
   /** Keeps the request until it is answered. */
   sessions(place: SessionListPlace): Promise<SessionList> {
-    const answer: PromiseWithResolvers<SessionList> = Promise.withResolvers();
-    this.asked.push(place);
-    this.waiting.push(answer);
-
-    return answer.promise;
+    return this.ask(place);
   }
 
-  /**
-   * Answers the request that has waited longest.
-   *
-   * @throws An error if none waits.
-   */
-  answer(list: SessionList): void {
-    this.nextWaiting().resolve(list);
+  /** Keeps the request until it is answered. */
+  reading(): Promise<ReadingState> {
+    return this.readings.ask(undefined);
   }
 
-  /**
-   * Lets the request fail that has waited longest.
-   *
-   * @throws An error if none waits.
-   */
-  fail(error: Error): void {
-    this.nextWaiting().reject(error);
-  }
-
-  private nextWaiting(): PromiseWithResolvers<SessionList> {
-    const answer: PromiseWithResolvers<SessionList> | undefined = this.waiting.shift();
-    if (answer === undefined) {
-      throw new Error("No request waits for an answer.");
-    }
-
-    return answer;
+  /** Keeps the wish until it is answered. */
+  stop(): Promise<StopAnswer> {
+    return this.stops.ask(undefined);
   }
 }

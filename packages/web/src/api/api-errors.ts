@@ -1,5 +1,8 @@
+/** Why the server gave no good answer. Any other error that a request ends with is a mistake in the app. */
+export abstract class ApiError extends Error {}
+
 /** The server cannot read its history for now. The same request can succeed later. */
-export class HistoryUnavailableError extends Error {
+export class HistoryUnavailableError extends ApiError {
   /** What the console shows before the message, in place of the general "Error". */
   override name = "HistoryUnavailableError";
 
@@ -10,7 +13,7 @@ export class HistoryUnavailableError extends Error {
 }
 
 /** The server failed at the request and has written the reason to its output. The same request most likely fails again. */
-export class ServerFailureError extends Error {
+export class ServerFailureError extends ApiError {
   /** What the console shows before the message, in place of the general "Error". */
   override name = "ServerFailureError";
 
@@ -21,7 +24,7 @@ export class ServerFailureError extends Error {
 }
 
 /** The server does not know the place in a list that it was asked for, such as when the address was typed by hand. */
-export class UnknownPlaceError extends Error {
+export class UnknownPlaceError extends ApiError {
   /** What the console shows before the message, in place of the general "Error". */
   override name = "UnknownPlaceError";
 
@@ -32,7 +35,7 @@ export class UnknownPlaceError extends Error {
 }
 
 /** The server answered with something that this page does not know, such as after an update of only one of the two. */
-export class UnexpectedAnswerError extends Error {
+export class UnexpectedAnswerError extends ApiError {
   /** What the console shows before the message, in place of the general "Error". */
   override name = "UnexpectedAnswerError";
 
@@ -43,7 +46,7 @@ export class UnexpectedAnswerError extends Error {
 }
 
 /** No answer came, such as when the server has stopped. */
-export class NoAnswerError extends Error {
+export class NoAnswerError extends ApiError {
   /** What the console shows before the message, in place of the general "Error". */
   override name = "NoAnswerError";
 

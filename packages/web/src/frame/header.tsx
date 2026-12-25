@@ -7,16 +7,21 @@ import styles from "./frame.module.css";
 export interface HeaderProps {
   /** Keeps what the user chooses in the theme switch. */
   themeChoices: ThemeChoices;
+  /** What the user can do from every page. */
+  actions: React.ReactNode;
 }
 
-/** The top of every page: the name of the tool, which leads to the first page, and the theme switch. */
-export function Header({ themeChoices }: HeaderProps): React.ReactElement {
+/** The top of every page: the name of the tool, which leads to the first page, the theme switch and the actions. */
+export function Header({ themeChoices, actions }: HeaderProps): React.ReactElement {
   return (
     <header className={styles.header}>
       <Link to="/" className={styles.home}>
         claude-lens
       </Link>
-      <ThemeSwitch choices={themeChoices} />
+      <div className={styles.tools}>
+        <ThemeSwitch choices={themeChoices} />
+        {actions}
+      </div>
     </header>
   );
 }
