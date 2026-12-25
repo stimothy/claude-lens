@@ -48,6 +48,8 @@ test.each([
   "await expect(page).toHaveURL(address, { timeout: 1000 });",
   "await expect(page).toHaveURL(address, { 'timeout': 1000 });",
   "expect.configure({ timeout: 1000 });",
+  "test.use({ actionTimeout: 1000 });",
+  "test.use({ navigationTimeout: 1000 });",
   "setTimeout(run, 1000);",
   "setInterval(run, 1000);",
   "const wait = setTimeout;",

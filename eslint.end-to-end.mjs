@@ -10,7 +10,8 @@ const TAKE_THE_TEST_OF_THE_PROJECT =
 const NAME_THE_FLOW = "Name the file of a flow <flow>.end-to-end.test.ts, or it never runs.";
 
 const LEAVES_OUT = "/^(fail|fixme|only|retries|skip|slow)$/";
-const LIMITS = "/^(setDefaultNavigationTimeout|setDefaultTimeout|setInterval|setTimeout|timeout|waitForTimeout)$/";
+const LIMITS =
+  "/^(actionTimeout|navigationTimeout|setDefaultNavigationTimeout|setDefaultTimeout|setInterval|setTimeout|timeout|waitForTimeout)$/";
 
 const RUNNER = /^(@playwright|playwright)\/test$/;
 // An import from a folder above, also after a detour, leads out of the folder of these tests. The modules of timers and the

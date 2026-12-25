@@ -144,6 +144,8 @@ A unit test may import neither `node:sqlite` nor the topic `database`, not even 
 - A test that leaves itself out while it runs, by calling `skip()` on the context that Vitest hands it.
 - A test that is left out, turned around or run again through another name, such as `check` after `import { test as check }` or a test made with `test.extend`, or through options held in a variable.
 - A test of the whole flow that is left out or gets a limit through options that are held in a variable from elsewhere, through a name that is put together while it runs, or through the command line of Playwright.
+- A test of the whole flow that takes `test` through `import *`, `export *` or the name `default`, or that is declared with a method of Playwright's own test, such as `base.describe`, in the file that makes the test of the project. In a file under another name such a test never runs, and one that is made with Playwright's own test ends no server and watches no page.
+- A test of the whole flow that starts a browser itself, or changes with `test.use` how the browser is started. Such a browser can have a window, be another one than that of the project, or lack the [proxy](#the-tests-of-the-whole-flow).
 - A test of the whole flow that starts a program itself, past the helper that ends it.
 - A unit test that reaches a real edge other than the database, such as the file system. Nothing stops it, and it runs with the unit tests.
 - A `prettier-ignore` comment outside the code, as in a YAML file.
@@ -205,7 +207,7 @@ They stand in `end-to-end/` at the root and not in `packages/`, because nothing 
 
 **Nothing goes wrong unseen.** A test also fails when a server writes more than its address, at an error that nothing catches in a page, and at anything that the [content security policy](0010-web-app.md#what-the-policy-means-for-the-code) refuses. As a control, each page that is still open at the end gets an element with a `style` attribute, which the browser has to report.
 
-**The linter holds them to this.** A file in `end-to-end/` imports only `@playwright/test`, the modules of Node.js except its timers and its test runner, and the files beside it, and no file elsewhere imports that runner. A flow takes `test` from [whole-flow.test-helper.ts](../../end-to-end/whole-flow.test-helper.ts), because the one of Playwright would end no server and watch no page. A test in a file under another name is refused, because it would never run. So are the words `skip`, `only`, `fixme`, `fail`, `slow` and `retries`, on any object, and every pause and limit.
+**The linter holds them to this.** A file in `end-to-end/` imports only `@playwright/test`, the modules of Node.js except its timers and its test runner, and the files beside it, and no file elsewhere imports that runner. A flow takes `test` from [whole-flow.test-helper.ts](../../end-to-end/whole-flow.test-helper.ts), because the one of Playwright would end no server and watch no page. A test in a file under another name is refused, because it would never run. So are the words `skip`, `only`, `fixme`, `fail`, `slow` and `retries`, on any object, and the names with which Playwright and Node.js set a limit or a pause, such as `timeout`, `actionTimeout` and `waitForTimeout`. [What the linter cannot see](#what-the-linter-cannot-see) names the ways past these rules.
 
 #### Their limits
 
