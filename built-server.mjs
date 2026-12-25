@@ -49,8 +49,9 @@ export async function checkBuiltServer({ project, longestRunInSeconds = LONGEST_
       await checkAnswers(address);
       await checkSession(address, homeFolder, server);
       const events = await listen(address);
-      await stopByRequest(address);
-      await events.end;
+      // Both are waited for at once, because a stream that is cut can end before the answer to the stop arrives. Nobody
+      // would hear that error otherwise, and Node.js ends the check for one that nobody hears.
+      await Promise.all([events.end, stopByRequest(address)]);
     });
     await run(
       "an error that nothing catches",

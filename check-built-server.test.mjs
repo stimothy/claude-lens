@@ -63,6 +63,20 @@ exports.runServer = async (homeFolder, { port }) => {
   server.listen(port, "127.0.0.1", () => write(process.stdout, "claude-lens listens on http://127.0.0.1:" + server.address().port));
 };`;
 
+// Agrees to stop only when the check has seen that its stream of events is cut, because the check closes its side then.
+const ANSWER = "response.writeHead(status, headers).end(body);";
+const CUT_BEFORE_ANSWER = `
+    if (request.url === "/api/stop") {
+      const [page] = pages.splice(0);
+      page.socket.on("close", () => {
+        response.writeHead(status, headers).end(body);
+        server.close(end);
+      });
+      page.socket.end();
+      return;
+    }
+    ${ANSWER}`;
+
 // Every program runs here and not in a test, because a test has a time limit that a busy machine can exceed.
 const good = await check(GOOD_SERVER);
 const refusals = new Map();
@@ -87,6 +101,7 @@ for (const [name, right, wrong] of [
   ["cannot read at all", 'activity: "following"', 'activity: "paused"'],
   ["sends no events", '"text/event-stream"', '"text/plain"'],
   ["cuts the events at a stop", "page.end()", "page.destroy()"],
+  ["cuts the events before it agrees to stop", ANSWER, CUT_BEFORE_ANSWER],
   ["writes a text to the console", "console.log = ", "console.other = "],
   [
     "writes an error as it is",
@@ -140,6 +155,7 @@ test.each([
   ["cannot read at all", "a wrong session"],
   ["sends no events", "sends no events"],
   ["cuts the events at a stop", "cut the stream"],
+  ["cuts the events before it agrees to stop", "cut the stream"],
   ["writes a text to the console", "something else than it should after an error"],
   ["writes an error as it is", "something else than it should after an error"],
   ["goes on after an error that nothing catches", "ended with code 0 after an error"],
