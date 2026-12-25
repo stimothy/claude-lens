@@ -13,7 +13,7 @@ import { text } from "node:stream/consumers";
 import { clearTimeout, setTimeout } from "node:timers";
 import { setImmediate as lookLater, setTimeout as wait } from "node:timers/promises";
 import { URL } from "node:url";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 
 import { OpenStreams } from "./end-to-end/open-streams.test-helper.ts";
 import { RunningCommand } from "./end-to-end/running-command.test-helper.ts";
@@ -35,9 +35,13 @@ const PAUSE_IN_MILLISECONDS = 50;
 const SAYS_ADDRESS = 'console.log("claude-lens listens on http://127.0.0.1:4000");';
 // A server that is started with it says more than its address, a moment later. No server listens on any port.
 const PORT_OF_THE_TALKATIVE = 1;
+// A server that is started with it asks an address of this computer, which its proxy hears. No name, so that nothing leaves
+// the computer when the proxy is not used.
+const PORT_OF_THE_CURIOUS = 2;
 // Stands in for the command claude-lens. It ends by itself after two minutes, so that none is left for good when the
 // clean-up is wrong.
 const COMMAND = `import { appendFileSync } from "node:fs";
+import { request } from "node:http";
 import { homedir } from "node:os";
 const told = {
   processId: process.pid,
@@ -54,10 +58,22 @@ if (process.argv.includes("${PORT_OF_THE_TALKATIVE}")) {
     appendFileSync(import.meta.dirname + "/said-more", "");
   }, 100);
 }
+if (process.argv.includes("${PORT_OF_THE_CURIOUS}")) {
+  // The proxy hangs up once it has noted the request. Not fetch, which would ask again and again and never give up.
+  const hasAsked = () => appendFileSync(import.meta.dirname + "/has-asked", "");
+  request("http://127.0.0.1:2/dough").on("error", hasAsked).end();
+}
 `;
 // Holds the process until the server has said more, so that the process has read nothing of it when the flow has passed.
+// It ends after the two minutes of the server at the latest, because a server that is interrupted may never say more.
 const PASSES_TOO_EARLY = `await home.start(${PORT_OF_THE_TALKATIVE});
-  while (!existsSync(join(__dirname, "said-more"))) {}`;
+  const end = Date.now() + 120_000;
+  while (!existsSync(join(__dirname, "said-more")) && Date.now() < end) {}`;
+// Nothing else looks at the proxy of a flow without a page, so only the look after the end of the servers can find this.
+const PASSES_AFTER_A_REQUEST = `await home.start(${PORT_OF_THE_CURIOUS});
+  while (!existsSync(join(__dirname, "has-asked"))) {
+    await new Promise((resolve) => setImmediate(resolve));
+  }`;
 const FAILS = 'throw new Error("The oven is cold.");';
 const ENDS_ITS_PROCESS = "process.exit(1);";
 // The clean-up runs beside a flow that is interrupted, and nothing stops the flow. This one then makes its folder again.
@@ -69,9 +85,10 @@ const GOES_ON = `writeFileSync(join(__dirname, "goes-on"), "");
   await new Promise(() => undefined);`;
 
 // The runs start here and not in a test, because a test has a time limit that a busy machine can exceed.
-const [failed, passedTooEarly, exited, ...interrupted] = await allDone([
+const [failed, passedTooEarly, passedAfterARequest, exited, ...interrupted] = await allDone([
   runFlow(FAILS),
   runFlow(PASSES_TOO_EARLY),
+  runFlow(PASSES_AFTER_A_REQUEST),
   runFlow(ENDS_ITS_PROCESS),
   ...["SIGINT", "SIGTERM", "SIGHUP", "SIGKILL"].map((signal) => runFlow(GOES_ON, signal)),
 ]);
@@ -104,6 +121,12 @@ test("a flow fails when a server says more than its address at the very end, and
   expect(passedTooEarly.words).toContain("claude-lens did not only write its address:");
   expect(passedTooEarly.words).toContain("The oven is on.");
   expect(passedTooEarly.servers.map(({ isAlive }) => isAlive)).toEqual([false, false, false]);
+});
+
+test("a flow fails when a server has asked another address, also without a page, and still leaves nothing", () => {
+  expect(passedAfterARequest).toMatchObject({ code: 1, leftFolders: [] });
+  expect(passedAfterARequest.words).toContain("requests to elsewhere at the end of the servers");
+  expect(passedAfterARequest.words).toContain("http://127.0.0.1:2/dough");
 });
 
 test.each([
@@ -175,6 +198,33 @@ test("a stream of events counts from its request to its end, and is open once th
 
   expect(streams.pages()).toEqual([leads, waits, isRefused]);
   expect(streams.openPages()).toEqual([leads]);
+});
+
+test("a page is not named as the leader before the server has answered its stream", async () => {
+  const { context, streams, pages, ask, answer } = madeUpStreams();
+  const [pending, leads] = pages;
+  const request = ask(pending, "/api/events");
+
+  const leader = await leaderAfter(streams, () => {
+    context.emit("requestfailed", request);
+    answer(ask(leads, "/api/events"));
+  });
+
+  expect(leader).toBe(leads);
+});
+
+test("no page is named as the leader while another one waits for its stream", async () => {
+  const { context, streams, pages, ask, answer } = madeUpStreams();
+  const [leaves, follows] = pages;
+  const ending = answer(ask(leaves, "/api/events"));
+  const pending = ask(follows, "/api/events");
+
+  const leader = await leaderAfter(streams, () => {
+    context.emit("requestfinished", ending);
+    answer(pending);
+  });
+
+  expect(leader).toBe(follows);
 });
 
 test("neither another request nor the stream of a closed page counts as a stream", () => {
@@ -333,6 +383,24 @@ function madeUpStreams() {
       return request;
     },
   };
+}
+
+/**
+ * Asks for the leader, changes something once it has been looked for in vain, and tells which page is named then. The clock
+ * is made up, because the wait for the leader has an end that a busy machine could reach between two looks.
+ */
+async function leaderAfter(streams, change) {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+  try {
+    const leader = streams.leader();
+    await vi.advanceTimersByTimeAsync(0);
+    change();
+    await vi.advanceTimersByTimeAsync(1000);
+
+    return await leader;
+  } finally {
+    vi.useRealTimers();
+  }
 }
 
 /** A made-up browser with one page, which reports the control of its policy and does what a test wants just before. */

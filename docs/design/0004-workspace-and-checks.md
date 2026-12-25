@@ -3,7 +3,7 @@ id: "0004"
 title: Workspace and checks
 description: "How the monorepo is laid out and built, how its imports resolve, and how the type check, the linter, the formatter, the tests and the coverage mark hold the code to its conventions."
 createdAt: 2026-12-24T06:52:18Z
-updatedAt: 2026-12-25T20:48:36Z
+updatedAt: 2026-12-25T21:50:52Z
 ---
 
 # Workspace and checks
@@ -219,7 +219,7 @@ All limits stand in the configuration. Each is well above what was measured on a
 | 60 seconds | A wait for something that shows, a click, or the opening of a page | 30 seconds for new rows, and 17 for anything else |
 | 3 minutes | A whole test, the start of the server included | 78 seconds |
 
-The longest wait is by design: on Linux the server finds a new row only with its [regular sweep](0008-following-transcripts.md), after up to 30 seconds. Rows that belong together are therefore written at once, and each test adds rows only once while its server runs. Nothing runs again after a failure. A failed test writes to the log what each server wrote, what the proxy noted, what each open page shows as text and how long each step took. That has to be enough to find the cause, because the project never runs a failed check again.
+The longest wait is by design: on Linux the server finds a new row only with its [regular sweep](0008-following-transcripts.md), after up to 30 seconds. Rows that belong together are therefore written at once, and each test adds rows only once while its server runs. Nothing runs again after a failure. A failed test writes to the log what each server wrote, what the proxy noted, what each open page shows as text and how long each step took. One that fails only after the end of its servers writes the words of the server that said too much or what the proxy noted, and how long each step took. That has to be enough to find the cause, because the project never runs a failed check again.
 
 **One risk is known.** The second start of the server asks for the port that the first one had, because the open pages know only that address. Another program could take the port in the moment between the two. The system gives out such ports in turn on macOS, and by chance among about 28,000 on Linux. Starting again on the same port was not tried on Linux before the first run in CI. If the port is taken, the test fails with the words of the command.
 
