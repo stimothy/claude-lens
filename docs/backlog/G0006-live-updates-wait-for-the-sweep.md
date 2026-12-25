@@ -15,7 +15,7 @@ On macOS a new line of a running session reaches the server within a fraction of
 
 ## Details
 
-D0059 has the follower watch the folder of the transcripts only on macOS, where Node.js covers a whole tree with one watch. On Linux, Node.js walks the tree and takes one watcher for every folder and file, and the system's limit of watchers can be reached with a few thousand transcripts. Neither Linux nor Windows was tried. [Following transcripts](../design/0008-following-transcripts.md#events-and-sweeps) describes the events and the sweep.
+D0059 has the follower watch the folder of the transcripts only on macOS, where Node.js covers a whole tree with one watch. On Linux, Node.js walks the tree and takes one watcher for every folder and file, and the system's limit of watchers can be reached with a few thousand transcripts. Watching on Linux was not tried, and nothing was tried on Windows. The sweep on Linux runs in CI, in the integration tests and in the tests of the whole flow, with made-up files. [Following transcripts](../design/0008-following-transcripts.md#events-and-sweeps) describes the events and the sweep.
 
 ## Proposed fix
 
