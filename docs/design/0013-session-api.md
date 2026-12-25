@@ -3,7 +3,7 @@ id: "0013"
 title: Session API
 description: "Which routes tell the pages about sessions and the reading, which events say that something changed, what each answer holds and may leave open, how the figures are worked out, how a running session is recognized, and what a page has to keep to."
 createdAt: 2026-12-24T22:16:05Z
-updatedAt: 2026-12-25T02:47:01Z
+updatedAt: 2026-12-25T02:48:40Z
 ---
 
 # Session API
@@ -67,7 +67,7 @@ The list and the answer about one session show the session's title and the folde
 
 The `usage` holds the BITE, the cost, the tokens by kind and the web searches. Two counts say how far it can be trusted. `callsWithoutPrice` counts the calls that [have no price](0005-pricing.md#what-is-reported): their tokens are in the sums, and nothing of them is in the BITE and the cost. `callsInDoubt` counts the calls whose usage has a part that the reader does not know.
 
-**A session is incomplete** for one of two reasons: a part of a transcript could not be saved, so that the transcript was [set aside](0011-ingestion.md#a-file-that-is-set-aside), or a transcript or the folder of its agents cannot be opened, such as when its access rights forbid it, or is a link, which is not followed. The second counts only when the place of the file or folder tells its session. `isIncomplete` says nothing of rows that are still to be read, which the `activity` of [the reading](#the-state-of-the-reading) tells. After a start or a pause of the reading it can be `false` until the reading meets the obstacle again. The mark also goes when such a transcript is deleted, although its unread rows are lost.
+**A session is incomplete** for one of two reasons: a part of a transcript could not be saved, so that the transcript was [set aside](0011-ingestion.md#a-file-that-is-set-aside), or a transcript or the folder of its agents cannot be opened, such as when its access rights forbid it, or is a link, which is not followed. The second counts only when the place of the file or folder tells its session. `isIncomplete` says nothing of rows that are still to be read, which the `activity` of [the reading](#the-state-of-the-reading) tells. After a start or a pause of the reading it can be `false` until the reading meets the obstacle again. When the transcript behind the mark is deleted, the mark goes too, although the unread rows are lost: at the next look at the files for one that was out of reach, but only with the next start of the server or the end of a pause for one that was set aside.
 
 **The order.** The session that was active last comes first. Sessions of the same time follow the order in which the history got to know them, the newest first, and those without a time come last of all. `next` is the place of the last session of the page in this order, and `null` on the last page. The page hands it back as `before` and takes nothing from it, because its form may change.
 
