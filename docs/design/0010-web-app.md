@@ -3,7 +3,7 @@ id: "0010"
 title: Web app
 description: "How the web app is laid out and built, what its frame gives every page, how it asks the server, how it fits a narrow screen, how its theme works, how it draws charts, how it is kept from loading anything from outside, and how its stories are run as component tests."
 createdAt: 2026-12-24T11:24:00Z
-updatedAt: 2026-12-25T13:16:02Z
+updatedAt: 2026-12-25T13:16:35Z
 ---
 
 # Web app
@@ -61,7 +61,7 @@ Every story is held to this, as [Both widths](#both-widths) and [A wide font](#a
 
 ## Asking the server
 
-A component never sends a request. It uses a hook of the topic `api`, such as `useSessionList`, which gives it the last good answer and the last failure beside each other. The hook `useStop` is the only one that changes something, and it asks the server to stop once at a time. The topic reaches the server through the port `Api`. Its adapter `HttpApi` calls the [routes of the server](0013-session-api.md), and turns every failure into one of a few classes of errors, so that no page looks at a status. A session that the server does not know is no failure but an answer, `null`, which takes the place of an older one like any other. The stories plug in an adapter that holds made-up answers in memory.
+A component never sends a request. It uses a hook of the topic `api`, such as `useSessionList`, which gives it the last good answer and the last failure beside each other. The hook `useIsSessionOnItsWay` only watches: it tells whether a request for a session is in flight. The hook `useStop` is the only one that changes something, and it asks the server to stop once at a time. The topic reaches the server through the port `Api`. Its adapter `HttpApi` calls the [routes of the server](0013-session-api.md), and turns every failure into one of a few classes of errors, so that no page looks at a status. A session that the server does not know is no failure but an answer, `null`, which takes the place of an older one like any other. The stories plug in an adapter that holds made-up answers in memory.
 
 ### When a page asks
 

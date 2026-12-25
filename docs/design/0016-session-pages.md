@@ -3,7 +3,7 @@ id: "0016"
 title: Session pages
 description: "What the pages of the web app show of the sessions, what they say of what is not known, and what they do when the server gives no answer."
 createdAt: 2026-12-25T05:44:33Z
-updatedAt: 2026-12-25T13:05:10Z
+updatedAt: 2026-12-25T13:16:35Z
 ---
 
 # Session pages
@@ -79,7 +79,7 @@ Below the facts, two charts show how the BITE and the cost grew from the first c
 - Calls up to there have no sure price. The line is dashed from the first of them on.
 - A part of the session is missing. Nobody knows which, so the whole line is dashed.
 - The charge for web searches is not known. The server does not tell when they were made, so the whole line is dashed. This holds for the cost alone.
-- The charts know of more calls than the last answer for the session, which alone tells of web searches. The line of the cost is dashed from the first call on that this answer does not count, and becomes solid again once an answer for the session counts them all. When web searches are known already, the reason before this one says it.
+- The charts know of more calls than the last answer for the session, which alone tells of web searches. The line of the cost is dashed from the first call on that this answer does not count, and becomes solid again once an answer for the session counts them all. The charts [wait for an answer that is on its way](#two-answers-in-step), so this shows only after that request has failed, when its answer still does not count all calls, or in the first charts of the page. When web searches are known already, the reason before this one says it.
 
 **The same as a table.** Below the charts, the same figures can be unfolded as a table with at most 12 rows, for whoever cannot see the charts or wants to read an amount. Its rows divide the time into stretches of the same length. A stretch without a call has no row. Each row says until when its totals hold, which is at most a 500th of the session after its last call, how many calls it has, and both totals up to there. The lines of the charts rise at the same moments. The rows are fewer when two of them would otherwise read the same time. In an hour that comes twice because the clocks go back, they name the time zone.
 
@@ -87,7 +87,15 @@ A cost in the table has its cents, like every other amount of money on the page.
 
 The page asks for the calls over time once it knows the session, and not together with it. The charts need to know whether a part is missing and whether there were web searches, and the facts of a large session show sooner when nothing else is worked out beside them. Until the answer is there, the charts keep their space, so the table of the tokens does not move. The server gathers the calls into at most 500 stretches, which is about what a wide window can show.
 
-In place of the charts, the page says why there are none:
+#### Two answers in step
+
+An event about a running session makes the page ask for the session and for its calls over time, and either answer can come first. When the calls come first and the session does not count all of them yet, the charts and the table stay as they are while the request for the session is on its way. They change once its answer is there, together with the facts. Otherwise the doubt about the newest calls would come and go at every event, move what stands below the charts and round the costs in the table down for a moment.
+
+What is shown never goes back: charts that already show calls which the session does not count stay while the next answer is on its way. When the page has no charts yet, it draws the first ones at once. After the request for the session has failed, it waits no longer.
+
+#### In place of the charts
+
+When there are no charts, the page says why:
 
 | What holds | What the page says and offers |
 | --- | --- |
@@ -112,7 +120,7 @@ The time is written like those of the table, from the first and the last moment 
 
 A failed request for the calls over time does not change what the facts say, also not that the session runs. They follow the request for the session alone, and their answer can be the newer one. After a failed request for the session alone, newer answers for the charts are still drawn, so they can go on growing. The cost of the calls that came since is [dashed](#how-a-session-grew), because nothing is known of their web searches. Whether a part of the session is missing is known only as of the last answer for it, so a part that was lost since does not show. The charts say until when they hold then, and the notice at the top says why nothing newer is known of the session.
 
-While a newer answer for the charts is only on its way, the amount above a chart can differ from the same figure among the facts for a moment, just as a session can still say "Running" for a moment. When it is the answer for the session that is still on its way, the cost of the new calls is dashed until it comes.
+While a newer answer for the charts is only on its way, the amount above a chart can differ from the same figure among the facts for a moment, just as a session can still say "Running" for a moment. The charts can be behind in the same way while they [wait for the session](#two-answers-in-step). They keep "so far" meanwhile, because nothing has failed.
 
 ## Where the look stands
 

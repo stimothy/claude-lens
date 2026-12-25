@@ -1,6 +1,6 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
-import { detailsOfSession, ServerAnswers, ShownAnswer, useSessionSeries } from "../../../api";
+import { detailsOfSession, ServerAnswers, ShownAnswer, useIsSessionOnItsWay, useSessionSeries } from "../../../api";
 import { Formats } from "../../../figures";
 import { Connection, isCutOff } from "../../../live";
 import { AnswerNotices } from "../../answer-notices";
@@ -9,10 +9,13 @@ import { callsOverTime } from "./calls-over-time";
 import { GrowthCharts } from "./growth-charts";
 import styles from "./growth-of-session.module.css";
 import { nothingToDraw } from "./nothing-to-draw";
-import { SessionDetails, SessionSeries } from "@claude-lens/contract";
+import { SeriesBucket, SessionDetails, SessionSeries } from "@claude-lens/contract";
 
 // About as many as a wide window has room for. A number that follows the window would ask anew whenever it changes.
 const POINTS = 500;
+
+/** A series, `null` when the server does not find the calls, or `undefined` as long as there is no answer. */
+type HeldSeries = SessionSeries | null | undefined;
 
 /** What the part of the page about the growth of a session needs. */
 export interface GrowthOfSessionProps {
@@ -36,10 +39,13 @@ export interface GrowthOfSessionProps {
  */
 export function GrowthOfSession(props: GrowthOfSessionProps): React.ReactElement {
   const { id, session, failureOfSession, server, connection, formats }: GrowthOfSessionProps = props;
-  const { answer, failure, askAgain }: ShownAnswer<SessionSeries | null> = useSessionSeries(server, {
-    id,
-    points: POINTS,
-  });
+  const {
+    answer: newest,
+    failure,
+    askAgain,
+  }: ShownAnswer<SessionSeries | null> = useSessionSeries(server, { id, points: POINTS });
+  const isSessionOnItsWay: boolean = useIsSessionOnItsWay(server, id) && failureOfSession === null;
+  const answer: HeldSeries = useSeriesInStep(newest, session, isSessionOnItsWay);
   const isAwaited: boolean = answer === undefined && failure === null;
   // A session of one call gets a sentence, so space for the charts would only be taken away again.
   const keepsSpace: boolean = isAwaited && session.calls > 1;
@@ -86,6 +92,27 @@ export function GrowthOfSession(props: GrowthOfSessionProps): React.ReactElement
       )}
     </section>
   );
+}
+
+/**
+ * Holds a newer series back while an answer for the session is on its way that can count its calls. The charts then change
+ * once, together with the facts. Otherwise the doubt about calls that the session does not count would come and go at every
+ * event. The series that is shown stays until then, also when the session does not count all of its calls, so the charts
+ * never go back.
+ */
+function useSeriesInStep(newest: HeldSeries, session: SessionDetails, isSessionOnItsWay: boolean): HeldSeries {
+  const [shown, setShown]: [HeldSeries, (next: HeldSeries) => void] = useState<HeldSeries>(newest);
+  const hasUncountedCalls: boolean = callsOf(newest) > session.calls;
+  const next: HeldSeries = shown && isSessionOnItsWay && hasUncountedCalls ? shown : newest;
+  if (next !== shown) {
+    setShown(next);
+  }
+
+  return next;
+}
+
+function callsOf(series: HeldSeries): number {
+  return (series?.buckets ?? []).reduce((sum: number, { calls }: SeriesBucket): number => sum + calls, 0);
 }
 
 // The notice at the top speaks for the whole page when the session itself could not be loaded.
