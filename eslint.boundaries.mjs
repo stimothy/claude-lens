@@ -21,11 +21,14 @@ const SERVER_TOPICS = [
 ];
 
 // The same for the topics of the web app: the pages stand in the frame, and the frame knows no page.
-const WEB_TOPICS = ["theme", "frame", "sessions"];
+const WEB_TOPICS = ["theme", "frame", "figures", "api", "sessions"];
 
 // The HTTP library, and the adapter that ties it to Node.js.
 const HTTP_LIBRARY = ["hono", "hono/**"];
 const HTTP_ADAPTER = ["@hono/**"];
+
+// The library that checks the answers of the server in the web app.
+const CHECKING_LIBRARY = ["zod", "zod/**"];
 
 const LAYERS = ["controller", "service", "repository"];
 const TESTS = ["unit-test", "integration-test", "test-helper"];
@@ -56,6 +59,8 @@ export const boundarySettings = {
     { category: "entry", pattern: "packages/server/src/*/index.ts" },
     { category: "entry", pattern: "packages/web/src/*/index.ts" },
     { category: "story", pattern: "packages/web/src/**/*.stories.tsx" },
+    // The one file of the web app that sets up the library with which answers are checked.
+    { category: "checking-setup", pattern: "packages/web/src/api/answers/zod.ts" },
     { category: "storybook", pattern: "packages/web/.storybook/*" },
     ...LAYERS.map((layer) => ({ category: layer, pattern: `packages/server/src/*/**/*-${layer}.ts` })),
     { category: "unit-test", pattern: "packages/*/src/**/!(*.integration).test.{ts,tsx}" },
@@ -214,6 +219,11 @@ function webPolicies() {
       { dependency: { source: ["storybook/**", "@storybook/**"] } },
       "Only a story or a test helper imports Storybook.",
     ),
+    refuse(web, { dependency: { source: CHECKING_LIBRARY } }, "Import z from the file zod.ts of the topic api."),
+    {
+      from: { ...WEB_TOPIC, file: { categories: "checking-setup" } },
+      allow: { dependency: { source: CHECKING_LIBRARY } },
+    },
     refuse(
       web.map((part) => ({ ...part, file: { categories: { noneOf: ["story", ...TESTS] } } })),
       { to: { file: { categories: ["story", ...TESTS] } } },

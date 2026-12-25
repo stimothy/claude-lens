@@ -1,0 +1,73 @@
+import { ESLint } from "eslint";
+import typescript from "typescript-eslint";
+import { expect, test } from "vitest";
+
+import { networkRules } from "./eslint.network.mjs";
+
+const COMPONENT = "packages/web/src/sessions/session-list.tsx";
+const ADAPTER = "packages/web/src/api/http-api.ts";
+
+const linter = new ESLint({
+  overrideConfigFile: true,
+  overrideConfig: [{ files: ["**/*.{ts,tsx}"], languageOptions: { parser: typescript.parser } }, networkRules],
+});
+
+// The first run loads the parser and prepares the rules. It happens here and not in a test, because a test has a time
+// limit that a busy machine can exceed.
+await refusalsOf(COMPONENT, "const answer = 7;");
+
+test.each([
+  'fetch("/api/sessions");',
+  "const send = fetch;",
+  'new EventSource("/api/events");',
+  'new BroadcastChannel("claude-lens");',
+  "new XMLHttpRequest();",
+  'new WebSocket("ws://127.0.0.1");',
+  'new WebTransport("https://127.0.0.1");',
+  "new RTCPeerConnection();",
+  'new Worker("/worker.js");',
+  'new SharedWorker("/worker.js");',
+  'window.fetch("/api/sessions");',
+  'window["fetch"]("/api/sessions");',
+  'globalThis.fetch("/api/sessions");',
+  'new self.EventSource("/api/events");',
+  "const { fetch: send } = window;",
+  'navigator.sendBeacon("/api/stop");',
+  'navigator.locks.request("claude-lens", run);',
+  'window.navigator.locks.request("claude-lens", run);',
+  "const { locks } = navigator;",
+  'navigator.serviceWorker.register("/worker.js");',
+])("the web app may not hold: %s", async (code) => {
+  const refusals = await refusalsOf(COMPONENT, code);
+
+  expect(refusals).toEqual([expect.stringContaining("Reach the server through the port Api")]);
+});
+
+test.each([
+  "packages/web/src/main.tsx",
+  "packages/web/src/api/api.ts",
+  "packages/web/src/api/http-api.test.ts",
+  "packages/web/src/api/api-in-memory.test-helper.ts",
+  "packages/web/src/sessions/sessions-page.stories.tsx",
+  "packages/web/.storybook/preview.ts",
+])("%s may not reach the server by itself", async (file) => {
+  const refusals = await refusalsOf(file, 'fetch("/api/sessions");');
+
+  expect(refusals).toHaveLength(1);
+});
+
+test.each([
+  [ADAPTER, "const send = (address: string): Promise<Response> => fetch(address);"],
+  [COMPONENT, "api.sessions(place); queryClient.fetchQuery(question); document.hidden; navigator.language;"],
+  ["packages/server/src/http-server/node-http-server.ts", 'new Worker("worker.js");'],
+])("%s may hold: %s", async (file, code) => {
+  const refusals = await refusalsOf(file, code);
+
+  expect(refusals).toEqual([]);
+});
+
+async function refusalsOf(file, code) {
+  const [{ messages }] = await linter.lintText(code, { filePath: file });
+
+  return messages.map(({ message }) => message);
+}

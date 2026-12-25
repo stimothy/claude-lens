@@ -1,0 +1,80 @@
+import { expect, Mock, test, vi } from "vitest";
+
+import {
+  HistoryUnavailableError,
+  NoAnswerError,
+  ServerFailureError,
+  UnexpectedAnswerError,
+  UnknownPlaceError,
+} from "./api-errors";
+import { HttpApi, SendRequest } from "./http-api";
+import { aList, aSession } from "./session-list.test-helper";
+import { SessionList } from "@claude-lens/contract";
+
+const LIST: SessionList = aList([aSession()], "a-place");
+
+test.each([
+  [null, "/api/sessions?limit=50"],
+  ["a place&limit=1", "/api/sessions?limit=50&before=a+place%26limit%3D1"],
+])("the sessions before %j are asked for at %s", async (before: string | null, address: string): Promise<void> => {
+  const send: Mock<SendRequest> = vi.fn<SendRequest>(answering(200, LIST));
+
+  const list: SessionList = await new HttpApi(send).sessions({ before, limit: 50 });
+
+  expect(list).toEqual(LIST);
+  expect(send.mock.calls).toEqual([[address]]);
+});
+
+test.each<[string, number, unknown, abstract new (...values: never[]) => Error]>([
+  ["a history that cannot be read", 503, { error: "history-unavailable" }, HistoryUnavailableError],
+  ["a failure of the server", 500, { error: "internal-error" }, ServerFailureError],
+  ["a failure of the server without a content", 500, "", ServerFailureError],
+  ["a place that the server does not know", 400, { error: "bad-request", parameter: "before" }, UnknownPlaceError],
+  ["another refused parameter", 400, { error: "bad-request", parameter: "limit" }, UnexpectedAnswerError],
+  ["a refusal without a content", 400, "", UnexpectedAnswerError],
+  ["a missing web app", 503, "The web app is not built.", UnexpectedAnswerError],
+  ["another error with the status 503", 503, { error: "internal-error" }, UnexpectedAnswerError],
+  ["an unknown error with the status 503", 503, { error: "made-up" }, UnexpectedAnswerError],
+  ["an unknown path", 404, { error: "not-found" }, UnexpectedAnswerError],
+  ["a refused request", 403, "This address answers only its own pages.", UnexpectedAnswerError],
+  ["another good status", 201, LIST, UnexpectedAnswerError],
+  ["a list of another shape", 200, { sessions: [{}], next: null }, UnexpectedAnswerError],
+  ["a content that is no JSON", 200, "<!doctype html>", UnexpectedAnswerError],
+])(
+  "%s is told by its own error",
+  async (
+    _: string,
+    status: number,
+    content: unknown,
+    kind: abstract new (...values: never[]) => Error,
+  ): Promise<void> => {
+    const api = new HttpApi(answering(status, content));
+
+    await expect(api.sessions({ before: null, limit: 50 })).rejects.toBeInstanceOf(kind);
+  },
+);
+
+test.each([
+  ["cannot be reached", (): Promise<Response> => Promise.reject(new TypeError("Failed to fetch"))],
+  ["stops in the middle of its answer", (): Promise<Response> => Promise.resolve(cutOffResponse())],
+])("a server that %s gives no answer", async (_: string, send: SendRequest): Promise<void> => {
+  const api = new HttpApi(send);
+
+  await expect(api.sessions({ before: null, limit: 50 })).rejects.toBeInstanceOf(NoAnswerError);
+});
+
+function answering(status: number, content: unknown): SendRequest {
+  const body: string = typeof content === "string" ? content : JSON.stringify(content);
+
+  return (): Promise<Response> => Promise.resolve(new Response(body, { status }));
+}
+
+function cutOffResponse(): Response {
+  const body = new ReadableStream({
+    start(controller: ReadableStreamDefaultController): void {
+      controller.error(new TypeError("network error"));
+    },
+  });
+
+  return new Response(body, { status: 200 });
+}

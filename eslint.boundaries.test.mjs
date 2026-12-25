@@ -26,11 +26,15 @@ const IMPORTED_FILES = [
   "packages/server/src/sessions/session-service.ts",
   "packages/server/src/live/index.ts",
   "packages/server/src/ingestion/index.ts",
-  "packages/web/src/api.ts",
+  "packages/web/src/routes.ts",
   "packages/web/src/theme/index.ts",
   "packages/web/src/theme/theme.css",
   "packages/web/src/theme/theme-choice.ts",
   "packages/web/src/frame/index.ts",
+  "packages/web/src/figures/index.ts",
+  "packages/web/src/api/index.ts",
+  "packages/web/src/api/http-api.ts",
+  "packages/web/src/api/answers/zod.ts",
   "packages/web/src/frame/frame.module.css",
   "packages/web/src/frame/header.stories.tsx",
   "packages/web/src/frame/route.test-helper.tsx",
@@ -41,7 +45,7 @@ const IMPORTED_FILES = [
 // The first run loads the parser and prepares the rules. It happens here and not in a test, because a test has a time
 // limit that a busy machine can exceed. It writes nothing: a file that is made here would stay behind when an error
 // follows or when no test of this file is chosen, because Vitest then runs no hook.
-await linterOf(import.meta.dirname).lintText('import { loadSessions } from "./api";', {
+await linterOf(import.meta.dirname).lintText('import { appRoutes } from "./routes";', {
   filePath: join(import.meta.dirname, "packages/web/src/page.ts"),
 });
 
@@ -64,7 +68,7 @@ afterAll(() => {
 test.each([
   // Packages
   ["packages/web/src/page.ts", 'import { Session } from "@claude-lens/contract";'],
-  ["packages/web/src/page.ts", 'import { loadSessions } from "./api";'],
+  ["packages/web/src/page.ts", 'import { appRoutes } from "./routes";'],
   ["packages/web/src/page.ts", 'import { useState } from "react";'],
   ["packages/cli/src/start.ts", 'import { startServer } from "@claude-lens/server";'],
   ["packages/server/src/sessions/session.ts", 'import { Session } from "@claude-lens/contract";'],
@@ -102,6 +106,12 @@ test.each([
   ["packages/web/src/frame/header.tsx", 'import styles from "./frame.module.css";'],
   ["packages/web/src/sessions/sessions-page.tsx", 'import { Page } from "../frame";'],
   ["packages/web/src/sessions/sessions-page.tsx", 'import { Session } from "@claude-lens/contract";'],
+  ["packages/web/src/sessions/session-entry.tsx", 'import { Formats } from "../figures";'],
+  ["packages/web/src/sessions/session-list.tsx", 'import { useSessionList } from "../api";'],
+  ["packages/web/src/api/answers/zod.ts", 'import { config } from "zod";'],
+  ["packages/web/src/api/answers/zod.ts", 'export { z } from "zod";'],
+  ["packages/web/src/api/answers/session-list-schema.ts", 'import { z } from "./zod";'],
+  ["packages/web/src/main.tsx", 'import { HttpApi } from "./api/http-api";'],
   ["packages/web/src/frame/footer.stories.tsx", 'import { expect } from "storybook/test";'],
   ["packages/web/src/app.stories.tsx", 'import { aRoute } from "./frame/route.test-helper";'],
   ["packages/web/src/frame/footer.stories.tsx", 'import type { Meta } from "@storybook/react-vite";'],
@@ -172,8 +182,18 @@ test.each([
   ["packages/web/src/frame/header.tsx", 'import { Theme } from "../theme/theme-choice";'],
   ["packages/web/src/theme/theme-choice.ts", 'import { Page } from "../frame";'],
   ["packages/web/src/frame/header.tsx", 'import { SessionsPage } from "../sessions";'],
+  ["packages/web/src/frame/header.tsx", 'import { Formats } from "../figures";'],
+  ["packages/web/src/frame/header.tsx", 'import { Api } from "../api";'],
+  ["packages/web/src/figures/formats.ts", 'import { Api } from "../api";'],
+  ["packages/web/src/api/api.ts", 'import { SessionsPage } from "../sessions";'],
+  ["packages/web/src/sessions/sessions-page.tsx", 'import { HttpApi } from "../api/http-api";'],
+  ["packages/web/src/api/answers/session-list-schema.ts", 'import { z } from "zod";'],
+  ["packages/web/src/api/answers/session-list-schema.ts", 'import { z } from "zod/mini";'],
+  ["packages/web/src/api/answers/session-list-schema.test.ts", 'import { z } from "zod";'],
+  ["packages/web/src/sessions/zod.ts", 'import { z } from "zod";'],
+  ["packages/web/src/main.tsx", 'import { z } from "zod";'],
   ["packages/web/src/unlisted/anything.tsx", 'import { Page } from "../frame";'],
-  ["packages/web/src/sessions/sessions-page.tsx", 'import { App } from "../api";'],
+  ["packages/web/src/sessions/sessions-page.tsx", 'import { appRoutes } from "../routes";'],
   ["packages/web/src/frame/header.tsx", 'import { fn } from "storybook/test";'],
   ["packages/web/src/frame/header.tsx", 'import { Meta } from "@storybook/react-vite";'],
   ["packages/web/src/frame/header.test.ts", 'import { expect } from "storybook/test";'],
