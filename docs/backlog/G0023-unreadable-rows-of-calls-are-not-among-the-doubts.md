@@ -15,8 +15,8 @@ The reading refuses the row of a call whose token counts are missing or do not a
 
 ## Details
 
-The answer for one session holds one count, `rowsNotUnderstood`, for rows of an unknown kind and for rows that could not be read together, and the list gets no such count. The page can therefore not tell a call from a new kind of row that holds no figures, and saying "at least" for any of them would mark every session as soon as Claude Code writes a new kind of row. The history keeps the kind of each row that could not be read. [Session pages](../design/0016-session-pages.md#the-page-of-a-session) says what the page shows meanwhile, and [Transcripts](../design/0007-transcripts.md) when a row is refused.
+The answer for one session holds one count, `rowsNotUnderstood`, for rows of an unknown kind and for rows that could not be read together, and the list gets no such count. The page can therefore not tell a call from a new kind of row that holds no figures, and saying "at least" for any of them would mark every session as soon as Claude Code writes a new kind of row. The history keeps how many rows of each kind could not be read in a file, but that kind alone does not tell a call: a line that is not JSON has no kind, and the row of a call has the same kind, `assistant`, as the row of an API error. [Session pages](../design/0016-session-pages.md#the-page-of-a-session) says what the page shows meanwhile, and [Transcripts](../design/0007-transcripts.md) when a row is refused.
 
 ## Proposed fix
 
-Have the server count the rows of calls that could not be read among the calls in doubt, for the list and for the page of a session alike, so that both say "at least". The page then needs its sentence only for the other rows.
+Have the reading mark a row that could not be read as a call where it can tell, by more than the kind of the row, and have the server count these rows among the calls in doubt, for the list and for the page of a session alike, so that both say "at least". The page then needs its sentence only for the other rows.
