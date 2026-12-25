@@ -3,7 +3,7 @@ id: "0004"
 title: Workspace and checks
 description: "How the monorepo is laid out and built, how its imports resolve, and how the type check, the linter, the formatter, the tests and the coverage mark hold the code to its conventions."
 createdAt: 2026-12-24T06:52:18Z
-updatedAt: 2026-12-25T04:37:46Z
+updatedAt: 2026-12-25T04:59:36Z
 ---
 
 # Workspace and checks
@@ -128,7 +128,7 @@ A unit test may import neither `node:sqlite` nor the topic `database`, not even 
 
 ### What the linter cannot see
 
-- The launcher of the command and what it loads in `packages/cli/bin/`. These are JavaScript files outside of `src/`, because they have to run when nothing is built. They are linted, but they are beyond the import boundaries, the type check and the coverage mark. They are kept small, and tests at the root run them.
+- The launcher of the command and what it loads in `packages/cli/bin/`. These are JavaScript files outside of `src/`, because they have to run when nothing is built. They are linted, and in the two that run before the version of Node.js is checked, the linter also refuses syntax and imports that [an old Node.js](0014-command-line.md#an-old-or-a-missing-build) does not know. But they are beyond the import boundaries, the type check and the coverage mark. They are kept small, and tests at the root run them.
 - A file that acts as a layer but does not say so in its name. It is stopped only when it imports a layer.
 - The adapter of an outside service, which only start-up code and tests may import. No name marks it.
 - An entry file that hands out more than it should, or a service whose name does not end in `Service`.

@@ -122,6 +122,20 @@ test("a server that cannot write its file does not start and touches no database
   await expect(startServer(configuration, optionsOfTheTest())).rejects.toMatchObject({ name: "ServerFileError" });
 
   expect(existsSync(configuration.databaseFile)).toBe(false);
+  expect(readdirSync(configuration.dataFolder)).not.toContain("server.json.new");
+  await expectLockToBeFree(configuration);
+});
+
+test("a server that cannot write its file says so, also when what is left of it cannot be removed", async (): Promise<void> => {
+  const configuration: Configuration = configurationOfTheTest();
+  mkdirSync(`${configuration.serverFile}.new`, { recursive: true });
+  const report: Mock<ErrorReport> = vi.fn();
+
+  await expect(startServer(configuration, { ...optionsOfTheTest(), report })).rejects.toMatchObject({
+    name: "ServerFileError",
+  });
+
+  expect(report.mock.calls).toEqual([[expect.objectContaining({ code: "ERR_FS_EISDIR" })]]);
   await expectLockToBeFree(configuration);
 });
 

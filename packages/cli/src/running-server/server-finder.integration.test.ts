@@ -87,6 +87,10 @@ test.each<[string, (response: ServerResponse) => unknown]>([
     (response: ServerResponse): unknown => response.end(" ".repeat(70_000) + healthWith({})),
   ],
   [
+    "a health in front of more than 64 KB",
+    (response: ServerResponse): unknown => response.end(healthWith({}) + " ".repeat(70_000)),
+  ],
+  [
     "a page elsewhere",
     (response: ServerResponse): unknown => response.writeHead(302, { Location: "/elsewhere" }).end(),
   ],
@@ -199,6 +203,18 @@ test.each<[string, EndOfServer]>([
     const finder = new ServerFinder(serverFile, (): boolean => isAlive);
 
     expect(await finder.hasEnded(fileOf(port))).toBe(hasEnded);
+  },
+);
+
+test.each<[string, Partial<ServerFile>]>([
+  ["another process", { processId: 4712 }],
+  ["another start", { startedAt: "2026-12-24T13:20:00.001Z" }],
+])(
+  "a server has ended when its file names %s, because the next one writes there only after it",
+  async (_name: string, server: Partial<ServerFile>): Promise<void> => {
+    const finder: ServerFinder = finderWith(PORT_OF_NOBODY);
+
+    expect(await finder.hasEnded({ ...fileOf(PORT_OF_NOBODY), ...server })).toBe(true);
   },
 );
 

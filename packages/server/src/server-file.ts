@@ -23,18 +23,27 @@ export interface ServerFile {
 
 /**
  * Writes where the server is found, over what an earlier one has left. Nobody ever reads half a file, because the new one
- * takes the place of the old one in one step. Only the server that holds the lock on the data folder may call this.
+ * takes the place of the old one in one step. Only the server that holds the lock on the data folder may call this. When
+ * it fails, the new one can be left, and {@link removeUnfinishedServerFile} removes it.
  *
  * @throws {@link ServerFileError} if the file cannot be written.
  */
 export function writeServerFile(file: string, server: ServerFile): void {
-  const newFile = `${file}.new`;
+  const newFile: string = unfinished(file);
   try {
     writeFileSync(newFile, `${JSON.stringify(server)}\n`);
     renameSync(newFile, file);
   } catch (error: unknown) {
     throw new ServerFileError(file, error);
   }
+}
+
+/**
+ * Removes what a write that failed has left, if anything. The caller does this and not the write itself, because the
+ * removal can fail too, and that must not hide why the write did.
+ */
+export function removeUnfinishedServerFile(file: string): void {
+  rmSync(unfinished(file), { force: true });
 }
 
 /** Removes the file at the end of the server that wrote it. */
@@ -53,4 +62,8 @@ export function readServerFile(file: string): ServerFile | null {
     // Whatever is wrong with the file, no server is found through it.
     return null;
   }
+}
+
+function unfinished(file: string): string {
+  return `${file}.new`;
 }

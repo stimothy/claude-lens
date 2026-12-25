@@ -10,6 +10,7 @@ import {
 } from "./made-up-surroundings.test-helper";
 import { runCommand } from "./run-command";
 import { ServerHealth } from "@claude-lens/contract";
+import { ServerFile } from "@claude-lens/server";
 
 const SILENT: Finding = { state: "silent", file: SERVER_FILE };
 const SILENCE: string =
@@ -179,6 +180,27 @@ test("a stop whose connection is gone looks for the server again before it asks 
   expect(again.askToStop).toHaveBeenCalledOnce();
   expect(code).toBe(0);
 });
+
+test.each<[string, Partial<ServerFile>]>([
+  ["has another process", { processId: 4712 }],
+  ["has the same process ID and started later", { startedAt: new Date(2026, 0, 5, 9, 6).toISOString() }],
+])(
+  "a server that %s than the one that was asked is left alone",
+  async (_name: string, file: Partial<ServerFile>): Promise<void> => {
+    const server: FoundServer & { askToStop: Mock } = aRunningServer();
+    server.askToStop.mockResolvedValue(false);
+    const next: FoundServer = { ...aRunningServer(), file: { ...SERVER_FILE, ...file } };
+    const servers = new MadeUpServers(server, next);
+    const surroundings = new MadeUpSurroundings(servers);
+
+    const code: number = await runCommand(["stop"], surroundings);
+
+    expect(next.askToStop).not.toHaveBeenCalled();
+    expect(servers.hasEnded.mock.calls).toEqual([[SERVER_FILE]]);
+    expect(surroundings.lines).toEqual([["say", "claude-lens has stopped."]]);
+    expect(code).toBe(0);
+  },
+);
 
 test("a server that has ended before it could be asked has stopped", async (): Promise<void> => {
   const server: FoundServer & { askToStop: Mock } = aRunningServer();

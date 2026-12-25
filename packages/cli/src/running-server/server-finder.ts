@@ -5,6 +5,9 @@ import { readServerFile, ServerFile } from "@claude-lens/server";
 // Twice the longest time that a server is known to say nothing, which is its wait for a locked database at the start.
 const LONGEST_ANSWER_IN_MILLISECONDS = 10_000;
 
+/** What tells a server from every other one. */
+type ServerIdentity = Pick<ServerFile, "processId" | "startedAt">;
+
 /** The server of this user, which has just told its health. */
 export interface FoundServer {
   /** Tells this state from the others. */
@@ -66,7 +69,7 @@ export class ServerFinder implements Servers {
     if (health === "no answer") {
       return { state: "silent", file };
     }
-    if (health === "another program" || health.processId !== file.processId || health.startedAt !== file.startedAt) {
+    if (health === "another program" || !isSameServer(health, file)) {
       return { state: "absent" };
     }
 
@@ -75,9 +78,20 @@ export class ServerFinder implements Servers {
 
   /**
    * Looks for the process. One that has ended can still have its ID for as long as its parent does not ask how it ended, so
-   * a server also counts as ended when its file is gone and nothing listens on its port.
+   * a server also counts as ended when its file is gone and nothing listens on its port, or when another server has
+   * written the file, which it does only once this one has given the data folder back.
    */
-  async hasEnded({ port, processId }: ServerFile): Promise<boolean> {
-    return !this.isAlive(processId) || (readServerFile(this.serverFile) === null && !(await isListening(port)));
+  async hasEnded(server: ServerFile): Promise<boolean> {
+    if (!this.isAlive(server.processId)) {
+      return true;
+    }
+    const file: ServerFile | null = readServerFile(this.serverFile);
+
+    return file === null ? !(await isListening(server.port)) : !isSameServer(file, server);
   }
+}
+
+/** Tells whether two of them name the same server. A process ID alone is given to another process one day. */
+export function isSameServer(first: ServerIdentity, second: ServerIdentity): boolean {
+  return first.processId === second.processId && first.startedAt === second.startedAt;
 }

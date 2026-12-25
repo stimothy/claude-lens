@@ -1,4 +1,4 @@
-import { Finding, FoundServer, Servers } from "../running-server";
+import { Finding, FoundServer, isSameServer, Servers } from "../running-server";
 import { ExitCode, Surroundings } from "./surroundings";
 import { silenceOf } from "./words";
 
@@ -31,13 +31,16 @@ export async function stop(servers: Servers, { clock, output }: Surroundings): P
   }
 }
 
-/** Asks once more when the connection of the first answer was closed meanwhile, but only a server that is found again. */
+/**
+ * Asks once more when the connection of the first answer was closed meanwhile, but only when the same server is found again.
+ * Another one has been started since, after the first had ended, and nobody has asked for its end.
+ */
 async function askToStop(server: FoundServer, servers: Servers): Promise<void> {
   if (await server.askToStop()) {
     return;
   }
   const found: Finding = await servers.find();
-  if (found.state === "running") {
+  if (found.state === "running" && isSameServer(found.file, server.file)) {
     await found.askToStop();
   }
 }

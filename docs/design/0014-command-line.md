@@ -3,7 +3,7 @@ id: "0014"
 title: Command line
 description: "How the command claude-lens starts the server, finds the one that runs, tells its status and stops it, how it is set up and updated, and how it notices an old or a missing build."
 createdAt: 2026-12-25T03:34:06Z
-updatedAt: 2026-12-25T04:19:36Z
+updatedAt: 2026-12-25T04:59:36Z
 ---
 
 # Command line
@@ -65,9 +65,9 @@ flowchart TD
 
 The process is looked at with the signal 0, which reaches no process and only tells whether one could be reached. While there is none, no request is sent anywhere, because by then the port can belong to anyone.
 
-- **One connection.** The request to stop goes over the connection on which the health was answered, so it reaches the same program. If that connection was closed meanwhile, the health is asked anew first.
-- **Only this computer.** The command always asks `127.0.0.1` and follows no redirect. It uses `node:http` with an agent of its own, because the usual ways of Node.js can be told by the environment to use a proxy, which would then get the requests. An answer may take 10 seconds and hold 64 KB.
-- **The end of a server.** `stop` waits until the process is gone. A process that has ended can keep its ID until the program that started it takes notice, so it also counts as ended once its file is gone and nothing listens on its port.
+- **One connection.** The request to stop goes over the connection on which the health was answered, so it reaches the same program. If that connection was closed meanwhile, the server is looked for anew first, and asked only when it has the same process ID and start time. Another one was started after the first had ended, so the first counts as stopped and the other one is left alone.
+- **Only this computer.** The command always asks `127.0.0.1` and follows no redirect. It uses `node:http` with an agent of its own, because the usual ways of Node.js can be told by the environment to use a proxy, which would then get the requests. An answer may take 10 seconds and hold 64 KB. A longer one is no answer of the server, however it begins.
+- **The end of a server.** `stop` waits until the process is gone. A process that has ended can keep its ID until the program that started it takes notice, so it also counts as ended once its file is gone and nothing listens on its port, or once another server has written the file.
 - **The lock file** is never opened, as [its rules](0006-database-and-configuration.md#one-server-at-a-time) ask.
 
 ### What this cannot tell
@@ -99,7 +99,7 @@ Both the package at the root and `packages/cli` name the command. The root is wh
 
 What runs is the build, which Git does not keep. After a pull or an edit it no longer fits the source, and nothing would show that. The command therefore starts with a small program that is not built, the launcher [claude-lens.mjs](../../packages/cli/bin/claude-lens.mjs). It looks at three things before it loads the build:
 
-1. **The version of Node.js.** One that cannot run the tool is refused, with the versions that can. A test holds the launcher to `engines` in [package.json](../../package.json).
+1. **The version of Node.js.** One that cannot run the tool is refused, with the versions that can. A test holds the launcher to `engines` in [package.json](../../package.json). An old Node.js has to understand the launcher to refuse in words, so the launcher does nothing else and leaves the rest to [run-build.mjs](../../packages/cli/bin/run-build.mjs), and the linter refuses newer syntax in it. By the documentation of Node.js, the words come from version 12.17 on. An older one fails with an error of its own. No old version was tried.
 2. **Whether there is a build.** `npm run build` removes the file `.build-hash` first and writes it last, so a build that was cut short has none. Without it, or when a file of the build is missing, the command is refused with the words of what to run. Any other error while the build is loaded, such as an installed package that is missing, is shown as Node.js shows it. Nothing of a session has been read by then.
 3. **Whether the build fits the source.** The file holds a hash of the source from the beginning of the build, and the launcher works the hash out again every time, which takes some milliseconds. When they differ, it warns and goes on. The warning also stands above what Node.js says when the old build does not load. A refusal would be worse, because no history is kept while the server does not run. For the same reason, a source that cannot be read is only a warning.
 

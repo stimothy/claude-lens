@@ -89,14 +89,14 @@ export async function isListening(port: number): Promise<boolean> {
   }
 }
 
-/** Reads an answer up to its limit. One that is longer is cut off there, and so is no answer of the server. */
+/** Reads an answer. One that is longer than its limit is no answer of the server, and counts as an empty one. */
 async function textOf(response: IncomingMessage): Promise<string> {
   const parts: Buffer[] = [];
   let size = 0;
   for await (const part of response as AsyncIterable<Buffer>) {
     size += part.length;
     if (size > LARGEST_ANSWER_IN_BYTES) {
-      break;
+      return "";
     }
     parts.push(part);
   }

@@ -14,7 +14,7 @@ import { ReadingController } from "./ingestion/status/reading-controller";
 import { EventHub } from "./live";
 import { EventController } from "./live/event-controller";
 import { claudeModelCatalog, ModelCatalog } from "./pricing";
-import { removeServerFile, writeServerFile } from "./server-file";
+import { removeServerFile, removeUnfinishedServerFile, writeServerFile } from "./server-file";
 import { FiguresService, OverviewService, SessionService } from "./sessions";
 import { DatabaseSessionRepository } from "./sessions/database-session-repository";
 import { DatabaseCallRepository } from "./sessions/figures/database-call-repository";
@@ -102,6 +102,7 @@ export async function startServer(configuration: Configuration, options: StartOp
     const http: NodeHttpServer = await NodeHttpServer.listen(configuration.port);
     givesBack.push((): Promise<void> => http.stop(0));
     options.signal?.throwIfAborted();
+    givesBack.push((): void => removeUnfinishedServerFile(configuration.serverFile));
     writeServerFile(configuration.serverFile, { port: http.port, processId: health.processId, startedAt });
     givesBack.push((): void => removeServerFile(configuration.serverFile));
     const database: DatabaseSync = openDatabase(configuration.databaseFile);

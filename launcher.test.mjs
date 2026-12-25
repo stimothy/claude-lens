@@ -27,6 +27,7 @@ const staleAndBroken = run({
   afterBuild: { "packages/new.ts": "", "packages/cli/dist/index.js": 'require("zod");' },
 });
 const staleAndCutShort = run({ afterBuild: { "packages/new.ts": "", "packages/cli/dist/index.js": null } });
+const unfinished = run({ command: "exports.main = () => new Promise(() => {});" });
 const missing = run({ isBuilt: false });
 const uncheckable = run({ afterBuild: { "package-lock.json": null } });
 const onOldNode = run({ isBuilt: false, nodeOptions: ["--import", OLD_NODE] });
@@ -56,6 +57,10 @@ const failures = Object.fromEntries(
 
 test("a build that fits is run with the words of the person and ends with its own code", () => {
   expect(fresh).toEqual({ status: 7, output: "start|--port|0\n", errors: "" });
+});
+
+test("a command that never comes to its end does not count as done", () => {
+  expect(unfinished).toMatchObject({ status: 1, output: "" });
 });
 
 test("a build that no longer fits its source is run with a warning", () => {
@@ -146,12 +151,12 @@ test("both packages name the one launcher as the command, and it can be run", ()
 });
 
 /** Runs the launcher in a made-up project, whose files change after the build as the test says. */
-function run({ isBuilt = true, afterBuild = {}, nodeOptions = [] }) {
+function run({ command = COMMAND, isBuilt = true, afterBuild = {}, nodeOptions = [] }) {
   // The quotation mark can stand in the name of any folder, and Node.js puts the names of files between two of them.
   const project = realpathSync(mkdtempSync(join(tmpdir(), "claude-lens's-launcher-")));
   try {
     cpSync(join(import.meta.dirname, "packages/cli/bin"), join(project, "packages/cli/bin"), { recursive: true });
-    write(project, { "package-lock.json": "{}", "tsconfig.base.json": "{}", "packages/cli/dist/index.js": COMMAND });
+    write(project, { "package-lock.json": "{}", "tsconfig.base.json": "{}", "packages/cli/dist/index.js": command });
     if (isBuilt) {
       saveBuild(project, hashOfSources(project));
     }

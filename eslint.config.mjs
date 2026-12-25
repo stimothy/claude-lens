@@ -132,6 +132,9 @@ const NAME_THE_TEST_FILE =
 const PUT_THE_TEST_AT_THE_ROOT =
   "Name a test of the configuration <file>.test.mjs and put it at the root, or it never runs.";
 
+const OLD_NODE_READS_THIS =
+  "Move this to a file that is loaded later, because an old Node.js has to understand this one.";
+
 // no-restricted-imports sees only import and export, so import("vitest") needs selectors of its own.
 const noDynamicTestRunner = (message) => [
   { selector: "ImportExpression[source.value=/^(vitest|node:test)$/]", message },
@@ -327,6 +330,25 @@ export default defineConfig([
         { patterns: [{ regex: "^(vitest|node:test)$", message: PUT_THE_TEST_AT_THE_ROOT }] },
       ],
       "no-restricted-syntax": ["error", ...everyTestRuns, ...noDynamicTestRunner(PUT_THE_TEST_AT_THE_ROOT)],
+    },
+  },
+  {
+    // These run before the version of Node.js is checked, so an old one has to understand them. The last two selectors
+    // stand for what ECMAScript 2020 has and the oldest of these versions do not.
+    files: ["packages/cli/bin/{claude-lens,node-version}.mjs"],
+    languageOptions: { ecmaVersion: 2020 },
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        { patterns: [{ regex: "^(?!(console|process|\\./node-version\\.mjs)$)", message: OLD_NODE_READS_THIS }] },
+      ],
+      "no-restricted-syntax": [
+        "error",
+        ...everyTestRuns,
+        ...noDynamicTestRunner(PUT_THE_TEST_AT_THE_ROOT),
+        { selector: "ChainExpression", message: OLD_NODE_READS_THIS },
+        { selector: "LogicalExpression[operator='??']", message: OLD_NODE_READS_THIS },
+      ],
     },
   },
   {

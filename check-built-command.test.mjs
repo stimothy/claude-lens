@@ -47,6 +47,8 @@ const commands = {
 commands[words]();
 `;
 const ASKS_PROXY = 'require("node:net").connect(new URL(process.env.HTTP_PROXY).port, "127.0.0.1").on("close", () => {';
+// Every character that means something in a regular expression and may stand in the name of a folder, and a space.
+const ODD_NAME = "claude-lens [a-b](1)+{2}^$|.*? ";
 const OTHER_HOME = `--import "data:text/javascript,import os from 'node:os'; os.homedir = () => '/elsewhere';"`;
 
 // One point in which a made-up command differs from the good one.
@@ -87,10 +89,11 @@ const [good, missing, ...faulty] = await Promise.all([
   ...FAULTS.map(([name, right, wrong]) => checkWithFault(name, right, wrong)),
 ]);
 const refusals = new Map(faulty);
-const inOtherHome = await checkWithNodeOptions(OTHER_HOME);
+const inOtherHome = await checkWith("NODE_OPTIONS", OTHER_HOME);
+const inOddFolder = await checkInOddFolder();
 
 test("a command that does all it should passes, in a home folder of the check", () => {
-  const [homeFolder] = good.calls[0].split(" ");
+  const homeFolder = good.calls[0].slice(0, -" start --port 0".length);
 
   expect(good.error).toBeUndefined();
   expect(good.calls).toEqual(
@@ -119,6 +122,11 @@ test.each([
   expect(refusals.get(name)?.message).toContain(message);
 });
 
+test("a temporary folder may have any name", () => {
+  expect(inOddFolder.error).toBeUndefined();
+  expect(inOddFolder.calls[0]).toContain(ODD_NAME);
+});
+
 test("a command that npm has not linked is refused", () => {
   expect(missing.error?.message).toContain("ENOENT");
 });
@@ -139,16 +147,26 @@ async function checkWithFault(name, right, wrong) {
   return [name, error];
 }
 
-async function checkWithNodeOptions(options) {
-  const { NODE_OPTIONS: before } = process.env;
-  process.env.NODE_OPTIONS = options;
+async function checkInOddFolder() {
+  const folder = mkdtempSync(join(tmpdir(), ODD_NAME));
+  try {
+    return await checkWith("TMPDIR", folder);
+  } finally {
+    rmSync(folder, { recursive: true });
+  }
+}
+
+/** Checks the good command while a variable of the environment has another value. */
+async function checkWith(variable, value) {
+  const { [variable]: before } = process.env;
+  process.env[variable] = value;
   try {
     return await check(GOOD_COMMAND);
   } finally {
     if (before === undefined) {
-      delete process.env.NODE_OPTIONS;
+      delete process.env[variable];
     } else {
-      process.env.NODE_OPTIONS = before;
+      process.env[variable] = before;
     }
   }
 }

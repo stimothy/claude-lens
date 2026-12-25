@@ -132,15 +132,13 @@ async function checkCommands(command, homeFolder, run) {
 }
 
 function statusOf(address, processId, homeFolder) {
-  const [quotedAddress, quotedHome] = [address, homeFolder].map((text) => text.replaceAll(/[.\\]/g, "\\$&"));
-
   return new RegExp(
     [
-      `^claude-lens runs on ${quotedAddress}`,
+      `^claude-lens runs on ${RegExp.escape(address)}`,
       `  Started   \\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d, process ${processId}`,
       "  Build     [0-9a-f]{12}, the one on this disk",
       "  Web app   ready",
-      `  Files     ${quotedHome}/\\.claude-lens\n$`,
+      `  Files     ${RegExp.escape(homeFolder)}/\\.claude-lens\n$`,
     ].join("\n"),
   );
 }
