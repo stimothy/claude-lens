@@ -3,7 +3,7 @@ id: "0013"
 title: Session API
 description: "Which routes tell the pages about sessions, what each answer holds and may leave open, how the figures are worked out and remembered, how a running session is recognized, and what a page has to keep to."
 createdAt: 2026-12-24T22:16:05Z
-updatedAt: 2026-12-25T00:14:00Z
+updatedAt: 2026-12-25T01:23:07Z
 ---
 
 # Session API
@@ -143,7 +143,7 @@ What this cannot tell:
 - **It loads everything of the list that it shows again when it learns of a change**, and shows each ID once. A page that shows one part at a time asks for this part again, and one that joins several parts asks for them again from the start. Adding only the next part to what was loaded before can [leave a session out or show it twice](#in-the-list).
 - **It lets its request end when the user goes to another page of the app**, because the answer is kept for the way back. When the user closes the page or loads it anew, the browser cancels the request, and the server stops working on it.
 - **It shows `null` as something that is not known**, and never as 0 or as an empty text.
-- **It shows the calls without a price** beside a BITE or a cost, because these are too low then.
+- **It shows the calls without a price** beside a BITE or a cost, because these are too low then. Beside a cost, it also says when the session made web searches, whose charge is not in it.
 
 ## What it costs
 

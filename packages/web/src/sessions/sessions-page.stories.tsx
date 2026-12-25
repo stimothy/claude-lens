@@ -81,7 +81,7 @@ async function expectEveryMark({ canvas, mount }: StoryContext<SessionsPageProps
       aSession({ id: "i", usage: anotherUsage({ costInDollars: 0.001 }) }),
       aSession({ id: "j", usage: anotherUsage({ costInDollars: 0.409, webSearches: 200 }) }),
       aSession({ id: "k", usage: anotherUsage({ webSearches: 1 }) }),
-      aSession({ id: "l", calls: 1, usage: anotherUsage({ callsWithoutPrice: 1, callsInDoubt: 1 }) }),
+      aSession({ id: "l", calls: 1, usage: anotherUsage({ webSearches: 5, callsWithoutPrice: 1, callsInDoubt: 1 }) }),
       aSession({
         id: "m",
         models: [
@@ -106,7 +106,7 @@ async function expectEveryMark({ canvas, mount }: StoryContext<SessionsPageProps
     "Fix the flaky login test /home/ada/work/shop Cost < $0.01 BITE 2.5M Models Opus 5.6 Started Dec 24, 2026, 10:05 AM Last active Dec 24, 2026, 12:05 PM",
     "Fix the flaky login test /home/ada/work/shop Cost at least $0.40 BITE 2.5M Models Opus 5.6 Started Dec 24, 2026, 10:05 AM Last active Dec 24, 2026, 12:05 PM The charge for 200 web searches is not in the cost.",
     "Fix the flaky login test /home/ada/work/shop Cost at least $12.48 BITE 2.5M Models Opus 5.6 Started Dec 24, 2026, 10:05 AM Last active Dec 24, 2026, 12:05 PM The charge for 1 web search is not in the cost.",
-    "Fix the flaky login test /home/ada/work/shop Cost Unknown BITE Unknown Models Opus 5.6 Started Dec 24, 2026, 10:05 AM Last active Dec 24, 2026, 12:05 PM 1 call has no known price. The usage of 1 call is not fully understood.",
+    "Fix the flaky login test /home/ada/work/shop Cost Unknown BITE Unknown Models Opus 5.6 Started Dec 24, 2026, 10:05 AM Last active Dec 24, 2026, 12:05 PM 1 call has no known price. The usage of 1 call is not fully understood. The charge for 5 web searches is not in the cost.",
     "Fix the flaky login test /home/ada/work/shop Cost $12.48 BITE 2.5M Models Haiku 4.5, Opus 5.6 Started Dec 24, 2026, 10:05 AM Last active Dec 24, 2026, 12:05 PM",
   ]);
   await expect(canvas.getByRole("link", { name: "Untitled session f/012345" })).toHaveAttribute(
