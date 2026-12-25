@@ -4,11 +4,15 @@
 
 import { afterEach, beforeEach, TestContext } from "vitest";
 
+// The browser drops what is loaded beyond its own number of 250, and a late package among it would pass unseen.
+const KEPT_FILES = 10_000;
+
 let earlierErrors = 0;
 
 beforeEach(({ task }: TestContext): void => {
   earlierErrors = task.result?.errors?.length ?? 0;
   performance.clearResourceTimings();
+  performance.setResourceTimingBufferSize(KEPT_FILES);
 });
 
 afterEach(({ task }: TestContext): void => {

@@ -30,6 +30,14 @@ test("a run that loads an installed package fails and names it without the folde
   expect(run.end).toThrow("its time limit: @storybook/react/dist/client.js, react-dom_client.js. Have packages/web");
 });
 
+test("a package that is loaded after many files of the app fails the run too", () => {
+  const run = startRun();
+
+  run.load(...Array.from({ length: 1000 }, () => OWN_FILE), PREPARED);
+
+  expect(run.end).toThrow("react-dom_client.js");
+});
+
 test("a run may load the app's own files", () => {
   const run = startRun();
 
@@ -63,13 +71,16 @@ test("a failure of the first run does not excuse the second one", () => {
 
 function startRun({ loadedBefore = [], errors = [] } = {}) {
   let loaded = loadedBefore;
+  // A browser keeps this many and drops the rest, unless it is told another number.
+  let kept = 250;
   vi.spyOn(performance, "clearResourceTimings").mockImplementation(() => (loaded = []));
+  vi.spyOn(performance, "setResourceTimingBufferSize").mockImplementation((size) => (kept = size));
   vi.spyOn(performance, "getEntriesByType").mockImplementation(() => loaded.map((name) => ({ name })));
   const context = { task: { result: { errors } } };
   hooks.beforeRun(context);
 
   return {
-    load: (...addresses) => loaded.push(...addresses),
+    load: (...addresses) => (loaded = [...loaded, ...addresses].slice(0, kept)),
     fail: () => errors.push(new Error("from this run")),
     end: () => hooks.afterRun(context),
   };

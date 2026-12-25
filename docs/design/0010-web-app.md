@@ -3,7 +3,7 @@ id: "0010"
 title: Web app
 description: "How the web app is laid out and built, what its frame gives every page, how it fits a narrow screen, how its theme works, how it is kept from loading anything from outside, and how its stories are run as component tests."
 createdAt: 2026-12-24T11:24:00Z
-updatedAt: 2026-12-25T01:34:10Z
+updatedAt: 2026-12-25T02:19:28Z
 ---
 
 # Web app
@@ -180,7 +180,7 @@ Vitest stops each run of a story after 15 seconds, its limit for a test in a bro
 
 [warm-up.ts](../../packages/web/.storybook/warm-up.ts) therefore runs an empty story, with the accessibility check, before the stories of each file. By the first story, everything is loaded. Vitest sets no limit for this file, so a slow computer only makes the run longer. An error in it fails every story of the file. Vitest does not stop a warm-up that hangs either: in CI, the limit of five minutes for the job does, and on a computer the user has to.
 
-[late-packages.ts](../../packages/web/.storybook/late-packages.ts) holds the stories to this. It fails a run in which the browser loads anything of an installed package, however fast that was, so a package that is loaded too late shows every time and not only on a busy computer. The message names the files that were loaded. The way out is to have the warm-up load them, for a package of the app with an `import` in that file. The app's own files may be loaded at any time. A run that has already failed for another reason is not checked, because Storybook then loads more to report a problem with the accessibility. [late-packages.test.mjs](../../late-packages.test.mjs) tests the check.
+[late-packages.ts](../../packages/web/.storybook/late-packages.ts) holds the stories to this. It fails a run in which the browser loads anything of an installed package, however fast that was. A package that a story waits for therefore shows every time, and not only on a busy computer. A load that no story waits for counts in the run in which it arrives, which can be the run of another story, and it is missed when it arrives after the last one. The message names the files that were loaded. The way out is to have the warm-up load them, for a package of the app with an `import` in that file. The app's own files may be loaded at any time. A run that has already failed for another reason is not checked, because Storybook then loads more to report a problem with the accessibility. [late-packages.test.mjs](../../late-packages.test.mjs) tests the check.
 
 ### The packages that the browser loads
 
