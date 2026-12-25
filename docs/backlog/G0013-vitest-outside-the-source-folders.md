@@ -15,7 +15,7 @@ A test under a name that the test runner does not look for never runs, and nothi
 
 ## Details
 
-[Workspace and checks](../design/0004-workspace-and-checks.md) describes the rule and now names this limit. The setup file of the component tests, `packages/web/.storybook/both-widths.ts`, is the first TypeScript file outside the source folders that imports Vitest, and it has to. The gap was there before that file: the review of the change that added it found it.
+[Workspace and checks](../design/0004-workspace-and-checks.md) describes the rule and now names this limit. The setup files of the component tests, `both-widths.ts` and `late-packages.ts` in `packages/web/.storybook/`, are the TypeScript files outside the source folders that import Vitest, and they have to. The gap was there before that file: the review of the change that added it found it.
 
 ## Proposed fix
 
