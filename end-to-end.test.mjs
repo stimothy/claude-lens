@@ -1,8 +1,8 @@
 // Tests what the tests of the whole flow rest on, without a browser and without a build: that no server is left when one of
-// them ends, and that their proxy hears what is asked of it.
+// them ends, that their proxy hears what is asked of it, and that only a stream of events counts as one.
 
 import { spawn } from "node:child_process";
-import { once } from "node:events";
+import { EventEmitter, once } from "node:events";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { connect } from "node:net";
 import { tmpdir } from "node:os";
@@ -13,6 +13,7 @@ import { setTimeout as wait } from "node:timers/promises";
 import { URL } from "node:url";
 import { expect, test } from "vitest";
 
+import { OpenStreams } from "./end-to-end/open-streams.test-helper.ts";
 import { RunningCommand } from "./end-to-end/running-command.test-helper.ts";
 import { SilentProxy } from "./end-to-end/silent-proxy.test-helper.ts";
 import config from "./playwright.config.mjs";
@@ -30,7 +31,12 @@ const SAYS_ADDRESS = 'console.log("claude-lens listens on http://127.0.0.1:4000"
 // clean-up is wrong.
 const COMMAND = `import { appendFileSync } from "node:fs";
 import { homedir } from "node:os";
-const told = { processId: process.pid, homeFolder: homedir(), variables: Object.keys(process.env) };
+const told = {
+  processId: process.pid,
+  testProcessId: process.ppid,
+  homeFolder: homedir(),
+  variables: Object.keys(process.env),
+};
 appendFileSync(import.meta.dirname + "/servers", JSON.stringify(told) + "\\n");
 setTimeout(() => {}, 120_000);
 ${SAYS_ADDRESS}
@@ -108,6 +114,30 @@ test("the proxy notes what is asked of it, answers nothing and tells each reques
   expect(proxy.takeRequests()).toEqual([]);
 });
 
+test("only a stream of events that is still open in an open page counts as an open stream", () => {
+  const context = new EventEmitter();
+  const streams = new OpenStreams(context);
+  const [leads, waits, ended, failed, closed] = [false, false, false, false, true].map((isClosed) => ({
+    isClosed: () => isClosed,
+  }));
+  const ask = (page, path) => {
+    const request = { url: () => `http://127.0.0.1:4000${path}`, frame: () => ({ page: () => page }) };
+    context.emit("request", request);
+
+    return request;
+  };
+
+  ask(leads, "/api/events");
+  // A request that is slow to be answered is pending just like a stream.
+  ask(waits, "/api/sessions");
+  ask(closed, "/api/events");
+  context.emit("requestfinished", ask(ended, "/api/events"));
+  context.emit("requestfailed", ask(failed, "/api/events"));
+
+  expect(streams.pages()).toEqual([leads]);
+  expect(streams.pages()[0]).toBe(leads);
+});
+
 test("no flow runs again after a failure, and none runs alone", () => {
   expect(config).toMatchObject({ retries: 0, forbidOnly: true });
 });
@@ -175,15 +205,14 @@ async function runFlow(ending, signal) {
     }
     const [code] = await closed;
     const leftFolders = () => readdirSync(temporaryFolder).filter((name) => name.startsWith("claude-lens-"));
-    // The runner that is killed at once leaves the clean-up to the process of the test, which goes on for a moment.
-    await waitUntil(() => leftFolders().length === 0 && !serversOf(folder).some(({ isAlive }) => isAlive));
+    // A runner that ends at once leaves the clean-up to the process of the test. That one goes on for a moment, and writes
+    // into the folder as its last act, so the folder can be removed only after its end.
+    await waitUntil(() => leftFolders().length === 0 && programsOf(folder).length === 0);
 
     return { code, words: await words, servers: serversOf(folder), leftFolders: leftFolders() };
   } finally {
     runner?.kill("SIGKILL");
-    serversOf(folder)
-      .filter(({ isAlive }) => isAlive)
-      .forEach(({ processId }) => process.kill(processId, "SIGKILL"));
+    programsOf(folder).forEach((processId) => process.kill(processId, "SIGKILL"));
     rmSync(folder, { recursive: true });
   }
 }
@@ -222,6 +251,13 @@ function serversOf(folder) {
 
     return { ...server, isAlive: isAlive(server.processId) };
   });
+}
+
+/** The servers that were started in the folder and the processes of the tests that started them, as far as they still run. */
+function programsOf(folder) {
+  const programs = serversOf(folder).flatMap(({ processId, testProcessId }) => [processId, testProcessId]);
+
+  return [...new Set(programs)].filter(isAlive);
 }
 
 function isAlive(processId) {

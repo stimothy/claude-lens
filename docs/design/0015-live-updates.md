@@ -3,7 +3,7 @@ id: "0015"
 title: Live updates
 description: "How the pages of a browser share one stream of events, what each event makes a page ask for, what a page says when it has lost the server or has stopped it, and how it shows the state of the reading."
 createdAt: 2026-12-25T03:39:37Z
-updatedAt: 2026-12-25T14:49:33Z
+updatedAt: 2026-12-25T15:03:02Z
 ---
 
 # Live updates
@@ -117,7 +117,8 @@ A story cannot hold several real pages or a real server. The [tests of the whole
 
 These are not tested:
 
-- a leader that crashes, or that the browser itself freezes. The leader that hangs in the test is held by the debugger;
+- a leader that crashes;
+- a leader that the browser itself freezes. The test puts one that hangs in its place, because Chromium's headless shell cannot be told to freeze a page. The debugger of the browser holds this page: none of its code runs until the debugger lets go, while its stream stays open. What the browser does itself when it freezes a page, or goes on with it, does not happen;
 - the events `resume` and `pageshow` of a real browser, which only unit tests send;
 - browsers other than Chromium.
 

@@ -3,7 +3,7 @@ id: "0004"
 title: Workspace and checks
 description: "How the monorepo is laid out and built, how its imports resolve, and how the type check, the linter, the formatter, the tests and the coverage mark hold the code to its conventions."
 createdAt: 2026-12-24T06:52:18Z
-updatedAt: 2026-12-25T14:49:33Z
+updatedAt: 2026-12-25T15:03:02Z
 ---
 
 # Workspace and checks
@@ -222,7 +222,7 @@ The longest wait is by design: on Linux the server finds a new row only with its
 
 #### What they leave behind
 
-Every server is ended and its folder removed after the test, also when the test fails or is interrupted. When the process of the test ends without its clean-up, a last step at its end does the same. [end-to-end.test.mjs](../../end-to-end.test.mjs) runs made-up flows with a made-up command to hold this, and tests the proxy. It needs neither a build nor a browser and runs with the unit tests.
+Every server is ended and its folder removed after the test, also when the test fails or is interrupted. When the process of the test ends without its clean-up, a last step at its end does the same. [end-to-end.test.mjs](../../end-to-end.test.mjs) runs made-up flows with a made-up command to hold this. It also tests the proxy, and that only a stream of events counts as an open stream. It needs neither a build nor a browser and runs with the unit tests.
 
 One case stays open: when the process in which a test runs is itself killed at once, its server goes on and its folder stays. A person finds the server by its command line, which holds `claude-lens.mjs start --port`, and the folder by its name, which begins with `claude-lens-end-to-end-`. A server that a person has started with `--port` has the same command line, so make sure that the process has its files open in such a folder before you end it.
 
