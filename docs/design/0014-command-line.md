@@ -3,7 +3,7 @@ id: "0014"
 title: Command line
 description: "How the command claude-lens starts the server in the terminal or in the background with a log, finds the one that runs, tells its status, opens its page and stops it, how it is set up and updated, and how it notices an old or a missing build."
 createdAt: 2026-12-25T03:34:06Z
-updatedAt: 2026-12-25T06:34:00Z
+updatedAt: 2026-12-25T07:16:32Z
 ---
 
 # Command line
@@ -125,7 +125,7 @@ The process is looked at with the signal 0, which reaches no process and only te
 - **A file that is left over can name a process that now belongs to another program of the user.** When nothing answers on the port, the command then says that the server does not answer, until the next start writes a new file. A start is not held up by this. If a program on that port gave the same name, process ID and start time, it would be taken for the server. Nothing guards against this.
 - **A server that was started with `sudo`** belongs to the administrator, so the user's command says that it does not run. It has to be stopped with `sudo` too. It also leaves files in the data folder that belong to the administrator, and which a later server of the user may not be able to write. With such a log, the user can start no server in the background.
 - **Containers and sandboxes.** A command and a server in different containers do not see each other's processes, and a sandbox can forbid even the signal 0. The command then says that the server does not run.
-- **A server whose data folder was moved or removed while it ran** goes on and holds its port, but `status` and `stop` say that it does not run, and a start on the same port is refused because another program uses it. Stop the server before you move or remove the folder. After that, a folder that was only moved can be put back, and `stop` finds the server again. Otherwise the process has to be ended by hand: a server in the background has `detached-server.js` in its command line.
+- **A server whose data folder was moved or removed while it ran** goes on and holds its port, but `status` and `stop` say that it does not run, and a start on the same port is refused because another program uses it. Stop the server before you move or remove the folder. If it was moved while the server ran, put it back before you start claude-lens again, and `stop` finds the server. A start that was refused meanwhile has made a new `.claude-lens`, which you remove first, because the old folder would otherwise land inside it. If the folder cannot be put back, end the process by hand: a server in the background has `detached-server.js` in its command line.
 
 ## Setting up and updating
 
