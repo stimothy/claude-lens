@@ -59,7 +59,7 @@ export const Failures: StoryObj<typeof SessionPage> = { play: expectLastAnswerTo
 
 /**
  * Calls that the charts know before the session does, in a session that is watched while it runs. The charts wait for the
- * session, so nothing comes and goes between the two answers. Only the first charts have nothing to show meanwhile.
+ * session, so nothing comes and goes between the two answers. Only the first answer for the calls is shown at once.
  */
 export const NewerCallsBeforeTheSession: StoryObj<typeof SessionPage> = { play: expectChartsToWait };
 
@@ -389,7 +389,8 @@ async function expectChartsToWait({ canvas, canvasElement, mount }: StoryContext
   observer.observe(canvasElement, { childList: true, characterData: true, subtree: true });
 
   askForAllAgain(page);
-  api.seriesRequests.answer(seriesOf(3));
+  // As many stretches as the session counts calls, but one call more.
+  api.seriesRequests.answer(aSeries([{ bite: 20_000 }, { calls: 2, bite: 40_000 }]));
   await waitFor((): Promise<void> => expect(server.client.isFetching({ queryKey: seriesOfSession(ID) })).toBe(0));
   await expect(aboutCost(canvasElement)).toBe("Cost so far: $0.20");
   await expect(costsInTable(canvasElement)).toEqual(["$0.10", "$0.20"]);
@@ -400,7 +401,7 @@ async function expectChartsToWait({ canvas, canvasElement, mount }: StoryContext
   await expect([...seen].filter((text: string): boolean => text !== "Cost so far: $0.20")).toEqual([
     "Cost so far: $0.30",
   ]);
-  await expect(costsInTable(canvasElement)).toEqual(["$0.10", "$0.20", "$0.30"]);
+  await expect(costsInTable(canvasElement)).toEqual(["$0.10", "$0.30"]);
 
   // Calls that the session counts already have nothing to wait for.
   await answerWith(page, aDetailedSession({ calls: 4 }));
@@ -436,8 +437,12 @@ async function expectNewerCostToBeUnsure({
   await canvas.findByText("Cost so far: $0.20");
   await expect(dashedLines()).toEqual([0, 0]);
 
-  // The state of the reading is on its way all the time, and nothing waits for that.
+  // The state of the reading and a session that the user has left are on their way all the time. Nothing waits for them.
   await expect(api.readings.inFlight).toBe(1);
+  void server.client.query({
+    queryKey: detailsOfSession("another-session"),
+    queryFn: (): Promise<null> => Promise.withResolvers<null>().promise,
+  });
   askForAllAgain(page);
   api.seriesRequests.answer(seriesOf(4));
   api.details.fail(new ServerFailureError());

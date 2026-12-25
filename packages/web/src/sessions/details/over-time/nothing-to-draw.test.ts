@@ -24,6 +24,11 @@ test.each<[string, SessionSeries, string | null]>([
   ],
   ["calls in two seconds that follow each other", aSeries([{}, {}], 500), null],
   [
+    "calls less than a second apart, but in two seconds",
+    { ...aSeries([null, { calls: 2 }], 600), from: "2026-12-24T10:05:00.600Z" },
+    null,
+  ],
+  [
     "calls of which none has a price",
     aSeries([{ calls: 2, callsWithoutPrice: 2 }, { callsWithoutPrice: 1 }]),
     "No call has a known price, so there is nothing to draw.",

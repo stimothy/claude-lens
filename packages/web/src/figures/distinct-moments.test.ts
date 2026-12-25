@@ -81,6 +81,32 @@ test.each([
   },
 );
 
+test.each([
+  [
+    "half an hour, on Lord Howe Island",
+    "Australia/Lord_Howe",
+    ["2026-04-04T14:45:00Z", "2026-04-04T15:15:00Z"],
+    ["1:45 AM GMT+11", "1:45 AM GMT+10:30"],
+  ],
+  [
+    "two hours, at the station Troll",
+    "Antarctica/Troll",
+    ["2026-10-25T00:30:00Z", "2026-10-25T02:30:00Z"],
+    ["2:30 AM GMT+2", "2:30 AM GMT"],
+  ],
+  [
+    "three hours, at the station Casey",
+    "Antarctica/Casey",
+    ["2012-02-21T15:30:00Z", "2012-02-21T18:30:00Z"],
+    ["2:30 AM GMT+11", "2:30 AM GMT+8"],
+  ],
+])(
+  "the time zone is named as well where the clocks go back by %s",
+  (_: string, timeZone: string, times: string[], texts: string[]): void => {
+    expect(new DistinctMoments("en-US", timeZone).times(times.map(Date.parse))).toEqual(texts);
+  },
+);
+
 test("moments within the same second are written alike", (): void => {
   const moment: number = Date.parse("2026-12-24T10:05:12.100Z");
 

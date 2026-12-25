@@ -3,7 +3,7 @@ id: "0016"
 title: Session pages
 description: "What the pages of the web app show of the sessions, what they say of what is not known, and what they do when the server gives no answer."
 createdAt: 2026-12-25T05:44:33Z
-updatedAt: 2026-12-25T13:22:13Z
+updatedAt: 2026-12-25T13:41:09Z
 ---
 
 # Session pages
@@ -79,7 +79,7 @@ Below the facts, two charts show how the BITE and the cost grew from the first c
 - Calls up to there have no sure price. The line is dashed from the first of them on.
 - A part of the session is missing. Nobody knows which, so the whole line is dashed.
 - The charge for web searches is not known. The server does not tell when they were made, so the whole line is dashed. This holds for the cost alone.
-- The charts know of more calls than the last answer for the session, which alone tells of web searches. The line of the cost is dashed from the first call on that this answer does not count, and becomes solid again once an answer for the session counts them all. The charts [wait for an answer that is on its way](#two-answers-in-step), so this shows only after that request has failed, when its answer still does not count all calls, or in the first charts of the page. When web searches are known already, the reason before this one says it.
+- The charts know of more calls than the last answer for the session, which alone tells of web searches. The line of the cost is dashed from the first call on that this answer does not count, and becomes solid again once an answer for the session counts them all. The charts [wait for an answer that is on its way](#two-answers-in-step), so this shows only after that request has failed, when its answer still does not count all calls, or when it is the first answer for the calls. When web searches are known already, the reason before this one says it.
 
 **The same as a table.** Below the charts, the same figures can be unfolded as a table with at most 12 rows, for whoever cannot see the charts or wants to read an amount. Its rows divide the time into stretches of the same length. A stretch without a call has no row. Each row says until when its totals hold, which is at most a 500th of the session after its last call, how many calls it has, and both totals up to there. The lines of the charts rise at the same moments. The rows are fewer when two of them would otherwise read the same time. In an hour that comes twice because the clocks go back, they name the time zone.
 
@@ -91,7 +91,7 @@ The page asks for the calls over time once it knows the session, and not togethe
 
 An event about a running session makes the page ask for the session and for its calls over time, and either answer can come first. When the calls come first and the session does not count all of them yet, the charts and the table stay as they are while the request for the session is on its way. They change once its answer is there, together with the facts. Otherwise the doubt about the newest calls would come and go at every event, move what stands below the charts and round the costs in the table down for a moment.
 
-What is shown never goes back: charts that already show calls which the session does not count stay while the next answer is on its way. When the page has no charts yet, it draws the first ones at once. When the request for the session fails, the charts take the newer calls with their doubt. A new attempt is waited for like any other request.
+What is shown never goes back: charts that already show calls which the session does not count stay while the next answer is on its way. A sentence in place of the charts, such as that there is only one call so far, waits for the session in the same way. An answer for the calls is shown at once only when there is nothing before it that could stay, as with the first one. When the request for the session fails, the charts take the newer calls with their doubt. A new attempt is waited for like any other request.
 
 #### In place of the charts
 
