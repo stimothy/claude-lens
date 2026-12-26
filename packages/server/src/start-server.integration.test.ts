@@ -14,8 +14,8 @@ import { buildIdOf } from "./http-server/build/build-id";
 import { builtWebApp, PAGE } from "./http-server/web-app/built-web-app.test-helper";
 import { readServerFile, ServerFile } from "./server-file";
 import { ApiCall, HistoryUnavailableError } from "./sessions";
-import { CallSlice } from "./sessions/figures/call-repository";
-import { DatabaseCallRepository } from "./sessions/figures/database-call-repository";
+import { CallSlice } from "./sessions/figures/ledger/call-repository";
+import { DatabaseCallRepository } from "./sessions/figures/ledger/database-call-repository";
 import { aCall, mainOf } from "./sessions/transcript-section.test-helper";
 import { RunningServer, startServer } from "./start-server";
 import {
@@ -479,7 +479,7 @@ function haveAlmostEndlessSlices(): EndlessSlices {
     count += 1;
     begin.resolve(undefined);
 
-    return { calls: [], next: count < MANY_SLICES ? { agentKey: 1, time: 0, callKey: count } : null };
+    return { parts: [], next: count < MANY_SLICES ? { agentKey: 1, time: 0, callKey: count } : null };
   });
 
   return { slices: (): number => count, hasBegun: begin.promise };

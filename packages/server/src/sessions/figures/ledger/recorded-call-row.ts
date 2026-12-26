@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { shortNameOrWithheld } from "../../disclosure";
+import { shortNameOrWithheld } from "../../../disclosure";
 import { RecordedCall } from "./recorded-call";
 
 const COUNT: z.ZodType<number> = z.int();

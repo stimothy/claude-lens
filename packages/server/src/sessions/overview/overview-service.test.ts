@@ -1,9 +1,9 @@
 import { expect, test } from "vitest";
 
-import { CallSlice } from "../figures/call-repository";
 import { FiguresService } from "../figures/figures-service";
-import { RecordedCall } from "../figures/recorded-call";
-import { aRecordedCall, CATALOG } from "../figures/recorded-call.test-helper";
+import { CallSlice, Conversation } from "../figures/ledger/call-repository";
+import { RecordedCall } from "../figures/ledger/recorded-call";
+import { aRecordedCall, CATALOG } from "../figures/ledger/recorded-call.test-helper";
 import { OriginalFacts, SessionExtent, SessionFacts } from "./overview-repository";
 import { OverviewService } from "./overview-service";
 import { RunningSessionsReading } from "./running-sessions";
@@ -212,8 +212,8 @@ function serviceFor({
     },
     figures: new FiguresService(
       {
-        sliceOf: (): CallSlice => ({ calls, next: null }),
-        spanOf: (): null => null,
+        conversationsOf: (): Conversation[] => [{ agentKey: 1, agentId: null }],
+        sliceOf: (): CallSlice => ({ parts: [{ agentKey: 1, calls }], next: null }),
       },
       CATALOG,
       (): Promise<void> => Promise.resolve(),

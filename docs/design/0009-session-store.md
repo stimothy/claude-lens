@@ -3,7 +3,7 @@ id: "0009"
 title: Session store
 description: "Which tables hold the history of the sessions and what each value means, how saving the same thing again changes nothing, and what the queries over the history have to watch for."
 createdAt: 2026-12-24T10:15:28Z
-updatedAt: 2026-12-26T13:21:12Z
+updatedAt: 2026-12-26T19:45:00Z
 ---
 
 # Session store
@@ -142,7 +142,7 @@ Code that reads a transcript hands a `TranscriptSection` to the `SessionService`
 
 The service passes the section to the port `SessionRepository`. Its adapter, `DatabaseSessionRepository`, gets its connection from the start-up code. It saves the section and the progress in one [transaction](0006-database-and-configuration.md#writing-to-the-database), so after a crash the two never disagree. The small files of agents have no progress. `saveAgentFiles` takes a list of what they say and saves it in one transaction, before or after the transcripts of the agents.
 
-After each saving, the service tells the `FiguresService` which sessions it was about, because that one [remembers their figures](0013-session-api.md#how-the-figures-are-worked-out). Whatever saves therefore goes through a `SessionService`, and each of these is given the same `FiguresService` as the routes.
+After each saving, the service tells the `FiguresService` which sessions and which of their conversations it was about, because that one [remembers their calls and their figures](0025-figures-of-a-session.md#what-is-remembered). Whatever saves therefore goes through a `SessionService`, and each of these is given the same `FiguresService` as the routes.
 
 **A section should hold at most 2,500 calls or 25,000 rows of a transcript.** Nothing checks this here, and the ingestion [keeps to it](0011-ingestion.md#a-step-that-is-too-long-for-one-section). [Size and time](#size-and-time) says how long saving takes.
 
@@ -255,7 +255,7 @@ The index `api_call_by_agent_and_time` gives the calls of an agent in the order 
 | The token sums of the 50 newest sessions | About 0.3 s |
 | The token sums of all sessions | Almost 3 s |
 
-[What the session API costs](0013-session-api.md#what-it-costs) with the pricing of each call was measured on its own.
+What the answers cost with the pricing of each call was measured on its own, for [the list](0013-session-api.md#what-it-costs) and for [one session](0025-figures-of-a-session.md#what-it-costs).
 
 A query over the history has to watch for the following:
 

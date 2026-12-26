@@ -1,16 +1,16 @@
 import { expect, test } from "vitest";
 
-import { aRecordedCall } from "./recorded-call.test-helper";
+import { LedgerCall } from "./ledger/ledger-call";
+import { aLedgerCall } from "./ledger/ledger-call.test-helper";
 import { SeriesCounter, SeriesWindow } from "./series-counter";
-import { CallFigure } from "./usage-counter";
 import { SeriesBucket, SessionSeries } from "@claude-lens/contract";
 
 test("calls are gathered into buckets of the same length, and one without calls is left out", (): void => {
   const series = new SeriesCounter(windowOf(1000, 1399, 4));
 
-  series.add(callAt(1000), cost(10));
-  series.add(callAt(1099), cost(30));
-  series.add(callAt(1300), cost(5));
+  series.add(callAt(1000, 10));
+  series.add(callAt(1099, 30));
+  series.add(callAt(1300, 5));
 
   expect(series.soFar()).toEqual({
     axis: "time",
@@ -42,9 +42,9 @@ test("calls are gathered into buckets of the same length, and one without calls 
 test("a call from before the series counts in the running totals and not in the buckets", (): void => {
   const series = new SeriesCounter(windowOf(1000, 1999, 1));
 
-  series.add(callAt(999), cost(10));
-  series.add(callAt(1000), cost(1));
-  series.add(callAt(1999), cost(2));
+  series.add(callAt(999, 10));
+  series.add(callAt(1000, 1));
+  series.add(callAt(1999, 2));
 
   expect(series.soFar().buckets).toMatchObject([{ calls: 2, bite: { sum: 3, highest: 2, runningTotal: 13 } }]);
 });
@@ -54,8 +54,8 @@ test("the order in which the calls come changes nothing", (): void => {
   const outOfOrder = new SeriesCounter(windowOf(1000, 2999, 2));
   const times: number[] = [500, 1000, 1200, 2500];
 
-  times.forEach((time: number): void => inOrder.add(callAt(time), cost(time)));
-  times.toReversed().forEach((time: number): void => outOfOrder.add(callAt(time), cost(time)));
+  times.forEach((time: number): void => inOrder.add(callAt(time, time)));
+  times.toReversed().forEach((time: number): void => outOfOrder.add(callAt(time, time)));
 
   expect(outOfOrder.soFar()).toEqual(inOrder.soFar());
 });
@@ -63,8 +63,8 @@ test("the order in which the calls come changes nothing", (): void => {
 test("calls without a sure price are counted in their bucket and add nothing that is not known", (): void => {
   const series = new SeriesCounter(windowOf(1000, 1000, 500));
 
-  series.add(aRecordedCall({ isInDoubt: true }), { isKnown: false, unknown: "model" });
-  series.add(aRecordedCall({ isInDoubt: true }), cost(3));
+  series.add(aLedgerCall({ isInDoubt: true, bite: 0, costInDollars: 0, unknown: "model" }));
+  series.add(aLedgerCall({ isInDoubt: true, bite: 3 }));
 
   expect(series.soFar().buckets).toMatchObject([
     { calls: 2, callsWithoutPrice: 1, callsInDoubt: 2, bite: { sum: 3, highest: 3, runningTotal: 3 } },
@@ -74,10 +74,10 @@ test("calls without a sure price are counted in their bucket and add nothing tha
 test("calls without a sure price from before the series are told, because its running totals hold them", (): void => {
   const series = new SeriesCounter(windowOf(1000, 1999, 1));
 
-  series.add(callAt(100), { isKnown: false, unknown: "model" });
-  series.add(callAt(200), { isKnown: false, unknown: "model" });
-  series.add(aRecordedCall({ time: new Date(999), isInDoubt: true }), cost(3));
-  series.add(callAt(1000), cost(5));
+  series.add(aLedgerCall({ time: 100, bite: 0, costInDollars: 0, unknown: "model" }));
+  series.add(aLedgerCall({ time: 200, bite: 0, costInDollars: 0, unknown: "model" }));
+  series.add(aLedgerCall({ time: 999, isInDoubt: true, bite: 3 }));
+  series.add(callAt(1000, 5));
 
   expect(series.soFar()).toMatchObject({
     doubtsBefore: { callsWithoutPrice: 2, callsInDoubt: 1 },
@@ -96,7 +96,7 @@ test.each([
     const series = new SeriesCounter(windowOf(from, to, points));
 
     for (let time: number = from; time <= to; time += 1) {
-      series.add(callAt(time), cost(1));
+      series.add(callAt(time, 1));
     }
 
     const { bucketLengthInMilliseconds, buckets }: SessionSeries = series.soFar();
@@ -112,10 +112,6 @@ function windowOf(from: number, to: number, points: number): SeriesWindow {
   return { from: new Date(from), to: new Date(to), points };
 }
 
-function callAt(time: number): ReturnType<typeof aRecordedCall> {
-  return aRecordedCall({ time: new Date(time) });
-}
-
-function cost(bite: number): CallFigure {
-  return { isKnown: true, cost: { bite, costInDollars: 2 * bite } };
+function callAt(time: number, bite: number): LedgerCall {
+  return aLedgerCall({ time, bite, costInDollars: 2 * bite });
 }

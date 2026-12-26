@@ -1,9 +1,32 @@
+import { LastAsked } from "./last-asked";
+import { SessionChanges } from "./session-changes";
 import { SharedWork } from "./shared-work";
 
-const MOST_REMEMBERED_SESSIONS = 500;
+/** Something that was worked out about a session, and how often the session had changed when that began. */
+export interface DatedFigures<Figures> {
+  /** What was worked out. */
+  figures: Figures;
+  /** The count of the changes. What has changed since then can be in the figures by half. */
+  changes: number;
+}
 
-/** Works out something about a session, and stops when the signal says that nobody waits for it any more. */
-export type Computation<Figures> = (sessionId: string, signal: AbortSignal) => Promise<Figures>;
+/**
+ * Works out something about a session, and stops when the signal says that nobody waits for it any more. It is handed what
+ * is still remembered from the last time, which can be out of date.
+ */
+export type Computation<Figures> = (
+  sessionId: string,
+  signal: AbortSignal,
+  last: DatedFigures<Figures> | undefined,
+) => Promise<Figures>;
+
+/** How much is remembered. */
+export interface RememberingLimit<Figures> {
+  /** The most that all remembered figures may measure together. */
+  capacity: number;
+  /** Measures the figures of one session. */
+  sizeOf: (figures: Figures) => number;
+}
 
 interface RunningWork<Figures> {
   work: SharedWork<Figures>;
@@ -15,27 +38,21 @@ interface RunningWork<Figures> {
  * at the same time.
  *
  * What was being worked out while the session changed can hold a part of the change. It is still handed to those who asked
- * before the change, but nobody who asks later gets it, and it is not remembered. So a session has at most one computation
- * that runs and one that waits for its end.
+ * before the change, but nobody who asks later gets it. So a session has at most one computation that runs and one that
+ * waits for its end. What is out of date is given to nobody. It is only kept for the next computation to begin with.
  */
 export class SharedFigures<Figures> {
   private readonly compute: Computation<Figures>;
-  private readonly capacity: number;
-  private readonly changes = new Map<string, number>();
-  private readonly remembered = new Map<string, Figures>();
+  private readonly changes: SessionChanges;
+  private readonly remembered: LastAsked<DatedFigures<Figures>>;
   private readonly running = new Map<string, RunningWork<Figures>>();
   private readonly waiting = new Map<string, SharedWork<Figures>>();
 
-  /** Takes how to work out the figures of one session, and of how many sessions to remember them. */
-  constructor(compute: Computation<Figures>, capacity: number = MOST_REMEMBERED_SESSIONS) {
+  /** Takes how to work out the figures of one session, what counts the changes of the sessions, and how much to remember. */
+  constructor(compute: Computation<Figures>, changes: SessionChanges, { capacity, sizeOf }: RememberingLimit<Figures>) {
     this.compute = compute;
-    this.capacity = capacity;
-  }
-
-  /** Forgets what is known of a session. It has to be called together with whatever changes the session. */
-  noteChange(sessionId: string): void {
-    this.changes.set(sessionId, this.changesOf(sessionId) + 1);
-    this.remembered.delete(sessionId);
+    this.changes = changes;
+    this.remembered = new LastAsked(capacity, ({ figures }: DatedFigures<Figures>): number => sizeOf(figures));
   }
 
   /**
@@ -46,28 +63,9 @@ export class SharedFigures<Figures> {
    */
   async of(sessionId: string, signal: AbortSignal): Promise<Figures> {
     signal.throwIfAborted();
-    const known: Figures | undefined = this.recall(sessionId);
+    const known: DatedFigures<Figures> | undefined = this.remembered.get(sessionId);
 
-    return known ?? this.workFor(sessionId).join(signal);
-  }
-
-  private recall(sessionId: string): Figures | undefined {
-    const known: Figures | undefined = this.remembered.get(sessionId);
-    if (known !== undefined) {
-      this.remember(sessionId, known);
-    }
-
-    return known;
-  }
-
-  /** Remembers the figures as those that were asked for last, and forgets the ones that nobody asked for the longest. */
-  private remember(sessionId: string, figures: Figures): void {
-    this.remembered.delete(sessionId);
-    this.remembered.set(sessionId, figures);
-    const [longestUnasked]: MapIterator<string> = this.remembered.keys();
-    if (this.remembered.size > this.capacity && longestUnasked !== undefined) {
-      this.remembered.delete(longestUnasked);
-    }
+    return known?.changes === this.changes.countOf(sessionId) ? known.figures : this.workFor(sessionId).join(signal);
   }
 
   private workFor(sessionId: string): SharedWork<Figures> {
@@ -78,7 +76,7 @@ export class SharedFigures<Figures> {
 
       return work;
     }
-    if (!running.work.isAbandoned && running.changesAtStart === this.changesOf(sessionId)) {
+    if (!running.work.isAbandoned && running.changesAtStart === this.changes.countOf(sessionId)) {
       return running.work;
     }
 
@@ -104,20 +102,14 @@ export class SharedFigures<Figures> {
   }
 
   private async runOnce(sessionId: string, work: SharedWork<Figures>): Promise<void> {
-    const changesAtStart: number = this.changesOf(sessionId);
+    const changesAtStart: number = this.changes.countOf(sessionId);
     this.running.set(sessionId, { work, changesAtStart });
     await work.run(async (signal: AbortSignal): Promise<Figures> => {
-      const figures: Figures = await this.compute(sessionId, signal);
-      if (this.changesOf(sessionId) === changesAtStart) {
-        this.remember(sessionId, figures);
-      }
+      const figures: Figures = await this.compute(sessionId, signal, this.remembered.get(sessionId));
+      this.remembered.put(sessionId, { figures, changes: changesAtStart });
 
       return figures;
     });
     this.running.delete(sessionId);
-  }
-
-  private changesOf(sessionId: string): number {
-    return this.changes.get(sessionId) ?? 0;
   }
 }

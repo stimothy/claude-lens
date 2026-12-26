@@ -1,8 +1,8 @@
-/** Finds the agents of a session, its main conversation included, from one of them on. */
-export const FIND_AGENTS = `
-  SELECT agent.id AS id
+/** Finds the conversations of a session, which are its agents, the main one and the unknown one included. */
+export const FIND_CONVERSATIONS = `
+  SELECT agent.id AS agentKey, agent.claude_agent_id AS agentId
   FROM session CROSS JOIN agent ON agent.session_id = session.id
-  WHERE session.claude_session_id = $sessionId AND agent.id >= $firstAgentKey
+  WHERE session.claude_session_id = $sessionId
   ORDER BY agent.id
 `;
 
@@ -18,15 +18,7 @@ export const RECORDED_CALL_COLUMNS = `
 export const FIND_CALLS = `
   SELECT ${RECORDED_CALL_COLUMNS}
   FROM api_call
-  WHERE agent_id = $agentKey AND (answered_at, id) > ($time, $callKey) AND answered_at <= $until
+  WHERE agent_id = $agentKey AND (answered_at, id) > ($time, $callKey)
   ORDER BY answered_at, id
   LIMIT $limit
-`;
-
-/** Finds the first and the last time at which a session got an answer, each from the end of the index of each agent. */
-export const FIND_SPAN = `
-  SELECT min((SELECT min(answered_at) FROM api_call WHERE agent_id = agent.id)) AS first,
-    max((SELECT max(answered_at) FROM api_call WHERE agent_id = agent.id)) AS last
-  FROM session CROSS JOIN agent ON agent.session_id = session.id
-  WHERE session.claude_session_id = $sessionId
 `;

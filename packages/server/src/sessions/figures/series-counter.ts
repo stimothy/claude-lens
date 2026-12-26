@@ -1,6 +1,5 @@
 import { CallCost } from "../../pricing";
-import { RecordedCall } from "./recorded-call";
-import { CallFigure } from "./usage-counter";
+import { LedgerCall } from "./ledger/ledger-call";
 import { PriceDoubts, SeriesBucket, SeriesFigure, SessionSeries } from "@claude-lens/contract";
 
 /** Which part of a session a series covers, and how finely. */
@@ -40,20 +39,14 @@ export class SeriesCounter {
    * Counts one more call, which may not be from after the series. One from before it counts in no bucket, but in the
    * running totals and in the doubts about them.
    */
-  add({ time, isInDoubt }: RecordedCall, figure: CallFigure): void {
-    const bucket: BucketSums = this.bucketAt(time);
+  add(call: LedgerCall): void {
+    const bucket: BucketSums = this.bucketAt(call.time);
     bucket.calls += 1;
-    bucket.callsInDoubt += Number(isInDoubt);
-    if (!figure.isKnown) {
-      bucket.callsWithoutPrice += 1;
-
-      return;
-    }
-    addTo(bucket.sum, figure.cost);
-    bucket.highest = {
-      bite: Math.max(bucket.highest.bite, figure.cost.bite),
-      costInDollars: Math.max(bucket.highest.costInDollars, figure.cost.costInDollars),
-    };
+    bucket.callsInDoubt += Number(call.isInDoubt);
+    bucket.callsWithoutPrice += Number(call.unknown !== null);
+    addTo(bucket.sum, call);
+    bucket.highest.bite = Math.max(bucket.highest.bite, call.bite);
+    bucket.highest.costInDollars = Math.max(bucket.highest.costInDollars, call.costInDollars);
   }
 
   /** The series of all calls so far. */
@@ -77,11 +70,12 @@ export class SeriesCounter {
     };
   }
 
-  private bucketAt(time: Date): BucketSums {
-    if (time < this.from) {
+  private bucketAt(time: number): BucketSums {
+    const sinceTheStart: number = time - this.from.getTime();
+    if (sinceTheStart < 0) {
       return this.beforeTheSeries;
     }
-    const index: number = Math.floor((time.getTime() - this.from.getTime()) / this.bucketLength);
+    const index: number = Math.floor(sinceTheStart / this.bucketLength);
     const bucket: BucketSums = this.buckets.get(index) ?? emptyBucket();
     this.buckets.set(index, bucket);
 

@@ -1,6 +1,6 @@
 import { ModelCatalog, promptTokens } from "../../pricing";
 import { FiguresService, SeriesRequest } from "../figures/figures-service";
-import { RecordedCall } from "../figures/recorded-call";
+import { RecordedCall } from "../figures/ledger/recorded-call";
 import { modelOf, SessionFigures } from "../figures/usage-counter";
 import { cursorOf, ListPosition } from "./list-position";
 import { OriginalFacts, OverviewRepository, SessionExtent, SessionFacts, SessionTitles } from "./overview-repository";

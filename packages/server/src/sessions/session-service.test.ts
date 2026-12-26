@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 
+import { SessionChange } from "./figures/remembering/session-changes";
 import { StoredProgress } from "./reading-progress";
 import { SessionService } from "./session-service";
 import { savingService } from "./session-service.test-helper";
@@ -47,19 +48,21 @@ test("what is saved reaches the history as it is", (): void => {
   expect(saved).toEqual([aFullSection(), [anAgentFile()]]);
 });
 
-test("each saving tells which sessions it changed, so that no figures of them are remembered", (): void => {
-  const changes: (readonly string[])[] = [];
+test("each saving tells what it changed, so that nothing of that is remembered", (): void => {
+  const changes: SessionChange[] = [];
   const service = new SessionService(
     { save: (): void => undefined, saveAgentFiles: (): void => undefined, progressOf: (): null => null },
-    { noteChange: (sessionIds: readonly string[]): number => changes.push(sessionIds) },
+    { noteChanges: (some: readonly SessionChange[]): number => changes.push(...some) },
   );
 
   service.save(aSection({ calls: [aCall({ owner: mainOf("session-2") })] }));
   service.saveAgentFiles([anAgentFile(), anAgentFile({ sessionId: "session-3" })]);
 
   expect(changes).toEqual([
-    ["session-1", "session-2"],
-    ["session-1", "session-3"],
+    { sessionId: "session-1", agentIds: new Set() },
+    { sessionId: "session-2", agentIds: new Set([null, "<unknown>"]) },
+    { sessionId: "session-1", agentIds: new Set(["agent-1"]) },
+    { sessionId: "session-3", agentIds: new Set(["agent-1"]) },
   ]);
 });
 

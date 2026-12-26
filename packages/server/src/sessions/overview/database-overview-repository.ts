@@ -1,8 +1,8 @@
 import { DatabaseSync, SQLInputValue, StatementSync } from "node:sqlite";
 import { z } from "zod";
 
-import { RecordedCall } from "../figures/recorded-call";
-import { RECORDED_CALL_ROW } from "../figures/recorded-call-row";
+import { RecordedCall } from "../figures/ledger/recorded-call";
+import { RECORDED_CALL_ROW } from "../figures/ledger/recorded-call-row";
 import { reachHistory } from "../history-access";
 import { FIND_SESSION } from "../session/agent-statements";
 import { STORED_TIME } from "../stored-time";

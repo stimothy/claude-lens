@@ -1,4 +1,4 @@
-import { PricedCall } from "../../pricing";
+import { PricedCall } from "../../../pricing";
 
 /** A call as the history has it, with what its figures are worked out from. */
 export interface RecordedCall extends PricedCall {
