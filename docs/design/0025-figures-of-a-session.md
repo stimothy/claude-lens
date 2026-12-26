@@ -3,7 +3,7 @@ id: "0025"
 title: Figures of a session
 description: "How the server works out what the calls of a session have used: the ledger that holds each call with its price, how the sums and the series come from it, what is remembered and what a saving makes out of date, and what it costs."
 createdAt: 2026-12-26T19:45:00Z
-updatedAt: 2026-12-26T19:45:00Z
+updatedAt: 2026-12-26T19:50:27Z
 ---
 
 # Figures of a session
@@ -107,7 +107,7 @@ This follows from it:
 
 - **A watched session costs what its changed conversation costs.** Each [event](0013-session-api.md#the-events) that names a session makes a page ask for the session and for its series. The first of the two reads the calls of the conversations that changed, and the second reads none. A second page that shows the same session adds no reading.
 - **A long main conversation is still read as a whole** at each saving that names it.
-- **A session above the limit is as slow as without a ledger.** One with 2 million calls takes about 20 seconds for each answer that is not remembered. While its ledger is made, the server takes up to 600 MB, against 260 MB without one.
+- **A session above the limit is as slow as without a ledger.** One with 2 million calls takes about 20 seconds for each answer that is not remembered. A series that ends early is even slower than without one, because the whole session is read for it and not only the calls up to its end: in one trial it took 16 seconds instead of 8. While its ledger is made, the server takes up to 600 MB, against 260 MB without one.
 - **A call takes about 200 bytes in a ledger.** The ledger of 50,000 calls takes 10 MB, and all remembered ones together at most about 100 MB.
 - **The first answer after a start reads everything.** Nothing of a ledger is stored.
 
