@@ -1,7 +1,7 @@
 import { describe, expect, Mock, test, vi } from "vitest";
 
 import { HistoryUnavailableError, TranscriptSection } from "../sessions";
-import { FolderPresence, FollowingPace } from "../transcripts";
+import { FollowingPace } from "../transcripts";
 import { agentFileContent } from "../transcripts/agents/agent-file.test-helper";
 import { everythingIsDone } from "../transcripts/following/made-up-clock.test-helper";
 import { IngestionService } from "./ingestion-service";
@@ -78,27 +78,6 @@ test("the status tells what cannot be followed for as long as it cannot", async 
   expect(ingestion.service.status().followingProblems).toEqual([]);
   expect(ingestion.onStatusChanged).toHaveBeenCalledOnce();
   expect(ingestion.service.incompleteSessions()).toEqual(new Set());
-});
-
-test("the status tells whether the folder of the transcripts is there, and whoever listens hears when that changes", async (): Promise<void> => {
-  const ingestion = new MadeUpIngestion();
-  const beforeItRuns: FolderPresence = ingestion.service.status().transcriptsFolder;
-  ingestion.files.problems = [{ path: ".", reason: "unreadableFolder", code: "ENOENT" }];
-  await ingestion.start();
-  const whileItIsMissing: IngestionStatus = ingestion.service.status();
-  ingestion.onStatusChanged.mockClear();
-
-  ingestion.files.problems = [];
-  await ingestion.clock.pass(SWEEP_PAUSE);
-
-  expect(beforeItRuns).toBe("present");
-  expect(whileItIsMissing).toMatchObject({
-    activity: { name: "following" },
-    transcriptsFolder: "missing",
-    followingProblems: [],
-  });
-  expect(ingestion.service.status().transcriptsFolder).toBe("present");
-  expect(ingestion.onStatusChanged).toHaveBeenCalledOnce();
 });
 
 test("a session with a transcript that cannot be opened is incomplete until it can", async (): Promise<void> => {
@@ -623,7 +602,6 @@ test("an error of whoever listens holds nothing up, and the last one is told wit
   expect(ingestion.service.status()).toEqual({
     activity: { name: "following" },
     filesSetAside: [],
-    transcriptsFolder: "present",
     followingProblems: [],
     smallFileProblems: [],
     listenerFailure: { failure: SECRET_MISTAKE, count: 3 },

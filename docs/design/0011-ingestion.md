@@ -3,7 +3,7 @@ id: "0011"
 title: Ingestion
 description: "How the server reads the transcripts into its history: which row becomes what, how turns and problems are counted, what happens when something fails, what the status tells, and when a file is read again."
 createdAt: 2026-12-24T16:01:57Z
-updatedAt: 2026-12-26T03:27:56Z
+updatedAt: 2026-12-25T01:21:16Z
 ---
 
 # Ingestion
@@ -208,7 +208,6 @@ The service keeps this in memory and stores none of it. After a start or a pause
 | --- | --- |
 | `activity` | `reading` until nothing that the follower found is waiting to be read any more, then `following`. A file that could not be read is among the `followingProblems` and does not hold this up. `paused` with the failure and its time. `stopped` before the run and after it |
 | `filesSetAside` | Each transcript that is set aside, with its path, its session, its agent and the failure |
-| `transcriptsFolder` | Whether [the folder of the transcripts](0008-following-transcripts.md#problems) is `missing` or `present`. It counts as present until the follower has looked |
 | `followingProblems` | What the follower [cannot follow now](0008-following-transcripts.md#problems), each with the time since when |
 | `smallFileProblems` | What was not understood in the small files of agents, and the class of an error that kept one from being saved, each with the number of files |
 | `listenerFailure` | The last error of a listener, and how many there were |

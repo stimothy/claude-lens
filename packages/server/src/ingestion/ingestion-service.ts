@@ -83,7 +83,6 @@ export class IngestionService {
     return {
       activity: this.activity,
       filesSetAside: [...this.filesSetAside.values()],
-      transcriptsFolder: this.follower?.transcriptsFolder() ?? "present",
       followingProblems: this.follower?.problems() ?? [],
       smallFileProblems: this.smallFileProblems.soFar(),
       listenerFailure: this.listenerFailure,
@@ -116,7 +115,6 @@ export class IngestionService {
         return Promise.resolve();
       },
       onProblemsChanged: (): void => this.noteProblems(follower.problems()),
-      onTranscriptsFolderChanged: (): void => this.tellOfStatus(),
       onCaughtUp: (): void => {
         this.nextPause = FIRST_PAUSE_IN_MILLISECONDS;
         if (this.activity.name !== "following") {

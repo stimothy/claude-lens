@@ -53,9 +53,6 @@ async function textsOfOneRun(root: string, positions: Map<string, ReadPosition>,
     onProblemsChanged: (): void => {
       expect(follower.problems()).toMatchObject([{ path: ".", reason: "notWatched", code: null }]);
     },
-    onTranscriptsFolderChanged: (): void => {
-      throw new Error("The folder is there all the time.");
-    },
   });
   await follower.run();
 
