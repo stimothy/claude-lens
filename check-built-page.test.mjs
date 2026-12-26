@@ -192,6 +192,7 @@ test.each([
   ["a { color: var(--color-page, var(--color-txt)); }", "--color-txt"],
   ["a { color: var(--Color-Page); }", "--Color-Page"],
   ["a { --empty: ; padding: var(--empty); }", "--empty"],
+  ["a { --empty: /* 1px */; padding: var(--empty); }", "--empty"],
   ["/* a { --mine: 1px; } */ a { padding: var(--mine); }", "--mine"],
 ])("styles that use a name without a value are refused: %s", (part, name) => {
   expect(() => check({ styles: `${THEME}\n${part}` })).toThrow(`use ${name}, to which no style sheet gives a value`);
@@ -207,6 +208,10 @@ test("styles may use a name that any of them gives a value, or that a component 
   ];
 
   expect(() => checkBuiltPage({ html: PAGE, styles, files: FILES })).not.toThrow();
+});
+
+test.each(['"x"', "'x'", '""', '/* c */ "x"', "url(#a)"])("a name whose whole value is %s has a value", (value) => {
+  expect(() => check({ styles: `${THEME} a{--mine:${value};content:var(--mine)}` })).not.toThrow();
 });
 
 test("the program reads the page, its styles and the names of the files from the build", () => {

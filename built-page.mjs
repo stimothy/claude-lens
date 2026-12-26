@@ -83,7 +83,7 @@ export function checkBuiltPage({ html, styles, files }) {
   for (const [file, content] of styles) {
     checkAddresses(file, addressesInStyles(file, content), files);
   }
-  checkNames(styles.map(([, content]) => content.replace(PART_OF_STYLES, " ")).join("\n"));
+  checkNames(styles.map(([, content]) => content.replace(PART_OF_STYLES, withoutContent)).join("\n"));
 }
 
 function tagsOf(html) {
@@ -133,6 +133,11 @@ function checkAddresses(place, addresses, files) {
       throw new Error(`${place} of the built web app names ${address}, which is no file of the build.`);
     }
   }
+}
+
+// A quoted text or a url() stays a value, but a comment is none.
+function withoutContent(part) {
+  return part.startsWith("/*") ? " " : '""';
 }
 
 // A browser drops a value that uses an unknown name, without a word.
