@@ -11,3 +11,4 @@ A study sets out a request, what exists today, the approach, the split into smal
 
 | ID | Title | Description | Created At | Updated At |
 | --- | --- | --- | --- | --- |
+| [S0004](S0004-a-session-in-depth.md) | A session in depth | How the third milestone shows one session call by call: charts that share one window over time, calls or turns, a table of the calls, the compactions with what each saved, the API errors, the background requests, the initial prompt and the recaps. | 2026-12-26T19:00:33Z | 2026-12-26T19:07:10Z |
