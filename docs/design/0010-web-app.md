@@ -3,7 +3,7 @@ id: "0010"
 title: Web app
 description: "How the web app is laid out and built, what its frame gives every page, how it asks the server, how it fits a narrow screen, how its theme works and which font it brings, how it draws charts, and how it is kept from loading anything from outside."
 createdAt: 2026-12-24T11:24:00Z
-updatedAt: 2026-12-26T15:19:17Z
+updatedAt: 2026-12-26T15:19:23Z
 ---
 
 # Web app
@@ -176,7 +176,7 @@ How plain elements look, such as a heading, a link and the outline of the focus,
 
 The distances, the corners and the font sizes have names like the colors. They stand in [sizes.css](../../packages/web/src/theme/sizes.css) beside the colors. Five distances make a scale for the space around and between things, from `--distance-tiny` to `--distance-huge`. A distance beside the scale is named after the one place that it is for, such as `--distance-list-indent`.
 
-The text is 15 pixels large at the usual size of text, and so are the names of facts, such as "Cost" above an amount. Small labels, such as the heads of table columns, the marks beside a title and the path of a project in the list, are 13, with the name `--font-size-tiny`. Every font size is one pixel larger than in the picked draft, so that the text is easier to read. With this text, a list of seven sessions, as in the draft, still fits into a window of 1200 by 900 pixels, and so does the [page of a session](0016-session-pages.md#the-page-of-a-session) with its two charts. A few of the names wait for the parts of the look that are still to be built, as some of the colors do.
+The text is 15 pixels large at the usual size of text, and so are the names of facts, such as "Cost" beside an amount. Small labels, such as the heads of table columns, the marks beside a title and the path of a project in the list, are 13, with the name `--font-size-tiny`. Every font size is one pixel larger than in the picked draft, so that the text is easier to read. With this text, a list of seven sessions, as in the draft, still fits into a window of 1200 by 900 pixels, and so does the [page of a session](0016-session-pages.md#the-page-of-a-session) with its two charts. A few of the names wait for the parts of the look that are still to be built, as some of the colors do.
 
 Two of the names are heights. `--chart-height` is that of [each chart](#charts), and stands here because it is what the page of a session has to spare. `--bar-height` is the least height of the bar at the top, and a browser that cannot place the menu of the bar [by its button](0023-frame-of-the-web-app.md#the-header-and-the-footer) needs it too.
 

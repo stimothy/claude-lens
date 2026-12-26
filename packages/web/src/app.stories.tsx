@@ -14,9 +14,10 @@ import { ApiInMemory } from "./api/api-in-memory.test-helper";
 import { aFailure, anExcerpt, aReading } from "./api/reading-state.test-helper";
 import { heldAnswers } from "./api/server-answers.test-helper";
 import { aDetailedSession } from "./api/session-details.test-helper";
-import { aList, aSession } from "./api/session-list.test-helper";
+import { aList, anotherUsage, aSession } from "./api/session-list.test-helper";
 import { aSeries } from "./api/session-series.test-helper";
 import { App, AppProps } from "./app";
+import { DASHED_LINE } from "./charts/drawing.test-helper";
 import { Formats } from "./figures";
 import { framedRoutes, Page } from "./frame";
 import { askAtNews } from "./live/ask-at-news";
@@ -31,6 +32,8 @@ import { SessionSummary } from "@claude-lens/contract";
 const LEAST_SIZE_FOR_TOUCH = 24;
 // 40rem at the usual size of text.
 const LEAST_WIDTH_FOR_WORDS = 640;
+const WIDE_WINDOW = 1200;
+const WINDOW_HEIGHT = 900;
 const NEWEST: SessionListPlace = { before: null, limit: 50 };
 
 /** The first page in its frame. The Tab key reaches everything in it, and the first button leads past the header. */
@@ -41,6 +44,13 @@ export const WayThroughTheList: StoryObj<typeof App> = { play: walkThroughTheLis
 
 /** From the list to a session and back. The list is asked for again, also when the server told of a change meanwhile. */
 export const WayToASession: StoryObj<typeof App> = { play: goToASessionAndBack };
+
+/**
+ * The page of a session as most sessions have it, in its whole frame and with a line for a doubt below each chart. In a wide
+ * window, the facts stand at the side and all of it fits into 900 pixels, both charts among it. In a narrow one the facts
+ * stand above the rest.
+ */
+export const SessionInView: StoryObj<typeof App> = { play: expectSessionInView };
 
 /** The way from the list to what its two main figures mean, and back. That page shows no session and asks for none. */
 export const WayToTheMeaning: StoryObj<typeof App> = { play: goToTheMeaningAndBack };
@@ -208,6 +218,43 @@ async function goToASessionAndBack({ canvas, mount }: StoryContext<AppProps>): P
 
   await expect(await canvas.findByRole("link", { name: "Newer" })).toBeVisible();
   await expect(api.asked).toHaveLength(2);
+}
+
+async function expectSessionInView({ canvas, canvasElement, mount }: StoryContext<AppProps>): Promise<void> {
+  const api = new ApiInMemory();
+  await mount(<App router={routerAt(`/sessions/${aSession().id}`, routesTo(api))} />);
+  api.readings.answer(aReading());
+  await expect(await canvas.findByText("Transcripts up to date")).toBeVisible();
+  api.details.answer(
+    aDetailedSession({
+      running: "running",
+      models: [...aDetailedSession().models, { id: "claude-haiku-5-5", name: "Haiku 5.5" }],
+      calls: 4,
+      usage: anotherUsage({ callsWithoutPrice: 1 }),
+      missingPrices: [{ unknown: "model", calls: 1 }],
+    }),
+  );
+  await waitFor((): Promise<void> => expect(api.seriesRequests.inFlight).toBe(1));
+  api.seriesRequests.answer(aSeries([{ bite: 20_000 }, { bite: 40_000 }, { callsWithoutPrice: 1 }, { bite: 20_000 }]));
+  await waitFor((): Promise<void> => expect(canvasElement.querySelectorAll(DASHED_LINE)).toHaveLength(2));
+  await expect(canvas.getAllByText(/^Dashed: at least this much/)).toHaveLength(2);
+  await expect(canvas.getByRole("button", { name: "Stop claude-lens" })).toBeVisible();
+
+  const [facts, growth, tokens]: DOMRect[] = ["Facts", "Over time", "Tokens"].map((name: string): DOMRect =>
+    canvas.getByRole("region", { name }).getBoundingClientRect(),
+  );
+
+  await expect(window.innerHeight).toBe(WINDOW_HEIGHT);
+  if (window.innerWidth === WIDE_WINDOW) {
+    await expect(document.documentElement.scrollHeight).toBeLessThanOrEqual(WINDOW_HEIGHT);
+    await expect(facts?.top).toBe(growth?.top);
+    await expect(facts?.right).toBeLessThan(growth?.left ?? Number.NaN);
+  } else {
+    await expect(facts?.bottom).toBeLessThan(growth?.top ?? Number.NaN);
+    await expect(facts?.left).toBe(growth?.left);
+  }
+  await expect(growth?.bottom).toBeLessThan(tokens?.top ?? Number.NaN);
+  await expect(tokens?.left).toBe(growth?.left);
 }
 
 async function goToTheMeaningAndBack({ canvas, mount }: StoryContext<AppProps>): Promise<void> {

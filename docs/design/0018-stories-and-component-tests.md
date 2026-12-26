@@ -3,7 +3,7 @@ id: "0018"
 title: Stories and component tests
 description: "What a story of the web app has to pass as a component test, at which widths and in which font it is drawn, which packages and which browser these tests need, and what Storybook sends and loads."
 createdAt: 2026-12-26T06:55:51Z
-updatedAt: 2026-12-26T14:26:47Z
+updatedAt: 2026-12-26T14:34:06Z
 ---
 
 # Stories and component tests
@@ -34,7 +34,7 @@ In the first run of a story the window is 1200 pixels wide, and in the second on
 
 **A large text** is a state like any other. A story takes `enlargeText` of [large-text.test-helper.ts](../../packages/web/src/theme/large-text.test-helper.ts) as its `beforeEach`, which gives the root element another font size, as a user can in the settings of the browser. `LargeText` in [bars.stories.tsx](../../packages/web/src/bars.stories.tsx) draws the [frame](0023-frame-of-the-web-app.md) with a text of 24 pixels, and `LongTextsInLargeText` in [sessions-page.stories.tsx](../../packages/web/src/sessions/list/sessions-page.stories.tsx) and in [session-page.stories.tsx](../../packages/web/src/sessions/details/session-page.stories.tsx) the list and the page of a session. This differs from the real setting in one point: a `rem` in a media query keeps its 16 pixels.
 
-**The height** is 900 pixels in both runs. No check asks a page to fit it, because most pages scroll. A story that promises it says so itself: `WholePageInView` in [session-page.stories.tsx](../../packages/web/src/sessions/details/session-page.stories.tsx) fails when the [page of a session](0016-session-pages.md#the-page-of-a-session) with both of its charts has to be scrolled in the wide window. The wide font makes no line of text higher, so this holds for the font of the app too.
+**The height** is 900 pixels in both runs. No check asks a page to fit it, because most pages scroll. A story that promises it says so itself: `SessionInView` in [app.stories.tsx](../../packages/web/src/app.stories.tsx) draws the page in its whole frame, and fails when the [page of a session](0016-session-pages.md#the-page-of-a-session) with both of its charts has to be scrolled in the wide window. The wide font makes no line of text higher, so this holds for the font of the app too.
 
 At the end of each run, the check first makes sure that the window has the width of that run. Then it looks at every element of the page and refuses three things:
 

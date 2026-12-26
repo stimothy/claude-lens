@@ -32,18 +32,10 @@ const NOT_CHECKED = "Dashed: at least this much, because the newest calls are no
 const LONG_WORD: string = "a".repeat(200);
 const ANOTHER_MODEL: SessionModel = { id: "claude-haiku-5-5", name: "Haiku 5.5" };
 const YEAR_IN_MILLISECONDS: number = 365 * 24 * 3_600_000;
-const WIDE_WINDOW = 1200;
-const WINDOW_HEIGHT = 900;
 const SHARE_OF_A_CHEAPER_MODEL = 0.2;
 
 /** A session about which nothing is in doubt. While its first answer is awaited, the page says so. */
 export const EveryFact: StoryObj<typeof SessionPage> = { play: expectEveryFact };
-
-/**
- * The page as most sessions have it, with a line for a doubt below each chart. In a wide window, the facts stand at the side
- * and all of it fits into 900 pixels, both charts among it. In a narrow one the facts stand above the rest.
- */
-export const WholePageInView: StoryObj<typeof SessionPage> = { play: expectWholePageInView };
 
 /**
  * A session with one model, whose BITE and cost follow each other, and then with a cheaper one beside it, after which they
@@ -161,42 +153,6 @@ async function expectEveryFact({ canvas, mount }: StoryContext<SessionPageProps>
   // The name of the tool in the header leads to the list, and nothing on the page does.
   await expect(within(canvas.getByRole("main")).getAllByRole("link")).toHaveLength(1);
   await expect(canvas.queryByText(/calls? ha(s|ve)|missing/)).toBeNull();
-}
-
-async function expectWholePageInView({ canvas, canvasElement, mount }: StoryContext<SessionPageProps>): Promise<void> {
-  const { api }: ShownPage = await showPage(mount);
-  api.details.answer(
-    aDetailedSession({
-      running: "running",
-      models: [
-        { id: "claude-opus-5-6", name: "Opus 5.6" },
-        { id: "claude-haiku-5-5", name: "Haiku 5.5" },
-      ],
-      calls: 4,
-      usage: anotherUsage({ callsWithoutPrice: 1 }),
-      missingPrices: [{ unknown: "model", calls: 1 }],
-    }),
-  );
-  await waitFor((): Promise<void> => expect(api.seriesRequests.inFlight).toBe(1));
-  api.seriesRequests.answer(aSeries([{ bite: 20_000 }, { bite: 40_000 }, { callsWithoutPrice: 1 }, { bite: 20_000 }]));
-  await waitFor((): Promise<void> => expect(canvasElement.querySelectorAll(DASHED_LINE)).toHaveLength(2));
-  await expect(canvas.getAllByText(/^Dashed: at least this much/)).toHaveLength(2);
-
-  const [facts, growth, tokens]: DOMRect[] = ["Facts", "Over time", "Tokens"].map((name: string): DOMRect =>
-    canvas.getByRole("region", { name }).getBoundingClientRect(),
-  );
-
-  await expect(window.innerHeight).toBe(WINDOW_HEIGHT);
-  if (window.innerWidth === WIDE_WINDOW) {
-    await expect(document.documentElement.scrollHeight).toBeLessThanOrEqual(WINDOW_HEIGHT);
-    await expect(facts?.top).toBe(growth?.top);
-    await expect(facts?.right).toBeLessThan(growth?.left ?? Number.NaN);
-  } else {
-    await expect(facts?.bottom).toBeLessThan(growth?.top ?? Number.NaN);
-    await expect(facts?.left).toBe(growth?.left);
-  }
-  await expect(growth?.bottom).toBeLessThan(tokens?.top ?? Number.NaN);
-  await expect(tokens?.left).toBe(growth?.left);
 }
 
 async function expectTwoChartsAlways({ canvas, canvasElement, mount }: StoryContext<SessionPageProps>): Promise<void> {
