@@ -12,7 +12,7 @@ export { FactOwner } from "./fact-owner";
 export { HistoryRefusalError } from "./history-refusal-error";
 export { HistoryUnavailableError } from "./history-unavailable-error";
 export { sessionsNamedIn } from "./named-sessions";
-export type { ReadingProblem, ReadingProgress } from "./reading-progress";
+export type { NumberedPrompt, ReadingProblem, ReadingProgress, StoredProgress } from "./reading-progress";
 export type { AgentFile, AgentStart, AgentType, MainAgentType } from "./session/agent-start";
 export type { PositionedFact } from "./session/file-position";
 export type { CostTotal, ModelCost, SessionOrigin, SessionTitle, SessionWorktree } from "./session/session-facts";

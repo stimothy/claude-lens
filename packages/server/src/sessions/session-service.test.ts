@@ -1,22 +1,22 @@
 import { expect, test } from "vitest";
 
-import { ReadingProgress } from "./reading-progress";
+import { StoredProgress } from "./reading-progress";
 import { SessionService } from "./session-service";
 import { savingService } from "./session-service.test-helper";
 import { AgentFile } from "./session/agent-start";
 import { TranscriptSection } from "./transcript-section";
 import { aCall, aFullSection, anAgentFile, aProgress, aSection, mainOf } from "./transcript-section.test-helper";
 
-const PROGRESS: ReadingProgress = aProgress({ readerVersion: 3 });
+const PROGRESS: StoredProgress = { ...aProgress({ readerVersion: 3 }), runningPrompt: null };
 
 test.each([
   ["goes on after the same reader", 3, PROGRESS],
   ["goes on after a newer reader", 2, PROGRESS],
   ["starts over after an older reader", 4, null],
-])("the reading of a file %s", (_case: string, readerVersion: number, expected: ReadingProgress | null): void => {
+])("the reading of a file %s", (_case: string, readerVersion: number, expected: StoredProgress | null): void => {
   const service: SessionService = serviceWithProgress(PROGRESS);
 
-  const progress: ReadingProgress | null = service.resumeFrom("41", readerVersion);
+  const progress: StoredProgress | null = service.resumeFrom("41", readerVersion);
 
   expect(progress).toEqual(expected);
 });
@@ -24,7 +24,7 @@ test.each([
 test("the reading of a file that was never read starts at its beginning", (): void => {
   const service: SessionService = serviceWithProgress(null);
 
-  const progress: ReadingProgress | null = service.resumeFrom("41", 1);
+  const progress: StoredProgress | null = service.resumeFrom("41", 1);
 
   expect(progress).toBeNull();
 });
@@ -38,7 +38,7 @@ test("what is saved reaches the history as it is", (): void => {
     saveAgentFiles: (files: AgentFile[]): void => {
       saved.push(files);
     },
-    progressOf: (): ReadingProgress | null => null,
+    progressOf: (): StoredProgress | null => null,
   });
 
   service.save(aFullSection());
@@ -63,7 +63,7 @@ test("each saving tells which sessions it changed, so that no figures of them ar
   ]);
 });
 
-function serviceWithProgress(progress: ReadingProgress | null): SessionService {
+function serviceWithProgress(progress: StoredProgress | null): SessionService {
   const refuse = (): void => {
     throw new Error("Finding the progress must save nothing.");
   };
@@ -71,6 +71,6 @@ function serviceWithProgress(progress: ReadingProgress | null): SessionService {
   return savingService({
     save: refuse,
     saveAgentFiles: refuse,
-    progressOf: (): ReadingProgress | null => progress,
+    progressOf: (): StoredProgress | null => progress,
   });
 }

@@ -116,6 +116,7 @@ test("a transcript with every kind of row makes this section", (): void => {
       {
         owner: OWNER,
         turnIndex: 1,
+        ownIndex: 1,
         promptIndex: 1,
         promptRowUuid: "row 2",
         time: timeAt(2),
@@ -300,7 +301,7 @@ test("a transcript with every kind of row makes this section", (): void => {
     progress: {
       ...aStep(LINES).position,
       path: MAIN_FILE.path,
-      readerVersion: 3,
+      readerVersion: 4,
       runningTurn: TURN,
       readRows: 22,
       problems: [
@@ -328,6 +329,28 @@ test("the copies in the transcript of a branched session make these facts of the
     messages: [{ owner: OWNER, rowUuid: "row 1", turn: null, followsRowUuid: "row 0" }],
     calls: [{ owner: OWNER, turn: null }],
   });
+});
+
+test("a conversation that was rewound has these turns", (): void => {
+  const rows: MadeUpRow[] = [
+    promptRow({ uuid: "prompt 1", parentUuid: null }),
+    promptRow({ uuid: "prompt 2", parentUuid: "prompt 1", turnPosition: { turnIndex: 2, promptIndex: 2 } }),
+    promptRow({ uuid: "second prompt of turn 2", turnPosition: { turnIndex: 2, promptIndex: 2 } }),
+    promptRow({ uuid: "prompt after a rewind", parentUuid: null }),
+    callRow(),
+  ];
+
+  const { turns, calls }: TranscriptSection = sectionOf(rows);
+
+  expect(
+    turns.map(({ turnIndex, promptRowUuid }: Turn): [number, string] => [turnIndex, promptRowUuid]),
+    WHEN_IT_FAILS,
+  ).toEqual([
+    [1, "prompt 1"],
+    [2, "prompt 2"],
+    [3, "prompt after a rewind"],
+  ]);
+  expect(calls, WHEN_IT_FAILS).toMatchObject([{ turn: { turnIndex: 3 } }]);
 });
 
 test("the transcript of an agent has these turns", (): void => {

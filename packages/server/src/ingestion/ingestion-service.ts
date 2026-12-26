@@ -1,5 +1,5 @@
 import { ErrorDisclosure } from "../disclosure";
-import { HistoryUnavailableError, ReadingProgress, SessionService, sessionsNamedIn } from "../sessions";
+import { HistoryUnavailableError, SessionService, sessionsNamedIn, StoredProgress } from "../sessions";
 import {
   AddedLines,
   AgentFile,
@@ -107,7 +107,7 @@ export class IngestionService {
       files,
       clock,
       pace,
-      positionOf: (fileId: string): ReadingProgress | null => this.progressOf(fileId),
+      positionOf: (fileId: string): StoredProgress | null => this.progressOf(fileId),
       onLines: (added: AddedLines): Promise<void> => this.saveStep(added),
       onAgentFile: (agentFile: AgentFile): Promise<void> => {
         this.saveAgentFile(agentFile);
@@ -290,7 +290,7 @@ export class IngestionService {
    *
    * @throws {@link HistoryUnavailableError} if the history cannot be asked now.
    */
-  private progressOf(fileId: string): ReadingProgress | null {
+  private progressOf(fileId: string): StoredProgress | null {
     try {
       return this.connections.history.resumeFrom(fileId, READER_VERSION);
     } catch (error: unknown) {

@@ -1,4 +1,4 @@
-import { FactOwner, ReadingProgress, RunningTurn, TranscriptIdentity, TranscriptSection } from "../../sessions";
+import { FactOwner, ReadingProgress, TranscriptIdentity, TranscriptSection } from "../../sessions";
 import {
   ConversationFactReading,
   readRow,
@@ -12,7 +12,7 @@ import { addConversationFact } from "./facts/conversation-facts";
 import { noFacts, SectionFacts } from "./facts/section-facts";
 import { addSessionFact } from "./facts/session-facts";
 import { ProblemCounts } from "./problem-counts";
-import { Turns } from "./turns";
+import { StartedTurn, Turns } from "./turns";
 
 // Saving a section holds the write lock of the database, and docs/design/0009-session-store.md gives these limits for it.
 const MOST_CALLS = 2500;
@@ -107,10 +107,11 @@ export class SectionPart {
       return;
     }
 
-    const started: RunningTurn | null = fact.kind === "prompt" ? this.turns.startedBy(fact, owner) : null;
+    const started: StartedTurn | null =
+      fact.kind === "prompt" ? this.turns.startedBy({ prompt: fact, owner, followsRowUuid: context.parentUuid }) : null;
     addConversationFact(this.facts, reading, {
       owner,
-      turn: started ?? this.turns.running,
+      turn: this.turns.running,
       // The turn of an unknown agent runs as well, so that what follows gets no turn, but nobody can say whose it is.
       startedTurn: owner.isKnown ? started : null,
       position,

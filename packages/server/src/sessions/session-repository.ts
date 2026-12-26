@@ -1,4 +1,4 @@
-import { ReadingProgress } from "./reading-progress";
+import { StoredProgress } from "./reading-progress";
 import { AgentFile } from "./session/agent-start";
 import { TranscriptSection } from "./transcript-section";
 
@@ -28,5 +28,5 @@ export interface SessionRepository {
    * @throws `HistoryUnavailableError` if the history cannot be read for now.
    * @throws Whatever else the store reports when it does not understand what is stored.
    */
-  progressOf(fileId: string): ReadingProgress | null;
+  progressOf(fileId: string): StoredProgress | null;
 }

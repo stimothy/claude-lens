@@ -6,4 +6,4 @@
  * of it, and when the ingestion makes something else of its fact. A reading that counts fewer turns of an agent needs more
  * than that, as docs/design/0011-ingestion.md says.
  */
-export const READER_VERSION = 3;
+export const READER_VERSION = 4;

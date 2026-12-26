@@ -3,7 +3,7 @@ id: "0001"
 title: Architecture
 description: "What the project is, the parts it is made of and how they fit together. Start here."
 createdAt: 2026-12-22T21:14:21Z
-updatedAt: 2026-12-26T10:47:02Z
+updatedAt: 2026-12-26T10:59:41Z
 ---
 
 # Architecture
@@ -69,7 +69,7 @@ The tool keeps its history in an SQLite database in a folder of its own in the u
 
 The topic `sessions` saves what was read into tables. They hold the sessions, their agents and what started each, the turns, the messages, the calls with their tool calls, the requests and errors, the compactions, the titles and recaps, the worktrees and what Claude Code itself says a session has cost. They also hold how far each transcript was read and what was not understood in it. Everything is stored under a key that stays the same, so reading a transcript twice counts nothing twice. A row that was copied into a branched session is saved for the session that it was copied from, and a row that leaves its agent open is never taken for one of the main conversation. The topic knows nothing of the format of the transcripts, and `transcripts` knows nothing of the tables. [Session store](0009-session-store.md) explains the tables and the rules of saving.
 
-The topic `ingestion` stands between the two, and runs for as long as the server does. It takes the lines that were added to a transcript and makes of them what is saved in one go, together with the place that the reading has reached. It counts the turns of an agent, which has no numbers for them, and what was not understood. It remembers no content of a file, so a reading can stop at any line and go on later with the same result.
+The topic `ingestion` stands between the two, and runs for as long as the server does. It takes the lines that were added to a transcript and makes of them what is saved in one go, together with the place that the reading has reached. It counts the turns of an agent, which has no numbers for them, goes on counting those of a main conversation after a rewind, and counts what was not understood. It remembers no content of a file, so a reading can stop at any line and go on later with the same result.
 
 When something fails, it holds up as little as it can. A row that cannot be read is counted, a transcript that cannot be saved is set aside, and when the database cannot be used, the reading pauses and tries again. Its status tells whether it has caught up and what went wrong, without quoting a session. [Ingestion](0011-ingestion.md) explains which row becomes what, the failures and the status.
 

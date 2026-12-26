@@ -1,8 +1,18 @@
 import { expect, test } from "vitest";
 
+import { RunningTurn } from "../conversation/conversation-fact";
 import { emptyStore, Row, rowsOf, Store } from "../history.test-helper";
-import { ReadingProblem, ReadingProgress } from "../reading-progress";
-import { AGENT, aProgress, aSection, aTurn, FIRST_TURN, mainOf, UNKNOWN } from "../transcript-section.test-helper";
+import { ReadingProblem, ReadingProgress, StoredProgress } from "../reading-progress";
+import {
+  AGENT,
+  aMessage,
+  aProgress,
+  aSection,
+  aTurn,
+  FIRST_TURN,
+  mainOf,
+  UNKNOWN,
+} from "../transcript-section.test-helper";
 
 const PROBLEMS: ReadingProblem[] = [
   { kind: "unknownPart", name: "message.usage.new_field", rowCount: 4 },
@@ -23,16 +33,41 @@ test.each<[string, Partial<ReadingProgress>]>([
   const progress: ReadingProgress = aProgress(changes);
   repository.save(aSection({ progress }));
 
-  const found: ReadingProgress | null = repository.progressOf("41");
+  const found: StoredProgress | null = repository.progressOf("41");
 
-  expect(found).toEqual(progress);
+  expect(found).toEqual({ ...progress, runningPrompt: null });
+});
+
+test("the prompt that started the running turn is found with the number of Claude Code and the row that it follows", (): void => {
+  const { repository }: Store = emptyStore();
+  const turn: RunningTurn = { ...FIRST_TURN, turnIndex: 4 };
+  repository.save(
+    aSection({
+      turns: [aTurn(), aTurn({ turnIndex: 4, ownIndex: 2, promptRowUuid: "prompt-4" })],
+      messages: [
+        aMessage(),
+        aMessage({
+          rowUuid: "prompt-4",
+          turn,
+          ownPosition: { turnIndex: 2, promptIndex: 2 },
+          followsRowUuid: "row-3",
+        }),
+        aMessage({ rowUuid: "prompt-5", turn, ownPosition: { turnIndex: 2, promptIndex: 3 }, followsRowUuid: "row-4" }),
+      ],
+      progress: aProgress({ runningTurn: turn }),
+    }),
+  );
+
+  const found: StoredProgress | null = repository.progressOf("41");
+
+  expect(found).toMatchObject({ runningTurn: turn, runningPrompt: { ownIndex: 2, followsRowUuid: "row-3" } });
 });
 
 test("a turn whose owner is not known is not running for the rows that follow", (): void => {
   const { repository }: Store = emptyStore();
   repository.save(aSection({ progress: aProgress({ runningTurn: { owner: UNKNOWN, turnIndex: 1 } }) }));
 
-  const found: ReadingProgress | null = repository.progressOf("41");
+  const found: StoredProgress | null = repository.progressOf("41");
 
   expect(found?.runningTurn).toBeNull();
 });
@@ -41,7 +76,7 @@ test("a file of which nothing was read has no progress", (): void => {
   const { repository }: Store = emptyStore();
   repository.save(aSection());
 
-  const found: ReadingProgress | null = repository.progressOf("42");
+  const found: StoredProgress | null = repository.progressOf("42");
 
   expect(found).toBeNull();
 });
@@ -75,7 +110,7 @@ test("a file that was moved has one progress, the last one", (): void => {
 
   repository.save(aSection({ progress: moved }));
 
-  expect(repository.progressOf("41")).toEqual(moved);
+  expect(repository.progressOf("41")).toEqual({ ...moved, runningPrompt: null });
   expect(rowsOf(database, "transcript_file")).toHaveLength(1);
 });
 
@@ -110,10 +145,10 @@ test("a file that takes the place of another one removes its progress with its p
 
   repository.save(aSection({ progress: replacing }));
 
-  expect(["41", "42", "43"].map((fileId: string): ReadingProgress | null => repository.progressOf(fileId))).toEqual([
+  expect(["41", "42", "43"].map((fileId: string): StoredProgress | null => repository.progressOf(fileId))).toEqual([
     null,
-    replacing,
-    elsewhere,
+    { ...replacing, runningPrompt: null },
+    { ...elsewhere, runningPrompt: null },
   ]);
   expect(rowsOf(database, "reading_problem").some((problem: Row): boolean => problem.file_id === "41")).toBe(false);
 });

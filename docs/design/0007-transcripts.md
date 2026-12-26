@@ -3,7 +3,7 @@ id: "0007"
 title: Transcripts
 description: "What the rows of Claude Code's transcripts look like, which typed facts the server reads from them, and what happens to a row or a field that it does not know or cannot read."
 createdAt: 2026-12-24T08:07:27Z
-updatedAt: 2026-12-26T09:32:49Z
+updatedAt: 2026-12-26T10:59:41Z
 ---
 
 # Transcripts
@@ -84,7 +84,7 @@ This context is handed out beside the fact, and for a known row without a fact t
 
 ### Copied rows
 
-When Claude Code branches a session, it [copies rows](0009-session-store.md#copies-of-a-transcript) into the transcript of the branch. A copy names the branch in `sessionId` and has one more field, `forkedFrom`, with the `sessionId` and the `messageUuid` of the row that it was copied from. The context of a copied row gives this session and this `uuid` as its own and is marked with `isCopy`, so whoever saves the fact needs no rule for the owner.
+When Claude Code branches a session, it [copies rows](0021-copies-of-a-transcript.md) into the transcript of the branch. A copy names the branch in `sessionId` and has one more field, `forkedFrom`, with the `sessionId` and the `messageUuid` of the row that it was copied from. The context of a copied row gives this session and this `uuid` as its own and is marked with `isCopy`, so whoever saves the fact needs no rule for the owner.
 
 In every copy that was seen, `messageUuid` was the `uuid` of the row itself. When the two differ, `forkedFrom.messageUuid` is reported. The `parentUuid` then names a row of the branch too, so the context has `null` there. A `forkedFrom` that lacks one of its two values or is malformed is reported, and the row counts as one of the session that `sessionId` names.
 
@@ -192,7 +192,7 @@ The row of an API error is an assumption. No such row was among those that were 
 
 ### Prompts and turns
 
-Claude Code numbers the turns of a main conversation itself, in the field `turnPosition` of a prompt. A prompt without that field belongs to the running turn. The summary that Claude Code writes after a compaction has the field too, but there it repeats the number of an earlier turn. The fact of a summary therefore has no turn position, so that no turn can start at it by mistake.
+Claude Code numbers the turns of a main conversation itself, in the field `turnPosition` of a prompt. A prompt without that field belongs to the running turn. The number says [how deep the prompt stands in the conversation](#a-rewind), and not how many prompts there were. The summary that Claude Code writes after a compaction has the field too, but there it repeats the number of an earlier turn. The fact of a summary therefore has no turn position, so that no turn can start at it by mistake.
 
 The transcript of an agent has no turn positions. The fact and its context carry what the start of a turn can be worked out from: the origin of the prompt, what wrote the row and the row that it follows.
 
@@ -208,11 +208,13 @@ When a turn of the main conversation is over, Claude Code writes a row with its 
 
 The origin is Claude Code's own word, such as `human`, `peer` or `task-notification`. Where a prompt has no origin of its own, the fact takes the one that Claude Code gives to the turn.
 
-Several prompts can have the same position. This was seen once, with two prompts that arrived within milliseconds of each other. One row cannot show whether it is the first of them. The [session store](0009-session-store.md#what-comes-again) puts the rows together by three rules:
+Several prompts can have the same position: after a rewind, and in one pair of prompts that arrived within milliseconds of each other. One row cannot show whether it is the first of them. [The ingestion](0011-ingestion.md#turns) puts the rows together and finds which prompt starts a turn, and with which number. The fact carries an `initialText` for every prompt with the number 1 whose row says that it belongs to the main conversation, and the history keeps only [that of the prompt that starts turn 1](0009-session-store.md#the-initial-prompt).
 
-- It knows a turn by its `turnIndex`, and never counts the facts that have a position.
-- It lets the earliest prompt of a turn start that turn, and of two with the same time the one that is saved first.
-- It keeps one `initialText` at a time for a session, that of the earliest prompt of turn 1 that was read so far. The fact carries this text for every prompt of turn 1 whose row says that it belongs to the main conversation. When a later one is read first, its text is stored until the earlier prompt replaces it. The bytes of the replaced text are then overwritten, as [Session store](0009-session-store.md#texts) explains.
+### A rewind
+
+When the user rewinds a conversation, Claude Code removes nothing from the transcript. The rewound rows stay where they stood, with their calls, and Claude Code's own cost total counts these calls too. The new prompt follows the row that the rewound prompt followed, and it gets the same `turnPosition` with an `uuid` of its own. The prompt after it goes on from there. The only other mark is a `last-prompt` row with `explicit` set to `true` further down, which [is not read](#rows-without-a-fact).
+
+This was read from one session of Claude Code 2.1.358, which was rewound to its first prompt. Not seen were a rewind to a later prompt or of the last turn alone, one that also restores the code, and one across a compaction.
 
 ### Prompts handed down to an agent
 

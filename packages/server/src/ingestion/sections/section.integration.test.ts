@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { ReadingProgress, SessionService, TranscriptSection } from "../../sessions";
+import { SessionService, StoredProgress, TranscriptSection } from "../../sessions";
 import { contentsOf, emptyStore, namedContentsOf, Row, Store } from "../../sessions/history.test-helper";
 import { savingService } from "../../sessions/session-service.test-helper";
 import { aSection } from "../../sessions/transcript-section.test-helper";
@@ -43,7 +43,7 @@ import { sectionsFrom } from "./section";
 
 const COPY_FILE: TranscriptFile = { path: "bakery/copy.jsonl", sessionId: "session-2", agentId: null };
 const ROWS_OF_A_FULL_PART = 25_000;
-const OLD_READING: Partial<ReadingProgress> = {
+const OLD_READING: Partial<StoredProgress> = {
   readerVersion: READER_VERSION - 1,
   runningTurn: null,
   readRows: 7,
@@ -120,10 +120,11 @@ const TRANSCRIPTS: Transcript[] = [MAIN, AGENT, COPY];
 
 const STEP_OF_TWO_PARTS: AddedLines = aStep([...MAIN.lines, ...linesWithoutAFact(ROWS_OF_A_FULL_PART), ...COPY.lines]);
 // What the history holds of a step after its first part, when the step begins at the start of the file.
-const NOTHING_READ: ReadingProgress = {
+const NOTHING_READ: StoredProgress = {
   ...startOfFile(MAIN_FILE.path, STEP_OF_TWO_PARTS.position.fileId),
   readerVersion: READER_VERSION,
   runningTurn: null,
+  runningPrompt: null,
   readRows: 0,
   problems: [],
 };
@@ -183,7 +184,7 @@ test("a step that is stopped between its parts is read again as a whole, also wh
     aSection({ sessionId: MAIN_FILE.sessionId, progress: aStoredProgress({ ...position, ...OLD_READING }) }),
   );
   service.save(aSection(firstPart));
-  const resumed: ReadingProgress | null = service.resumeFrom(position.fileId, READER_VERSION);
+  const resumed: StoredProgress | null = service.resumeFrom(position.fileId, READER_VERSION);
   saveSections(service, READING_AFTER_THE_STOP);
 
   expect(resumed).toEqual(NOTHING_READ);

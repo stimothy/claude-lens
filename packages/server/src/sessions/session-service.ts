@@ -1,6 +1,6 @@
 import { FiguresService } from "./figures/figures-service";
 import { sessionsNamedIn } from "./named-sessions";
-import { ReadingProgress } from "./reading-progress";
+import { StoredProgress } from "./reading-progress";
 import { SessionRepository } from "./session-repository";
 import { AgentFile } from "./session/agent-start";
 import { TranscriptSection } from "./transcript-section";
@@ -52,8 +52,8 @@ export class SessionService {
    * @throws `HistoryUnavailableError` if the history cannot be read for now.
    * @throws Whatever else the store reports when it does not understand the stored progress.
    */
-  resumeFrom(fileId: string, readerVersion: number): ReadingProgress | null {
-    const progress: ReadingProgress | null = this.history.progressOf(fileId);
+  resumeFrom(fileId: string, readerVersion: number): StoredProgress | null {
+    const progress: StoredProgress | null = this.history.progressOf(fileId);
 
     return progress !== null && progress.readerVersion >= readerVersion ? progress : null;
   }

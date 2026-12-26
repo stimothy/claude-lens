@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { ApiCall, ReadingProgress, RunningTurn, TranscriptSection } from "../../sessions";
+import { ApiCall, RunningTurn, StoredProgress, TranscriptSection } from "../../sessions";
 import { mainOf } from "../../sessions/transcript-section.test-helper";
 import { AddedLines, startOfFile, TranscriptLine } from "../../transcripts";
 import { callRow, promptRow, rowLine, SESSION_ID } from "../../transcripts/rows/row-builders.test-helper";
@@ -16,7 +16,7 @@ const CALL: string = rowLine(callRow());
 const EMPTY_LINE = "";
 // Of all lines this one is read the fastest, so a part full of it costs a test the least.
 const LINE_WITHOUT_A_FACT = '{"type":"mode"}';
-const FROM_AN_OLD_PLACE: ReadingProgress = aStoredProgress({
+const FROM_AN_OLD_PLACE: StoredProgress = aStoredProgress({
   readerVersion: READER_VERSION + 1,
   path: "bakery/old-place.jsonl",
   problems: [{ kind: "unreadableRow", name: null, rowCount: 1 }],
@@ -30,12 +30,12 @@ const ONE_ROW_TOO_MANY: TranscriptSection[] = [
 ];
 const STEP_OF_TWO_PARTS: AddedLines = stepOfTwoParts(100);
 const TWO_PARTS: TranscriptSection[] = [...sectionsFrom(STEP_OF_TWO_PARTS, FROM_AN_OLD_PLACE)];
-const WITHIN_A_TURN: ReadingProgress = aStoredProgress({ runningTurn: STORED_TURN });
+const WITHIN_A_TURN: StoredProgress = aStoredProgress({ runningTurn: STORED_TURN });
 const TWO_PARTS_FROM_THE_START: TranscriptSection[] = [...sectionsFrom(stepOfTwoParts(0), WITHIN_A_TURN)];
 const LINES_READ_FOR_ONE_PART: number[] = linesReadForOnePart(stepOfTwoParts(0));
 
 test("reading goes on with the turn, the rows and the problems that are stored", (): void => {
-  const stored: ReadingProgress = aStoredProgress({
+  const stored: StoredProgress = aStoredProgress({
     runningTurn: STORED_TURN,
     problems: [{ kind: "unreadableRow", name: null, rowCount: 1 }],
   });
@@ -53,7 +53,7 @@ test("reading goes on with the turn, the rows and the problems that are stored",
   });
 });
 
-test.each<[string, ReadingProgress | null]>([
+test.each<[string, StoredProgress | null]>([
   ["nothing is stored", null],
   [
     "the file was replaced",
@@ -61,7 +61,7 @@ test.each<[string, ReadingProgress | null]>([
   ],
 ])(
   "a file is read from its start without a turn, rows or problems when %s",
-  (_case: string, stored: ReadingProgress | null): void => {
+  (_case: string, stored: StoredProgress | null): void => {
     const step: AddedLines = aStep([CALL]);
 
     const section: TranscriptSection = onlySectionFrom(step, stored);
@@ -71,14 +71,14 @@ test.each<[string, ReadingProgress | null]>([
   },
 );
 
-test.each<[string, AddedLines, ReadingProgress | null, number]>([
+test.each<[string, AddedLines, StoredProgress | null, number]>([
   ["before the stored place", aStep([CALL], MAIN_FILE, 99), aStoredProgress(), 100],
   ["behind the stored place", aStep([CALL], MAIN_FILE, 101), aStoredProgress(), 100],
   ["behind the stored place without a line", aStep([], MAIN_FILE, 101), aStoredProgress(), 100],
   ["within a file that the history does not know", aStep([CALL], MAIN_FILE, 100), null, 0],
 ])(
   "a step that begins %s is refused",
-  (_case: string, step: AddedLines, stored: ReadingProgress | null, storedOffset: number): void => {
+  (_case: string, step: AddedLines, stored: StoredProgress | null, storedOffset: number): void => {
     const refusal = new ProgressMismatchError(storedOffset, step.startOffset);
 
     expect((): TranscriptSection => onlySectionFrom(step, stored)).toThrow(refusal);
@@ -135,7 +135,7 @@ test("only the last part of a step moves the progress on, and the turn, rows and
   const [first, last]: TranscriptSection[] = TWO_PARTS;
 
   // The file has moved, and the old path may belong to another one by now, whose progress must stay.
-  expect(first?.progress).toEqual({ ...FROM_AN_OLD_PLACE, path: MAIN_FILE.path });
+  expect(first?.progress).toEqual({ ...FROM_AN_OLD_PLACE, path: MAIN_FILE.path, runningPrompt: undefined });
   expect(first?.turns).toMatchObject([{ turnIndex: 1 }]);
   expect(last?.turns).toEqual([]);
   expect(last?.starts).toHaveLength(1);
