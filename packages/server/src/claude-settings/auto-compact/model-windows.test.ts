@@ -207,7 +207,7 @@ test.each<[string, Partial<AutoCompactVariables>, number[]]>([
   ],
   [
     "is its own when only auto-compact is off",
-    { isAutoCompactDisabled: true, contextWindow: 300_000 },
+    { isAutoCompactDisabled: true, isCompactDisabled: false, contextWindow: 300_000 },
     [1_000_000, 200_000, 1_000_000, 200_000, 1_000_000],
   ],
 ])(
