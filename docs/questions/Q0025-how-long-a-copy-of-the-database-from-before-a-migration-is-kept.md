@@ -22,9 +22,9 @@ The build of the backup waits for this answer. Nothing that is planned next need
 
 ## Options
 
-- **A. Keep the newest two.** The tool removes an older copy when a new one has passed its check. A wrong migration that is noticed one release late can still be undone, a removed text lives on for at most two further migrations, and the copies take at most about twice the space of the database.
+- **A. Keep the newest two.** The tool removes an older copy when a new one has passed its check. A wrong migration that is noticed one release late can still be undone, a removed text lives on until two further migrations have run, and the copies that are kept take at most about twice the space of the database. While a new copy is made and checked, three exist for a moment.
 - **B. Keep all of them.** The tool never removes a copy, so it never deletes anything of the history for good. A removed text stays until the user deletes the copies by hand, and each migration adds a file of up to the size of the database.
 - **C. Keep only the newest one.** This leaves the smallest trace of removed text. A wrong migration that is found only after the next one cannot be undone.
 - **D. Remove a copy some days after its migration.** This bounds the time and not the count. Claude Code deletes its transcripts after 30 days, so a copy matters most just when it would be removed.
 
-The Quartermaster recommends A. It bounds both the space and the time that a removed text stays, and still covers the likely case that a wrong migration is noticed late. Whatever is chosen, the README and the design document of the database say that the copies exist, what they hold and how to delete them.
+The Quartermaster recommends A. It bounds the space, and it bounds for how many migrations a removed text stays, and still covers the likely case that a wrong migration is noticed late. It sets no limit in days: while no later migration runs, a copy stays, and with it what it holds. Whatever is chosen, the README and the design document of the database say that the copies exist, what they hold and how to delete them.

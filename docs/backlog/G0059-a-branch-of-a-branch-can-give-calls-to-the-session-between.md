@@ -19,4 +19,4 @@ A copied row belongs to the session that its `forkedFrom` names. Whether Claude 
 
 ## Proposed fix
 
-Read a real branch of a branch first, which needs a throwaway session of the Commander. If its copies name the session between, follow the chain of origins to the first one when a copy is saved, which the stored origin of a session allows without a migration.
+Read a real branch of a branch first, which needs a throwaway session of the Commander. If its copies name the session between, decide by the row and not by the session: a copied row that the first original also holds belongs to the first original, and one that the session between made itself stays with the session between. Following the origin of the session for every copy would take the session between its own calls away. The start needs more: the history has to keep whether a start came from a copied row, so that a start from an own row replaces it whatever its time. That is a new column, so it waits for the backup before a migration ([G0003](G0003-no-backup-before-a-migration.md)).
