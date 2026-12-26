@@ -107,8 +107,9 @@ export class SectionPart {
       return;
     }
 
+    const { uuid: rowUuid, parentUuid: followsRowUuid }: RowContext = context;
     const started: StartedTurn | null =
-      fact.kind === "prompt" ? this.turns.startedBy({ prompt: fact, owner, followsRowUuid: context.parentUuid }) : null;
+      fact.kind === "prompt" ? this.turns.startedBy({ prompt: fact, owner, rowUuid, followsRowUuid }) : null;
     addConversationFact(this.facts, reading, {
       owner,
       turn: this.turns.running,

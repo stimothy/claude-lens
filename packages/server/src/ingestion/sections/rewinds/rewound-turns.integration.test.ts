@@ -4,7 +4,14 @@ import { z } from "zod";
 import { ConversationFact, RunningTurn, TranscriptSection, Turn } from "../../../sessions";
 import { emptyStore, namedContentsOf, Row, rowsOf, Store } from "../../../sessions/history.test-helper";
 import { savingService } from "../../../sessions/session-service.test-helper";
-import { readAroundOthers, readInTurns, readLineByLine, readWhole, Transcript } from "../made-up-reading.test-helper";
+import {
+  readAroundOthers,
+  readInTurns,
+  readLineByLine,
+  readWhole,
+  Transcript,
+  workedOutOnce,
+} from "../made-up-reading.test-helper";
 import { aStep } from "../made-up-step.test-helper";
 import { sectionsFrom } from "../section";
 import { BRANCH_ID, ExpectedTurn, REWIND_CASES, RewindCase } from "./made-up-rewind.test-helper";
@@ -39,7 +46,13 @@ const STOPS: RewindStop[] = REWIND_CASES.flatMap((rewind: RewindCase): RewindSto
   rewind.files[0].lines.slice(1).map((_line: string, index: number): RewindStop => ({ ...rewind, stop: index + 1 })),
 );
 
-const HISTORIES_OF_WHOLE_FILES = new Map<RewindCase["files"], History>();
+// What every other reading of the same files has to leave.
+const historyOfWhole: (files: Transcript[]) => History = workedOutOnce((files: Transcript[]): History => {
+  const store: Store = emptyStore();
+  readWhole(store, files);
+
+  return namedContentsOf(store);
+});
 
 type Read = (store: Store, files: RewindCase["files"]) => void;
 
@@ -71,14 +84,14 @@ test.each([
 ])("$about gives the same history to a reading that $reading", (rewind: RewindReading): void => {
   const store: Store = historyAfter(rewind, rewind.read);
 
-  expect(namedContentsOf(store)).toEqual(historyOfWhole(rewind));
+  expect(namedContentsOf(store)).toEqual(historyOfWhole(rewind.files));
 });
 
 // Each stop is a test of its own, because all of them together can reach the time limit of one test on a busy machine.
 test.each(STOPS)("$about gives the same history after a stop after row $stop", (rewind: RewindStop): void => {
   const store: Store = historyAfter(rewind, readWithStopAt(rewind.stop));
 
-  expect(namedContentsOf(store)).toEqual(historyOfWhole(rewind));
+  expect(namedContentsOf(store)).toEqual(historyOfWhole(rewind.files));
 });
 
 test.each(STOPS)(
@@ -108,19 +121,6 @@ test("a branch has a turn 1 and an initial prompt only after a rewind to the fir
     ["a branch rewound to turn 1 at once", 1, "Bake a dozen rolls."],
   ]);
 });
-
-/** What a reading of whole files leaves. It is worked out once for the same files. */
-function historyOfWhole(rewind: RewindCase): History {
-  const known: History | undefined = HISTORIES_OF_WHOLE_FILES.get(rewind.files);
-  if (known !== undefined) {
-    return known;
-  }
-
-  const history: History = namedContentsOf(historyAfter(rewind, readWhole));
-  HISTORIES_OF_WHOLE_FILES.set(rewind.files, history);
-
-  return history;
-}
 
 function historyAfter({ files }: RewindCase, read: Read): Store {
   const store: Store = emptyStore();

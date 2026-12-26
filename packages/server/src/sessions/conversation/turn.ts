@@ -11,7 +11,7 @@ export interface Turn {
   turnIndex: number;
   /**
    * The number that Claude Code gave the turn, or `null` when the turn was not counted from it. It is not kept with the
-   * turn, because the message of the prompt has it. It only tells a turn of this counting from one of an earlier reading.
+   * turn, because the message of the prompt has it. It only tells a turn of this counting from one of another.
    */
   ownIndex: number | null;
   /**

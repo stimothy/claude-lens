@@ -2,7 +2,14 @@ import { expect, test } from "vitest";
 
 import { emptyStore, namedContentsOf, Store } from "../../../sessions/history.test-helper";
 import { savingService } from "../../../sessions/session-service.test-helper";
-import { readAroundOthers, readInTurns, readLineByLine, readWhole, Transcript } from "../made-up-reading.test-helper";
+import {
+  readAroundOthers,
+  readInTurns,
+  readLineByLine,
+  readWhole,
+  Transcript,
+  workedOutOnce,
+} from "../made-up-reading.test-helper";
 import { BRANCH, BRANCH_OF_THE_BRANCH, BRANCH_WITH_IDS_OF_ITS_OWN, ORIGINAL } from "./made-up-branch.test-helper";
 
 // Each begins with the original, so that the same files in the other order begin with a branch.
@@ -30,7 +37,10 @@ const READINGS: Reading[] = [
   },
 ];
 
-const HISTORIES_OF_WHOLE_FILES = new Map<Transcript[], History>();
+// What every other reading of the same files has to leave.
+const historyOfWhole: (files: Transcript[]) => History = workedOutOnce((files: Transcript[]): History =>
+  historyAfter((store: Store): void => readWhole(store, files)),
+);
 
 type ReadFiles = (store: Store, files: Transcript[]) => void;
 type History = Record<string, string[]>;
@@ -80,19 +90,6 @@ function stopsIn(folder: Folder): Stop[] {
     .flatMap((stopped: Transcript): Stop[] =>
       stopped.lines.slice(1).map((_line: string, index: number): Stop => ({ ...folder, stopped, stop: index + 1 })),
     );
-}
-
-/** What a reading of whole files leaves. It is worked out once for the same files. */
-function historyOfWhole(files: Transcript[]): History {
-  const known: History | undefined = HISTORIES_OF_WHOLE_FILES.get(files);
-  if (known !== undefined) {
-    return known;
-  }
-
-  const history: History = historyAfter((store: Store): void => readWhole(store, files));
-  HISTORIES_OF_WHOLE_FILES.set(files, history);
-
-  return history;
 }
 
 function backwards(read: ReadFiles): ReadFiles {

@@ -212,11 +212,24 @@ test.each([
   ["an origin that is no object", { origin: "human" }, "origin"],
   ["an origin without a kind", { origin: {} }, "origin.kind"],
   ["a turn without its number", { turnPosition: { promptIndex: 1 } }, "turnPosition.turnIndex"],
+  [
+    "a turn whose number no conversation reaches",
+    { turnPosition: { turnIndex: 1_000_001, promptIndex: 1 } },
+    "turnPosition.turnIndex",
+  ],
   ["a turn without the number of prompts", { turnPosition: { turnIndex: 1 } }, "turnPosition.promptIndex"],
 ])("a prompt with %s is refused", (_reason: string, changes: MadeUpRow, field: string): void => {
   const line: string = rowLine(promptRow(changes));
 
   expect((): RowReading => readRow(line)).toThrow(new UnreadableRowError("user", [field]));
+});
+
+test("the greatest number that a turn may have is read", (): void => {
+  const row: MadeUpRow = promptRow({ turnPosition: { turnIndex: 1_000_000, promptIndex: 1 } });
+
+  const reading: RowReading = readRow(rowLine(row));
+
+  expect(reading).toHaveProperty("fact.turnPosition.turnIndex", 1_000_000);
 });
 
 test("a prompt is refused when any of the fields that say what it is is malformed", (): void => {

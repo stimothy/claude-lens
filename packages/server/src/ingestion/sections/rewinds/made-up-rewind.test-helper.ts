@@ -71,22 +71,37 @@ export const REWIND_CASES: RewindCase[] = [
     [...turn("a", 1, START), prompt("b", 2, "end of a"), ...turn("b2", 2, "end of a"), ...turn("c", 3, "end of b2")],
     [numbered(1, "a", 1), { ...numbered(2, "b", 2), calls: [] }, numbered(3, "b2", 2), numbered(4, "c", 3)],
   ),
-  // The one pair with the same number that was seen without a rewind. The second prompt did not follow the same row.
+  // The one pair with the same number that was seen without a rewind. The second prompt did not follow the same row. The
+  // rewind after it goes back to the first of the two, whose ID sorts last, so that no other one can pass for it.
   inTheOriginal(
     "two prompts at nearly the same time",
     [
       ...turn("a", 1, START),
       ...turn("a2", 1, START),
       prompt("b", 2, "end of a2"),
-      ...turn("b, too", 2, "b"),
-      ...turn("c", 3, "end of b, too"),
+      ...turn("also b", 2, "b"),
+      ...turn("b2", 2, "end of a2"),
+      ...turn("c", 3, "end of b2"),
     ],
     [
       numbered(1, "a", 1),
       numbered(2, "a2", 1),
-      { ...numbered(3, "b", 2), calls: ["call of b, too"] },
-      numbered(4, "c", 3),
+      { ...numbered(3, "b", 2), calls: ["call of also b"] },
+      numbered(4, "b2", 2),
+      numbered(5, "c", 3),
     ],
+  ),
+  inTheOriginal(
+    "a prompt whose row stands twice",
+    [
+      ...turn("a", 1, START),
+      prompt("b", 2, "end of a"),
+      call("call of b", "b"),
+      prompt("b", 2, "end of a"),
+      call("next call of b", "b"),
+      ...turn("c", 3, "end of a"),
+    ],
+    [numbered(1, "a", 1), { ...numbered(2, "b", 2), calls: ["call of b", "next call of b"] }, numbered(3, "c", 3)],
   ),
   inTheBranch(
     "a branch rewound to its first own prompt",

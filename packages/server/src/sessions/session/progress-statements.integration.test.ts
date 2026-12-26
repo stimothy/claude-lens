@@ -38,7 +38,7 @@ test.each<[string, Partial<ReadingProgress>]>([
   expect(found).toEqual({ ...progress, runningPrompt: null });
 });
 
-test("the prompt that started the running turn is found with the number of Claude Code and the row that it follows", (): void => {
+test("the prompt that started the running turn is found, and no other prompt of that turn", (): void => {
   const { repository }: Store = emptyStore();
   const turn: RunningTurn = { ...FIRST_TURN, turnIndex: 4 };
   repository.save(
@@ -52,7 +52,8 @@ test("the prompt that started the running turn is found with the number of Claud
           ownPosition: { turnIndex: 2, promptIndex: 2 },
           followsRowUuid: "row-3",
         }),
-        aMessage({ rowUuid: "prompt-5", turn, ownPosition: { turnIndex: 2, promptIndex: 3 }, followsRowUuid: "row-4" }),
+        // Its ID sorts before the right one, so that taking any prompt of the turn finds this one.
+        aMessage({ rowUuid: "prompt-3", turn, ownPosition: { turnIndex: 2, promptIndex: 3 }, followsRowUuid: "row-4" }),
       ],
       progress: aProgress({ runningTurn: turn }),
     }),
@@ -60,7 +61,10 @@ test("the prompt that started the running turn is found with the number of Claud
 
   const found: StoredProgress | null = repository.progressOf("41");
 
-  expect(found).toMatchObject({ runningTurn: turn, runningPrompt: { ownIndex: 2, followsRowUuid: "row-3" } });
+  expect(found).toMatchObject({
+    runningTurn: turn,
+    runningPrompt: { rowUuid: "prompt-4", ownIndex: 2, followsRowUuid: "row-3" },
+  });
 });
 
 test("a turn whose owner is not known is not running for the rows that follow", (): void => {

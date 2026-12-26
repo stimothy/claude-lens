@@ -45,6 +45,10 @@ const PROMPT_FIELDS: KnownFields = {
   message: knownByName("content", "role"),
 };
 
+// The history adds to the number after every rewind, and a number past 2^53 could not be read back from the database. A
+// prompt raises the sum by this much at most, so it would take billions of prompts in one file to get there.
+const GREATEST_TURN_INDEX = 1_000_000;
+
 /** Checks who sent a message, where the message says so. */
 export const ORIGIN: z.ZodType<Origin | null> = z.object({ kind: z.string() }).nullable().default(null);
 
@@ -55,7 +59,10 @@ const PROMPT_ROW: z.ZodType<PromptRow> = z.object({
   promptSource: OPTIONAL_TEXT,
   rowSource: OPTIONAL_TEXT,
   turnOrigin: OPTIONAL_TEXT,
-  turnPosition: z.object({ turnIndex: COUNT, promptIndex: COUNT }).nullable().default(null),
+  turnPosition: z
+    .object({ turnIndex: z.int().nonnegative().max(GREATEST_TURN_INDEX), promptIndex: COUNT })
+    .nullable()
+    .default(null),
 });
 
 /** Who sent a message. */

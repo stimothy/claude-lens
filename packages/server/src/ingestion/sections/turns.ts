@@ -9,6 +9,8 @@ export interface PlacedPrompt {
   prompt: PromptFact;
   /** Whose the prompt is. */
   owner: FactOwner;
+  /** The row of the prompt, by its ID. */
+  rowUuid: string;
   /** The row that the prompt follows, by its ID, or `null` when it names none. */
   followsRowUuid: string | null;
 }
@@ -46,7 +48,7 @@ export class Turns {
 
   /**
    * Finds the turn that a prompt starts, or `null` when the prompt belongs to the one that is running. The started turn is
-   * the running one from here on.
+   * the running one from here on. When the row that started the running turn comes again, it starts the same turn again.
    *
    * A main conversation numbers its turns itself, and after a rewind they are counted on from there. The turns of the agent
    * whose transcript it is are counted from the first one. In its transcript a prompt of anybody else starts none.
@@ -56,14 +58,15 @@ export class Turns {
       this.transcript.agentId === null ? this.startedInMain(placed) : this.startedByAgent(placed);
     if (started !== null) {
       const { owner, turnIndex, ownIndex }: StartedTurn = started;
+      const { rowUuid, followsRowUuid }: PlacedPrompt = placed;
       this.runningTurn = { owner, turnIndex };
-      this.runningPrompt = ownIndex === null ? null : { ownIndex, followsRowUuid: placed.followsRowUuid };
+      this.runningPrompt = ownIndex === null ? null : { rowUuid, ownIndex, followsRowUuid };
     }
 
     return started;
   }
 
-  private startedInMain({ prompt, owner, followsRowUuid }: PlacedPrompt): StartedTurn | null {
+  private startedInMain({ prompt, owner, rowUuid, followsRowUuid }: PlacedPrompt): StartedTurn | null {
     const ownIndex: number | null = ownIndexOf(prompt, owner);
     if (ownIndex === null) {
       return null;
@@ -72,16 +75,19 @@ export class Turns {
       return { owner, turnIndex: ownIndex, ownIndex: null };
     }
 
-    const turnIndex: number | null = this.countedIndex({ ownIndex, followsRowUuid });
+    const turnIndex: number | null = this.countedIndex({ rowUuid, ownIndex, followsRowUuid });
 
     return turnIndex === null ? null : { owner, turnIndex, ownIndex };
   }
 
   /** Counts the turn of a numbered prompt of the conversation, or gives `null` when the prompt belongs to the running one. */
-  private countedIndex({ ownIndex, followsRowUuid }: NumberedPrompt): number | null {
+  private countedIndex({ rowUuid, ownIndex, followsRowUuid }: NumberedPrompt): number | null {
     const { runningTurn, runningPrompt }: Turns = this;
     if (runningTurn === null || runningPrompt === null) {
       return ownIndex;
+    }
+    if (rowUuid === runningPrompt.rowUuid) {
+      return runningTurn.turnIndex;
     }
     if (ownIndex < runningPrompt.ownIndex) {
       return runningTurn.turnIndex + 1;

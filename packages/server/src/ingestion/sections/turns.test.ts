@@ -9,7 +9,7 @@ const MAIN_TRANSCRIPT: TranscriptIdentity = { sessionId: "session-1", agentId: n
 const AGENT_TRANSCRIPT: TranscriptIdentity = { sessionId: "session-1", agentId: "agent-1" };
 const THIRD_TURN: RunningTurn = { owner: MAIN, turnIndex: 3 };
 // Two turns were rewound before, so Claude Code calls the running turn its first one.
-const PROMPT_OF_THIRD_TURN: NumberedPrompt = { ownIndex: 1, followsRowUuid: "start" };
+const PROMPT_OF_THIRD_TURN: NumberedPrompt = { rowUuid: "prompt of turn 3", ownIndex: 1, followsRowUuid: "start" };
 const THIRD_TURN_OF_AGENT: RunningTurn = { owner: AGENT, turnIndex: 3 };
 
 interface TurnCase {
@@ -59,7 +59,12 @@ test.each<TurnCase>([
 ])("in the transcript of a main conversation, $about", ({ prompt, owner, started, running }: TurnCase): void => {
   const turns = new Turns(MAIN_TRANSCRIPT, THIRD_TURN, PROMPT_OF_THIRD_TURN);
 
-  const startedTurn: StartedTurn | null = turns.startedBy({ prompt, owner, followsRowUuid: "row 9" });
+  const startedTurn: StartedTurn | null = turns.startedBy({
+    prompt,
+    owner,
+    rowUuid: "row 10",
+    followsRowUuid: "row 9",
+  });
 
   expect(startedTurn).toEqual(started);
   expect(turns.running).toEqual(running);
@@ -118,7 +123,12 @@ test.each<TurnCase>([
 ])("in the transcript of an agent, $about", ({ prompt, owner, started, running }: TurnCase): void => {
   const turns = new Turns(AGENT_TRANSCRIPT, THIRD_TURN_OF_AGENT, null);
 
-  const startedTurn: StartedTurn | null = turns.startedBy({ prompt, owner, followsRowUuid: "row 9" });
+  const startedTurn: StartedTurn | null = turns.startedBy({
+    prompt,
+    owner,
+    rowUuid: "row 10",
+    followsRowUuid: "row 9",
+  });
 
   expect(startedTurn).toEqual(started);
   expect(turns.running).toEqual(running);
@@ -132,6 +142,7 @@ test.each([null, "coordinator", "human"])(
     const startedTurn: StartedTurn | null = turns.startedBy({
       prompt: aPrompt({ origin }),
       owner: AGENT,
+      rowUuid: "row 1",
       followsRowUuid: null,
     });
 
@@ -146,6 +157,7 @@ test("a summary before the first prompt of an agent starts no turn", (): void =>
   const startedTurn: StartedTurn | null = turns.startedBy({
     prompt: aPrompt({ isCompactionSummary: true }),
     owner: AGENT,
+    rowUuid: "row 1",
     followsRowUuid: null,
   });
 
@@ -164,7 +176,7 @@ test.each<[string, NumberedPrompt, NumberedPrompt, number | null]>([
 ])(
   "a prompt with %s is compared with the prompt that started the running turn, which is the seventh",
   (_case: string, runningPrompt: NumberedPrompt, next: NumberedPrompt, expected: number | null): void => {
-    const turns = new Turns(MAIN_TRANSCRIPT, { owner: MAIN, turnIndex: 7 }, runningPrompt);
+    const turns = new Turns(MAIN_TRANSCRIPT, { owner: MAIN, turnIndex: 7 }, { ...runningPrompt, rowUuid: "running" });
 
     const started: StartedTurn | null = turns.startedBy(placed(next));
 
@@ -173,12 +185,22 @@ test.each<[string, NumberedPrompt, NumberedPrompt, number | null]>([
   },
 );
 
+test("the row of the running prompt starts no other turn when it comes again, and the count goes on", (): void => {
+  const turns = new Turns(MAIN_TRANSCRIPT, THIRD_TURN, PROMPT_OF_THIRD_TURN);
+
+  const again: StartedTurn | null = turns.startedBy(placed(PROMPT_OF_THIRD_TURN));
+  const next: StartedTurn | null = turns.startedBy(placed(numbered(2, "end of 3")));
+
+  expect(again).toEqual({ owner: MAIN, turnIndex: 3, ownIndex: 1 });
+  expect(next).toEqual({ owner: MAIN, turnIndex: 4, ownIndex: 2 });
+});
+
 test("a second prompt of the running turn does not become the one that later prompts are compared with", (): void => {
   const turns = new Turns(MAIN_TRANSCRIPT, null, null);
   turns.startedBy(placed(numbered(1, "start")));
   turns.startedBy(placed(numbered(1, "prompt 1")));
 
-  const started: StartedTurn | null = turns.startedBy(placed(numbered(1, "start")));
+  const started: StartedTurn | null = turns.startedBy(placed({ ...numbered(1, "start"), rowUuid: "after the rewind" }));
 
   expect(started).toEqual({ owner: MAIN, turnIndex: 2, ownIndex: 1 });
 });
@@ -192,7 +214,7 @@ test.each<[string, FactOwner]>([
     const inOneGo = new Turns(MAIN_TRANSCRIPT, THIRD_TURN, PROMPT_OF_THIRD_TURN);
     const other: StartedTurn | null = inOneGo.startedBy({ ...placed(numbered(1, "start")), owner });
     // The history knows the prompt of another session too.
-    const afterAStop = new Turns(MAIN_TRANSCRIPT, other, { ownIndex: 1, followsRowUuid: "start" });
+    const afterAStop = new Turns(MAIN_TRANSCRIPT, other, numbered(1, "start"));
 
     const started: (StartedTurn | null)[] = [inOneGo, afterAStop].map((turns: Turns): StartedTurn | null =>
       turns.startedBy(placed(numbered(1, "start"))),
@@ -202,16 +224,17 @@ test.each<[string, FactOwner]>([
   },
 );
 
-function placed({ ownIndex, followsRowUuid }: NumberedPrompt): PlacedPrompt {
+function placed({ rowUuid, ownIndex, followsRowUuid }: NumberedPrompt): PlacedPrompt {
   return {
     prompt: aPrompt({ turnPosition: { turnIndex: ownIndex, promptIndex: ownIndex } }),
     owner: MAIN,
+    rowUuid,
     followsRowUuid,
   };
 }
 
 function numbered(ownIndex: number, followsRowUuid: string | null): NumberedPrompt {
-  return { ownIndex, followsRowUuid };
+  return { rowUuid: `prompt ${ownIndex} after ${followsRowUuid ?? "nothing"}`, ownIndex, followsRowUuid };
 }
 
 function aPrompt(changes: Partial<PromptFact> = {}): PromptFact {

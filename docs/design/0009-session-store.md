@@ -3,7 +3,7 @@ id: "0009"
 title: Session store
 description: "Which tables hold the history of the sessions and what each value means, how saving the same thing again changes nothing, and what the queries over the history have to watch for."
 createdAt: 2026-12-24T10:15:28Z
-updatedAt: 2026-12-26T10:59:41Z
+updatedAt: 2026-12-26T11:45:28Z
 ---
 
 # Session store
@@ -107,13 +107,13 @@ What the reader did not understand of a small file is not kept. Only the [status
 
 A turn is known by its agent and its number. **The number says in which order the turns of a conversation came, and it is no name.** A page that numbers the turns goes by their rank.
 
-In the main conversation the number is Claude Code's own as long as there was no rewind. Claude Code numbers a prompt by [how deep it stands in the conversation](0007-transcripts.md#a-rewind), so after a rewind the same numbers come again. The history goes on counting instead: the turn after a rewind gets the next number, and every later one moves by the same amount. The rewound turns keep their numbers and their calls, which were paid for. The transcript of another agent has no numbers, so its turns are counted from the first one. [The ingestion](0011-ingestion.md#turns) has the rules for both, and the store only keeps the number. A [queued message](0007-transcripts.md#prompts-and-turns) starts no turn, neither in an agent nor in the main conversation.
+In the main conversation the number is Claude Code's own as long as there was no rewind. Claude Code numbers a prompt by [how deep it stands in the conversation](0007-transcripts.md#a-rewind), so after a rewind the same numbers come again. The history goes on counting instead: the turn after a rewind gets the next number, and every later one moves by the same amount. The rewound turns keep their numbers and their calls, which were paid for. The transcript of another agent has no numbers, so its turns are counted from the first one. [Turns of a conversation](0022-turns-of-a-conversation.md) has the rules for both, and the store only keeps the number. A [queued message](0007-transcripts.md#prompts-and-turns) starts no turn, neither in an agent nor in the main conversation.
 
 **The running turn belongs to one conversation.** A file can hold rows of several, as [Whose a row is](#whose-a-row-is) explains. The caller hands over the turn that was running at the place of a fact together with the conversation that started it. The store gives the fact this turn only when both belong to the same conversation. Otherwise it would name a turn that does not exist, the section could not be saved, and its file would never be read any further.
 
 **Claude Code's own number stays with the message of the prompt,** in `message.own_turn_index`, beside the row that the prompt follows. This also holds for a prompt that starts no turn, such as one from a [copied row](0021-copies-of-a-transcript.md). The two tell which turns were rewound: when the own number of a turn is not greater than that of the turn before it, every earlier turn with the same own number or a greater one was left behind.
 
-They also carry the count from one reading to the next. The number of a turn less the own number of its prompt is by how much the turns have moved, so this difference has no column of its own. The [progress of a file](#the-progress-of-a-file) names the running turn, that turn names its prompt, and the message of the prompt holds what the next prompt is compared with.
+They also carry the count from one reading to the next. The number of a turn less the own number of its prompt is by how much the turns have moved, so this difference has no column of its own. The [progress of a file](#the-progress-of-a-file) names the running turn, that turn names the row of its prompt, and the message of the prompt holds what else the next prompt is compared with.
 
 ### Texts
 
@@ -207,7 +207,7 @@ A transcript can be read twice, a newer version of the tool can read it better, 
 | Cost total | Session and start of the count, and for its parts the model | Each figure keeps the greatest that was saved |
 | Problems of a file | The file | They are replaced together with the progress |
 
-The rules do not depend on the order in which files are read, except where this document says so. What comes from a single row is replaced also by missing values, so that a reader that holds a value back takes it away from the history too. Two values are the exception. The turn comes from the place in the file and not from the row, so a copied row does not know it. The row that a message follows is missing from a [copy with an ID of its own](0021-copies-of-a-transcript.md), which would otherwise erase what the original said.
+The rules do not depend on the order in which files are read, except where this document says so and where [the count of the turns begins again](0022-turns-of-a-conversation.md#where-the-count-begins-again) after a rewind. What comes from a single row is replaced also by missing values, so that a reader that holds a value back takes it away from the history too. Two values are the exception. The turn comes from the place in the file and not from the row, so a copied row does not know it. The row that a message follows is missing from a [copy with an ID of its own](0021-copies-of-a-transcript.md), which would otherwise erase what the original said.
 
 The rows of a call are saved in the order of the file, so the last one has the last word on its figures. In about 10,000 real calls, no two rows of a call had different figures.
 
@@ -215,7 +215,7 @@ A later reading can thus correct or complete what an earlier one saved. It never
 
 This matters for the turns, which the reader counts. When a newer reader finds a prompt or a rewind that an older one had missed, every later number shifts, and each turn gets its right prompt, because that prompt is the earlier one. This holds as long as each prompt of the conversation is later than the one before it. With equal or falling times, one prompt of an agent can be lost and another can stand in two turns, and reading again does not repair it.
 
-In the main conversation, equal times do no harm. All prompts to which one count gives the same number have the same own number, so a stored prompt with another one is left from an earlier count, and the new prompt takes its place at whatever time. Only a prompt with the same own number that was sent before the right one, although it stands further down in the file, keeps the turn. A reading that stops in this turn then compares the next prompt with the wrong one and can miss a rewind.
+In the main conversation, equal times do no harm. All prompts to which one count gives the same number have the same own number, so a stored prompt with another one is left from an earlier count, and the new prompt takes its place at whatever time. An earlier count is that of another reading, or the one before a [new beginning](0022-turns-of-a-conversation.md#where-the-count-begins-again) in the same one. Only a prompt with the same own number that was sent before the right one, although it stands further down in the file, keeps the turn. A reading that stops in this turn then compares the next prompt with the wrong one and can miss a rewind.
 
 A turn whose number no prompt gets any more stays with its old prompt. This happens when a newer reader counts fewer turns, and when it moves a turn and gives the old number to no other. After fewer turns, calls can also stand in the wrong one, so a reader that counts fewer must first take away the turns of the conversation. No code does this yet.
 
@@ -235,7 +235,7 @@ Claude Code begins the transcript of a branched session with copies of rows of t
 
 ### The progress of a file
 
-A file is known by an ID and not by its path, because Claude Code moves a transcript when its session enters a worktree. The ID is a text that the store does not interpret. Beside the path and the number of bytes read, the progress holds a hash of the bytes just before that point, whether the point lies inside a line that is too long to be read, the number of rows before it, and the turn that was running there with its conversation. With the turn, the reading can go on in the middle of one. Whoever asks for the progress also gets Claude Code's own number of the prompt that started this turn and the row that it follows, which are found through the turn and its message.
+A file is known by an ID and not by its path, because Claude Code moves a transcript when its session enters a worktree. The ID is a text that the store does not interpret. Beside the path and the number of bytes read, the progress holds a hash of the bytes just before that point, whether the point lies inside a line that is too long to be read, the number of rows before it, and the turn that was running there with its conversation. With the turn, the reading can go on in the middle of one. Whoever asks for the progress also gets the row of the prompt that started this turn, Claude Code's own number of it and the row that it follows. They are found through the turn and its message.
 
 It also holds the problems of the whole file up to that point, as totals and not only those of the last section. The code that reads the file gets them back with the progress and adds to them. The number of rows, `read_rows`, is there for them: only with it can a page say how large a part of a file was not understood, and it cannot be found out any more once Claude Code has deleted the transcript. The store does not count. The ingestion adds each row, also one that the reader could not read and one that was too long to be given to it. A section that is saved twice, or a file that is read again from the start, therefore counts nothing twice.
 

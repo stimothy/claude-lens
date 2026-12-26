@@ -69,6 +69,18 @@ export function saveSections(service: SessionService, sections: Iterable<Transcr
   }
 }
 
+/** Makes a function that works out something about made-up files once and remembers it for the same list of files. */
+export function workedOutOnce<Result>(workOut: (files: Transcript[]) => Result): (files: Transcript[]) => Result {
+  const known = new Map<Transcript[], Result>();
+
+  return (files: Transcript[]): Result => {
+    const result: Result = known.get(files) ?? workOut(files);
+    known.set(files, result);
+
+    return result;
+  };
+}
+
 function stepsOfOneLine(file: TranscriptFile, lines: string[]): AddedLines[] {
   const steps: AddedLines[] = [];
   let offset = 0;

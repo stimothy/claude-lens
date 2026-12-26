@@ -64,6 +64,7 @@ const PROGRESS_ROW: z.ZodType<ProgressRow> = z.object({
   turnIndex: z.int().nullable(),
   turnSessionId: z.string().nullable(),
   turnAgentId: z.string().nullable(),
+  promptRowUuid: z.string().nullable(),
   ownTurnIndex: z.int().nullable(),
   followsRowUuid: z.string().nullable(),
 });
@@ -80,6 +81,7 @@ type ProgressRow = Omit<ReadingProgress, "problems" | "runningTurn"> & {
   turnIndex: number | null;
   turnSessionId: string | null;
   turnAgentId: string | null;
+  promptRowUuid: string | null;
   ownTurnIndex: number | null;
   followsRowUuid: string | null;
 };
@@ -151,10 +153,17 @@ export class DatabaseSessionRepository implements SessionRepository {
     if (row === undefined) {
       return null;
     }
-    const { turnIndex, turnSessionId, turnAgentId, ownTurnIndex, followsRowUuid, ...progress }: ProgressRow =
-      PROGRESS_ROW.parse(row);
+    const {
+      turnIndex,
+      turnSessionId,
+      turnAgentId,
+      promptRowUuid: rowUuid,
+      ownTurnIndex: ownIndex,
+      followsRowUuid,
+      ...progress
+    }: ProgressRow = PROGRESS_ROW.parse(row);
     const runningPrompt: NumberedPrompt | null =
-      ownTurnIndex === null ? null : { ownIndex: ownTurnIndex, followsRowUuid };
+      rowUuid === null || ownIndex === null ? null : { rowUuid, ownIndex, followsRowUuid };
 
     return {
       ...progress,

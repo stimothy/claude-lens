@@ -3,7 +3,7 @@ id: "0007"
 title: Transcripts
 description: "What the rows of Claude Code's transcripts look like, which typed facts the server reads from them, and what happens to a row or a field that it does not know or cannot read."
 createdAt: 2026-12-24T08:07:27Z
-updatedAt: 2026-12-26T10:59:41Z
+updatedAt: 2026-12-26T11:45:28Z
 ---
 
 # Transcripts
@@ -60,7 +60,7 @@ When Claude Code adds a field, the reading reports it until its name is added to
 
 ### What leaves a row
 
-A transcript can hold secrets, and the history outlives it. A fact therefore carries figures, names and paths, and only three kinds of text: that of a prompt of turn 1 of the main conversation, the titles of a session and its recaps. What Claude writes, what a tool is given and returns, the summary after a compaction and what any later message says stays behind in `readRow`. The small file of an agent adds a fourth kind, the description in which Claude says in a few words what the agent is for, as a title does for a session. It is taken [from this file alone](#agents-and-their-parents), and stays behind in the input of the tool call that started the agent. What else the file says as a text, such as the folder of a worktree, is not handed on. [Prompts and turns](#prompts-and-turns) says which text of a prompt the history keeps.
+A transcript can hold secrets, and the history outlives it. A fact therefore carries figures, names and paths, and only three kinds of text: that of a prompt of the main conversation to which Claude Code gave the number 1, the titles of a session and its recaps. What Claude writes, what a tool is given and returns, the summary after a compaction and what any other message says stays behind in `readRow`. The small file of an agent adds a fourth kind, the description in which Claude says in a few words what the agent is for, as a title does for a session. It is taken [from this file alone](#agents-and-their-parents), and stays behind in the input of the tool call that started the agent. What else the file says as a text, such as the folder of a worktree, is not handed on. [Prompts and turns](#prompts-and-turns) says which text of a prompt the history keeps.
 
 This also holds for errors. `UnreadableRowError` names the type of the row and the paths of the fields that could not be read, each once, but no other value. For a line that is not JSON it hands on no cause, because the error of the JSON parser quotes the line.
 
@@ -192,11 +192,11 @@ The row of an API error is an assumption. No such row was among those that were 
 
 ### Prompts and turns
 
-Claude Code numbers the turns of a main conversation itself, in the field `turnPosition` of a prompt. A prompt without that field belongs to the running turn. The number says [how deep the prompt stands in the conversation](#a-rewind), and not how many prompts there were. The summary that Claude Code writes after a compaction has the field too, but there it repeats the number of an earlier turn. The fact of a summary therefore has no turn position, so that no turn can start at it by mistake.
+Claude Code numbers the turns of a main conversation itself, in the field `turnPosition` of a prompt. A prompt without that field belongs to the running turn. The number says [how deep the prompt stands in the conversation](#a-rewind), and not how many prompts there were. A number above 1,000,000 [makes the row unreadable](0022-turns-of-a-conversation.md#a-prompt-that-cannot-be-read), as a malformed one does. The summary that Claude Code writes after a compaction has the field too, but there it repeats the number of an earlier turn. The fact of a summary therefore has no turn position, so that no turn can start at it by mistake.
 
 The transcript of an agent has no turn positions. The fact and its context carry what the start of a turn can be worked out from: the origin of the prompt, what wrote the row and the row that it follows.
 
-A prompt of turn 1 hands on its text only when its row says that it is not of an agent, with `isSidechain` set to `false` and no `agentId`. A row that leaves this open is read without the text, and what it lacks is reported. Every prompt of turn 1 that was seen says it. The text consists of the blocks of the type `text`, the only type that was seen in a prompt. Another type is reported as `message.content[].type`, and a block without its text as `message.content[].text`.
+A prompt with the number 1 hands on its text only when its row says that it is not of an agent, with `isSidechain` set to `false` and no `agentId`. A row that leaves this open is read without the text, and what it lacks is reported. Every such prompt that was seen says it. The text consists of the blocks of the type `text`, the only type that was seen in a prompt. Another type is reported as `message.content[].type`, and a block without its text as `message.content[].text`.
 
 A message that arrives while Claude is working often has no `user` row. It is an attachment of the type `queued_command`, and unless it was [handed down](#prompts-handed-down-to-an-agent), its fact is a **queued message** and not a prompt, so that nothing takes it for the start of a turn. It carries its origin, but not its text. A missing origin is `null`, and `attachment.origin` is reported.
 
@@ -208,13 +208,15 @@ When a turn of the main conversation is over, Claude Code writes a row with its 
 
 The origin is Claude Code's own word, such as `human`, `peer` or `task-notification`. Where a prompt has no origin of its own, the fact takes the one that Claude Code gives to the turn.
 
-Several prompts can have the same position: after a rewind, and in one pair of prompts that arrived within milliseconds of each other. One row cannot show whether it is the first of them. [The ingestion](0011-ingestion.md#turns) puts the rows together and finds which prompt starts a turn, and with which number. The fact carries an `initialText` for every prompt with the number 1 whose row says that it belongs to the main conversation, and the history keeps only [that of the prompt that starts turn 1](0009-session-store.md#the-initial-prompt).
+Several prompts can have the same position: after a rewind, and in one pair of prompts that arrived within milliseconds of each other. One row cannot show whether it is the first of them. [The ingestion](0022-turns-of-a-conversation.md) puts the rows together and finds which prompt starts a turn, and with which number. The fact carries an `initialText` for every prompt with the number 1 whose row says that it belongs to the main conversation, and the history keeps only [that of the prompt that starts turn 1](0009-session-store.md#the-initial-prompt).
 
 ### A rewind
 
 When the user rewinds a conversation, Claude Code removes nothing from the transcript. The rewound rows stay where they stood, with their calls, and Claude Code's own cost total counts these calls too. The new prompt follows the row that the rewound prompt followed, and it gets the same `turnPosition` with an `uuid` of its own. The prompt after it goes on from there. The only other mark is a `last-prompt` row with `explicit` set to `true` further down, which [is not read](#rows-without-a-fact).
 
-This was read from one session of Claude Code 2.1.358, which was rewound to its first prompt. Not seen were a rewind to a later prompt or of the last turn alone, one that also restores the code, and one across a compaction.
+**A compaction does not lower the number,** so a smaller one tells a rewind. In 14 other real transcripts of main conversations, which held no rewind, with 841 prompts and 25 compactions, the number never went down and never came back after another turn.
+
+The rewind was read from one session of Claude Code 2.1.358, which was rewound to its first prompt. Not seen were a rewind to a later prompt or of the last turn alone, one that also restores the code, and one across a compaction.
 
 ### Prompts handed down to an agent
 

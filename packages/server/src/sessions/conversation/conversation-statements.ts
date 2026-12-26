@@ -4,7 +4,7 @@ import { OWNER_MAY_CHANGE_ROW } from "../ownership-statements";
  * Saves a turn. The earliest prompt that has the number starts it, so an earlier one that is read later takes it over.
  *
  * All prompts to which one counting gives the same number have the same number of Claude Code. A stored prompt with another
- * one got its place from an earlier reading that counted differently, so the new one replaces it at whatever time.
+ * one got its place from another counting, such as that of an earlier reading, so the new one replaces it at whatever time.
  */
 export const SAVE_TURN = `
   INSERT INTO turn (

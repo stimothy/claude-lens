@@ -3,7 +3,7 @@ id: "0021"
 title: Copies of a transcript
 description: "What Claude Code copies when a session is branched, whose a copied row is and what it gives to the history, and which limits are known."
 createdAt: 2026-12-26T10:57:09Z
-updatedAt: 2026-12-26T10:59:41Z
+updatedAt: 2026-12-26T11:45:28Z
 ---
 
 # Copies of a transcript
@@ -12,7 +12,7 @@ A branched session begins with rows that another session has already written. Th
 
 ## What Claude Code copies
 
-When a session is branched, Claude Code begins the transcript of the new session with copies of rows of the original. It copies the rows of the conversation as it stood, without the turns that a rewind had left behind and without the rows that have no ID, such as requests and titles. A copied row keeps its `uuid`, its time and the IDs of its call and its tools, but it names the branch as its session. It also gets the field `forkedFrom` with the session and the `uuid` of its original, by which the reader [knows it](0007-transcripts.md#copied-rows).
+When a session is branched, Claude Code begins the transcript of the new session with copies of rows of the original. It copies the rows of the conversation as it stood, without the turns that a rewind had left behind and without the rows that have no ID, such as requests and titles. A copied row keeps its `uuid`, its `parentUuid`, its time and the IDs of its call and its tools, but it names the branch as its session. It also gets the field `forkedFrom` with the session and the `uuid` of its original, by which the reader [knows it](0007-transcripts.md#copied-rows).
 
 No row says in so many words where the branch began: it is the last row with `forkedFrom`. The first own rows of the branch name the original as the session that it derives from, and its first own prompt goes on with the numbers of the copied turns. The original gains nothing that names the branch.
 
@@ -26,11 +26,11 @@ This was read from one session and its branch, which Claude Code 2.1.358 wrote. 
 
 **A copied row gives nothing that is known by its place in a file**, because the branch holds only a part of the original:
 
-- It starts no turn and names none. The turn that is running for the rows of the branch goes on, and the [turns of the branch](0011-ingestion.md#turns) are counted from its own prompts alone. A rewind to before the place where it began is therefore counted on like any other.
+- It starts no turn and names none. The turn that is running for the rows of the branch goes on, and the [turns of the branch](0022-turns-of-a-conversation.md) are counted from its own prompts alone. A rewind to before the place where it began is therefore counted on like any other.
 - It says nothing about the type of an agent.
 - It gives a start only where none is stored. When the branch is read alone, the first copied row in the file gives it, and not the earliest one. The times of a transcript do not only grow, so with the earliest one the start would depend on where the reading was cut.
 
-Everything else of a copied row is saved like that of any other row. It says the same as the original, so nothing changes when one replaces the other.
+Everything else of a copied row is saved like that of any other row. It says the same as the original, so nothing changes when one replaces the other. The count of the turns relies on this too: whether the original was rewound is seen from [the row that a prompt follows](0022-turns-of-a-conversation.md#in-a-main-conversation), and the copy of the prompt can be what the history has of it. A copy with the same `uuid` that named another row there would hide a rewind. In the branch that was read, every copy named the row that its original follows.
 
 A copied row whose `forkedFrom` names another `uuid` than its own has an ID of its own. The row that it follows is then a row of the branch, so it does not say which row its original follows, and the message keeps what the original said. No real file had this shape.
 

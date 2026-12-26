@@ -36,6 +36,8 @@ export interface StoredProgress extends ReadingProgress {
 
 /** What tells of a prompt that Claude Code numbered whether the next one comes after a rewind. */
 export interface NumberedPrompt {
+  /** The row of the prompt, by its ID. */
+  rowUuid: string;
   /** The number that Claude Code gave the turn of the prompt. */
   ownIndex: number;
   /** The row that the prompt follows, by its ID, or `null` when it names none. */

@@ -25,7 +25,8 @@ export const FIND_PROGRESS = `
   SELECT file_id AS fileId, path, read_bytes AS offset, preceding_hash AS precedingHash,
     is_inside_skipped_line AS insideSkippedLine, reader_version AS readerVersion, read_rows AS readRows,
     running_turn_index AS turnIndex, session.claude_session_id AS turnSessionId, agent.claude_agent_id AS turnAgentId,
-    message.own_turn_index AS ownTurnIndex, message.follows_row_uuid AS followsRowUuid
+    turn.prompt_row_uuid AS promptRowUuid, message.own_turn_index AS ownTurnIndex,
+    message.follows_row_uuid AS followsRowUuid
   FROM transcript_file
   LEFT JOIN agent ON agent.id = running_turn_agent_id
   LEFT JOIN session ON session.id = agent.session_id
