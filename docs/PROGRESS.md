@@ -28,8 +28,7 @@ This section lists work that needs a decision or input from the Commander.
 
 This section lists work that is ready to start, in the order it should be picked up.
 
-- The second change of the second milestone is in review: the shared pieces and named sizes of the look ([G0043](backlog/G0043-look-of-tables-and-buttons-stands-twice.md)).
-- The fourth change of the second milestone, the route for the page of the settings, is being built. The fifth, the three drafts of the look, follows the second. It holds the color of links in the group of success, warning and error from the start ([G0053](backlog/G0053-color-of-links-is-in-no-group-of-the-check-of-told-apart-colors.md)).
+- The fourth change of the second milestone, the route for the page of the settings, is being built. The fifth, the three drafts of the look, can start. It holds the color of links in the group of success, warning and error from the start ([G0053](backlog/G0053-color-of-links-is-in-no-group-of-the-check-of-told-apart-colors.md)), and its header and footer stay in view ([D0134](decisions/2026-12-26.md#d0134-the-header-and-the-footer-stay-in-view-while-a-page-scrolls)).
 
 ## Blocked
 
