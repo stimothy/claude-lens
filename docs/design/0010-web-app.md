@@ -3,7 +3,7 @@ id: "0010"
 title: Web app
 description: "How the web app is laid out and built, what its frame gives every page, how it asks the server, how it fits a narrow screen, how its theme works, how it draws charts, and how it is kept from loading anything from outside."
 createdAt: 2026-12-24T11:24:00Z
-updatedAt: 2026-12-26T08:05:57Z
+updatedAt: 2026-12-26T08:24:09Z
 ---
 
 # Web app
@@ -156,11 +156,11 @@ The calculation has limits. It cannot say whether real people with each type of 
 
 ### The named sizes
 
-The distances, the corners and the font sizes have names too. They stand in [sizes.css](../../packages/web/src/theme/sizes.css) beside the colors. Four distances make a scale for the space around and between things, from `--distance-tiny` to `--distance-large`. A distance beside the scale is named after the one place that it is for, such as `--distance-list-indent`. These values are provisional as well.
+The distances, the corners and the font sizes have names like the colors. They stand in [sizes.css](../../packages/web/src/theme/sizes.css) beside the colors. Four distances make a scale for the space around and between things, from `--distance-tiny` to `--distance-large`. A distance beside the scale is named after the one place that it is for, such as `--distance-list-indent`. These values are provisional as well.
 
 No other style sheet writes such a size as a figure. The test [named-sizes.test.mjs](../../named-sizes.test.mjs) looks at each `font-size`, `font`, `border-radius`, `margin`, `padding` and `gap`, with their longhands. It allows a name in `var(...)` without a value to fall back on, `0`, `auto`, `inherit`, a percentage, and a `calc(...)` over these. A length in any unit is a figure, also one that follows the text, such as `0.5lh`. The amounts of a chart need just that one, so it has the name `--distance-half-line`.
 
-Other measures stand where they are used: the width of a border, how wide or high something is, and the width at which a table changes its form. The test also misses a figure that another style sheet first puts into a custom property of its own, and one that a component sets through `style`. Both are left to the review. It does not know which names there are either. A misspelled one is caught only once the app is built, by [the check of the built page](#what-the-check-of-the-built-page-refuses).
+Other measures stand where they are used: the width of a border, how wide or high something is, and the width at which a table changes its form. The test also misses a figure that another style sheet first puts into a custom property of its own, one in a property whose name is written with an escape, and one that a component sets through `style`. These are left to the review. It does not know which names there are either. A misspelled one is caught only once the app is built, by [the check of the built page](#what-the-check-of-the-built-page-refuses).
 
 ### How the choice is kept
 
