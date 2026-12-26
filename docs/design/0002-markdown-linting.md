@@ -3,7 +3,7 @@ id: "0002"
 title: Markdown linting
 description: "How the repository's Markdown is linted, what is left out and why, how local and CI runs give the same result, and how the linter is kept up to date."
 createdAt: 2026-12-22T23:27:42Z
-updatedAt: 2026-12-24T07:15:28Z
+updatedAt: 2026-12-26T15:57:38Z
 ---
 
 # Markdown linting
@@ -23,6 +23,10 @@ The files of both installers are excluded by path, not by leaving out all of `.c
 ## Rules
 
 The linter's default rules apply. A rule is changed only where the [documentation rules](../../.claude/rules/documentation.md) or the fixed form of a file calls for it. [.markdownlint-cli2.jsonc](../../.markdownlint-cli2.jsonc) holds these changes, each with its reason in a comment, together with the list of what is linted.
+
+## Links to files
+
+The linter does not look at whether a link leads anywhere. The test [doc-links.test.mjs](../../doc-links.test.mjs), one of the unit tests, does so for links to files: every relative link in the Markdown files at the root, in `docs/` and in `.github/` has to lead to a file or a folder that is there. It leaves out the decisions, the questions, the backlog and the progress, because a link there can wait for the change that brings these records up to date. It does not check the part of a link after a `#`, nor an address on the internet.
 
 ## One version and one configuration
 

@@ -60,7 +60,10 @@ export const LookByKeyboard: StoryObj<typeof SettingsPage> = { play: chooseByKey
 /** The page in all eight sets of colors. The sample shows the colors of the set, and every word of it can be read. */
 export const EverySetOfColors: StoryObj<typeof SettingsPage> = { play: expectSampleInEverySet };
 
-/** A server that fails, first before any answer and then after one, which stays and is told to be older. */
+/**
+ * A server that fails, first before any answer and then after one, which stays and is told to be older. The page asks again
+ * when the user wants it, through the gate.
+ */
 export const ServerFailure: StoryObj<typeof SettingsPage> = { play: tryAgainAfterFailure };
 
 /** A server that is gone, and then a page that no change reaches. The look can still be chosen. */
@@ -294,6 +297,11 @@ async function tryAgainAfterFailure({ canvas, mount }: Context): Promise<void> {
   api.settingsRequests.fail(new ServerFailureError());
   await expect(await canvas.findByRole("alert")).toHaveTextContent("are from an earlier answer.");
   await expect(canvas.getByRole("table")).toBeVisible();
+
+  // The gate lets one request go at a time, so a second press during the first one sends none.
+  await userEvent.click(canvas.getByRole("button", { name: "Try again" }));
+  await userEvent.click(canvas.getByRole("button", { name: "Try again" }));
+  await expect(api.settingsRequests.asked).toHaveLength(4);
 }
 
 async function expectLookWithoutServer({ canvas, mount }: Context): Promise<void> {
