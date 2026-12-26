@@ -46,7 +46,7 @@ After an update, claude-lens sometimes has to change how its history is stored. 
 If the history turns out to be damaged after an update, you can go back to a copy. The commands are those for macOS and Linux.
 
 1. Stop the server with `claude-lens stop`.
-2. Move `history.db` into a new folder inside `.claude-lens`, together with the files `history.db-wal`, `history.db-shm` and `history.db-journal`, whichever are there. Delete none of them, because `history.db-wal` can hold what was saved last. Leave none of them behind either, because it would get mixed into the copy. Outside of `.claude-lens`, other users of the computer could read them.
+2. Move `history.db` into a new folder inside `.claude-lens`, together with the files `history.db-wal`, `history.db-shm` and `history.db-journal`, whichever are there. Delete none of them, because `history.db-wal` can hold what was saved last. Leave none of them behind either, because SQLite would mix it into the copy and could damage it. Outside of `.claude-lens`, other users of the computer could read them.
 3. Copy the file from `backups` to `.claude-lens` and name it `history.db`:
 
    ```sh

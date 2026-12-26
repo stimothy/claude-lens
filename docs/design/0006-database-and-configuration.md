@@ -158,7 +158,7 @@ The copies can be deleted by hand at any time, one by one or with the folder `ba
 A person puts a copy back, because no command does. It takes these steps:
 
 1. Stop the server with `claude-lens stop`.
-2. Move `history.db` into a new folder inside the data folder, together with `history.db-wal`, `history.db-shm` and `history.db-journal`, whichever are there. **They belong together.** If one of them stayed, SQLite would replay it into the copy without an error, and the database would be migrated again. If one were deleted, the rows that a killed server saved last could be lost, because they stand only in the log. The new folder lies inside the data folder because that alone [keeps other users out](#who-may-read-it).
+2. Move `history.db` into a new folder inside the data folder, together with `history.db-wal`, `history.db-shm` and `history.db-journal`, whichever are there. **They belong together.** If one of them stayed, SQLite would replay it into the copy. That can bring the wrong migration back without an error, or leave a database that cannot be read. If one were deleted, the rows that a killed server saved last could be lost, because they stand only in the log. The new folder lies inside the data folder because that alone [keeps other users out](#who-may-read-it).
 3. Copy the file from `backups` into the data folder and name it `history.db`. Copy it rather than move it, so that the copy stays.
 4. Go back to the version of claude-lens that was used before the update, install and build it, and start it. The version that made the copy would migrate the database in the same wrong way again. The [README](../../README.md#going-back-to-a-copy) has the commands for this, and for the return to the newest version once it is corrected.
 
