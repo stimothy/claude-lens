@@ -3,7 +3,7 @@ id: "S0002"
 title: Look, themes and settings
 description: "How the second milestone brings the visual design, the logo, the final colors in eight sets and a page for the settings, starting with drafts from which the Commander picks."
 createdAt: 2026-12-26T06:38:54Z
-updatedAt: 2026-12-26T09:38:47Z
+updatedAt: 2026-12-26T10:35:44Z
 ---
 
 # Look, themes and settings
@@ -187,10 +187,10 @@ flowchart TD
 | 3. `test:` Check of the colors | Adds the simulation and the distances, and widens the test on colors. The distance to the color of links is held from change 6 on, because today's colors fail it. Closes G0008 but for that | `theme/` tests, `theme-colors.test.mjs` | 1, question 11 |
 | 4. `feat:` Route for the settings | Adds `GET /api/settings`, its type, and the default window to the catalog if question 10 says so | `contract`, `server` | 1, questions 6 and 10 |
 | 5. Drafts | Draws the three drafts and the logos, runs the checks, takes the pictures. Its branch holds the link color to the distance too | A branch of its own | 2 and 3, questions 1, 2, 3 and 12 |
-| 6. `feat:` Final colors and type | Puts the eight sets, the fifth line color, the type and the sizes into the theme | `theme/`, `look/` | The pick |
+| 6. `feat:` Final colors and type | Puts the eight sets, the fifth line color, the type and the sizes into the theme | `theme/`, `look/` | The pick, which is [D0141](../decisions/2026-12-26.md#d0141-the-tool-gets-the-look-of-the-draft-instrument-with-its-logo-and-two-charts) |
 | 7. `feat:` Frame, logo and notices | Final header and footer, which stay in view while a page scrolls, logo, icon of the tab, the look of the notices, a story at a text size of 24 pixels. Closes G0029 | `frame/`, `connection/`, `reading/`, `index.html`, `app.stories.tsx`, `end-to-end/` | 6, question 13 |
-| 8. `feat:` List of sessions | The list as picked, and what both pages share. A least cost below a cent gets the digits it needs. Closes G0031 and Q0012 | `sessions/list/`, the files beside it, `figures/` | 6, question 4 |
-| 9. `feat:` Page of a session | The facts, the tokens and the charts as picked. Closes Q0013 | `sessions/details/`, `charts/` | 6, questions 4 and 5 |
+| 8. `feat:` List of sessions | The list as picked, and what both pages share. A least cost below a cent gets the digits it needs. Closes G0031 | `sessions/list/`, the files beside it, `figures/` | 6, question 4 |
+| 9. `feat:` Page of a session | The facts, the tokens and the charts as picked | `sessions/details/`, `charts/` | 6, questions 4 and 5 |
 | 10. `feat:` Page for the settings | The page, its link in the header, the choices of the theme in their final place, and tabs that follow each other. Brings the roadmap up to date and removes this study | `settings/`, `api/`, `theme/`, `frame/`, `routes.tsx` | 4, 7, 8 and 9 |
 
 **At the same time** can be built: 2, 3 and 4, which share no file of the code, and later 7, 8 and 9. Changes 8 and 9 both edit [Session pages](../design/0016-session-pages.md), so the second to merge rebases its text. Change 8 keeps the shared files of `sessions/`, and change 9 stays in its folder. When the pick needs a change of what these files do, change 9 waits for change 8.
@@ -201,7 +201,7 @@ flowchart TD
 
 The Commander's come first, in the order in which they are needed. Questions 7 and 8 can be answered once the pictures are there. The priorities take the start of this milestone as the current work.
 
-The Commander has answered questions 1 to 6, 10 and 12. Questions 7 and 8 are [Q0017](../questions/Q0017-which-draft-and-which-logo.md), and question 9 is settled by [D0139](../decisions/2026-12-26.md#d0139-the-browser-keeps-a-choice-of-the-look-and-open-tabs-follow-it). Question 13 is small to undo, so the Forgemaster of change 7 decides it and reports it.
+The Commander has answered questions 1 to 6, 10 and 12. Questions 7 and 8 are settled by [D0141](../decisions/2026-12-26.md#d0141-the-tool-gets-the-look-of-the-draft-instrument-with-its-logo-and-two-charts), which also answers the points of Q0012 and Q0013 that a pick answers, and question 9 is settled by [D0139](../decisions/2026-12-26.md#d0139-the-browser-keeps-a-choice-of-the-look-and-open-tabs-follow-it). Question 13 is small to undo, so the Forgemaster of change 7 decides it and reports it.
 
 ### Before the drafts, for the Commander
 
@@ -219,14 +219,14 @@ The Commander has answered questions 1 to 6, 10 and 12. Questions 7 and 8 are [Q
 
 ### With the drafts, for the Commander
 
-**7. Which draft does the tool get?** R1, P2 once the drafts are there. Changes 6 to 10 wait for it.
+**7. Which draft does the tool get?** Settled: Instrument, with two charts on the page of a session and text one step larger ([D0141](../decisions/2026-12-26.md#d0141-the-tool-gets-the-look-of-the-draft-instrument-with-its-logo-and-two-charts)). What follows is what was asked.
 
 - **A, B or C. One of the three drafts.** Parts of another can be named with it, such as "B, with the header of A". The sheets name the parts.
 - **D. None.** One sentence on what is missing starts one more round.
 
 The Quartermaster adds its recommendation when the drafts exist.
 
-**8. Which logo?** R1, P2 once the drafts are there. Change 7 waits for it.
+**8. Which logo?** Settled: the logo of Instrument ([D0141](../decisions/2026-12-26.md#d0141-the-tool-gets-the-look-of-the-draft-instrument-with-its-logo-and-two-charts)). What follows is what was asked.
 
 - **A, B or C. One of the three,** whatever draft it came with.
 - **D. A drawing of the Commander's own,** as an SVG file.
