@@ -32,10 +32,11 @@ This section lists work that needs a decision or input from the Commander.
 
 This section lists work that is ready to start, in the order it should be picked up.
 
-- A step in the tests of the whole flow that fails when a page that nobody sees asks the server ([G0034](backlog/G0034-hidden-page-that-asks-has-no-test.md)). It comes first, because it is the most serious finding of the review of the first series.
 - The words of the command: the file of the settings in the message about a taken port, and `-h` and `help` ([G0038](backlog/G0038-message-names-settings-but-no-file.md), [G0047](backlog/G0047-command-line-does-not-know-short-help.md)).
 - Two limits and one sentence that rest on values of the server ([G0039](backlog/G0039-time-limits-that-depend-on-each-other.md), [G0040](backlog/G0040-page-names-a-pause-of-the-server.md)), with the sentence of a design document on a title that is held back ([B0002](backlog/B0002-document-names-a-held-back-title.md)).
 - A state of its own for a folder of transcripts that is not there yet, in place of two problems ([B0003](backlog/B0003-missing-folder-of-transcripts-shows-as-two-problems.md)).
+- A last line of the build that says that it has failed ([G0052](backlog/G0052-failed-build-can-end-with-a-line-of-success.md)).
+- A trial of whether a story reaches its wait of one second on a busy computer, and one limit for all waits of the stories if it does ([G0049](backlog/G0049-waits-of-the-stories-have-no-limit-of-their-own.md)).
 - One line each in the web app on what BITE and the cost are, and the command in the notice of a stopped server ([G0035](backlog/G0035-no-page-explains-bite.md), [G0036](backlog/G0036-cost-does-not-say-what-it-is.md), [G0046](backlog/G0046-notice-of-a-stop-names-no-command.md)). Their words are the Commander's to change, so each joins question [Q0013](questions/Q0013-look-of-the-page-of-a-session.md) or [Q0012](questions/Q0012-look-of-the-list-of-sessions.md) as a point when it is built.
 - The second milestone, with the look, the themes and the settings page, follows the first series and gets a study of its own.
 
