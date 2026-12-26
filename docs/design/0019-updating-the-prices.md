@@ -1,9 +1,9 @@
 ---
-id: "0012"
+id: "0019"
 title: Updating the prices
 description: "How the script that compares the catalog of models and prices with Claude's documentation is used, how it reads the two pages, what it writes, and what it leaves to a person."
 createdAt: 2026-12-24T18:03:15Z
-updatedAt: 2026-12-24T19:07:58Z
+updatedAt: 2026-12-26T08:18:12Z
 ---
 
 # Updating the prices

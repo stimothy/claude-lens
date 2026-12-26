@@ -278,7 +278,7 @@ The tests of all four programs run with the unit tests. Those of the third use m
 
 ## The Python scripts
 
-The scripts in `scripts/` that maintain the repository may be written in Python, such as the one that [updates the prices](0012-updating-the-prices.md). A script runs on Python 3.9 or later with the standard library alone, so running one needs no installation. Python 3.9 is what macOS brings along.
+The scripts in `scripts/` that maintain the repository may be written in Python, such as the one that [updates the prices](0019-updating-the-prices.md). A script runs on Python 3.9 or later with the standard library alone, so running one needs no installation. Python 3.9 is what macOS brings along.
 
 Two tools check them: [ruff](https://docs.astral.sh/ruff/) is their linter and formatter, and [coverage](https://coverage.readthedocs.io/) counts the lines that their tests run. `npm run scripts:install` puts both into `scripts/.venv`, which Git ignores and no other check looks into. [requirements.txt](../../scripts/requirements.txt) names their exact versions with the hash of every file, and a file with another hash is refused. The tools need Python 3.11 or later. [install_tools.py](../../scripts/checks/install_tools.py) is the one place that says which Python they get: the first command in its list that is new enough. It never installs a Python.
 

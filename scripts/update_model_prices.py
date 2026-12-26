@@ -3,7 +3,7 @@
 
 Usage: python3 scripts/update_model_prices.py --help
 
-It needs Python 3.9 or later and curl, and no installed package. docs/design/0012-updating-the-prices.md explains it.
+It needs Python 3.9 or later and curl, and no installed package. docs/design/0019-updating-the-prices.md explains it.
 """
 
 from __future__ import annotations

@@ -76,7 +76,7 @@ When something fails, it holds up as little as it can. A row that cannot be read
 
 The topic `pricing` works out two figures for one API call. Its **BITE**, the Base Input Token Equivalent, weights each token by its price relative to the model's base input price, which makes calls comparable whatever their model. Its cost is the BITE multiplied by that base price. The prices come from a catalog of Claude's models that is part of the code and dates each price, so that a call gets the price of its own time. A call whose price the catalog does not know is reported and never guessed. [Pricing](0005-pricing.md) explains the figures, the catalog and the lookup.
 
-The tool never looks a price up. A script in `scripts/`, which Claude runs when a person asks for it, compares the catalog with Claude's documentation and brings it up to date. It is no part of the tool. [Updating the prices](0012-updating-the-prices.md) explains it.
+The tool never looks a price up. A script in `scripts/`, which Claude runs when a person asks for it, compares the catalog with Claude's documentation and brings it up to date. It is no part of the tool. [Updating the prices](0019-updating-the-prices.md) explains it.
 
 ## What the pages are told
 
