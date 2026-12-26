@@ -93,7 +93,7 @@ test.each<[string, Turn[], string | null]>([
   ["no prompt that has lost its text since", [aTurn(), aTurn({ initialText: null })], null],
   ["no prompt of a later turn", [aTurn({ turnIndex: 2 })], null],
   ["no prompt of another agent", [aTurn({ owner: AGENT })], null],
-  ["no prompt that was copied from another session", [aTurn({ owner: mainOf("session-2") })], null],
+  ["no prompt of another session", [aTurn({ owner: mainOf("session-2") })], null],
 ])("the text that a session keeps is that of %s", (_case: string, turns: Turn[], expected: string | null): void => {
   const { database, repository }: Store = emptyStore();
   repository.save(aSection());
