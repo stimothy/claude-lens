@@ -3,7 +3,7 @@ id: "S0004"
 title: A session in depth
 description: "How the third milestone shows one session call by call: charts that share one window over time, calls or turns, a table of the calls, the compactions with what each saved, the API errors, the background requests, the initial prompt and the recaps."
 createdAt: 2026-12-26T19:00:33Z
-updatedAt: 2026-12-26T21:17:20Z
+updatedAt: 2026-12-26T22:28:01Z
 ---
 
 # A session in depth
@@ -50,7 +50,7 @@ These later decisions bind the work: the BITE and the cost never share a chart (
 
 **The history** already [keeps](../design/0009-session-store.md#the-tables) the calls with their tokens, the turns, the compactions, the recaps, the API errors, the initial prompt and Claude Code's own cost totals. No migration is needed to show most of them. The tables `compaction`, `recap` and `api_error` have [no index for the rows of one agent](../design/0009-session-store.md#querying).
 
-**The server** has [three routes](../design/0013-session-api.md#the-routes) for sessions. The series takes `from`, `to` and `points`, but knows only the axis of time. Its buckets hold the BITE and the cost, each as a sum, as the highest single call and as the running total. They hold no tokens and no context. Every request for a series goes through all calls from the start of the session, in slices that come agent by agent and not in the order of time. That takes about 0.6 seconds for 50,000 calls. An event of a running session starts two such passes ([G0028](../backlog/G0028-a-watched-session-is-gone-through-at-every-event.md)).
+**The server** has [three routes](../design/0013-session-api.md#the-routes) for sessions. The series takes `from`, `to` and `points`, but knows only the axis of time. Its buckets hold the BITE and the cost, each as a sum, as the highest single call and as the running total. They hold no tokens and no context. Every request for a series goes through all calls from the start of the session, in slices that come agent by agent and not in the order of time. That takes about 0.6 seconds for 50,000 calls. An event of a running session starts two such passes (G0028).
 
 **The page** shows [the facts, two charts and the tokens](../design/0016-session-pages.md#the-page-of-a-session). The charts draw the BITE and the cost so far over the whole session, with a folded table of the same figures. With both charts the page fits a window of 1200 by 900 pixels, with 10 to 55 pixels to spare. A story holds that.
 

@@ -9,7 +9,7 @@ It is not a changelog or a history.
 
 This section lists work being done now.
 
-- The third milestone, [a session in depth](design/0017-roadmap.md#3-a-session-in-depth), is studied in [S0004](study/S0004-a-session-in-depth.md), which splits it into sixteen changes. The one change that needs no answer is being built first: one ledger for the calls of a session, which closes the gap [G0028](backlog/G0028-a-watched-session-is-gone-through-at-every-event.md).
+- The third milestone, [a session in depth](design/0017-roadmap.md#3-a-session-in-depth), is studied in [S0004](study/S0004-a-session-in-depth.md), which splits it into sixteen changes. Two are merged: the ledger for the calls of a session, and the change in which a branch names its original. The series over time, calls or turns is next, and most of the other changes wait for the answers named below.
 - What the end of the second milestone found is being mended. Next are the focus and the layout of the page for the settings, the tests that were missing and the sentences of the design documents that the milestone made untrue: [B0007](backlog/B0007-a-focused-choice-of-the-look-can-stop-behind-a-bar.md), [B0008](backlog/B0008-four-design-documents-say-what-the-second-milestone-made-untrue.md), [B0009](backlog/B0009-the-page-for-the-settings-scrolls-sideways-with-a-very-large-text.md), [B0011](backlog/B0011-leftovers-of-the-second-milestone-that-nothing-uses.md) and [G0068](backlog/G0068-a-link-of-the-header-and-two-forms-of-pages-have-no-test.md).
 
 ## Waiting on the Commander
@@ -35,7 +35,7 @@ This section lists work that needs a decision or input from the Commander.
 
 This section lists work that is ready to start, in the order it should be picked up.
 
-- The series over time, calls or turns, change 3 of [S0004](study/S0004-a-session-in-depth.md), starts once the ledger for the calls of a session is merged. [D0153](decisions/2026-12-26.md#d0153-on-the-axis-of-turns-a-call-stands-in-the-turn-that-had-begun-last-before-it) settles where a call stands on the axis of turns: in the highest-ranked turn that had begun before it was answered. The decision is the Commander's to change.
+- The series over time, calls or turns, change 3 of [S0004](study/S0004-a-session-in-depth.md), is ready to start, now that the ledger for the calls of a session is merged. [D0153](decisions/2026-12-26.md#d0153-on-the-axis-of-turns-a-call-stands-in-the-turn-that-had-begun-last-before-it) settles where a call stands on the axis of turns: in the highest-ranked turn that had begun before it was answered. The decision is the Commander's to change.
 - The other defects and gaps of the [backlog](BACKLOG.md), highest priority first. An item that waits on an answer of the Commander is not among them: the gap [G0067](backlog/G0067-the-list-of-sessions-has-no-search-filter-or-sort.md) waits on question Q0029.
 
 ## Blocked
