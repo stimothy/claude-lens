@@ -29,6 +29,11 @@ test("what a transcript holds reaches the screen, also what is added later", asy
     await expect(listed(page)).toContainText("$8.00");
   });
 
+  await test.step("the page is written in the font that the app brings", async (): Promise<void> => {
+    // The browser loads the file only for a text that is written in it.
+    await expect.poll((): Promise<string[]> => page.evaluate(fontsOfPage)).toEqual(["IBM Plex Sans: loaded"]);
+  });
+
   await test.step("its link leads to its page", async (): Promise<void> => {
     await page.getByLabel("Theme").selectOption("dark");
     await listed(page).getByRole("link").click();
@@ -94,6 +99,11 @@ async function expectChartsInBothWindows(page: Page, lines: Line[][]): Promise<v
       .toEqual([true, true]);
     await expect.poll((): Promise<Line[][]> => charts.evaluateAll(linesOf), "the lines of the charts").toEqual(lines);
   }
+}
+
+/** Runs in the page. Tells the fonts that its styles bring, and what has become of the file of each. */
+function fontsOfPage(): string[] {
+  return [...document.fonts].map(({ family, status }: FontFace): string => `${family}: ${status}`);
 }
 
 /** Runs in the page. Tells of each chart whether its drawing is wider than the one width and narrower than the other. */

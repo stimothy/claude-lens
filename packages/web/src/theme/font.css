@@ -1,0 +1,11 @@
+/*
+ * The font of the app, a file of its own: the variable form of IBM Plex Sans, which holds every weight and width between its
+ * ends. It is under the SIL Open Font License 1.1, whose text stands beside it in font/license.txt.
+ */
+@font-face {
+  font-family: "IBM Plex Sans";
+  font-style: normal;
+  font-weight: 100 700;
+  font-stretch: 85% 100%;
+  src: url("./font/ibm-plex-sans-variable.woff2") format("woff2");
+}

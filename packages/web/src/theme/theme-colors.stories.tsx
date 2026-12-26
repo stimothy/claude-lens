@@ -10,13 +10,29 @@ const SEEN_AS_A_SHAPE = 3;
 // Light and dark, each with the default colors and with those for three types of color blindness.
 const EVERY_SET = 8;
 
-const BACKGROUNDS: string[] = ["page", "surface"];
-const EVERY_COLOR: string[] = [...BACKGROUNDS, "action-text", ...TEXT_COLORS, ...SHAPE_COLORS];
+const RULES: ContrastRule[] = [
+  { names: TEXT_COLORS, on: ["page", "surface", "tint"], least: READ_AS_TEXT },
+  { names: SHAPE_COLORS, on: ["page", "surface"], least: SEEN_AS_A_SHAPE },
+  { names: ["action-text"], on: ["action"], least: READ_AS_TEXT },
+  { names: ["bar-text", "bar-mark"], on: ["bar"], least: READ_AS_TEXT },
+];
+// The line between two rows only guides the eye. Nothing is lost when it is not seen.
+const HELD_TO_NO_CONTRAST: string[] = ["line"];
+const EVERY_COLOR: string[] = [
+  ...new Set([...RULES.flatMap(({ names, on }: ContrastRule): string[] => [...on, ...names]), ...HELD_TO_NO_CONTRAST]),
+];
 
-/** Every color of the theme. Each of the eight sets has enough contrast to its backgrounds to be read or seen. */
+/** Every color of the theme. In each of the eight sets it can be read or seen on every background that it can stand on. */
 export const EverySet: StoryObj = { render: renderSamples, play: expectContrastInEverySet };
 
 export default {} satisfies Meta;
+
+/** How much some colors have to stand out from what they stand on. */
+interface ContrastRule {
+  names: string[];
+  on: string[];
+  least: number;
+}
 
 function renderSamples(): React.ReactElement {
   return (
@@ -38,7 +54,7 @@ async function expectContrastInEverySet({ canvasElement }: StoryContext): Promis
   await inEverySet(async ({ theme, colorVision }: ThemeChoice): Promise<void> => {
     await expect(document.documentElement).toHaveStyle({ colorScheme: theme });
     await expect(tooWeakColors(canvasElement), `${theme}, ${colorVision}`).toEqual([]);
-    sets.add([...TEXT_COLORS, ...SHAPE_COLORS].map((name: string): string => colorOf(name, canvasElement)).join());
+    sets.add(EVERY_COLOR.map((name: string): string => colorOf(name, canvasElement)).join());
   });
 
   // Two equal sets would mean that one of the attributes changes nothing.
@@ -58,13 +74,9 @@ function colorsInTheme(): string[] {
 }
 
 function tooWeakColors(canvas: HTMLElement): string[] {
-  return [
-    ...BACKGROUNDS.flatMap((background: string): string[] => [
-      ...weakerThan(READ_AS_TEXT, TEXT_COLORS, background, canvas),
-      ...weakerThan(SEEN_AS_A_SHAPE, SHAPE_COLORS, background, canvas),
-    ]),
-    ...weakerThan(READ_AS_TEXT, ["action-text"], "action", canvas),
-  ];
+  return RULES.flatMap(({ names, on, least }: ContrastRule): string[] =>
+    on.flatMap((background: string): string[] => weakerThan(least, names, background, canvas)),
+  );
 }
 
 function weakerThan(least: number, names: string[], background: string, canvas: HTMLElement): string[] {

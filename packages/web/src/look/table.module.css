@@ -28,6 +28,8 @@
 
 .table thead th {
   color: var(--color-text-muted);
+  font-size: var(--font-size-tiny);
+  font-stretch: 90%;
 }
 
 .table tbody tr {

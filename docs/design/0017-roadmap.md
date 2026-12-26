@@ -3,7 +3,7 @@ id: "0017"
 title: Roadmap
 description: "The milestones in which claude-lens is built, what the first one holds, what each later one brings and has to watch for, and what the tool is not going to do."
 createdAt: 2026-12-25T22:33:31Z
-updatedAt: 2026-12-26T09:47:34Z
+updatedAt: 2026-12-26T10:47:02Z
 ---
 
 # Roadmap
@@ -40,7 +40,7 @@ The table lists what the Commander asked for, how much of it exists and which mi
 | A zoom that all charts share, a slider rail and a reset | Nothing | 3 |
 | Sessions whose transcripts are gone | All of it, for what was read before | |
 | A professional look with a header, a footer and a logo | A plain header and footer | 2 |
-| Light and dark, color vision and a settings page | Eight sets of provisional colors with a switch | 2 |
+| Light and dark, color vision and a settings page | Eight sets of colors with a switch | 2 |
 | The auto-compact settings | A route that tells them, and no page yet | 2, and 3 for a line in the chart of the context |
 | A server for this computer only, and no calls to the outside | All of it | |
 | API errors | In the history | 3 |

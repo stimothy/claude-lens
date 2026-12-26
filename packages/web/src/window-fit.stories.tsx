@@ -35,7 +35,7 @@ const widthsOfRuns: number[] = [];
 /** The first run of a story has a wide window and the second a narrow one. */
 export const BothWidths: StoryObj = { render: renderText, play: expectWideThenNarrow };
 
-/** Every story is drawn in a wide font, and not in the font of the app, which is another one on every computer. */
+/** Every story is drawn in a wide font, and not in the font of the app, which leaves them room to spare. */
 export const WideFont: StoryObj = { render: renderText, play: expectWideFont };
 
 /** What the check of the width says about made-up elements. Every other story is held to it after each of its runs. */

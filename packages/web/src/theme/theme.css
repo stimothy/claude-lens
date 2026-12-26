@@ -1,28 +1,40 @@
 /*
  * The only place that names colors. Every color is a pair, light first and dark second, so no theme can lack one. The sets
- * for color blindness replace only the colors that differ. All values are provisional until the look is chosen.
+ * for color blindness replace only the colors that differ.
  */
 :root {
   color-scheme: light dark;
 
-  --color-page: light-dark(#ffffff, #16181d);
-  --color-surface: light-dark(#f4f5f7, #22252c);
-  --color-text: light-dark(#1b1d22, #eceef2);
-  --color-text-muted: light-dark(#565b66, #a9afbb);
-  --color-border: light-dark(#7d828c, #7c828e);
+  /* The ground of the page, the panels on it, and what stands out from them, such as the row under the pointer. */
+  --color-page: light-dark(#e9edf0, #0b1014);
+  --color-surface: light-dark(#ffffff, #131b21);
+  --color-tint: light-dark(#dcecef, #12303a);
 
-  --color-action: light-dark(#0b5cad, #6cb2ff);
-  --color-action-text: light-dark(#ffffff, #0d1117);
-  --color-focus: light-dark(#0b5cad, #6cb2ff);
+  --color-text: light-dark(#0f1a21, #dfe8ec);
+  --color-text-muted: light-dark(#475660, #93a5b0);
 
-  --color-success: light-dark(#044b11, #33a340);
-  --color-warning: light-dark(#906606, #f7dba1);
-  --color-error: light-dark(#760618, #ff5a60);
+  /* The edge of a thing, and a line that only guides the eye, such as the one between two rows. */
+  --color-border: light-dark(#70808b, #647885);
+  --color-line: light-dark(#cfd8dd, #26323a);
 
-  --color-series-1: light-dark(#1387fe, #236fea);
-  --color-series-2: light-dark(#d95f19, #b45c03);
-  --color-series-3: light-dark(#034a2e, #23d891);
-  --color-series-4: light-dark(#871090, #fd95f5);
+  /* The dark bar at the top, which is dark in every set, with its text and with what is marked in it. */
+  --color-bar: light-dark(#0f1c24, #17232b);
+  --color-bar-text: light-dark(#e6eff3, #e6eff3);
+  --color-bar-mark: light-dark(#58d3e4, #58d3e4);
+
+  --color-action: light-dark(#025f72, #45c8dc);
+  --color-action-text: light-dark(#ffffff, #04161a);
+  --color-focus: light-dark(#025f72, #45c8dc);
+
+  --color-success: light-dark(#137600, #88cf41);
+  --color-warning: light-dark(#925b04, #ffb73d);
+  --color-error: light-dark(#b40045, #fe7a79);
+
+  --color-series-1: light-dark(#01819c, #3bc3d9);
+  --color-series-2: light-dark(#c74f18, #f38b28);
+  --color-series-3: light-dark(#618e00, #a6d74b);
+  --color-series-4: light-dark(#5f43c4, #8b85f8);
+  --color-series-5: light-dark(#8e1e5a, #f67dc0);
 }
 
 :root[data-theme="light"] {
@@ -34,51 +46,89 @@
 }
 
 :root[data-color-vision="protan"] {
-  --color-success: light-dark(#0145a7, #508ff9);
-  --color-warning: light-dark(#71672c, #f4eaac);
-  --color-error: light-dark(#4d1e04, #cc7d1b);
+  --color-action: light-dark(#003b8d, #75a4fc);
+  --color-focus: light-dark(#003b8d, #75a4fc);
 
-  --color-series-1: light-dark(#1387fe, #50a0ee);
-  --color-series-2: light-dark(#a8832e, #b37c36);
-  --color-series-3: light-dark(#1e5c7b, #9ae0fc);
-  --color-series-4: light-dark(#50004e, #c841a5);
+  --color-success: light-dark(#10718c, #56c0a1);
+  --color-warning: light-dark(#785e00, #f6e78c);
+  --color-error: light-dark(#4c1e08, #cf862d);
+
+  --color-series-1: light-dark(#1856d3, #568bf7);
+  --color-series-2: light-dark(#ac7b0f, #c2942c);
+  --color-series-3: light-dark(#0693ac, #92f9ff);
+  --color-series-4: light-dark(#5a2a06, #905b36);
+  --color-series-5: light-dark(#aa4367, #e9acbe);
 }
 
 :root[data-color-vision="deutan"] {
-  --color-success: light-dark(#0b68b2, #6fa4fc);
-  --color-warning: light-dark(#78642b, #f4eaac);
-  --color-error: light-dark(#4c1f00, #cc7d1b);
+  --color-action: light-dark(#02398b, #87baff);
+  --color-focus: light-dark(#02398b, #87baff);
 
-  --color-series-1: light-dark(#153bb7, #3b6beb);
-  --color-series-2: light-dark(#6a5118, #a67628);
-  --color-series-3: light-dark(#458aa4, #50b1dc);
-  --color-series-4: light-dark(#411d44, #faccfc);
+  --color-success: light-dark(#0c7286, #34a58f);
+  --color-warning: light-dark(#806200, #f2e18b);
+  --color-error: light-dark(#4d1f09, #de901d);
+
+  --color-series-1: light-dark(#0e4db8, #5289f4);
+  --color-series-2: light-dark(#ad7d15, #cb973b);
+  --color-series-3: light-dark(#317268, #6ec5e0);
+  --color-series-4: light-dark(#56260b, #915a38);
+  --color-series-5: light-dark(#a66adf, #ffe2eb);
 }
 
 :root[data-color-vision="tritan"] {
-  --color-success: light-dark(#197478, #4fa1a5);
-  --color-warning: light-dark(#522900, #fad9a2);
-  --color-error: light-dark(#c81e48, #fe5972);
+  --color-action: light-dark(#00687b, #3ed7e4);
+  --color-focus: light-dark(#00687b, #3ed7e4);
 
-  --color-series-1: light-dark(#267d7d, #46fbfb);
-  --color-series-2: light-dark(#e94937, #bb4f5c);
-  --color-series-3: light-dark(#033816, #17843f);
-  --color-series-4: light-dark(#831169, #feaddb);
+  --color-success: light-dark(#1a3d00, #5ba467);
+  --color-warning: light-dark(#7c4249, #e9d5dc);
+  --color-error: light-dark(#ce0339, #ff687e);
+
+  --color-series-1: light-dark(#00758d, #41d7e3);
+  --color-series-2: light-dark(#df1a1e, #eb433d);
+  --color-series-3: light-dark(#133d34, #25896e);
+  --color-series-4: light-dark(#882a79, #cb89d4);
+  --color-series-5: light-dark(#a87988, #f7d2d8);
 }
 
 body {
   margin: 0;
   background: var(--color-page);
   color: var(--color-text);
-  font-family: system-ui, sans-serif;
-  line-height: 1.5;
+  font-family: "IBM Plex Sans", system-ui, sans-serif;
+  font-size: var(--font-size-body);
+  line-height: 1.4;
+}
+
+h1,
+h2 {
+  font-weight: 600;
+}
+
+h1 {
+  font-size: var(--font-size-title);
+  line-height: 1.3;
+}
+
+h2 {
+  font-size: var(--font-size-heading);
+}
+
+summary {
+  font-size: var(--font-size-small);
+}
+
+code {
+  font-family: ui-monospace, monospace;
+  font-size: var(--font-size-code);
 }
 
 a {
   color: var(--color-action);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.15em;
 }
 
 :focus-visible {
-  outline: 3px solid var(--color-focus);
-  outline-offset: 2px;
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
 }
