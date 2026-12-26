@@ -67,7 +67,7 @@ test.each<AutoCompactSwitch>(["autoCompactEnabled", "DISABLE_AUTO_COMPACT", "DIS
     const overview: AutoCompactOverview = anOverview({ turnedOffBy: [name], percentageOfWindow: 80 });
 
     expect(sentencesOnSettings(overview, FORMATS)).toEqual([`Auto-compact is turned off by ${name}.`]);
-    expect(compactsNearTheEnd(overview)).toBe(false);
+    expect(compactsNearTheEnd(anOverview({ turnedOffBy: [name] }))).toBe(false);
   },
 );
 
