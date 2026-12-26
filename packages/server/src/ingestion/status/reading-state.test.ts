@@ -10,6 +10,7 @@ import { AgentFileProblem, FollowingProblem, ReadingState } from "@claude-lens/c
 const NOTHING_WRONG: IngestionStatus = {
   activity: { name: "following" },
   filesSetAside: [],
+  transcriptsFolder: "present",
   followingProblems: [],
   smallFileProblems: [],
   listenerFailure: null,
@@ -19,6 +20,7 @@ test("a page is shown all that went wrong, and no path", async (): Promise<void>
   const status: IngestionStatus = {
     activity: { name: "paused", failure: { errorClass: "TypeError", code: null, message: null, time: new Date(1000) } },
     filesSetAside: [aFileSetAside({ agentId: "7" })],
+    transcriptsFolder: "missing",
     followingProblems: [aProblem({})],
     smallFileProblems: [{ kind: "unknownPart", name: "ovenLight", fileCount: 3 }],
     listenerFailure: {
@@ -33,6 +35,7 @@ test("a page is shown all that went wrong, and no path", async (): Promise<void>
   expect(JSON.parse(text)).toEqual({
     activity: "paused",
     pausedBy: { errorClass: "TypeError", code: null, message: null, time: "1970-01-01T00:00:01.000Z" },
+    transcriptsFolder: "missing",
     filesSetAside: {
       items: [
         {
@@ -62,6 +65,7 @@ test.each(["following", "reading", "stopped"] as const)(
     expect(readingStateOf({ ...NOTHING_WRONG, activity: { name } })).toEqual({
       activity: name,
       pausedBy: null,
+      transcriptsFolder: "present",
       filesSetAside: { items: [], total: 0 },
       problems: { items: [], total: 0 },
       agentFileProblems: { items: [], total: 0 },

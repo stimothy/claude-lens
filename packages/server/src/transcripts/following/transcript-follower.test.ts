@@ -8,12 +8,19 @@ import { UnreadablePathError } from "./files/unreadable-path-error";
 import { LastingProblem } from "./lasting-problems";
 import { CLOCK_START, everythingIsDone, MadeUpClock } from "./made-up-clock.test-helper";
 import { ReadPosition } from "./read-position";
-import { AgentFile, FollowerConnections, FollowingPace, TranscriptFollower } from "./transcript-follower";
+import {
+  AgentFile,
+  FolderPresence,
+  FollowerConnections,
+  FollowingPace,
+  TranscriptFollower,
+} from "./transcript-follower";
 
 const BAKERY = "bakery/session-1.jsonl";
 const GARDEN = "garden/session-2.jsonl";
 const HELPER = "bakery/session-1/subagents/agent-7.jsonl";
 const HELPER_FILE = "bakery/session-1/subagents/agent-7.meta.json";
+const MISSING_FOLDER: FollowingProblem = { path: ".", reason: "unreadableFolder", code: "ENOENT" };
 const GATHERING_TIME = 100;
 const SWEEP_PAUSE = 30_000;
 const LISTING_PAUSE = 1000;
@@ -752,6 +759,85 @@ test("a watch that fails later is closed, and a problem until the next sweep sta
   expect(history.problems).toEqual([[{ path: ".", reason: "notWatched", code: "EMFILE" }], []]);
 });
 
+test("a missing folder of all projects is told as a state and is no problem", async (): Promise<void> => {
+  const files: MadeUpTranscriptFiles = filesWithoutTheirFolder();
+  const history = new History();
+
+  const clock: MadeUpClock = await follow(files, history);
+  await clock.pass(SWEEP_PAUSE);
+
+  expect(history.folders).toEqual(["missing"]);
+  expect(history.problems).toEqual([]);
+});
+
+test.each<FollowingProblem>([
+  { path: ".", reason: "unreadableFolder", code: "EACCES" },
+  { path: ".", reason: "unreadableFolder", code: "ENOTDIR" },
+  { path: "bakery", reason: "unreadableFolder", code: "ENOENT" },
+  { path: "bakery", reason: "unreadableFile", code: "ENOENT" },
+])(
+  "$reason of $path with $code is a problem, and no missing folder",
+  async (problem: FollowingProblem): Promise<void> => {
+    const files = new MadeUpTranscriptFiles();
+    files.problems = [problem];
+    files.watchRefusal = "ENOENT";
+    const history = new History();
+
+    await follow(files, history);
+
+    expect(history.folders).toEqual([]);
+    expect(history.problems).toEqual([[problem, { path: ".", reason: "notWatched", code: "ENOENT" }]]);
+  },
+);
+
+test.each([
+  { why: "the platform is not watched", canBeWatched: false, code: null },
+  { why: "the system refuses it for another reason", canBeWatched: true, code: "EMFILE" },
+])(
+  "that $why is a problem also while the folder of all projects is missing",
+  async ({ canBeWatched, code }: UnwatchedCase): Promise<void> => {
+    const files: MadeUpTranscriptFiles = filesWithoutTheirFolder();
+    files.canBeWatched = canBeWatched;
+    files.watchRefusal = code;
+    const history = new History();
+
+    await follow(files, history);
+
+    expect(history.folders).toEqual(["missing"]);
+    expect(history.problems).toEqual([[{ path: ".", reason: "notWatched", code }]]);
+  },
+);
+
+test("a missing folder of all projects is found by the next sweep, with all that is in it", async (): Promise<void> => {
+  const files: MadeUpTranscriptFiles = filesWithoutTheirFolder();
+  const problem: FollowingProblem = { path: "garden", reason: "symbolicLink", code: null };
+  const history = new History();
+  const clock: MadeUpClock = await follow(files, history);
+
+  files.watchRefusal = null;
+  files.problems = [problem];
+  files.write(BAKERY, "flour\n");
+  await clock.pass(SWEEP_PAUSE);
+
+  expect(history.folders).toEqual(["missing", "present"]);
+  expect(history.problems).toEqual([[problem]]);
+  expect(history.texts).toEqual(["flour"]);
+  expect(files.isWatched).toBe(true);
+});
+
+test("a folder of all projects that is taken away is missing from the next sweep on", async (): Promise<void> => {
+  const files: MadeUpTranscriptFiles = filesWithTranscript();
+  const history = new History();
+  const clock: MadeUpClock = await follow(files, history);
+
+  files.remove(BAKERY);
+  files.problems = [MISSING_FOLDER];
+  await clock.pass(SWEEP_PAUSE);
+
+  expect(history.folders).toEqual(["missing"]);
+  expect(history.problems).toEqual([]);
+});
+
 test("a problem of a file leaves with the file", async (): Promise<void> => {
   const files: MadeUpTranscriptFiles = filesWithUnreadableTranscript();
   const history = new History();
@@ -839,6 +925,7 @@ test.each([
   { callback: "onProblemsChanged", files: filesWithProblem(), why: "a folder that cannot be listed" },
   { callback: "onProblemsChanged", files: filesWithUnreadableTranscript(), why: "a transcript that cannot be read" },
   { callback: "onProblemsChanged", files: filesThatCannotBeWatched(), why: "files that are not watched" },
+  { callback: "onTranscriptsFolderChanged", files: filesWithoutTheirFolder(), why: "a folder that is missing" },
   { callback: "positionOf", files: filesWithTranscript(), why: "a transcript" },
   { callback: "onCaughtUp", files: filesWithTranscript(), why: "having read everything" },
 ])(
@@ -1022,6 +1109,11 @@ interface Replacement {
   expected: string[];
 }
 
+interface UnwatchedCase {
+  canBeWatched: boolean;
+  code: string | null;
+}
+
 interface SecondRefusal {
   allowedBetween: boolean;
   secondCode: string;
@@ -1034,6 +1126,8 @@ class History {
   readonly agentFiles: AgentFile[] = [];
   /** The problems that held each time that they had changed. */
   readonly problems: FollowingProblem[][] = [];
+  /** Whether the folder of all projects was there, each time that this had changed. */
+  readonly folders: FolderPresence[] = [];
   readonly positions = new Map<string, ReadPosition>();
 
   get texts(): string[] {
@@ -1072,6 +1166,15 @@ function filesWithUnreadableTranscript(): MadeUpTranscriptFiles {
 function filesThatCannotBeWatched(): MadeUpTranscriptFiles {
   const files = new MadeUpTranscriptFiles();
   files.canBeWatched = false;
+
+  return files;
+}
+
+/** A folder of all projects that is not there, as macOS tells of it: it can neither be listed nor watched. */
+function filesWithoutTheirFolder(): MadeUpTranscriptFiles {
+  const files = new MadeUpTranscriptFiles();
+  files.problems = [MISSING_FOLDER];
+  files.watchRefusal = "ENOENT";
 
   return files;
 }
@@ -1121,6 +1224,9 @@ function followerOf(
       history.problems.push(
         follower.problems().map(({ path, reason, code }: LastingProblem): FollowingProblem => ({ path, reason, code })),
       );
+    },
+    onTranscriptsFolderChanged: (): void => {
+      history.folders.push(follower.transcriptsFolder());
     },
     ...changes,
   });

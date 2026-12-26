@@ -22,7 +22,7 @@ import {
   until,
 } from "./started-server.test-helper";
 import { callRow, MadeUpRow, promptRow, rowLine, SESSION_ID } from "./transcripts/rows/row-builders.test-helper";
-import { ErrorAnswer, ReadingState, SessionDetails, SessionList } from "@claude-lens/contract";
+import { ErrorAnswer, FollowingProblem, ReadingState, SessionDetails, SessionList } from "@claude-lens/contract";
 
 // No test waits this long: a stop that waited for it would run into the time limit of the test.
 const ENDLESS_GRACE_IN_MILLISECONDS = 60_000;
@@ -116,25 +116,29 @@ test("a session is read while the server runs, and an open page hears of it and 
   expect([before.isIncomplete, after.isIncomplete]).toEqual([false, false]);
 });
 
-test("a server without any transcripts starts, and tells what it cannot follow", async (): Promise<void> => {
-  const server: RunningServer = await startUntilTheTestEnds(configurationOfTheTest());
-
+test("a server without the folder of the transcripts tells so, and finds the folder and what is in it without a restart", async (): Promise<void> => {
+  const configuration: Configuration = configurationOfTheTest();
+  const server: RunningServer = await startUntilTheTestEnds(configuration);
   await untilTheReadingFollows(server);
+  const { problems, ...whileItIsMissing }: ReadingState = await readingOf(server);
+  const page: Page = await Page.listenTo(server);
 
-  const { problems, ...state }: ReadingState = await readingOf(server);
-  expect(state).toEqual({
+  haveTranscript(configuration, promptRow());
+  await untilHeard(page, `event: sessions\ndata: {"sessionIds":["${SESSION_ID}"]}\n\n`);
+  await untilHeard(page, "event: reading\ndata: {}\n\n");
+
+  expect(whileItIsMissing).toEqual({
     activity: "following",
     pausedBy: null,
+    transcriptsFolder: "missing",
     filesSetAside: { items: [], total: 0 },
     agentFileProblems: { items: [], total: 0 },
     noticeFailure: null,
   });
-  expect(problems.items).toContainEqual({
-    kind: "unreadableFolder",
-    code: "ENOENT",
-    sessionId: null,
-    since: expect.any(String) as unknown,
-  });
+  // A platform that is never watched says so without a code, whether the folder is there or not.
+  expect(problems.items.filter(({ code }: FollowingProblem): boolean => code !== null)).toEqual([]);
+  expect((await readingOf(server)).transcriptsFolder).toBe("present");
+  expect((await sessionsOf(server)).sessions).toMatchObject([{ id: SESSION_ID }]);
 });
 
 test("a session whose transcript cannot be opened is marked until it can, and the page hears of both", async (): Promise<void> => {

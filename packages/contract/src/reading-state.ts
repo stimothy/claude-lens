@@ -8,6 +8,14 @@
  */
 export type ReadingActivity = "following" | "paused" | "reading" | "stopped";
 
+/**
+ * Whether the folder is there in which Claude Code keeps its transcripts.
+ *
+ * - `missing`: the server has found no such folder. This is no problem: Claude Code makes the folder when it is first used.
+ * - `present`: it is there, or the server has not looked yet. When it cannot be read, that is among the problems.
+ */
+export type TranscriptsFolder = "missing" | "present";
+
 /** An error, with nothing of what a session says. */
 export interface ReadingFailure {
   /** The class of the error, such as `TypeError`, or `<withheld>` when it does not look like a name. */
@@ -101,6 +109,8 @@ export interface ReadingState {
   activity: ReadingActivity;
   /** Why the reading pauses, or `null` when it does not. */
   pausedBy: ReadingFailure | null;
+  /** Whether the folder of the transcripts is there. */
+  transcriptsFolder: TranscriptsFolder;
   /** The transcripts that are set aside, the last one first. */
   filesSetAside: Excerpt<FileSetAside>;
   /** What cannot be followed at the moment, the newest first. */

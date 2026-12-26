@@ -28,6 +28,7 @@ interface Ranked<Item> {
 export function readingStateOf({
   activity,
   filesSetAside,
+  transcriptsFolder,
   followingProblems,
   smallFileProblems,
   listenerFailure,
@@ -35,6 +36,7 @@ export function readingStateOf({
   return {
     activity: activity.name,
     pausedBy: activity.name === "paused" ? failureOf(activity.failure) : null,
+    transcriptsFolder,
     filesSetAside: excerptOf(filesSetAside.map(fileOf), timeOfFailure),
     problems: excerptOf(followingProblems.map(problemOf), timeOfProblem),
     agentFileProblems: excerptOf(smallFileProblems.map(agentFileProblemOf), filesWithProblem),

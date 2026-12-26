@@ -3,7 +3,7 @@ id: "0015"
 title: Live updates
 description: "How the pages of a browser share one stream of events, what each event makes a page ask for, what a page says when it has lost the server or has stopped it, and how it shows the state of the reading."
 createdAt: 2026-12-25T03:39:37Z
-updatedAt: 2026-12-26T01:36:10Z
+updatedAt: 2026-12-26T03:27:56Z
 ---
 
 # Live updates
@@ -95,9 +95,9 @@ A page of another browser, or one whose server was stopped in another way, only 
 
 ## The state of the reading
 
-Above the list and above the facts of a single session, the page says how far its figures can be trusted, as [the server tells it](0013-session-api.md#the-state-of-the-reading). When the reading has caught up and nothing is wrong, nothing shows.
+Above the list and above the facts of a single session, the page says how far its figures can be trusted, as [the server tells it](0013-session-api.md#the-state-of-the-reading). When the reading has caught up, the folder of the transcripts is there and nothing is wrong, nothing shows.
 
-- **What the reading does.** One sentence says that the transcripts are still being read, that the reading is paused and why, or that it does not run.
+- **What the reading does.** One sentence says that the transcripts are still being read, that the reading is paused and why, or that it does not run. While the folder of the transcripts is missing, one sentence in the same place says so, and that claude-lens goes on looking for it. This is a state and no problem: it is not counted, and there is nothing to unfold. It stands in place of the sentence that the transcripts are still being read. A reading that is paused or does not run looks for nothing, so its own sentence stays.
 - **What is wrong with files.** This stands only above the list, because it is about all sessions. One line each counts the transcripts that could not be saved in full, the problems with following the transcripts, and the problems with the small files about agents. It unfolds to the single items. When the server has cut a list, the page says how many it shows.
 - **Whether the pages were told of every change.** When an error kept the server from telling them, one more line counts how often that happened since the server was started, and unfolds to the class, the code and the time of the last error, with its message where the server shows it. A page that was not told can show old figures although it is not cut off, until it asks again for another reason, such as when it is loaded anew. This line is the only sign of that, so the page of a single session has it too. It can come late itself: the server sends no event for an error that came up while it was telling of the reading.
 

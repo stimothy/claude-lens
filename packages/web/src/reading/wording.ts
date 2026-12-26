@@ -9,6 +9,7 @@ export const WORDING = {
     reading: "The transcripts are still being read, so sessions can be missing and figures can still grow.",
     stopped: "The transcripts are not being read at the moment, so the figures can be behind.",
   } satisfies Record<ReadingActivity, string | null>,
+  missingFolder: "There is no folder .claude/projects in your home folder yet. claude-lens goes on looking for it.",
   reason: (failure: string): string => `The reason: ${failure}`,
   notKnown: "Whether the transcripts are read at the moment is not known.",
 

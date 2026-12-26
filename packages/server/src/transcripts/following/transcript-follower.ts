@@ -31,6 +31,8 @@ const LONGEST_STEP: number = LONGEST_LINE + 1;
 // one list.
 const PAUSE_BEFORE_LISTING_IN_MILLISECONDS = 1000;
 const ALL_PROJECTS = ".";
+// What the system answers when nothing is there under a path.
+const NOT_THERE = "ENOENT";
 
 /** How often and how soon the follower looks. */
 export interface FollowingPace {
@@ -39,6 +41,9 @@ export interface FollowingPace {
   /** The time in which events are gathered before their files are read, so that several additions become one step. */
   gatheringTimeInMilliseconds: number;
 }
+
+/** Whether the folder of all projects is there. Claude Code makes it when it is first used, so a missing one is no problem. */
+export type FolderPresence = "missing" | "present";
 
 /** The small file that describes an agent, as Claude Code wrote it. */
 export interface AgentFile {
@@ -70,6 +75,8 @@ export interface FollowerConnections {
   onAgentFile: (agentFile: AgentFile) => Promise<void>;
   /** Hears each time that {@link TranscriptFollower.problems} tells something else than before. */
   onProblemsChanged: () => void;
+  /** Hears each time that {@link TranscriptFollower.transcriptsFolder} tells something else than before. */
+  onTranscriptsFolderChanged: () => void;
   /**
    * Hears each time that nothing that was found is waiting to be read any more, first after the files that were there at
    * the start. A file that could not be read is among the problems, and comes again with a later look.
@@ -115,6 +122,7 @@ export class TranscriptFollower {
   /** What the last list passed over, and the links that were met since. */
   private passedOver: FollowingProblem[] = [];
   private readonly lasting: LastingProblems;
+  private folder: FolderPresence = "present";
 
   private runningWatch: FileWatch | null = null;
   private watchFailure: UnreadablePathError | null = null;
@@ -166,6 +174,11 @@ export class TranscriptFollower {
   /** Tells what cannot be followed now, as far as the last look at each file and folder has shown it. */
   problems(): LastingProblem[] {
     return this.lasting.all();
+  }
+
+  /** Tells whether the last list has found the folder of all projects. Until the first one, it passes for present. */
+  transcriptsFolder(): FolderPresence {
+    return this.folder;
   }
 
   private async work(): Promise<void> {
@@ -311,7 +324,13 @@ export class TranscriptFollower {
     if (this.watchProblem !== null) {
       problems.push(this.watchProblem);
     }
-    this.tellIf(this.lasting.replace(problems));
+
+    const folderBefore: FolderPresence = this.folder;
+    this.folder = problems.some(tellsOfMissingFolder) ? "missing" : "present";
+    this.tellIf(this.lasting.replace(this.folder === "missing" ? withoutMissingFolder(problems) : problems));
+    if (this.folder !== folderBefore) {
+      this.connections.onTranscriptsFolderChanged();
+    }
   }
 
   private tellIf(haveProblemsChanged: boolean): void {
@@ -439,6 +458,16 @@ export class TranscriptFollower {
 
 function unwatchedWith(code: string | null): FollowingProblem {
   return { path: ALL_PROJECTS, reason: "notWatched", code };
+}
+
+/** Only the list can tell that the folder is missing: a watch can have been refused a moment before the folder was made. */
+function tellsOfMissingFolder({ path, reason, code }: FollowingProblem): boolean {
+  return path === ALL_PROJECTS && reason === "unreadableFolder" && code === NOT_THERE;
+}
+
+/** Leaves out what comes from the missing folder alone: that it can be neither listed nor watched. */
+function withoutMissingFolder(problems: FollowingProblem[]): FollowingProblem[] {
+  return problems.filter(({ path, code }: FollowingProblem): boolean => path !== ALL_PROJECTS || code !== NOT_THERE);
 }
 
 function hasChanged(state: FileState, seen: FileState | null): boolean {

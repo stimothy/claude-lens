@@ -58,6 +58,7 @@ export const READING_STATE: z.ZodType<ReadingState> = schemaOf<ReadingState>()(
   z.object({
     activity: z.enum(["following", "paused", "reading", "stopped"]),
     pausedBy: FAILURE.nullable(),
+    transcriptsFolder: z.enum(["missing", "present"]),
     filesSetAside: FILES_SET_ASIDE,
     problems: PROBLEMS,
     agentFileProblems: AGENT_FILE_PROBLEMS,

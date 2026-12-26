@@ -3,7 +3,7 @@ id: "0008"
 title: Following transcripts
 description: "How the server finds Claude Code's transcripts, reads what is added to them without disturbing a session, tells a replaced file from a grown one, and hands each complete line on."
 createdAt: 2026-12-24T10:23:46Z
-updatedAt: 2026-12-25T22:33:31Z
+updatedAt: 2026-12-26T03:27:56Z
 ---
 
 # Following transcripts
@@ -143,13 +143,15 @@ A problem with one file or folder never stops the others. The follower keeps a l
 
 | Reason | What happened | What follows |
 | --- | --- | --- |
-| `unreadableFolder` | A folder could not be listed, or `projects` is missing | Each sweep tries again |
+| `unreadableFolder` | A folder could not be listed | Each sweep tries again |
 | `unreadableFile` | A file could not be read | Each sweep tries again |
 | `agentFileTooLong` | The file about an agent has more than 1 MiB | It is looked at again when it changes |
 | `unknownFile` | A `.jsonl` file lies where no transcript is expected: directly in `projects/`, in a project folder or in the folder of a session, or below `subagents/` | It is not read |
 | `symbolicLink` | A link lies where a transcript or its folder can lie, or has taken the place of one. Any link directly in `projects/`, in a project folder or below `subagents/` counts, whatever its name. Directly in the folder of a session, only a link named `subagents` or ending in `.jsonl` does | It is not followed |
 | `notAFile` | Something else, such as a named pipe, has taken the place of a file since that was listed | It is not read |
 | `notWatched` | The watch failed, or without a code: the platform is not watched | A failed watch is started again by each sweep |
+
+**A missing `projects` is a state and no problem.** Claude Code makes this folder when it is first used on a computer, so nothing is wrong while it is not there. `transcriptsFolder` then tells `missing`, and otherwise `present`, also before the first list. The follower goes by what the system answers when it is to list `projects` itself: `ENOENT` means that the folder is missing, which a link that leads nowhere also gives. `problems` then holds neither the `unreadableFolder` nor the `notWatched` that come from this alone. That the platform is not watched is still among them, and so is any other failure, such as a folder that may not be opened. Each sweep looks for the folder again. `onTranscriptsFolderChanged` is called each time that it has come or gone, and from then on everything that is wrong is a problem as described here.
 
 A problem leaves the list as soon as a look shows that it is over: when the file can be read, when the next list of the files no longer meets it, or when the watch runs again. Its time stays the same for as long as it lasts. `onProblemsChanged` is called each time that a problem comes or goes. It carries nothing, because whoever listens can ask for the list. A line that is too long is not in it, because it is never over. The caller sees it in the position and [counts it](0011-ingestion.md#what-was-not-understood).
 

@@ -34,7 +34,7 @@ interface PagesNotToldProps {
 
 /**
  * Says how far the figures of a page can be trusted, as the reading of the transcripts goes. Nothing shows while it has
- * caught up and has met nothing that is wrong.
+ * caught up, the folder of the transcripts is there and nothing is wrong.
  *
  * @throws The failure of the request if it is none of the server, so that the page for errors shows.
  */
@@ -99,6 +99,10 @@ function stateOf(answer: ReadingState | undefined, failure: ApiError | null): st
     return null;
   }
 
+  // A reading that is paused or stopped looks for nothing meanwhile, so what it says of itself is what counts then.
+  if (answer.transcriptsFolder === "missing" && (answer.activity === "following" || answer.activity === "reading")) {
+    return WORDING.missingFolder;
+  }
   const state: string | null = WORDING.activity[answer.activity];
 
   return answer.pausedBy === null ? state : `${state} ${WORDING.reason(textOfFailure(answer.pausedBy))}`;

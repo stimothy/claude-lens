@@ -9,7 +9,7 @@ export type { LastingProblem } from "./following/lasting-problems";
 export type { ReadPosition } from "./following/read-position";
 export { startOfFile } from "./following/read-position";
 export { TranscriptFollower } from "./following/transcript-follower";
-export type { AgentFile, FollowerConnections, FollowingPace } from "./following/transcript-follower";
+export type { AgentFile, FolderPresence, FollowerConnections, FollowingPace } from "./following/transcript-follower";
 export { readRow } from "./rows/read-row";
 export type {
   ConversationFactReading,

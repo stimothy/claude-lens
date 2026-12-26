@@ -1,4 +1,4 @@
-import { LastingProblem, TranscriptFile } from "../../transcripts";
+import { FolderPresence, LastingProblem, TranscriptFile } from "../../transcripts";
 import { IngestionFailure } from "./ingestion-failure";
 import { CountedSmallFileProblem } from "./small-file-problems";
 
@@ -39,6 +39,8 @@ export interface IngestionStatus {
   activity: IngestionActivity;
   /** The transcripts that are set aside. Many with the same class of error point to a fault that is not in the files. */
   filesSetAside: FileSetAside[];
+  /** Whether the folder of the transcripts is there. It passes for present until the follower has looked. */
+  transcriptsFolder: FolderPresence;
   /**
    * What the follower cannot follow now, such as a file that it may not open. After a pause it is found anew. A line that is
    * too long is not among them, because the history counts it with the rows that were not understood.
