@@ -51,7 +51,7 @@ To look at the parts of the web app and try them by hand, start Storybook, which
 npm run storybook
 ```
 
-Then open `http://localhost:6006` in your browser. Only your own computer can reach this page. Storybook itself fetches news from its makers when the page is opened, and keeps its settings in the folder `.storybook` in your home folder, as [Web app](docs/design/0010-web-app.md#what-storybook-sends-and-loads) explains.
+Then open `http://localhost:6006` in your browser. Only your own computer can reach this page. Storybook itself fetches news from its makers when the page is opened, and keeps its settings in the folder `.storybook` in your home folder, as [Stories and component tests](docs/design/0018-stories-and-component-tests.md#what-storybook-sends-and-loads) explains.
 
 ### Checking a change
 
@@ -72,7 +72,7 @@ Then open `http://localhost:6006` in your browser. Only your own computer can re
 
 While you work on one test, `npx vitest run <file>` runs only that file and leaves the mark of 80% out. For a component test, it is `npx vitest run --config vitest.component.config.mjs <file>`, and for a test of the whole flow `npx playwright test <file>`.
 
-A unit test sits beside the code it tests, in `<file>.test.ts`. An integration test uses something real outside the code, such as a database or a folder, and is named `<file>.integration.test.ts`. Only an integration test may open a database. A component of the web app is tested by its stories, which stand beside it in `<file>.stories.tsx`, as [Web app](docs/design/0010-web-app.md#stories-and-component-tests) explains. A test of the whole flow stands in `end-to-end/`, in `<flow>.end-to-end.test.ts`. It knows the tool only from the outside, and has [rules of its own](docs/design/0004-workspace-and-checks.md#the-tests-of-the-whole-flow). A test under another name is never run, so the linter refuses it. [Workspace and checks](docs/design/0004-workspace-and-checks.md) explains this and the rules of the linter, among them which file may import which.
+A unit test sits beside the code it tests, in `<file>.test.ts`. An integration test uses something real outside the code, such as a database or a folder, and is named `<file>.integration.test.ts`. Only an integration test may open a database. A component of the web app is tested by its stories, which stand beside it in `<file>.stories.tsx`, as [Stories and component tests](docs/design/0018-stories-and-component-tests.md) explains. A test of the whole flow stands in `end-to-end/`, in `<flow>.end-to-end.test.ts`. It knows the tool only from the outside, and has [rules of its own](docs/design/0004-workspace-and-checks.md#the-tests-of-the-whole-flow). A test under another name is never run, so the linter refuses it. [Workspace and checks](docs/design/0004-workspace-and-checks.md) explains this and the rules of the linter, among them which file may import which.
 
 ## Finding your way around
 

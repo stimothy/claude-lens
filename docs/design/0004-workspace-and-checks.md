@@ -3,7 +3,7 @@ id: "0004"
 title: Workspace and checks
 description: "How the monorepo is laid out and built, how its imports resolve, and how the type check, the linter, the formatter, the tests and the coverage mark hold the code to its conventions."
 createdAt: 2026-12-24T06:52:18Z
-updatedAt: 2026-12-26T01:46:48Z
+updatedAt: 2026-12-26T06:55:51Z
 ---
 
 # Workspace and checks
@@ -73,7 +73,7 @@ ESLint checks what the conventions ask for and a tool can see. [eslint.config.mj
 | [Docblocks](../../.claude/rules/code-conventions/general/docblocks.md) | Something exported or public without a docblock, an `export` that stands apart from what it exports, a docblock that only repeats the name, and a function that throws but whose docblock has no `@throws` |
 | [File layout](../../.claude/rules/code-conventions/general/file-layout.md) | Imports out of order, and constants, types, classes, functions or class members out of order, and a property declared in the parameters of a constructor |
 | [Error handling](../../.claude/rules/code-conventions/general/error-handling.md) | A `catch` that is empty or holds only a comment, and one that only throws the same error again |
-| [Testing](../../.claude/rules/code-conventions/general/testing.md) | A comment that turns a check off, a test that is left out with `skip`, `only`, `todo`, `skipIf` or `runIf`, turned around with `fails` or run again with `retry`, and an import of Vitest in a file whose name is not that of a test or a test helper. A [story](0010-web-app.md#stories-and-component-tests) that is left out of the component tests or changes the accessibility check. A [test of the whole flow](#the-tests-of-the-whole-flow) that is left out, run again or has a limit of its own |
+| [Testing](../../.claude/rules/code-conventions/general/testing.md) | A comment that turns a check off, a test that is left out with `skip`, `only`, `todo`, `skipIf` or `runIf`, turned around with `fails` or run again with `retry`, and an import of Vitest in a file whose name is not that of a test or a test helper. A [story](0018-stories-and-component-tests.md) that is left out of the component tests or changes the accessibility check. A [test of the whole flow](#the-tests-of-the-whole-flow) that is left out, run again or has a limit of its own |
 | [Architecture](../../.claude/rules/code-conventions/general/architecture.md) | An import across a boundary, as the next section explains, and anything but a type in the package `contract` |
 
 The linter also refuses SQL text that begins or ends a transaction, such as `BEGIN` or `COMMIT`, in every package and outside the topic `database`. [Writing to the database](0006-database-and-configuration.md#writing-to-the-database) says what to use instead. The rule is the project's own, because no installed one looks at the text of SQL. It stands in [eslint.transactions.mjs](../../eslint.transactions.mjs), and [its tests](../../eslint.transactions.test.mjs) hold texts that have to be refused and texts that have to be allowed.
@@ -177,7 +177,7 @@ Vitest stops a test after 5 seconds and a hook such as `beforeAll` after 10, and
 - **Cleaning up.** When the top level throws, or when `-t` chooses no test of the file, Vitest runs no hook. Whatever the top level makes outside the memory of the test, such as a temporary folder, is therefore removed there too, in a `finally`. What the tests themselves still need is made in a hook.
 - **An end.** Nothing stops a program that hangs. The tests at the root start their programs through [run-program.test-helper.mjs](../../run-program.test-helper.mjs), which stops a program after two minutes and fails the file with a message that says so. That is no limit for slow work: it is far longer than such a program takes on a very busy machine. Any other top-level work that waits for a program gives it a timeout of its own in the same way.
 
-The unit tests and the integration tests are each a project of their own in the configuration of Vitest, and each command runs one of them. `npx vitest run <file>` finds a test of either kind. The component tests have a configuration of their own, [vitest.component.config.mjs](../../vitest.component.config.mjs), so `npx vitest run --config vitest.component.config.mjs <file>` runs the stories of one file. [Web app](0010-web-app.md#stories-and-component-tests) describes them and the browser that they need.
+The unit tests and the integration tests are each a project of their own in the configuration of Vitest, and each command runs one of them. `npx vitest run <file>` finds a test of either kind. The component tests have a configuration of their own, [vitest.component.config.mjs](../../vitest.component.config.mjs), so `npx vitest run --config vitest.component.config.mjs <file>` runs the stories of one file. [Stories and component tests](0018-stories-and-component-tests.md) describes them and the browser that they need.
 
 ### Only an integration test opens a database
 
