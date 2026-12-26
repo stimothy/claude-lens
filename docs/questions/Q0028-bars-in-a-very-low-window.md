@@ -20,6 +20,8 @@ In a window 320 pixels wide and 150 pixels high, the header with the notice of a
 
 [Frame of the web app](../design/0023-frame-of-the-web-app.md) describes how the bars stay in view.
 
+The trial at the end of the second milestone added a measure for a window that is not low: with a text of 32 pixels in a window 320 pixels wide and 800 high, the header and the footer together take 254 pixels, nearly a third of the height.
+
 ## Options
 
 - **A. The bars always stay.** Nothing changes. The case is rare and ends by itself when the server answers again, but while it lasts a person at a strong zoom sees no page.
