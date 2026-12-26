@@ -1,5 +1,5 @@
 // Draws the icon of the tab as a PNG, for browsers that show no SVG there. A person or an agent runs it as npm run icon:make
-// after a change of tab-icon.svg, and the build does not. docs/design/0010-web-app.md explains it.
+// after a change of tab-icon.svg, and the build does not. docs/design/0023-frame-of-the-web-app.md explains it.
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
