@@ -3,7 +3,7 @@ id: "0020"
 title: Settings of Claude Code
 description: "What the server reads of the user's settings file of Claude Code and what it never reads, how it works out the auto-compact window of each model from that, what the route for the settings answers, and what it cannot know."
 createdAt: 2026-12-26T08:26:06Z
-updatedAt: 2026-12-26T18:59:17Z
+updatedAt: 2026-12-26T19:25:37Z
 ---
 
 # Settings of Claude Code
@@ -95,7 +95,7 @@ flowchart TD
 - **With a percentage,** the default is the whole context window. The documentation says so for the models that Claude Code runs with a million tokens of context by itself. For the others, the default is their context window anyway.
 - **The context window** is the one of the catalog, with three exceptions. `CLAUDE_CODE_DISABLE_1M_CONTEXT` makes it 200,000 at most. And Claude Code uses only 200,000 tokens of Opus 4.6 and Sonnet 4.6, unless the ID of the model ends in `[1m]`. The file does not say how the user runs them, so the answer tells such a model twice, once for each ID. With extended context turned off, it tells it once. The third exception is the next point.
 - **`CLAUDE_CODE_MAX_CONTEXT_TOKENS`** counts for a model that Claude Code knows only together with `DISABLE_COMPACT`. Its value is then the context window of every model of the catalog, and no window is told, because nothing is compacted. The documentation does not say what holds when extended context is turned off as well. 200,000 stays the most then, because sessions without auto-compact "stop at the 200K boundary".
-- **The Mythos models** are not named in the documentation. Their context window here is that of the catalog, so it is the model's own, and nothing says that Claude Code uses all of it. A window above 200,000 is therefore not certain for them. The answer shows these models by a default that is `null`.
+- **The Mythos models** are not named in the documentation. Their context window here is that of the catalog, so it is the model's own, and nothing says that Claude Code uses all of it. A window above 200,000 is therefore not certain for them, and for a window of 200,000 or more it is not known either whether [the percentage applies](#when-the-percentage-applies). The answer shows these models by a default that is `null`.
 
 ## What the route answers
 
@@ -122,15 +122,15 @@ The part `history` holds the size of the [database](0006-database-and-configurat
 
 ### When the percentage applies
 
-The percentage "applies only in sessions that compact before the model's context limit". The answer tells the percentage once, and says for each model whether it applies: `yes`, `no` or `notKnown`. It is `null` for every model while no percentage is set or auto-compact is off. By what the documentation says of the defaults, it is as follows. The first row that fits a model counts. Nothing says that Claude Code gives a Mythos model a million tokens by itself, so no row that says so means one of them:
+The percentage "applies only in sessions that compact before the model's context limit". The answer tells the percentage once, and says for each model whether it applies: `yes`, `no` or `notKnown`. It is `null` for every model while no percentage is set or auto-compact is off. By what the documentation says of the defaults, it is as follows. The first row that fits a model counts. Nothing says that Claude Code gives a model that the documentation does not name a million tokens by itself, so no row that says so means such a model. For now, these are the Mythos models:
 
 | Model | Does the percentage apply |
 | --- | --- |
 | Opus 4.6 or Sonnet 4.6 without `[1m]`, whatever window is set | Yes |
 | One that has a million tokens of context by itself, with extended context turned off, whatever window is set | Yes |
-| One for which a window below its context window is set | Yes |
-| Any other for which its context window or more is set | Not known. The documentation says nothing of a window that is set as large as the context |
-| A Mythos model on its default | Not known, because its default is not known either |
+| One for which a window below its context window is set. For a model that the documentation does not name, the window has to be below 200,000 tokens too | Yes |
+| Any other for which a window is set | Not known. The documentation says nothing of a window that is set as large as the context, and nothing says how much context Claude Code uses of a model that the documentation does not name |
+| One that the documentation does not name, on its default | Not known, because its default is not known either |
 | One that has a million tokens of context by itself, on its default | Not known. The percentage "makes the default window 1M", which is the context limit, and nothing says whether it then applies |
 | Any other on its default, such as Haiku 4.5, or Opus 4.6 with `[1m]` | No |
 

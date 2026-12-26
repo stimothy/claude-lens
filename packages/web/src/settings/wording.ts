@@ -83,7 +83,7 @@ export const WORDING = {
     `Your settings also set a window for ${models} ${isOne ? "model" : "models"} that claude-lens does not know.`,
 
   suffix:
-    "A model with [1m] is run under an ID that ends in [1m], which lets Claude Code use more of its context window.",
+    "A model with [1m] is run under an ID that ends in [1m], which can let Claude Code use more of its context window.",
   looksOnlyThere:
     "claude-lens looks only at settings.json in .claude in your home folder. The settings of a project or an administrator, a flag, a variable of the terminal, another folder in CLAUDE_CONFIG_DIR or a mistake elsewhere in the file can lead to other windows.",
   beforeFull: "Claude Code compacts a little before a window is full.",

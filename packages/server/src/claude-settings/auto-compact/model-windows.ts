@@ -158,7 +158,13 @@ function whetherPercentageApplies(
   }
   const set: SetWindow | null = windowThatIsSet(id, fields);
   if (set !== null) {
-    return set.tokens < contextWindowInTokens ? "yes" : "notKnown";
+    // Of a model without figures of Claude Code, nobody knows whether Claude Code uses more than this.
+    const surelyUsed: number =
+      claudeCode === undefined
+        ? Math.min(contextWindowInTokens, CONTEXT_WINDOW_WITHOUT_EXTENDED_CONTEXT_IN_TOKENS)
+        : contextWindowInTokens;
+
+    return set.tokens < surelyUsed ? "yes" : "notKnown";
   }
   const isLongByItself: boolean = ownContextWindow > CONTEXT_WINDOW_WITHOUT_EXTENDED_CONTEXT_IN_TOKENS && !hasSuffix;
 

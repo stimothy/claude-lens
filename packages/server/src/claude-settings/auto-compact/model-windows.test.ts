@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 
+import { CatalogModel, ModelCatalog } from "../../pricing";
 import {
   LARGE_MODEL,
   madeUpCatalog,
@@ -255,8 +256,8 @@ test.each<[string, PercentageCase]>([
     { settings: { window: 150_000 }, variables: WITHOUT_EXTENDED_CONTEXT, applies: ["yes", "yes", "yes", "yes"] },
   ],
   [
-    "is not known to apply where the setting for all models is just the context window",
-    { settings: { window: 200_000 }, applies: ["yes", "yes", "yes", "notKnown", "yes"] },
+    "is not known to apply where the setting for all models is all the context that a model surely has",
+    { settings: { window: 200_000 }, applies: ["yes", "yes", "yes", "notKnown", "notKnown"] },
   ],
   [
     "is not known to apply where the setting for a model is cut to the context window",
@@ -297,6 +298,17 @@ test.each<[string, PercentageCase]>([
   const models: ModelAutoCompact[] = modelWindows(madeUpCatalog(), fields);
 
   expect(models.map((model: ModelAutoCompact): PercentageApplies | null => model.percentageApplies)).toEqual(applies);
+});
+
+test("the percentage is not known to apply to a small model on its default when nobody knows that default", (): void => {
+  const catalog: ModelCatalog = madeUpCatalog();
+  const models: CatalogModel[] = catalog.models
+    .filter(({ id }: CatalogModel): boolean => id === SMALL_MODEL)
+    .map((model: CatalogModel): CatalogModel => ({ ...model, claudeCode: undefined }));
+
+  const windows: ModelAutoCompact[] = modelWindows({ ...catalog, models }, fieldsWith({}, { percentage: 50 }));
+
+  expect(windows).toMatchObject([{ id: SMALL_MODEL, source: "notKnown", percentageApplies: "notKnown" }]);
 });
 
 test.each<[string, Omit<Case, "windows">, (WindowAdjustment | null)[]]>([

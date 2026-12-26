@@ -67,7 +67,7 @@ test("a page is told for each model whether the percentage applies and whether i
     ["cutToContextWindow", "yes"],
     [null, "yes"],
     ["cutToContextWindow", "notKnown"],
-    [null, "yes"],
+    [null, "notKnown"],
   ]);
 });
 
