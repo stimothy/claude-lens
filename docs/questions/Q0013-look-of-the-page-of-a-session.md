@@ -3,7 +3,7 @@ id: "Q0013"
 area: Product
 question: "How does the page of a session look and behave?"
 rank: R1
-priority: P4
+priority: P3
 raisedBy: Forgemaster
 createdAt: 2026-12-25T06:22:15Z
 ---

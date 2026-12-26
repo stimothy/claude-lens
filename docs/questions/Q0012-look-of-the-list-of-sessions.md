@@ -3,7 +3,7 @@ id: "Q0012"
 area: Product
 question: "How does the list of sessions look and behave?"
 rank: R1
-priority: P4
+priority: P3
 raisedBy: Forgemaster
 createdAt: 2026-12-24T21:28:39Z
 ---
