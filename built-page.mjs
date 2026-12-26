@@ -50,8 +50,9 @@ const COULD_BE_ADDRESS = /[/\\:]/;
 
 const USED_NAME = /var\(\s*(--[^\s,()]+)/gi;
 const NAME_WITH_VALUE = /(?<=^|[{};\s])(--[^\s:;{}()]+)\s*:\s*[^\s;}]/g;
-// The charts set these two themselves, in totals-over-time.tsx, because they give the library the same sizes as numbers.
-const NAMES_SET_BY_A_COMPONENT = ["--space-above", "--time-axis"];
+// The charts set the first two themselves, in totals-over-time.tsx, because they give the library the same sizes as numbers.
+// The frame sets the third in use-room-for-bars.ts, because only the browser can measure how high the header is.
+const NAMES_SET_BY_A_COMPONENT = ["--space-above", "--time-axis", "--room-for-header"];
 
 /**
  * Checks the built page and its styles.

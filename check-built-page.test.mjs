@@ -227,7 +227,10 @@ test.each([
 
 test("styles may use a name that any of them gives a value, or that a component sets", () => {
   const styles = [
-    ["/assets/app.css", "a{--mine:1px;margin:var(--space-above) var(--time-axis);padding:var(--mine) var(--size)}"],
+    [
+      "/assets/app.css",
+      "a{--mine:1px;margin:var(--space-above) var(--time-axis);padding:var(--mine) var(--size);top:var(--room-for-header)}",
+    ],
     [
       "/assets/theme.css",
       `${THEME}:root{--color-text:var(--color-page);--size:1px}/* var(--none) */a{content:"var(--none)"}`,
