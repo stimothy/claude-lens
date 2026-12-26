@@ -21,7 +21,7 @@ Three reviewers ran all stories six to fourteen at a time beside busy programs, 
 - **The limit of one wait, one second,** is not near. The longest wait of `EveryMark` took up to 932 ms under load, but it is one piece of drawing, which also holds up the timer of the library, so it would pass with a limit below 25 ms. [D0118](../decisions/2026-12-26.md#d0118-the-stories-keep-the-limit-of-one-second-for-a-wait) has the trial that showed this.
 - **A later trial** ran all stories six at a time beside 24 busy programs, with the limits raised to measure. The story `EverySet` took up to 27.4 seconds for its two widths together. With one run at a time beside 48 busy programs, the longest story took 7.0 seconds.
 
-[Web app](../design/0010-web-app.md) says that a story draws no more than it needs.
+[Web app](../design/0018-stories-and-component-tests.md) says that a story draws no more than it needs.
 
 ## Proposed fix
 

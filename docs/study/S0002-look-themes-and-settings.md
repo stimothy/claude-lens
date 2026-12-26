@@ -3,7 +3,7 @@ id: "S0002"
 title: Look, themes and settings
 description: "How the second milestone brings the visual design, the logo, the final colors in eight sets and a page for the settings, starting with drafts from which the Commander picks."
 createdAt: 2026-12-26T06:38:54Z
-updatedAt: 2026-12-26T06:50:38Z
+updatedAt: 2026-12-26T07:03:42Z
 ---
 
 # Look, themes and settings
@@ -51,13 +51,13 @@ This study chooses no look. Taste is the Commander's alone, and [D0030](../decis
 
 **The pages.** The [list and the page of a session](../design/0016-session-pages.md) are built with the first option of every point in Q0012 and Q0013. A line on both that unfolds says what BITE and Cost mean.
 
-**The checks.** Each story, which shows one state of a part, runs as a test [in a wide and in a narrow window](../design/0010-web-app.md#both-widths). One story measures the contrast of every color in all eight sets. A test refuses a color in any style sheet but the theme. G0008 lists what these do not see, above all whether the colors of a set can be told apart by the people it is for.
+**The checks.** Each story, which shows one state of a part, runs as a test [in a wide and in a narrow window](../design/0018-stories-and-component-tests.md#both-widths). One story measures the contrast of every color in all eight sets. A test refuses a color in any style sheet but the theme. G0008 lists what these do not see, above all whether the colors of a set can be told apart by the people it is for.
 
 **What the page may load.** Only [files of its own build](../design/0010-web-app.md#nothing-from-outside), under a content security policy. A check of the built page knows every element and attribute that the page may hold. Both already allow an icon: the policy has `img-src 'self'`, and the check allows a `<link>` with `rel` and `href`.
 
 **The settings.** The tool's [settings file](../design/0006-database-and-configuration.md#the-settings) holds only the port. The user writes it by hand, the tool never does, and a wrong value stops the start. The theme is kept in the browser's `localStorage` ([D0116](../decisions/2026-12-25.md#d0116-the-web-app-is-one-page-with-real-paths-and-the-linter-lists-its-topics)). The [catalog of models](../design/0005-pricing.md#the-catalog) has the size of the context window of all 23 models, and no route tells it. Nothing reads the settings files of Claude Code.
 
-These documents become untrue with the work and change with it: [Web app](../design/0010-web-app.md), [Session pages](../design/0016-session-pages.md), [Live updates](../design/0015-live-updates.md), [HTTP server](../design/0012-http-server.md), [Session API](../design/0013-session-api.md), [Pricing](../design/0005-pricing.md), [Architecture](../design/0001-architecture.md), the roadmap, `CLAUDE.md` and `README.md`.
+These documents become untrue with the work and change with it: [Web app](../design/0010-web-app.md), [Stories and component tests](../design/0018-stories-and-component-tests.md), [Session pages](../design/0016-session-pages.md), [Live updates](../design/0015-live-updates.md), [HTTP server](../design/0012-http-server.md), [Session API](../design/0013-session-api.md), [Pricing](../design/0005-pricing.md), [Architecture](../design/0001-architecture.md), the roadmap, `CLAUDE.md` and `README.md`.
 
 ## Approach
 

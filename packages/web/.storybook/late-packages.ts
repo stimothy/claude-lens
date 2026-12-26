@@ -1,6 +1,6 @@
 // The component tests load this file before the stories. It fails a run of a story in which the browser loads an installed
 // package, because that takes long on a busy computer and counts against the time limit of the story.
-// docs/design/0010-web-app.md explains it.
+// docs/design/0018-stories-and-component-tests.md explains it.
 
 import { afterEach, beforeEach, TestContext } from "vitest";
 

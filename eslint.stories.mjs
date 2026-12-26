@@ -1,4 +1,4 @@
-// Keeps every story a whole test, as docs/design/0010-web-app.md describes.
+// Keeps every story a whole test, as docs/design/0018-stories-and-component-tests.md describes.
 
 const EVERY_STORY_IS_A_TEST =
   "Every story is a test with the accessibility check: change the component or the story instead of leaving out either.";

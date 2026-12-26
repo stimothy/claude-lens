@@ -11,7 +11,7 @@ const UNSEEN_PIXELS = 0.5;
 /**
  * Finds what does not fit into the window as it is now: an element whose content is wider than itself, one that reaches
  * past the left or the right edge, and one that hides the lower part of its content. An empty list means that there is none
- * of these. Something can still be cut off in another way, and docs/design/0010-web-app.md lists how.
+ * of these. Something can still be cut off in another way, and docs/design/0018-stories-and-component-tests.md lists how.
  */
 export function findWhatDoesNotFit(): string[] {
   return Array.from(document.querySelectorAll("*")).flatMap(problemsOf);

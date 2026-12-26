@@ -3,7 +3,7 @@ id: "0016"
 title: Session pages
 description: "What the pages of the web app show of the sessions, what they say of what is not known, and what they do when the server gives no answer."
 createdAt: 2026-12-25T05:44:33Z
-updatedAt: 2026-12-26T05:55:18Z
+updatedAt: 2026-12-26T06:55:51Z
 ---
 
 # Session pages
@@ -73,7 +73,7 @@ A title, a folder, an ID and the names of the models can be longer than a narrow
 
 The table of the tokens therefore has two forms. Where it has at least 22rem of room, which is 352 pixels at the usual size of text, a kind and its numbers stand on one line. Where it has less, the kind takes a line of its own and its numbers stand below it, each at the end of its half of the table. The heads of the columns do the same, so each number stands below its own head. The page leaves the table 22rem in a window of 24rem, and a scroll bar that takes room makes that window wider by its own width. This was measured on the built page, and no test holds it. A screen reader gets the same rows and cells in both forms, because every part of the table names its role.
 
-What fits into the narrow form depends neither on the font nor on a count of digits. A half includes the small gap before its number. A number that is longer than its half shares its line with no other, however short that one is. The number for all calls then stands on the first line at the left, and ends a little past its head. The number for the last call stands on the line below and still ends below its own head. Nothing passes the edge as long as the longest number fits onto a line alone. In a window 320 pixels wide, two numbers of 11 digits still share a line in the [wide font of the component tests](0010-web-app.md#a-wide-font).
+What fits into the narrow form depends neither on the font nor on a count of digits. A half includes the small gap before its number. A number that is longer than its half shares its line with no other, however short that one is. The number for all calls then stands on the first line at the left, and ends a little past its head. The number for the last call stands on the line below and still ends below its own head. Nothing passes the edge as long as the longest number fits onto a line alone. In a window 320 pixels wide, two numbers of 11 digits still share a line in the [wide font of the component tests](0018-stories-and-component-tests.md#a-wide-font).
 
 The form on one line has no such rule, because it needs room for a word and two numbers. With exactly 22rem of room and in the wide font, two numbers of 11 digits stay inside the window but use up all of the table's room. Longer ones could pass the edge there.
 

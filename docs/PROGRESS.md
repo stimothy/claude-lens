@@ -28,7 +28,7 @@ This section lists work that needs a decision or input from the Commander.
 - Question [Q0011](questions/Q0011-type-checker-for-the-python-scripts.md) asks whether a type checker checks the Python scripts. Nothing waits for the answer.
 - Question [Q0008](questions/Q0008-left-over-copies-of-removed-text.md) asks whether the history also removes the rare copies of a removed text that stay in the database file. Nothing waits for the answer.
 - The history has never read a copied transcript, a rewind or an agent that started an agent. The server now saves real sessions when a person starts it, which no agent has done. Before that, the Commander is asked to make one of each in a throwaway session: branch a session, rewind one, and have an agent start an agent. Gaps [G0005](backlog/G0005-turn-index-after-a-rewind.md) and [G0010](backlog/G0010-copies-of-a-transcript.md) wait for what these show.
-- The script `npm run storybook` has never been started, because an agent may not start it. The Commander is asked to run it once and to say whether Storybook's interface opens at `http://localhost:6006` and shows the stories. The button in it that runs the tests is known not to work, as [Web app](design/0010-web-app.md) says.
+- The script `npm run storybook` has never been started, because an agent may not start it. The Commander is asked to run it once and to say whether Storybook's interface opens at `http://localhost:6006` and shows the stories. The button in it that runs the tests is known not to work, as [Stories and component tests](design/0018-stories-and-component-tests.md#what-storybook-sends-and-loads) says.
 - A plain `npm link` has never been run, because it writes outside the project, which an agent may not do. The Commander is asked to run `npm ci --ignore-scripts`, `npm run build` and `npm link` in a checkout once, and to say whether `claude-lens status` then says that claude-lens does not run. [Command line](design/0014-command-line.md#setting-up-and-updating) describes the set-up.
 - Nobody has seen `claude-lens open` open a browser, because no agent may open one, and nobody has closed the terminal of a server that was started in the background. The Commander is asked to try both once, after the throwaway session and the plain `npm link` of the two requests above: `claude-lens start --detached`, then closing that terminal, then `claude-lens open` and `claude-lens stop` in another one. [Command line](design/0014-command-line.md#in-the-background) describes what should happen. Starting the server saves the real sessions into the history.
 
@@ -36,7 +36,7 @@ This section lists work that needs a decision or input from the Commander.
 
 This section lists work that is ready to start, in the order it should be picked up.
 
-- The first two changes of the second milestone, which need no answer: the split of the design document of the web app ([G0032](backlog/G0032-design-document-of-the-web-app-is-past-its-length.md)), and then the shared pieces and named sizes of the look ([G0043](backlog/G0043-look-of-tables-and-buttons-stands-twice.md)). The [study](study/S0002-look-themes-and-settings.md#changes) has the split of the whole milestone.
+- The second change of the second milestone, which needs no answer: the shared pieces and named sizes of the look ([G0043](backlog/G0043-look-of-tables-and-buttons-stands-twice.md)). The [study](study/S0002-look-themes-and-settings.md#changes) has the split of the whole milestone.
 
 ## Blocked
 
