@@ -1,6 +1,7 @@
 import { Formats } from "../../figures";
 import { tableStyles } from "../../look";
 import { WORDING } from "../wording";
+import { linesOnWindow } from "./sentences";
 import styles from "./table-of-windows.module.css";
 import { ModelAutoCompact } from "@claude-lens/contract";
 
@@ -48,7 +49,6 @@ export function TableOfWindows({ models, formats }: TableOfWindowsProps): React.
 
 function Row({ model, formats }: RowProps): React.ReactElement {
   const { name, hasSuffix, contextWindowInTokens, source }: ModelAutoCompact = model;
-  const besides: string | null = defaultBesides(model, formats);
 
   return (
     <tr role="row">
@@ -59,7 +59,11 @@ function Row({ model, formats }: RowProps): React.ReactElement {
       <td role="cell">{windowOf(model, formats)}</td>
       <td role="cell">
         {WORDING.sources[source]}
-        {besides !== null && <div className={styles.default}>{besides}</div>}
+        {linesOnWindow(model, formats).map((line: string): React.ReactElement => (
+          <div key={line} className={styles.line}>
+            {line}
+          </div>
+        ))}
       </td>
     </tr>
   );
@@ -71,13 +75,4 @@ function windowOf({ windowInTokens, source }: ModelAutoCompact, formats: Formats
   }
 
   return windowInTokens === null ? WORDING.notKnown : formats.count(windowInTokens);
-}
-
-// It is worth a line only where the settings lead to another window.
-function defaultBesides({ windowInTokens, source, defaultWindow }: ModelAutoCompact, formats: Formats): string | null {
-  if (source === "default" || windowInTokens === (defaultWindow?.tokens ?? null)) {
-    return null;
-  }
-
-  return WORDING.defaultWindow(defaultWindow === null ? null : formats.count(defaultWindow.tokens));
 }

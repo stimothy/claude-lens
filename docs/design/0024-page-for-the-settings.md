@@ -3,7 +3,7 @@ id: "0024"
 title: Page for the settings
 description: "What the page for the settings shows and sets, how a choice of the look is kept and reaches the other open pages, what the page says of the settings file of Claude Code, and when it asks for that."
 createdAt: 2026-12-26T15:51:49Z
-updatedAt: 2026-12-26T17:11:34Z
+updatedAt: 2026-12-26T18:59:17Z
 ---
 
 # Page for the settings
@@ -13,16 +13,18 @@ The page has the address `/settings`, and a link in the [header](0023-frame-of-t
 | Part | What it shows | What it sets | Where it comes from |
 | --- | --- | --- | --- |
 | Look | The theme and the color vision, with a sample of the colors | Both, at once | The browser |
-| History | How large the database is, with its log, and that it lies in `.claude-lens` in the home folder | Nothing | The server |
-| Context and auto-compact | For each model its context window, the auto-compact window that applies, and what sets it | Nothing | The server, from the [settings of Claude Code](0020-settings-of-claude-code.md) and the [catalog of models](0005-pricing.md#the-catalog) |
+| History | How large the history is, as one size, and that it lies in `.claude-lens` in the home folder | Nothing | The server |
+| Context and auto-compact | For each model its context window, the auto-compact window that applies, what sets it, and what became of it | Nothing | The server, from the [settings of Claude Code](0020-settings-of-claude-code.md) and the [catalog of models](0005-pricing.md#the-catalog) |
 
 **The look is all that can be set.** A wish to change something else on the page needs a route that changes something, and the tool so far never writes a [setting](0006-database-and-configuration.md#the-settings).
 
-Every text of the page stands in [wording.ts](../../packages/web/src/settings/wording.ts). In a window narrower than 56rem, the parts stand below each other. The table takes a form with two lines for each model in a place narrower than 34rem, and its head takes the same two lines.
+Every text of the page stands in [wording.ts](../../packages/web/src/settings/wording.ts), except for the names of the look and of its choices. These come from [theme-labels.ts](../../packages/web/src/theme/theme-labels.ts), so the page and the menu in the header call each choice the same. In a window narrower than 56rem, the parts stand below each other. The table takes a form with two lines for each model in a place narrower than 34rem, and its head takes the same two lines.
+
+**The history has one size,** that of the database and of its [write-ahead log](0020-settings-of-claude-code.md#what-the-route-answers) together. The page names no log, because "log" is what the command line calls the file `server.log`, and a user who deletes the write-ahead log can lose what was saved last. When one of the two sizes is not known, their sum is not known either.
 
 ## The look
 
-The choices stand in two places, as in the draft that the Commander picked ([D0141](../decisions/2026-12-26.md#d0141-the-tool-gets-the-look-of-the-draft-instrument-with-its-logo-and-two-charts)). The menu in the header is there on every page, and the page for the settings shows all choices side by side, with a sample of what they do. The sample holds the four colors of states and links and the five of the lines of the charts. It takes them from the theme, so it shows the set that is chosen.
+The choices stand in two places, as in the draft that the Commander picked ([D0141](../decisions/2026-12-26.md#d0141-the-tool-gets-the-look-of-the-draft-instrument-with-its-logo-and-two-charts)). The menu in the header is there on every page, and the page for the settings shows all choices side by side, with a sample of what they do. The sample holds the four colors of states and links and, with a caption, the five of the lines of the charts. It takes them from the theme, so it shows the set that is chosen.
 
 **The root element of the page holds what is shown,** in the two [attributes](0010-web-app.md#the-theme) `data-theme` and `data-color-vision`, and nothing else does. The hook `useThemeChoice` of the topic `theme` watches them. The menu and the page both use it, so they show the same choice, whoever made it.
 
@@ -61,7 +63,13 @@ Two more things keep a page from missing a choice:
 
 ## Context and auto-compact
 
-The page shows what the route [`GET /api/settings`](0020-settings-of-claude-code.md#what-the-route-answers) tells and works out nothing of its own. A window that the settings set has the default of Claude Code below its source, where the two differ. The words there are "Default without settings", because it is what holds when the file sets nothing at all, and another setting can keep the model from ever having it. With long context windows turned off, a row can show a context window of 200,000 above a default of 400,000. A default that nobody knows is called not known. Below the table stands on which day the defaults were read.
+The page shows what the route [`GET /api/settings`](0020-settings-of-claude-code.md#what-the-route-answers) tells and works out nothing of its own. Both windows are in tokens, which their heads say. Below the source of a window, a row has a line for each of the following that holds:
+
+- **The window is another one than was set.** Claude Code cuts a window to the context window of the model, and raises one that is too small. Without the line, a setting of 300,000 would stand beside a window of 200,000 with nothing that says why.
+- **The default without settings is another one than the window that applies.** This does not depend on the source: a percentage, or long context windows that are turned off, change the default itself. The words are "Default without settings", because it is what holds when the file sets nothing at all, and another setting can keep the model from ever having it. With long context windows turned off, a row can show a context window of 200,000 above a default of 400,000. A default that nobody knows is called not known.
+- **A percentage is set.** The line says whether [it applies to the model](0020-settings-of-claude-code.md#when-the-percentage-applies), or that this is not known.
+
+Below the table stands on which day the defaults were read and, when a model is listed with `[1m]`, what that means.
 
 **What the page says of the settings file** depends on what became of reading it:
 
@@ -82,7 +90,7 @@ Further sentences appear only when the settings hold what they are about: what t
 - While auto-compact is turned off, the page says nothing of when Claude Code compacts, neither the percentage nor that it is a little before a window is full. With a percentage, only the percentage is told.
 - The assumed context window is told as "at most", because turning off the long context windows can cut it down.
 
-The page works out no moment from the percentage, because [it does not count for every model](0020-settings-of-claude-code.md#when-the-percentage-applies).
+The sentence on the percentage says at which part of the window Claude Code compacts, and leaves it to each row whether that holds there. The page works out no moment from it. The two windows of a row do not tell it either: for Opus 4.6 both are 200,000, and the percentage applies there all the same.
 
 **The page does not claim more than it knows.** Its part is headed "By your settings of Claude Code". One sentence below the table says where the tool looks and names [what can lead to another window](0020-settings-of-claude-code.md#what-the-route-cannot-know). A second one says that Claude Code compacts a little before a window is full. It is left out when a setting says otherwise, and also while it is not known what the file sets, because the file is in doubt or could not be read. A third names the models that the documentation of Claude Code does not mention, because the context window there can be smaller than the one shown. No text of the settings file is ever shown, and no path beyond the two fixed names of folders.
 
@@ -92,6 +100,6 @@ The page asks through the [gate](0010-web-app.md#when-a-page-asks), like every o
 
 ## How it is tested
 
-The stories of the page draw every source of a window, every state of the file, more models than there are, a text of 24 pixels, all eight sets of colors and every failure, each [at both widths](0018-stories-and-component-tests.md#both-widths). One chooses the look with the real keyboard. The story `FollowsAnotherPage` of the switch in the menu has a second page inside the first write to the real storage, so that the browser sends its real event. A [test of the whole flow](0004-workspace-and-checks.md#the-tests-of-the-whole-flow) reaches the page through the header, reads a made-up settings file with a secret in every place, and has a second tab follow a choice.
+The unit tests go through each sentence and each line of a row. The stories of the page draw every source of a window, a percentage with and without the long context windows, windows that were cut and raised, every state of the file, more models than there are, a text of 24 pixels, all eight sets of colors and every failure, each [at both widths](0018-stories-and-component-tests.md#both-widths). One chooses the look with the real keyboard. The story `FollowsAnotherPage` of the switch in the menu has a second page inside the first write to the real storage, so that the browser sends its real event. A [test of the whole flow](0004-workspace-and-checks.md#the-tests-of-the-whole-flow) reaches the page through the header, reads a made-up settings file with a secret in every place, and has a second tab follow a choice.
 
 Not tested is a page that comes back from the memory of a real browser, because the browser of the tests keeps none there. A unit test stands for it. How the radio buttons look in Firefox and Safari was not tried either.

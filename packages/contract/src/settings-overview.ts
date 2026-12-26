@@ -30,6 +30,17 @@ export type AutoCompactSwitch = "autoCompactEnabled" | "DISABLE_AUTO_COMPACT" | 
  */
 export type AutoCompactWindowSource = "default" | "modelSetting" | "notKnown" | "off" | "setting" | "variable";
 
+/**
+ * How Claude Code changes a window that is set before it uses it.
+ *
+ * - `cutToContextWindow`: more was set than the context window of the model, so the context window is used.
+ * - `raisedToSmallest`: less was set than the smallest window that Claude Code takes, so that one is used.
+ */
+export type WindowAdjustment = "cutToContextWindow" | "raisedToSmallest";
+
+/** Whether `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` applies to a model. `notKnown` means that nobody can say. */
+export type PercentageApplies = "no" | "notKnown" | "yes";
+
 /** The auto-compact window that Claude Code used by itself for a model on one day. */
 export interface DefaultAutoCompactWindow {
   /** How full the context gets before it is compacted. */
@@ -52,12 +63,19 @@ export interface ModelAutoCompact {
    * above 200,000 tokens is not certain then.
    */
   contextWindowInTokens: number;
-  /** How full the context gets before it is compacted, or `null` when the source is `notKnown` or `off`. */
+  /** The auto-compact window that applies, or `null` when the source is `notKnown` or `off`. */
   windowInTokens: number | null;
   /** Where that window comes from. */
   source: AutoCompactWindowSource;
+  /** How that window differs from the one that is set, or `null` when it is the same or when none is set. */
+  adjustment: WindowAdjustment | null;
   /** What holds when the file sets nothing at all, or `null` when that is not known. */
   defaultWindow: DefaultAutoCompactWindow | null;
+  /**
+   * Whether the percentage of the settings applies to this model, or `null` when none is set and while auto-compact is
+   * turned off. It applies only where Claude Code compacts before the context limit of the model.
+   */
+  percentageApplies: PercentageApplies | null;
 }
 
 /**
@@ -86,11 +104,8 @@ export interface AutoCompactOverview {
    * At which percentage of the window Claude Code is to compact by `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE`, from 1 to 100, or
    * `null` when that is not set. It moves the moment within the window and not the window that each model shows.
    *
-   * It does not apply to every model here: only where Claude Code compacts before the model's context limit. That is so when
-   * a window below `contextWindowInTokens` is set, for a model that is also listed with the suffix and is run without it, and
-   * for one that has a million tokens of context by itself while `isExtendedContextOff`. It is not so for any other model on
-   * its default, such as Haiku 4.5. For a model with a million tokens by itself that is on its default, nobody knows. So no
-   * moment can be worked out from the percentage and a window alone.
+   * It does not apply to every model: `percentageApplies` of each says whether it does. So no moment can be worked out from the
+   * percentage and a window alone.
    */
   percentageOfWindow: number | null;
   /**
@@ -107,7 +122,10 @@ export interface AutoCompactOverview {
 export interface HistorySize {
   /** The file that holds what is saved, as large as it is on the disk. */
   databaseInBytes: number | null;
-  /** The log beside it, in which SQLite keeps what was saved last. It is 0 when there is no such file. */
+  /**
+   * SQLite's write-ahead log beside it, which can hold what was saved last. It is 0 when there is no such file. It is a part
+   * of the history and no log that a user may delete, so a page adds it to the size of the database and does not name it.
+   */
   logInBytes: number | null;
 }
 

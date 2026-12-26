@@ -52,7 +52,7 @@ async function expectLightAndProtan({ canvas, mount }: StoryContext<ThemeSwitchP
   await mount(<ThemeSwitch choices={new ThemeChoicesInMemory()} />);
 
   await expect(canvas.getByRole("combobox", { name: "Theme" })).toHaveDisplayValue("Light");
-  await expect(canvas.getByRole("combobox", { name: "Colors" })).toHaveDisplayValue("Protan (weak red)");
+  await expect(canvas.getByRole("combobox", { name: "Color vision" })).toHaveDisplayValue("Protan (weak red)");
 }
 
 function useEmptyStorage(): () => void {
@@ -63,7 +63,7 @@ function useEmptyStorage(): () => void {
 
 async function chooseDarkAndTritan({ canvas }: StoryContext<ThemeSwitchProps>): Promise<void> {
   const theme: HTMLElement = canvas.getByRole("combobox", { name: "Theme" });
-  const colors: HTMLElement = canvas.getByRole("combobox", { name: "Colors" });
+  const colors: HTMLElement = canvas.getByRole("combobox", { name: "Color vision" });
   // The story before this one showed another choice, which it must not leave behind.
   await expect(theme).toHaveDisplayValue("Same as the system");
   await expect(colors).toHaveDisplayValue("Default");
@@ -83,7 +83,7 @@ async function chooseEachAlone({ canvas }: StoryContext<ThemeSwitchProps>): Prom
   await expect(Object.entries(localStorage)).toEqual([["claude-lens.theme", "dark"]]);
 
   localStorage.clear();
-  await userEvent.selectOptions(canvas.getByRole("combobox", { name: "Colors" }), "Tritan (weak blue)");
+  await userEvent.selectOptions(canvas.getByRole("combobox", { name: "Color vision" }), "Tritan (weak blue)");
   await expect(Object.entries(localStorage)).toEqual([["claude-lens.color-vision", "tritan"]]);
 }
 
@@ -91,7 +91,7 @@ async function chooseTritanBesideDark({ canvas, mount }: StoryContext<ThemeSwitc
   const choicesOfTwoTabs = new ThemeChoicesInMemory({ theme: "dark", colorVision: "default" });
   await mount(<ThemeSwitch choices={choicesOfTwoTabs} />);
 
-  await userEvent.selectOptions(canvas.getByRole("combobox", { name: "Colors" }), "Tritan (weak blue)");
+  await userEvent.selectOptions(canvas.getByRole("combobox", { name: "Color vision" }), "Tritan (weak blue)");
 
   await expect(choicesOfTwoTabs.load()).toEqual({ theme: "dark", colorVision: "tritan" });
 }
@@ -117,12 +117,12 @@ async function expectChoiceOfAnotherPage({ canvas, canvasElement }: StoryContext
   await expect(canvas.getByRole("combobox", { name: "Theme" })).toHaveDisplayValue("Dark");
   other.contentWindow?.localStorage.setItem("claude-lens.color-vision", "deutan");
   await waitFor((): Promise<void> =>
-    expect(canvas.getByRole("combobox", { name: "Colors" })).toHaveDisplayValue("Deutan (weak green)"),
+    expect(canvas.getByRole("combobox", { name: "Color vision" })).toHaveDisplayValue("Deutan (weak green)"),
   );
   other.contentWindow?.localStorage.clear();
   await waitFor((): Promise<void> => expect(document.documentElement).not.toHaveAttribute("data-theme"));
   await expect(canvas.getByRole("combobox", { name: "Theme" })).toHaveDisplayValue("Same as the system");
-  await expect(canvas.getByRole("combobox", { name: "Colors" })).toHaveDisplayValue("Default");
+  await expect(canvas.getByRole("combobox", { name: "Color vision" })).toHaveDisplayValue("Default");
 
   other.remove();
 }

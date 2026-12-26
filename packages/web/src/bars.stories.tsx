@@ -209,7 +209,7 @@ async function expectOutlinesToBeSeen({ canvas, mount }: StoryContext<AppProps>)
       await expectOutlineToBeSeen(element, bar, set);
     }
     await userEvent.click(menu);
-    for (const name of ["Theme", "Colors"]) {
+    for (const name of ["Theme", "Color vision"]) {
       const field: HTMLElement = canvas.getByRole("combobox", { name });
       await expectOutlineToBeSeen(field, field.closest("[popover]") ?? bar, set);
     }
@@ -230,7 +230,7 @@ async function openTheMenu({ canvas, mount }: StoryContext<AppProps>): Promise<v
 
   await userEvent.click(button);
 
-  const colors: HTMLElement = canvas.getByRole("combobox", { name: "Colors" });
+  const colors: HTMLElement = canvas.getByRole("combobox", { name: "Color vision" });
   await expect(colors).toBeVisible();
   const { top, bottom }: DOMRect = (colors.closest("[popover]") ?? document.body).getBoundingClientRect();
   await expect(top).toBeGreaterThanOrEqual(button.getBoundingClientRect().bottom);
@@ -295,7 +295,7 @@ async function leaveTheMenu({ canvas, mount }: StoryContext<AppProps>): Promise<
   await userEvent.click(button);
   for (const next of [
     theme,
-    canvas.getByLabelText("Colors"),
+    canvas.getByLabelText("Color vision"),
     canvas.getByRole("button", { name: "Stop claude-lens" }),
   ]) {
     await expect(theme).toBeVisible();

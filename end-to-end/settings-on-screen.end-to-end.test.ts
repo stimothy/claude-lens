@@ -11,7 +11,7 @@ const SETTINGS_OF_CLAUDE_CODE: Record<string, unknown> = {
   apiKeyHelper: SECRET,
   autoCompactWindow: 300_000,
   modelSettings: { "claude-haiku-4-5": { autoCompactWindow: 150_000 }, [SECRET]: { autoCompactWindow: 120_000 } },
-  env: { ANTHROPIC_API_KEY: SECRET },
+  env: { ANTHROPIC_API_KEY: SECRET, CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: "80" },
 };
 
 test("the settings of a made-up home folder reach the screen, and the look only the browser", async ({
@@ -37,11 +37,14 @@ test("the settings of a made-up home folder reach the screen, and the look only 
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Settings");
   });
 
-  await test.step("the page shows the size of the database and the window of a model", async (): Promise<void> => {
+  await test.step("the page shows the size of the history and the window of a model, with what became of it", async (): Promise<void> => {
     const history: Locator = page.getByRole("region", { name: "History" });
     await expect(history.getByRole("definition").first()).toHaveText(/^[1-9][\d.,]*\s[kM]B$/);
     await expect(rowOf(page, "Haiku 4.5")).toContainText("150,000Your setting for this model");
     await expect(rowOf(page, "Opus 5.5")).toContainText("300,000Your setting for all models");
+    await expect(rowOf(page, "Opus 4.6")).toContainText(
+      "200,000Your setting for all modelsCut to the context windowPercentage: applies",
+    );
     await expect(page.getByText("Your settings also set a window for 1 model that")).toBeVisible();
   });
 

@@ -35,7 +35,9 @@ export function aModel(differences: Partial<ModelAutoCompact> = {}): ModelAutoCo
     contextWindowInTokens: 1_000_000,
     windowInTokens: 400_000,
     source: "default",
+    adjustment: null,
     defaultWindow: { tokens: 400_000, readOn: "2026-12-20" },
+    percentageApplies: null,
     ...differences,
   };
 }

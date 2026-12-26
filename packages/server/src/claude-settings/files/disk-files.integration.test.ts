@@ -43,7 +43,7 @@ test.each<[string, (path: string) => void]>([
   },
 );
 
-test("the sizes of the database and of its log are those of the files", async (): Promise<void> => {
+test("the sizes of the database and of its write-ahead log are those of the files", async (): Promise<void> => {
   const databaseFile: string = join(temporaryFolder(), "history.db");
   writeFileSync(databaseFile, "a".repeat(5000));
   writeFileSync(`${databaseFile}-wal`, "a".repeat(300));
@@ -51,7 +51,7 @@ test("the sizes of the database and of its log are those of the files", async ()
   expect(await new DiskHistoryFiles(databaseFile).size()).toEqual({ databaseInBytes: 5000, logInBytes: 300 });
 });
 
-test("a log that is not there has no size, and a database that is not there an unknown one", async (): Promise<void> => {
+test("a write-ahead log that is not there has no size, and a database that is not there an unknown one", async (): Promise<void> => {
   const files = new DiskHistoryFiles(join(temporaryFolder(), "history.db"));
 
   expect(await files.size()).toEqual({ databaseInBytes: null, logInBytes: 0 });

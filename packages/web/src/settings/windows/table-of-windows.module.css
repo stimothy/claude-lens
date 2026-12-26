@@ -13,7 +13,8 @@
   text-align: start;
 }
 
-.default {
+/* What stands below the source of a window. */
+.line {
   color: var(--color-text-muted);
   font-size: var(--font-size-tiny);
 }

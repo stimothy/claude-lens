@@ -2,6 +2,7 @@ import { useId } from "react";
 
 import { Panel } from "../../look";
 import {
+  CHOICE_LABELS,
   COLOR_VISION_LABELS,
   COLOR_VISIONS,
   THEME_LABELS,
@@ -36,14 +37,14 @@ export function ChoicesOfLook({ themeChoices }: ChoicesOfLookProps): React.React
     <Panel title={WORDING.look} beside={<span>{WORDING.keptInBrowser}</span>}>
       <div className={styles.look}>
         <Choices
-          legend={WORDING.theme}
+          legend={CHOICE_LABELS.theme}
           options={THEMES}
           labels={THEME_LABELS}
           chosen={choice.theme}
           onChoose={chooseTheme}
         />
         <Choices
-          legend={WORDING.colorVision}
+          legend={CHOICE_LABELS.colorVision}
           options={COLOR_VISIONS}
           labels={COLOR_VISION_LABELS}
           chosen={choice.colorVision}

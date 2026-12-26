@@ -23,15 +23,29 @@ import { enlargeText } from "../theme/large-text.test-helper";
 import { ThemeChoicesInMemory } from "../theme/theme-choices.test-helper";
 import { inEverySet, shownColors } from "../theme/theme-colors.test-helper";
 import { SettingsPage, SettingsPageProps } from "./settings-page";
-import { AutoCompactOverview, ModelAutoCompact, SettingsOverview } from "@claude-lens/contract";
+import { AutoCompactOverview, HistorySize, ModelAutoCompact, SettingsOverview } from "@claude-lens/contract";
 
 const MANY_MODELS = 25;
 const READABLE_AS_TEXT = 4.5;
 const LARGEST_WINDOW = 1_000_000;
 const LINES_OF_A_CHART = 5;
+const HEAD = "Model | Context window (tokens) | Auto-compact window (tokens) | Set by";
+const MEANING_OF_THE_SUFFIX = /^A model with \[1m\] is run under an ID that ends in \[1m\]/;
 
 /** Every source that a window can have. While the first answer is awaited, the page says so, and the look can be chosen. */
 export const EverySource: StoryObj<typeof SettingsPage> = { play: expectEverySource };
+
+/**
+ * A percentage and nothing else. Each model says whether it applies, and shows the default without settings where the
+ * percentage has made it another one.
+ */
+export const PercentageAlone: StoryObj<typeof SettingsPage> = { play: expectPercentageOfEachModel };
+
+/** A percentage while the long context windows are turned off. No model is listed with the suffix, so nothing explains it. */
+export const PercentageWithoutLongContext: StoryObj<typeof SettingsPage> = { play: expectPercentageWithoutLongContext };
+
+/** Windows of 300,000, 5,000,000 and 50,000 tokens that Claude Code uses in another size. The page says so in each row. */
+export const ChangedWindows: StoryObj<typeof SettingsPage> = { play: expectChangedWindows };
 
 /**
  * More models than there are now, each with everything that a row can hold, and every sentence that the settings lead to while
@@ -54,8 +68,8 @@ export const FileWithoutEffect: StoryObj<typeof SettingsPage> = { play: expectDe
 /** A file that says nothing certain. The page warns, and says of no model that a window applies. */
 export const FileInDoubt: StoryObj<typeof SettingsPage> = { play: expectNothingKnown };
 
-/** Sizes of the history that could not be read are told as not known, and never as nothing. */
-export const SizesNotKnown: StoryObj<typeof SettingsPage> = { play: expectSizesNotKnown };
+/** A size of the history of which one part could not be read is told as not known, and never as that of the other part. */
+export const SizeNotKnown: StoryObj<typeof SettingsPage> = { play: expectSizeNotKnown };
 
 /** The look by the keyboard alone. The arrow keys choose, and each choice shows at once and is kept. */
 export const LookByKeyboard: StoryObj<typeof SettingsPage> = { play: chooseByKeyboard };
@@ -107,7 +121,6 @@ async function expectEverySource({ canvas, mount }: Context): Promise<void> {
           source: "setting",
           defaultWindow: null,
         }),
-        aModel({ id: "h", name: "By default with a percentage", windowInTokens: 1_000_000 }),
       ],
     }),
   );
@@ -115,7 +128,7 @@ async function expectEverySource({ canvas, mount }: Context): Promise<void> {
   await expect(await canvas.findByRole("table")).toBeVisible();
   await expect(canvas.getByRole("status")).toBeEmptyDOMElement();
   await expect(rowsOf(canvas)).toEqual([
-    "Model | Context window | Auto-compact window | Set by",
+    HEAD,
     "By default | 1,000,000 | 400,000 | Default of Claude Code",
     "With a suffix with [1m] | 1,000,000 | 250,000 | Your setting for this model Default without settings: 400,000",
     "For all | 1,000,000 | 300,000 | Your setting for all models Default without settings: 400,000",
@@ -123,7 +136,6 @@ async function expectEverySource({ canvas, mount }: Context): Promise<void> {
     "Turned off | 1,000,000 | Off | Turned off by your settings Default without settings: 400,000",
     "Without a default | 1,000,000 | Not known | Not known",
     "Set without a default | 1,000,000 | 300,000 | Your setting for all models Default without settings: not known",
-    "By default with a percentage | 1,000,000 | 1,000,000 | Default of Claude Code",
   ]);
   const windows: HTMLElement = canvas.getByRole("region", { name: "Context and auto-compact" });
   await expect(windows).toHaveTextContent("By your settings of Claude Code");
@@ -132,10 +144,99 @@ async function expectEverySource({ canvas, mount }: Context): Promise<void> {
   await expect(windows).toHaveTextContent("Claude Code compacts a little before a window is full.");
   await expect(windows).toHaveTextContent("The defaults were read in the documentation of Claude Code on Dec 20, 2026");
   await expect(windows).toHaveTextContent("does not name Without a default and Set without a default");
+  await expect(canvas.getByText(MEANING_OF_THE_SUFFIX)).toBeVisible();
   await expect(warningsOf(canvas)).toEqual([]);
+  // The history is one size, that of the database and of the write-ahead log beside it together, and names no log.
   await expect(textOf(canvas.getByRole("region", { name: "History" }))).toBe(
-    "History Only shown Database 48.2 MB Its log 4.12 MB Where .claude-lens in your home folder",
+    "History Cannot be changed here Size 52.3 MB Where .claude-lens in your home folder",
   );
+}
+
+async function expectPercentageOfEachModel({ canvas, mount }: Context): Promise<void> {
+  await showSettings(
+    mount,
+    settingsWith({
+      percentageOfWindow: 80,
+      models: [
+        aModel({ name: "Long by itself", windowInTokens: 1_000_000, percentageApplies: "notKnown" }),
+        aSmallModel({ id: "b", name: "Long by its ID", percentageApplies: "yes" }),
+        aModel({
+          id: "b",
+          name: "Long by its ID",
+          hasSuffix: true,
+          windowInTokens: 1_000_000,
+          defaultWindow: { tokens: 1_000_000, readOn: "2026-12-20" },
+          percentageApplies: "no",
+        }),
+        aSmallModel({ id: "c", name: "Small", percentageApplies: "no" }),
+      ],
+    }),
+  );
+
+  await expect(await canvas.findByText(/^CLAUDE_AUTOCOMPACT_PCT_OVERRIDE is 80%/)).toHaveTextContent(
+    "The table says for each model whether it does.",
+  );
+  await expect(rowsOf(canvas).slice(1)).toEqual([
+    "Long by itself | 1,000,000 | 1,000,000 | Default of Claude Code Default without settings: 400,000 Percentage: not known if it applies",
+    "Long by its ID | 200,000 | 200,000 | Default of Claude Code Percentage: applies",
+    "Long by its ID with [1m] | 1,000,000 | 1,000,000 | Default of Claude Code Percentage: does not apply",
+    "Small | 200,000 | 200,000 | Default of Claude Code Percentage: does not apply",
+  ]);
+}
+
+async function expectPercentageWithoutLongContext({ canvas, mount }: Context): Promise<void> {
+  await showSettings(
+    mount,
+    settingsWith({
+      percentageOfWindow: 80,
+      isExtendedContextOff: true,
+      models: [
+        aSmallModel({ name: "Long by itself", defaultWindow: aModel().defaultWindow, percentageApplies: "yes" }),
+        aSmallModel({ id: "b", name: "Long by its ID", percentageApplies: "yes" }),
+        aSmallModel({ id: "c", name: "Small", percentageApplies: "no" }),
+      ],
+    }),
+  );
+
+  await expect(await canvas.findByText(/^CLAUDE_CODE_DISABLE_1M_CONTEXT turns the long/)).toBeVisible();
+  await expect(rowsOf(canvas).slice(1)).toEqual([
+    "Long by itself | 200,000 | 200,000 | Default of Claude Code Default without settings: 400,000 Percentage: applies",
+    "Long by its ID | 200,000 | 200,000 | Default of Claude Code Percentage: applies",
+    "Small | 200,000 | 200,000 | Default of Claude Code Percentage: does not apply",
+  ]);
+  await expect(canvas.queryByText(MEANING_OF_THE_SUFFIX)).toBeNull();
+}
+
+async function expectChangedWindows({ canvas, mount }: Context): Promise<void> {
+  await showSettings(
+    mount,
+    settingsWith({
+      models: [
+        aSmallModel({ name: "Set to 300,000", source: "setting", adjustment: "cutToContextWindow" }),
+        aModel({
+          id: "b",
+          name: "Set to 5,000,000",
+          source: "modelSetting",
+          windowInTokens: 1_000_000,
+          adjustment: "cutToContextWindow",
+        }),
+        aModel({
+          id: "c",
+          name: "Set to 50,000",
+          source: "variable",
+          windowInTokens: 100_000,
+          adjustment: "raisedToSmallest",
+        }),
+      ],
+    }),
+  );
+
+  await canvas.findByRole("table");
+  await expect(rowsOf(canvas).slice(1)).toEqual([
+    "Set to 300,000 | 200,000 | 200,000 | Your setting for all models Cut to the context window",
+    "Set to 5,000,000 | 1,000,000 | 1,000,000 | Your setting for this model Cut to the context window Default without settings: 400,000",
+    "Set to 50,000 | 1,000,000 | 100,000 | Variable in your settings Raised to the smallest window Default without settings: 400,000",
+  ]);
 }
 
 async function showManyModels({ canvas, mount }: Context): Promise<void> {
@@ -148,7 +249,9 @@ async function showManyModels({ canvas, mount }: Context): Promise<void> {
         hasSuffix: true,
         windowInTokens: LARGEST_WINDOW - index,
         source: "setting",
+        adjustment: "cutToContextWindow",
         defaultWindow: index === 0 ? null : aModel().defaultWindow,
+        percentageApplies: "notKnown",
       }),
   );
   await showSettings(
@@ -218,12 +321,22 @@ async function expectNothingKnown({ canvas, mount }: Context): Promise<void> {
   }
 }
 
-async function expectSizesNotKnown({ canvas, mount }: Context): Promise<void> {
-  await showSettings(mount, someSettings({ history: { databaseInBytes: null, logInBytes: null } }));
+async function expectSizeNotKnown({ canvas, mount }: Context): Promise<void> {
+  const api = new ApiInMemory();
+  const server: ServerAnswers = heldAnswers(api);
+  await mount(<RouterProvider router={routerTo(api, server)} />);
 
-  await expect(textOf(await canvas.findByRole("region", { name: "History" }))).toContain(
-    "Database Not known Its log Not known",
-  );
+  for (const [history, words] of [
+    [{ databaseInBytes: null }, "Size Not known Where"],
+    [{ databaseInBytes: 1000, logInBytes: 0 }, "Size 1 kB Where"],
+    [{ logInBytes: null }, "Size Not known Where"],
+  ] satisfies [Partial<HistorySize>, string][]) {
+    server.gate.askAgain(EVERYTHING);
+    api.settingsRequests.answer(someSettings({ history }));
+    await waitFor((): Promise<void> =>
+      expect(textOf(canvas.getByRole("region", { name: "History" }))).toContain(words),
+    );
+  }
 }
 
 async function chooseByKeyboard({ canvas, mount }: Context): Promise<void> {
@@ -266,6 +379,7 @@ async function expectSampleInEverySet({ canvas, mount }: Context): Promise<void>
   const look: HTMLElement = canvas.getByRole("region", { name: "Look" });
   const lines: Element[] = [...look.querySelectorAll("i")];
   await expect(lines).toHaveLength(LINES_OF_A_CHART);
+  await expect(within(look).getByText("Lines of the charts")).toBeVisible();
 
   await inEverySet(async ({ theme, colorVision }: ThemeChoice): Promise<void> => {
     const set: string = `${theme}, ${colorVision}`;
@@ -376,6 +490,16 @@ async function showSettings(
 
 function settingsWith(autoCompact: Partial<AutoCompactOverview>): SettingsOverview {
   return someSettings({ autoCompact });
+}
+
+// A model with no more than 200,000 tokens of context, which is its default window too.
+function aSmallModel(differences: Partial<ModelAutoCompact>): ModelAutoCompact {
+  return aModel({
+    contextWindowInTokens: 200_000,
+    windowInTokens: 200_000,
+    defaultWindow: { tokens: 200_000, readOn: "2026-12-20" },
+    ...differences,
+  });
 }
 
 // Each row with its cells apart, the head of the columns first.
