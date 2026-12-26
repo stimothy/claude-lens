@@ -3,7 +3,7 @@ id: "0015"
 title: Live updates
 description: "How the pages of a browser share one stream of events, what each event makes a page ask for, what a page says when it has lost the server or has stopped it, and how it shows the state of the reading."
 createdAt: 2026-12-25T03:39:37Z
-updatedAt: 2026-12-26T03:27:56Z
+updatedAt: 2026-12-26T06:40:39Z
 ---
 
 # Live updates
@@ -92,6 +92,8 @@ A page is cut off from the server when the stream is lost or when the server was
 **The stop.** The button "Stop claude-lens" stands in the header of every page. It asks first, because a stop ends the reading for all pages. The question begins on "Keep running", so a key that is held too long stops nothing. When the server agrees, every page of the browser says that claude-lens has stopped, and not that it was lost. This holds until a stream opens again, also when another page leads by then. When the server does not agree or gives no answer, the question stays open and says so.
 
 A page of another browser, or one whose server was stopped in another way, only sees that the stream is gone. Its notice therefore names both possibilities.
+
+Both notices name the command that starts the server again, `claude-lens start`, and show it as code. They leave out `--detached`, because an open page goes on in the same way after a start in the terminal and after one in the background. The command uses the port of the [settings](0006-database-and-configuration.md#the-settings), so the page goes on by itself only when its own address has that port. The notice of a page that has lost the stream says so, and the notice of a stop promises nothing about the page. After a start with `--port`, or when the setting has changed since, it goes on once the server is started with `--port` and the port in the address of the page.
 
 ## The state of the reading
 

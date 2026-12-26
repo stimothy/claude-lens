@@ -6,6 +6,7 @@ import { Connection, LiveUpdates, useConnection } from "../../live";
 import { AnswerNotices } from "../answer-notices";
 import { addressOfOlderSessions, NEWEST_SESSIONS } from "../places";
 import { runningNow } from "../running-now";
+import { MeaningOfFigures } from "../session-facts";
 import { WORDING } from "../wording";
 import styles from "./list-of-sessions.module.css";
 import { SessionEntry } from "./session-entry";
@@ -43,16 +44,19 @@ export function ListOfSessions({ before, server, live, formats }: ListOfSessions
         askAgain={askAgain}
       />
       {answer !== undefined && answer.sessions.length > 0 && (
-        <ul className={styles.list}>
-          {answer.sessions.map((session: SessionSummary): React.ReactElement => (
-            <SessionEntry
-              key={session.id}
-              session={session}
-              running={runningNow(session, failure, connection)}
-              formats={formats}
-            />
-          ))}
-        </ul>
+        <>
+          <MeaningOfFigures />
+          <ul className={styles.list}>
+            {answer.sessions.map((session: SessionSummary): React.ReactElement => (
+              <SessionEntry
+                key={session.id}
+                session={session}
+                running={runningNow(session, failure, connection)}
+                formats={formats}
+              />
+            ))}
+          </ul>
+        </>
       )}
       {answer !== undefined && (before !== null || answer.next !== null) && (
         <nav aria-label={WORDING.partsOfTheList} className={styles.parts}>

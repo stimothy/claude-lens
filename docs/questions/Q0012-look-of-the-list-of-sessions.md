@@ -12,7 +12,7 @@ createdAt: 2026-12-24T21:28:39Z
 
 ## Context
 
-The start page of the web app lists the sessions. How a page looks and feels is the Commander's alone to decide. The Forgemaster of that page drew three drafts of the list and found nine smaller choices of the same kind. The review of the list added one, and the change that keeps the list up to date by itself seven more. The look as a whole, with the themes, belongs to the second milestone, so these answers only have to carry the first series.
+The start page of the web app lists the sessions. How a page looks and feels is the Commander's alone to decide. The Forgemaster of that page drew three drafts of the list and found nine smaller choices of the same kind. The review of the list added one, and the change that keeps the list up to date by itself seven more. The trial of a first-time user added one, on what the two main figures mean. The look as a whole, with the themes, belongs to the second milestone, so these answers only have to carry the first series.
 
 ## Details
 
@@ -93,3 +93,7 @@ An answer can be as short as "1A, 2A, 3B".
 18. **Whether a session runs, while the page is cut off.**
     - **A. Each session says "Not known whether it runs".**
     - **B. The mark is left out** without a word.
+19. **What BITE and the cost are.** The same line stands on the page of a session.
+    - **A. One line that unfolds,** "What BITE and Cost mean", with a sentence on each.
+    - **B. Two sentences that always show,** below the figures.
+    - **C. A page of its own,** which the names of the figures lead to.

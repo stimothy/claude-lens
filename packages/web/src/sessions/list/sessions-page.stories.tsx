@@ -105,6 +105,7 @@ async function expectEveryMark({ canvas, mount }: StoryContext<SessionsPageProps
   );
 
   await waitFor((): Promise<void> => expect(stateOfList(canvas)).toBeEmptyDOMElement());
+  await expect(canvas.getByText("What BITE and Cost mean")).toBeVisible();
   await expect(canvas.getAllByRole("listitem").map(textOf)).toEqual([
     "Fix the flaky login test ● Running /home/ada/work/shop Cost $12.48 BITE 2.5M Models Opus 5.6, claude-made-up Started Dec 24, 2026, 10:05 AM Last active Dec 24, 2026, 12:05 PM",
     "Fix the flaky login test /home/ada/work/shop Cost at least $4.21 BITE at least 1.23M Models Opus 5.6 Started Dec 24, 2026, 10:05 AM Last active Dec 24, 2026, 12:05 PM 3 calls have no known price, so the cost and the BITE are higher than shown.",
@@ -176,6 +177,7 @@ async function expectNoSessions({ canvas, mount }: StoryContext<SessionsPageProp
   api.answer(aList([]));
   await waitFor((): Promise<void> => expect(stateOfList(canvas)).toHaveTextContent("They appear here by themselves"));
   await expect(canvas.queryByRole("list")).toBeNull();
+  await expect(canvas.queryByText("What BITE and Cost mean")).toBeNull();
   await expect(canvas.queryByRole("navigation")).toBeNull();
 
   server.gate.askAgain(SESSION_LISTS);

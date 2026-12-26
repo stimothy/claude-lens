@@ -18,6 +18,11 @@ export const WORDING = {
 
   cost: "Cost",
   bite: "BITE",
+  meaningOfFigures: {
+    line: "What BITE and Cost mean",
+    bite: "BITE stands for Base Input Token Equivalent. It counts every token by its price relative to a token of uncached input, so sessions can be compared whatever their model.",
+    cost: "Cost is what the tokens cost at the prices of the API, without the charge for web searches. With a subscription it is an estimate and not what you paid.",
+  },
   models: "Models",
   noneYet: "None yet",
   started: "Started",
