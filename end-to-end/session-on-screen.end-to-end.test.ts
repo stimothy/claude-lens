@@ -174,7 +174,7 @@ test.describe("in a browser with another language and another time zone", (): vo
 async function expectEveryChoiceInView(page: Page): Promise<void> {
   // With the largest text in the lowest window, the footer lies over the button, where only the keyboard reaches it.
   await page.getByRole("button", { name: "Theme and colors" }).press("Enter");
-  for (const name of ["Theme", "Colors"]) {
+  for (const name of ["Theme", "Color vision"]) {
     const choice: Locator = page.getByRole("combobox", { name });
     await page.keyboard.press("Tab");
     await expect(choice).toBeFocused();

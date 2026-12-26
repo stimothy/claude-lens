@@ -10,7 +10,9 @@ const MODEL: z.ZodType<ModelAutoCompact> = schemaOf<ModelAutoCompact>()(
     contextWindowInTokens: z.number(),
     windowInTokens: z.number().nullable(),
     source: z.enum(["default", "modelSetting", "notKnown", "off", "setting", "variable"]),
+    adjustment: z.enum(["cutToContextWindow", "raisedToSmallest"]).nullable(),
     defaultWindow: z.object({ tokens: z.number(), readOn: z.iso.date() }).nullable(),
+    percentageApplies: z.enum(["no", "notKnown", "yes"]).nullable(),
   }),
 );
 const AUTO_COMPACT: z.ZodType<AutoCompactOverview> = schemaOf<AutoCompactOverview>()(

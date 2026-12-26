@@ -28,6 +28,14 @@
   text-decoration: underline;
 }
 
+/* What the lines are, and the lines. In a narrow place, the lines go below their caption. */
+.charts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--distance-tiny) var(--distance-small);
+}
+
 /* One line for each color that the lines of a chart can have, in their order. */
 .lines {
   display: flex;

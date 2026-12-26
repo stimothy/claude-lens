@@ -48,6 +48,24 @@ export function sentencesOnSettings(
 }
 
 /**
+ * Says what the window of a model needs beside what sets it: that it is another one than was set, what holds without any
+ * setting where that differs, and whether the percentage applies. It is empty where the settings change nothing.
+ */
+export function linesOnWindow(
+  { windowInTokens, adjustment, defaultWindow, percentageApplies }: ModelAutoCompact,
+  formats: Pick<Formats, "count">,
+): string[] {
+  const defaultInTokens: number | null = defaultWindow?.tokens ?? null;
+
+  return [
+    adjustment !== null && WORDING.adjustments[adjustment],
+    windowInTokens !== defaultInTokens &&
+      WORDING.defaultWindow(defaultInTokens === null ? null : formats.count(defaultInTokens)),
+    percentageApplies !== null && WORDING.percentageApplies[percentageApplies],
+  ].filter((line: string | false): line is string => line !== false);
+}
+
+/**
  * Tells whether Claude Code is known to compact a little before a window is full. It does so unless the settings say otherwise,
  * and of a file that is in doubt or cannot be read, nobody knows what it sets.
  */

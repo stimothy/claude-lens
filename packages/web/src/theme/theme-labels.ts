@@ -1,4 +1,10 @@
-import { ColorVision, Theme } from "./theme-choice";
+import { ColorVision, Theme, ThemeChoice } from "./theme-choice";
+
+/** What the user reads for the two choices, wherever they can be made. */
+export const CHOICE_LABELS: Record<keyof ThemeChoice, string> = {
+  theme: "Theme",
+  colorVision: "Color vision",
+};
 
 /** What the user reads for each theme. */
 export const THEME_LABELS: Record<Theme, string> = {

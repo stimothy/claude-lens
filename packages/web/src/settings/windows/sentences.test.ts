@@ -5,11 +5,12 @@ import { Formats } from "../../figures";
 import {
   compactsNearTheEnd,
   daysOfDefaults,
+  linesOnWindow,
   sentenceOnFile,
   sentencesOnSettings,
   undocumentedModels,
 } from "./sentences";
-import { AutoCompactOverview, AutoCompactSwitch, SettingsFileState } from "@claude-lens/contract";
+import { AutoCompactOverview, AutoCompactSwitch, ModelAutoCompact, SettingsFileState } from "@claude-lens/contract";
 
 const FORMATS = new Formats("en-US", "UTC");
 
@@ -55,7 +56,7 @@ test("everything that the settings hold beside the windows is told while auto-co
 
   expect(sentences).toEqual([
     expect.stringMatching(/^CLAUDE_CODE_DISABLE_1M_CONTEXT turns the long context windows off\./),
-    expect.stringMatching(/^CLAUDE_AUTOCOMPACT_PCT_OVERRIDE is 80%\. .*, but only for a model/),
+    "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE is 80%. Where this percentage applies, Claude Code compacts at 80% of the auto-compact window. The table says for each model whether it does. With a percentage, the default window is the whole context window, wherever a default is known.",
     "CLAUDE_CODE_MAX_CONTEXT_TOKENS sets a context window of at most 300,000 tokens for models that Claude Code does not know.",
     "Your settings also set a window for 1 model that claude-lens does not know.",
   ]);
@@ -119,6 +120,52 @@ test("a model that the documentation of Claude Code does not name is told, unles
   ].map(undocumentedModels);
 
   expect(names).toEqual([["Example 2"], ["Example 2"], [], []]);
+});
+
+const DEFAULT_LINE = "Default without settings: 400,000";
+
+test.each<[string, Partial<ModelAutoCompact>, string[]]>([
+  ["on its default needs no line", {}, []],
+  [
+    "whose default is another one with a percentage shows the default without settings",
+    { windowInTokens: 1_000_000, percentageApplies: "notKnown" },
+    [DEFAULT_LINE, "Percentage: not known if it applies"],
+  ],
+  [
+    "whose default was made smaller shows the default without settings",
+    { contextWindowInTokens: 200_000, windowInTokens: 200_000, percentageApplies: "yes" },
+    [DEFAULT_LINE, "Percentage: applies"],
+  ],
+  [
+    "that is always full at its default says that the percentage does not apply",
+    {
+      contextWindowInTokens: 200_000,
+      windowInTokens: 200_000,
+      defaultWindow: { tokens: 200_000, readOn: "2026-12-20" },
+      percentageApplies: "no",
+    },
+    ["Percentage: does not apply"],
+  ],
+  ["with a set window shows the default", { source: "setting", windowInTokens: 300_000 }, [DEFAULT_LINE]],
+  [
+    "with a set window that is cut says so",
+    { source: "setting", windowInTokens: 1_000_000, adjustment: "cutToContextWindow", percentageApplies: "notKnown" },
+    ["Cut to the context window", DEFAULT_LINE, "Percentage: not known if it applies"],
+  ],
+  [
+    "with a variable that is raised says so",
+    { source: "variable", windowInTokens: 100_000, adjustment: "raisedToSmallest" },
+    ["Raised to the smallest window", DEFAULT_LINE],
+  ],
+  ["with a set window that is the default needs no line", { source: "setting" }, []],
+  [
+    "with a set window and without a known default says so",
+    { source: "setting", defaultWindow: null },
+    ["Default without settings: not known"],
+  ],
+  ["of which nothing is known needs no line", { source: "notKnown", windowInTokens: null, defaultWindow: null }, []],
+])("a model %s", (_case: string, differences: Partial<ModelAutoCompact>, lines: string[]): void => {
+  expect(linesOnWindow(aModel(differences), FORMATS)).toEqual(lines);
 });
 
 test("the defaults were read between the first and the last of their days", (): void => {

@@ -11,12 +11,15 @@ export function ColorSample(): React.ReactElement {
         <span className={styles.warning}>{WORDING.warning}</span>
         <span className={styles.error}>{WORDING.error}</span>
         <span className={styles.link}>{WORDING.link}</span>
-        <span aria-hidden="true" className={styles.lines}>
-          <i />
-          <i />
-          <i />
-          <i />
-          <i />
+        <span className={styles.charts}>
+          {WORDING.chartLines}
+          <span aria-hidden="true" className={styles.lines}>
+            <i />
+            <i />
+            <i />
+            <i />
+            <i />
+          </span>
         </span>
       </div>
     </div>

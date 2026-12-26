@@ -46,8 +46,29 @@ test("a page is told what the file sets, what follows for each model, and how la
     contextWindowInTokens: 200_000,
     windowInTokens: null,
     source: "off",
+    adjustment: null,
     defaultWindow: { tokens: 400_000, readOn: "2020-06-01" },
+    percentageApplies: null,
   } satisfies ModelAutoCompact);
+});
+
+test("a page is told for each model whether the percentage applies and whether its window was changed", async (): Promise<void> => {
+  const settings: unknown = { autoCompactWindow: 300_000, env: { CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: "50" } };
+
+  const { autoCompact }: SettingsOverview = await overviewOf(textFile(JSON.stringify(settings)));
+
+  expect(
+    autoCompact.models.map(({ adjustment, percentageApplies }: ModelAutoCompact): unknown[] => [
+      adjustment,
+      percentageApplies,
+    ]),
+  ).toEqual([
+    [null, "yes"],
+    ["cutToContextWindow", "yes"],
+    [null, "yes"],
+    ["cutToContextWindow", "notKnown"],
+    [null, "yes"],
+  ]);
 });
 
 test("switches that are set to off are told like switches that are not set", async (): Promise<void> => {

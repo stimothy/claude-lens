@@ -4,14 +4,14 @@ import { HistoryFiles } from "./history-files";
 import { isMissing } from "./is-missing";
 import { HistorySize } from "@claude-lens/contract";
 
-// What SQLite adds to the name of a database for the name of its log.
+// What SQLite adds to the name of a database for the name of its write-ahead log.
 const LOG_ENDING = "-wal";
 
 /** The files of the history as they lie on the disk. */
 export class DiskHistoryFiles implements HistoryFiles {
   private readonly databaseFile: string;
 
-  /** Takes the path of the database. The log lies beside it. */
+  /** Takes the path of the database. Its write-ahead log lies beside it. */
   constructor(databaseFile: string) {
     this.databaseFile = databaseFile;
   }
@@ -20,7 +20,7 @@ export class DiskHistoryFiles implements HistoryFiles {
   async size(): Promise<HistorySize> {
     const [databaseInBytes, logInBytes]: [number | null, number | null] = await Promise.all([
       sizeOf(this.databaseFile, { withoutFile: null }),
-      // SQLite removes the log when nobody uses the database.
+      // SQLite removes this log when nobody uses the database.
       sizeOf(`${this.databaseFile}${LOG_ENDING}`, { withoutFile: 0 }),
     ]);
 

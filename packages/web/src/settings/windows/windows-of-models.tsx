@@ -12,7 +12,7 @@ import {
 } from "./sentences";
 import { TableOfWindows } from "./table-of-windows";
 import styles from "./windows-of-models.module.css";
-import { AutoCompactOverview } from "@claude-lens/contract";
+import { AutoCompactOverview, ModelAutoCompact } from "@claude-lens/contract";
 
 /** What this part needs from the page. */
 export interface WindowsOfModelsProps {
@@ -22,7 +22,10 @@ export interface WindowsOfModelsProps {
   formats: Formats;
 }
 
-/** Shows for each model when Claude Code compacts, says what became of the settings file, and what the page cannot know. */
+/**
+ * Shows for each model its context window and the auto-compact window that applies, says what became of the settings file, and
+ * what the page cannot know.
+ */
 export function WindowsOfModels({ overview, formats }: WindowsOfModelsProps): React.ReactElement {
   const undocumented: string[] = undocumentedModels(overview);
   const days: [string, string] | null = daysOfDefaults(overview.models);
@@ -37,6 +40,7 @@ export function WindowsOfModels({ overview, formats }: WindowsOfModelsProps): Re
       ))}
       <TableOfWindows models={overview.models} formats={formats} />
       <div className={styles.notes}>
+        {overview.models.some(({ hasSuffix }: ModelAutoCompact): boolean => hasSuffix) && <p>{WORDING.suffix}</p>}
         <p>{WORDING.looksOnlyThere}</p>
         {compactsNearTheEnd(overview) && <p>{WORDING.beforeFull}</p>}
         {days !== null && <p>{WORDING.defaultsReadOn(formats.days(...days))}</p>}

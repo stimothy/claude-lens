@@ -14,20 +14,21 @@ export interface SizeOfHistoryProps {
 
 /** Says how large the history is and in which folder it lies. */
 export function SizeOfHistory({ history, formats }: SizeOfHistoryProps): React.ReactElement {
-  function sizeOf(bytes: number | null): string {
-    return bytes === null ? WORDING.notKnown : formats.fileSize(bytes);
-  }
+  const size: number | null = sizeOf(history);
 
   return (
     <Panel title={WORDING.history} beside={<span>{WORDING.onlyShown}</span>}>
       <dl className={styles.facts}>
-        <dt>{WORDING.database}</dt>
-        <dd>{sizeOf(history.databaseInBytes)}</dd>
-        <dt>{WORDING.log}</dt>
-        <dd>{sizeOf(history.logInBytes)}</dd>
+        <dt>{WORDING.size}</dt>
+        <dd>{size === null ? WORDING.notKnown : formats.fileSize(size)}</dd>
         <dt>{WORDING.place}</dt>
         <dd>{WORDING.placeOfHistory}</dd>
       </dl>
     </Panel>
   );
+}
+
+// The write-ahead log belongs to the history as much as the database does. Named apart, it could be taken for a log to delete.
+function sizeOf({ databaseInBytes, logInBytes }: HistorySize): number | null {
+  return databaseInBytes === null || logInBytes === null ? null : databaseInBytes + logInBytes;
 }

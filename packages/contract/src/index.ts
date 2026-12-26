@@ -24,7 +24,9 @@ export type {
   DefaultAutoCompactWindow,
   HistorySize,
   ModelAutoCompact,
+  PercentageApplies,
   SettingsFileState,
   SettingsOverview,
+  WindowAdjustment,
 } from "./settings-overview";
 export type { StopAnswer } from "./stop-answer";

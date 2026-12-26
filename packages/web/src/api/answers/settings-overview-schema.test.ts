@@ -3,13 +3,21 @@ import { expect, test } from "vitest";
 import { aModel, someSettings } from "../settings-overview.test-helper";
 import { pathsIn, withValueAt } from "./broken-answers.test-helper";
 import { SETTINGS_OVERVIEW } from "./settings-overview-schema";
-import { AutoCompactSwitch, AutoCompactWindowSource, SettingsFileState, SettingsOverview } from "@claude-lens/contract";
+import {
+  AutoCompactSwitch,
+  AutoCompactWindowSource,
+  PercentageApplies,
+  SettingsFileState,
+  SettingsOverview,
+  WindowAdjustment,
+} from "@claude-lens/contract";
 
 const SETTINGS: SettingsOverview = someSettings({
   autoCompact: {
     turnedOffBy: ["DISABLE_COMPACT"],
     percentageOfWindow: 80,
     assumedContextWindowInTokens: 300_000,
+    models: [aModel({ adjustment: "cutToContextWindow", percentageApplies: "yes" })],
   },
 });
 
@@ -41,6 +49,24 @@ test.each<AutoCompactWindowSource>(["default", "modelSetting", "notKnown", "off"
   "a window from the source %s passes",
   (source: AutoCompactWindowSource): void => {
     const settings: SettingsOverview = someSettings({ autoCompact: { models: [aModel({ source })] } });
+
+    expect(SETTINGS_OVERVIEW.parse(settings)).toEqual(settings);
+  },
+);
+
+test.each<PercentageApplies>(["no", "notKnown", "yes"])(
+  "a percentage of which the answer to whether it applies is %s passes",
+  (percentageApplies: PercentageApplies): void => {
+    const settings: SettingsOverview = someSettings({ autoCompact: { models: [aModel({ percentageApplies })] } });
+
+    expect(SETTINGS_OVERVIEW.parse(settings)).toEqual(settings);
+  },
+);
+
+test.each<WindowAdjustment>(["cutToContextWindow", "raisedToSmallest"])(
+  "a window with the adjustment %s passes",
+  (adjustment: WindowAdjustment): void => {
+    const settings: SettingsOverview = someSettings({ autoCompact: { models: [aModel({ adjustment })] } });
 
     expect(SETTINGS_OVERVIEW.parse(settings)).toEqual(settings);
   },

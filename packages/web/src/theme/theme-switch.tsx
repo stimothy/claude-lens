@@ -1,6 +1,6 @@
 import { ChoiceField } from "../look";
 import { COLOR_VISIONS, ThemeChoices, THEMES } from "./theme-choice";
-import { COLOR_VISION_LABELS, THEME_LABELS } from "./theme-labels";
+import { CHOICE_LABELS, COLOR_VISION_LABELS, THEME_LABELS } from "./theme-labels";
 import styles from "./theme-switch.module.css";
 import { ThemeControl, useThemeChoice } from "./use-theme-choice";
 
@@ -17,14 +17,14 @@ export function ThemeSwitch({ choices }: ThemeSwitchProps): React.ReactElement {
   return (
     <div className={styles.switch}>
       <ChoiceField
-        label="Theme"
+        label={CHOICE_LABELS.theme}
         options={THEMES}
         optionLabels={THEME_LABELS}
         value={choice.theme}
         onChoose={chooseTheme}
       />
       <ChoiceField
-        label="Colors"
+        label={CHOICE_LABELS.colorVision}
         options={COLOR_VISIONS}
         optionLabels={COLOR_VISION_LABELS}
         value={choice.colorVision}

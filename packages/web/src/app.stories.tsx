@@ -155,7 +155,7 @@ async function walkThroughByKeyboard({ canvas, mount }: StoryContext<AppProps>):
   menu.focus();
   await userEvent.keyboard("{Enter}");
   const theme: HTMLElement = canvas.getByRole("combobox", { name: "Theme" });
-  const colors: HTMLElement = canvas.getByRole("combobox", { name: "Colors" });
+  const colors: HTMLElement = canvas.getByRole("combobox", { name: "Color vision" });
   for (const next of [theme, colors]) {
     await userEvent.tab();
     await expect(next).toHaveFocus();
@@ -165,6 +165,11 @@ async function walkThroughByKeyboard({ canvas, mount }: StoryContext<AppProps>):
   for (const pressed of [skip, ...links.slice(0, 1), ...pages, menu, stop]) {
     await expect(shorterSideOf(pressed)).toBeGreaterThanOrEqual(LEAST_SIZE_FOR_TOUCH);
   }
+  // What can show its icon alone tells its name below the mouse too.
+  const namesBelowTheMouse: string[] = [...canvas.getByRole("banner").querySelectorAll<HTMLElement>("a, button")]
+    .filter((pressed: HTMLElement): boolean => pressed.ariaLabel !== null && pressed.querySelector("svg") !== null)
+    .map((pressed: HTMLElement): string => pressed.title);
+  await expect(namesBelowTheMouse).toEqual(["Settings", "Theme and colors", "Stop claude-lens"]);
 
   // How a native field answers the arrow keys is the browser's, and a simulated key does not reach it.
   await userEvent.selectOptions(theme, "Dark");
@@ -345,7 +350,7 @@ async function chooseInBothPlaces({ canvas, mount }: StoryContext<AppProps>): Pr
   await userEvent.click(canvas.getByRole("radio", { name: "Dark" }));
   await userEvent.click(canvas.getByRole("button", { name: "Theme and colors" }));
   await expect(canvas.getByRole("combobox", { name: "Theme" })).toHaveDisplayValue("Dark");
-  await userEvent.selectOptions(canvas.getByRole("combobox", { name: "Colors" }), "Tritan (weak blue)");
+  await userEvent.selectOptions(canvas.getByRole("combobox", { name: "Color vision" }), "Tritan (weak blue)");
 
   await expect(canvas.getByRole("radio", { name: "Tritan (weak blue)" })).toBeChecked();
   await expect(themeChoices.load()).toEqual({ theme: "dark", colorVision: "tritan" });
