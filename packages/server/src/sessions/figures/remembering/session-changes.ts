@@ -4,7 +4,8 @@ export interface SessionChange {
   sessionId: string;
   /**
    * The conversations of the session whose calls can be others now, by the IDs of their agents. That of the main one is
-   * `null`. When a call moves, the one that it leaves is among them too. There are none when something else about the session was saved, such as its title.
+   * `null`. When a call moves, the one that it leaves is among them too. There are none when something else about the
+   * session was saved, such as its title.
    */
   agentIds: ReadonlySet<string | null>;
 }

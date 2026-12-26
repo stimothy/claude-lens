@@ -10,13 +10,20 @@ import { SeriesBucket, SessionSeries } from "@claude-lens/contract";
 
 const NEVER: AbortSignal = new AbortController().signal;
 const WHOLE_SESSION: SeriesRequest = { from: null, to: null, points: 1000 };
+const BEFORE_THE_FIRST_CALL: SeriesRequest = { from: null, to: new Date(0), points: 1 };
 
 type Ask = (service: FiguresService, signal: AbortSignal) => Promise<unknown>;
 
-/** The calls of one conversation, which every session has, in the order of time. They are handed out two at a time. */
+/** The calls of a conversation, which every session has, in the order of time. They are handed out two at a time. */
 class MadeUpCalls implements CallRepository {
   readonly sliceOf: Mock<CallRepository["sliceOf"]>;
   calls: RecordedCall[];
+  /**
+   * How many conversations each session has. They share one key and so their calls, which makes very many calls cheap. A real
+   * history never gives two conversations with one key. Should the service ever leave such doubles out, the tests that set
+   * this fail.
+   */
+  conversations = 1;
 
   constructor(calls: RecordedCall[], callsInASlice: number = 2) {
     this.calls = calls;
@@ -32,7 +39,7 @@ class MadeUpCalls implements CallRepository {
   }
 
   conversationsOf(): Conversation[] {
-    return [{ agentKey: 1, agentId: null }];
+    return Array<Conversation>(this.conversations).fill({ agentKey: 1, agentId: null });
   }
 }
 
@@ -149,17 +156,20 @@ test("the sums of 500 sessions are remembered", async (): Promise<void> => {
 });
 
 test("ledgers of 500,000 calls together are remembered", async (): Promise<void> => {
-  const calls = new MadeUpCalls(Array<RecordedCall>(10_000).fill(aRecordedCall()), Infinity);
+  const calls = new MadeUpCalls(Array<RecordedCall>(1000).fill(aRecordedCall()), Infinity);
+  calls.conversations = 500;
   const service: FiguresService = serviceFor(calls);
-  for (let index = 1; index <= 51; index += 1) {
-    await service.seriesOf(`session-${index}`, WHOLE_SESSION, NEVER);
-  }
+  await service.seriesOf("session-1", BEFORE_THE_FIRST_CALL, NEVER);
+  await service.seriesOf("session-1", BEFORE_THE_FIRST_CALL, NEVER);
+  const readsWhenFull: number = calls.sliceOf.mock.calls.length;
 
-  await service.seriesOf("session-2", WHOLE_SESSION, NEVER);
-  const readsBefore: number = calls.sliceOf.mock.calls.length;
-  await service.seriesOf("session-1", WHOLE_SESSION, NEVER);
+  // One call more pushes the full ledger out.
+  calls.calls = [aRecordedCall()];
+  calls.conversations = 1;
+  await service.seriesOf("session-2", BEFORE_THE_FIRST_CALL, NEVER);
+  await service.seriesOf("session-1", BEFORE_THE_FIRST_CALL, NEVER);
 
-  expect([readsBefore, calls.sliceOf.mock.calls.length]).toEqual([51, 52]);
+  expect([readsWhenFull, calls.sliceOf.mock.calls.length]).toEqual([1, 3]);
 });
 
 test("a ledger without calls takes the room of one call", async (): Promise<void> => {
@@ -174,7 +184,8 @@ test("a ledger without calls takes the room of one call", async (): Promise<void
 });
 
 test("everything else gets its turn while very many calls are counted, and a page that leaves ends that", async (): Promise<void> => {
-  const calls = new MadeUpCalls(Array<RecordedCall>(100_001).fill(aRecordedCall()), Infinity);
+  const calls = new MadeUpCalls(Array<RecordedCall>(1000).fill(aRecordedCall()), Infinity);
+  calls.conversations = 100;
   const page = new AbortController();
   const giveWay: Mock<() => Promise<void>> = vi.fn((): Promise<void> => Promise.resolve());
   const service: FiguresService = serviceFor(calls, giveWay);
