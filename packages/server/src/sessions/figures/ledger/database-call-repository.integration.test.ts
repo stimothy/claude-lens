@@ -1,9 +1,9 @@
 import { expect, test } from "vitest";
 
-import { ApiCall } from "../calls/api-call";
-import { HistoryUnavailableError } from "../history-unavailable-error";
-import { emptyStore, Store } from "../history.test-helper";
-import { aCall, aSection, agentOf, mainOf, unknownOf } from "../transcript-section.test-helper";
+import { ApiCall } from "../../calls/api-call";
+import { HistoryUnavailableError } from "../../history-unavailable-error";
+import { emptyStore, Store } from "../../history.test-helper";
+import { aCall, aSection, agentOf, mainOf, unknownOf } from "../../transcript-section.test-helper";
 import { CallPosition, CallSlice } from "./call-repository";
 import { DatabaseCallRepository } from "./database-call-repository";
 import { RecordedCall } from "./recorded-call";

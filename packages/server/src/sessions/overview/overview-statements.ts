@@ -1,4 +1,4 @@
-import { RECORDED_CALL_COLUMNS } from "../figures/slice-statements";
+import { RECORDED_CALL_COLUMNS } from "../figures/ledger/slice-statements";
 import { STARTED_AGENTS } from "../session/agent-statements";
 
 // An agent that has started and not yet done anything is as new as its start.

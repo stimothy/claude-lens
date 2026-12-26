@@ -1,5 +1,5 @@
 import { CallCost, findModel, ModelCatalog, UnknownProperty } from "../../pricing";
-import { RecordedCall } from "./recorded-call";
+import { RecordedCall } from "./ledger/recorded-call";
 import { MissingPrice, SessionDetails, SessionModel, TokenUsage } from "@claude-lens/contract";
 
 /** The part of what is told about a session that its calls alone decide, so that it holds until something is saved. */

@@ -1,9 +1,9 @@
 import { expect, test } from "vitest";
 
-import { CallSlice } from "../figures/call-repository";
 import { FiguresService } from "../figures/figures-service";
-import { RecordedCall } from "../figures/recorded-call";
-import { aRecordedCall, CATALOG } from "../figures/recorded-call.test-helper";
+import { CallSlice } from "../figures/ledger/call-repository";
+import { RecordedCall } from "../figures/ledger/recorded-call";
+import { aRecordedCall, CATALOG } from "../figures/ledger/recorded-call.test-helper";
 import { OriginalFacts, SessionExtent, SessionFacts } from "./overview-repository";
 import { OverviewService } from "./overview-service";
 import { RunningSessionsReading } from "./running-sessions";

@@ -1,5 +1,5 @@
-import { ModelCatalog } from "../../pricing";
-import { catalogWithPrices, datedPrice, EXAMPLE_MODEL } from "../../pricing/catalog/model-catalog.test-helper";
+import { ModelCatalog } from "../../../pricing";
+import { catalogWithPrices, datedPrice, EXAMPLE_MODEL } from "../../../pricing/catalog/model-catalog.test-helper";
 import { RecordedCall } from "./recorded-call";
 
 /** Prices one model at 4 dollars a million tokens, and a fast call of it at twice that. */

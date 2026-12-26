@@ -4,9 +4,9 @@ import { ApiCall } from "../calls/api-call";
 import { emptyStore, Store } from "../history.test-helper";
 import { SessionService } from "../session-service";
 import { aCall, aSection, unknownOf } from "../transcript-section.test-helper";
-import { DatabaseCallRepository } from "./database-call-repository";
 import { FiguresService } from "./figures-service";
-import { CATALOG } from "./recorded-call.test-helper";
+import { DatabaseCallRepository } from "./ledger/database-call-repository";
+import { CATALOG } from "./ledger/recorded-call.test-helper";
 import { SessionFigures } from "./usage-counter";
 
 const NEVER: AbortSignal = new AbortController().signal;

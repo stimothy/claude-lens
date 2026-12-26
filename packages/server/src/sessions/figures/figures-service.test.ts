@@ -1,9 +1,9 @@
 import { expect, Mock, test, vi } from "vitest";
 
-import { CallPosition, CallRepository, CallSlice, CallSpan } from "./call-repository";
 import { FiguresService, SeriesRequest } from "./figures-service";
-import { RecordedCall } from "./recorded-call";
-import { aRecordedCall, CATALOG } from "./recorded-call.test-helper";
+import { CallPosition, CallRepository, CallSlice, CallSpan } from "./ledger/call-repository";
+import { RecordedCall } from "./ledger/recorded-call";
+import { aRecordedCall, CATALOG } from "./ledger/recorded-call.test-helper";
 import { SessionFigures } from "./usage-counter";
 import { SeriesBucket, SessionSeries } from "@claude-lens/contract";
 

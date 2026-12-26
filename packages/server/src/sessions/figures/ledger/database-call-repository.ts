@@ -1,8 +1,8 @@
 import { DatabaseSync, StatementSync } from "node:sqlite";
 import { z } from "zod";
 
-import { reachHistory } from "../history-access";
-import { STORED_TIME } from "../stored-time";
+import { reachHistory } from "../../history-access";
+import { STORED_TIME } from "../../stored-time";
 import { CallPosition, CallRepository, CallSlice, CallSpan } from "./call-repository";
 import { RecordedCall } from "./recorded-call";
 import { RECORDED_CALL_ROW, RecordedCallRow } from "./recorded-call-row";

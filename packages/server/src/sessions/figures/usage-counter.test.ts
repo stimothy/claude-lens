@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { CATALOG, aRecordedCall } from "./recorded-call.test-helper";
+import { CATALOG, aRecordedCall } from "./ledger/recorded-call.test-helper";
 import { CallFigure, modelOf, UsageCounter } from "./usage-counter";
 import { SessionModel } from "@claude-lens/contract";
 

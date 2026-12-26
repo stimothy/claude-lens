@@ -21,7 +21,7 @@ import { claudeModelCatalog, ModelCatalog } from "./pricing";
 import { removeServerFile, removeUnfinishedServerFile, writeServerFile } from "./server-file";
 import { FiguresService, OverviewService, SessionService } from "./sessions";
 import { DatabaseSessionRepository } from "./sessions/database-session-repository";
-import { DatabaseCallRepository } from "./sessions/figures/database-call-repository";
+import { DatabaseCallRepository } from "./sessions/figures/ledger/database-call-repository";
 import { DatabaseOverviewRepository } from "./sessions/overview/database-overview-repository";
 import { OverviewController } from "./sessions/overview/overview-controller";
 import { RunningSessionFiles } from "./transcripts";

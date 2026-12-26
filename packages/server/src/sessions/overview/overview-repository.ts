@@ -1,4 +1,4 @@
-import { RecordedCall } from "../figures/recorded-call";
+import { RecordedCall } from "../figures/ledger/recorded-call";
 import { ListPosition } from "./list-position";
 
 /** The titles of a session. */
