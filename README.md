@@ -16,7 +16,7 @@ npm run build
 npm link
 ```
 
-The build prints warnings about `"use client"` and about the size of a file, which are harmless. Its last line tells how it went: the build has worked when this line begins with `✓ built`, and when it has failed, the line says so.
+The build prints warnings about `"use client"` and about the size of a file, which are harmless. The build has failed when it says "The build has failed." at its end, and has worked otherwise.
 
 `npm link` puts the command where npm keeps those that are installed for your whole computer. If you do not want that, leave it out and run `node_modules/.bin/claude-lens` in the checkout in place of `claude-lens`.
 

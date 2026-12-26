@@ -3,7 +3,7 @@ id: "0014"
 title: Command line
 description: "How the command claude-lens starts the server in the terminal or in the background with a log, finds the one that runs, tells its status, opens its page and stops it, how it is set up and updated, and how it notices an old or a missing build."
 createdAt: 2026-12-25T03:34:06Z
-updatedAt: 2026-12-26T01:46:48Z
+updatedAt: 2026-12-26T02:01:04Z
 ---
 
 # Command line
@@ -20,7 +20,7 @@ The command `claude-lens` starts the [server](0012-http-server.md) on the user's
 | `claude-lens status` | Tells whether the server runs, and where | It runs and answers | It does not |
 | `claude-lens open` | [Opens the page](#opening-the-page) of the server in the browser | The page was opened | No server answers, it has no web app, or the browser could not be opened |
 
-`claude-lens --help` shows the usage, and so do `-h` and `claude-lens help`. After a command, as in `claude-lens start -h`, `--help` and `-h` show the same usage and the command does nothing else. The tool shows it too when it is used in a wrong way, and then ends with code 2. A code of 2 therefore always means that the command itself was wrong. Results go to the standard output, and warnings and refusals to the standard error. A command whose output nobody reads any more still does its work, and ends with the same code. An error that nobody foresaw is written in [the closed form of the server](0012-http-server.md#what-is-logged-of-an-error), which quotes nothing of a session.
+`claude-lens --help` shows the usage, and so do `-h` and `claude-lens help`. After a command, as in `claude-lens start -h`, `--help` and `-h` show the same usage and the command does nothing else, unless another option is refused first, such as one that does not exist or a `--port` followed by no value or by `-1`. The tool shows it too when it is used in a wrong way, and then ends with code 2. A code of 2 therefore always means that the command itself was wrong. Results go to the standard output, and warnings and refusals to the standard error. A command whose output nobody reads any more still does its work, and ends with the same code. An error that nobody foresaw is written in [the closed form of the server](0012-http-server.md#what-is-logged-of-an-error), which quotes nothing of a session.
 
 ### Starting
 
