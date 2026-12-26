@@ -3,7 +3,7 @@ id: "0016"
 title: Session pages
 description: "What the pages of the web app show of the sessions, what they say of what is not known, and what they do when the server gives no answer."
 createdAt: 2026-12-25T05:44:33Z
-updatedAt: 2026-12-26T10:47:02Z
+updatedAt: 2026-12-26T11:56:57Z
 ---
 
 # Session pages
@@ -24,14 +24,14 @@ The first page lists the sessions, the one that was active last at the top. An e
 
 **The list is shown in parts of 50.** "Older sessions" leads to the next part. Its address holds the place that the server gave, as in `/?before=...`, so "Back" and loading the page anew keep the part. An answer holds each session once, and only one answer is shown at a time, so no session can stand in the list twice. That a session can move between two parts [belongs to the order](0013-session-api.md#in-the-list), and the part that is shown is always asked for as a whole.
 
-**The list updates by itself.** Whenever the server tells of a change, the page asks again for the part that it shows, as [Live updates](0015-live-updates.md) explains. Above the list, it says [how the reading goes](0015-live-updates.md#the-state-of-the-reading).
+**The list updates by itself.** Whenever the server tells of a change, the page asks again for the part that it shows, as [Live updates](0015-live-updates.md) explains. Above the list, it says [what there is to know of the reading](0015-live-updates.md#the-state-of-the-reading), and the footer of every page says in short how it goes.
 
 When a request brings no list, the page says why. The sessions that it showed before stay, but not what is only true at the moment of an answer: every session says that it is not known whether it runs, and an empty list no longer says that there are no sessions yet and that they appear by themselves. This holds until a request brings a list again. A page that is cut off from the server has no failed request, and differs in two things: it says that it is not known whether a session runs only until the stream opens again, and an empty list keeps its words. The reasons are:
 
 | What happened | What the page says and offers | Whether it asks again by itself |
 | --- | --- | --- |
 | The server gives no answer, but the stream of events is open | That what it shows can be out of date | Every 5 seconds |
-| The page is [cut off from the server](0015-live-updates.md#when-the-server-is-gone) | Nothing of its own, because the notice above the page says it. It is not known whether a session runs, until the stream opens again | Once the stream opens again |
+| The page is [cut off from the server](0015-live-updates.md#when-the-server-is-gone) | Nothing of its own, because the notice in the header says it. It is not known whether a session runs, until the stream opens again | Once the stream opens again |
 | The history cannot be read, status 503 | That it tries again by itself | Every 5 seconds |
 | The server failed, status 500 | That the server wrote the error to its output, with a button to try again | Only when the page is seen again or the stream opens again, because each attempt fails and is logged once more |
 | The address names no place, status 400 | A link to the newest sessions | When the page is seen again, the stream opens again or the server tells of a change |
@@ -71,7 +71,7 @@ The router reads the characters `%2F` in an ID as a slash. A session whose own I
 
 A title, a folder, an ID and the names of the models can be longer than a narrow window, and break anywhere. A number never does, because it would look like two.
 
-The table of the tokens therefore has two forms. Where it has at least 22rem of room, which is 352 pixels at the usual size of text, a kind and its numbers stand on one line. Where it has less, the kind takes a line of its own and its numbers stand below it, each at the end of its half of the table. The heads of the columns do the same, so each number stands below its own head. The page leaves the table 22rem in a window of 23.75rem, and a scroll bar that takes room makes that window wider by its own width. This was measured on the built page, and no test holds it. A screen reader gets the same rows and cells in both forms, because every part of the table names its role.
+The table of the tokens therefore has two forms. Where it has at least 22rem of room, which is 352 pixels at the usual size of text, a kind and its numbers stand on one line. Where it has less, the kind takes a line of its own and its numbers stand below it, each at the end of its half of the table. The heads of the columns do the same, so each number stands below its own head. The page leaves the table 22rem in a window of 23.25rem, and a scroll bar that takes room makes that window wider by its own width. This was measured on the built page, and no test holds it. A screen reader gets the same rows and cells in both forms, because every part of the table names its role.
 
 What fits into the narrow form depends neither on the font nor on a count of digits. A half includes the small gap before its number. A number that is longer than its half shares its line with no other, however short that one is. The number for all calls then stands on the first line at the left, and ends a little past its head. The number for the last call stands on the line below and still ends below its own head. Nothing passes the edge as long as the longest number fits onto a line alone. In a window 320 pixels wide, two numbers of 11 digits still share a line in the [wide font of the component tests](0018-stories-and-component-tests.md#a-wide-font).
 
@@ -113,14 +113,14 @@ When there are no charts, the page says why:
 | The server knows the session but does not find its calls | That it did not find them. The page asks once more for the session as a whole, because it can be gone |
 | The request failed | Why, as for the session itself. [Charts that were there before](#older-charts) stay |
 
-When the last request for the session as a whole has failed too, only the notice at the top says so, and its button "Try again" asks for both. After any failure and while the page is cut off from the server, none of the sentences above is said any longer, because each held only at the moment of an answer. On a page that is cut off, nothing stands in their place, because the notice above every page gives the reason.
+When the last request for the session as a whole has failed too, only the notice at the top says so, and its button "Try again" asks for both. After any failure and while the page is cut off from the server, none of the sentences above is said any longer, because each held only at the moment of an answer. On a page that is cut off, nothing stands in their place, because the notice in the header gives the reason.
 
 #### Older charts
 
 Charts stay when a later request fails or when the page is cut off from the server, because what they show has happened. Nothing around them speaks of now any longer:
 
 - **Above each chart** stands the time of the last call that is drawn in place of "so far", such as "Cost until 12:58 PM: $9.36". The name that a screen reader reads out leaves "so far" out too. This holds after a failed request for the calls over time, after one for the session as a whole, because the charts take some of their doubts from the session, and while the page is cut off, when it asks for nothing.
-- **The notice** adds to its reason that the charts below are from an earlier answer, whatever the failure is. On a page that is cut off from the server it says only this, whether a request has failed or not, because the notice above every page gives the reason. When the request for the session has failed as well, the notice at the top stays the only one.
+- **The notice** adds to its reason that the charts below are from an earlier answer, whatever the failure is. On a page that is cut off from the server it says only this, whether a request has failed or not, because the notice in the header gives the reason. When the request for the session has failed as well, the notice at the top stays the only one.
 - **The table** keeps its heads "BITE so far" and "Cost so far". Each row names the time that its totals reach to, so it is true at any time.
 
 The time is written like those of the table, from the first and the last moment of the chart: with the day when these are on different days, with the year when they are a year or more apart, and with the seconds when they share a minute. In an hour that comes twice because the clocks go back, it also names the time zone. "So far" stands only while the page is not cut off and the last request for each of the two has brought an answer.
@@ -131,4 +131,4 @@ While a newer answer for the charts is only on its way, the amount above a chart
 
 ## Where the look stands
 
-The look of both pages is provisional, and each part of it stands in one place: an entry of the list in `list/session-entry.tsx`, the facts of a single session in `details/facts-of-session.tsx`, its tokens in `details/table-of-tokens.tsx`, its growth in `details/over-time/`, what the two tables have in common and the button "Try again" in the [topic `look`](0010-web-app.md#the-shared-pieces), the charts in `charts/totals-over-time.tsx`, the look of the facts on both pages and of the line on the two figures in `session-facts.module.css`, every text in `wording.ts`, the size of a part of the list in `list/list-of-sessions.tsx`, and the formats in `figures/formats.ts`. Amounts and times follow the language and the time zone of the browser. The texts of the app are English.
+The layout of both pages is provisional, and each part of it stands in one place: the box of a failed request in the topic `look`, an entry of the list in `list/session-entry.tsx`, the facts of a single session in `details/facts-of-session.tsx`, its tokens in `details/table-of-tokens.tsx`, its growth in `details/over-time/`, what the two tables have in common and the button "Try again" in the [topic `look`](0010-web-app.md#the-shared-pieces), the charts in `charts/totals-over-time.tsx`, the look of the facts on both pages and of the line on the two figures in `session-facts.module.css`, every text in `wording.ts`, the size of a part of the list in `list/list-of-sessions.tsx`, and the formats in `figures/formats.ts`. Amounts and times follow the language and the time zone of the browser. The texts of the app are English.

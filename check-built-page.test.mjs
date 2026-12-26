@@ -7,15 +7,26 @@ import { checkBuiltPage } from "./built-page.mjs";
 import { runProgram } from "./run-program.test-helper.mjs";
 
 const PROGRAM = join(import.meta.dirname, "check-built-page.mjs");
-const FILES = ["/index.html", "/assets/first-a_1-.js", "/assets/app.js", "/assets/theme.css", "/assets/a.svg"];
+const FILES = [
+  "/index.html",
+  "/assets/first-a_1-.js",
+  "/assets/app.js",
+  "/assets/theme.css",
+  "/assets/a.svg",
+  "/assets/a.png",
+];
 
 const POLICY_TEXT =
   "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'";
 const POLICY = `<meta http-equiv="Content-Security-Policy" content="${POLICY_TEXT.replaceAll("'", "&#39;")}">`;
 const FIRST_SCRIPT = '<script src="/assets/first-a_1-.js"></script>';
 const VIEWPORT = '<meta name="viewport" content="width=device-width, initial-scale=1" />';
+const ICON = '<link rel="icon" type="image/svg+xml" href="/assets/a.svg" />';
+const ICON_AS_PNG = '<link rel="icon" type="image/png" sizes="32x32" href="/assets/a.png" />';
 const APP = `<meta charset="utf-8" />
     ${VIEWPORT}
+    ${ICON_AS_PNG}
+    ${ICON}
     <!-- A comment, which loads nothing. -->
     <script type="module" crossorigin src="/assets/app.js?v=1"></script>
     <link rel="stylesheet" crossorigin href="/assets/theme.css">`;
@@ -77,6 +88,22 @@ test.each([
 
 test("a page that does not tell a phone how wide it is is refused", () => {
   expect(() => check({ html: PAGE.replace(VIEWPORT, "") })).toThrow(`has to hold ${VIEWPORT}`);
+});
+
+test.each([
+  ["no icon as an SVG", PAGE.replace(ICON, "")],
+  ["no icon as a PNG", PAGE.replace(ICON_AS_PNG, "")],
+  ["an icon that does not say its type", PAGE.replace(' type="image/svg+xml"', "")],
+  ["an icon in a comment alone", PAGE.replace(ICON, `<!-- ${ICON} -->`)],
+])("a page with %s is refused", (_name, html) => {
+  expect(() => check({ html })).toThrow("has to name the icon of the tab twice");
+});
+
+test.each([
+  ["another address", ICON.replace("/assets", "https://example.com/assets"), "https://example.com/assets/a.svg"],
+  ["a file that is missing", ICON.replace("a.svg", "missing.svg"), "/assets/missing.svg"],
+])("a page whose icon comes from %s is refused", (_name, icon, address) => {
+  expect(() => check({ html: PAGE.replace(ICON, icon) })).toThrow(`names ${address}, which is no file of the build`);
 });
 
 test.each([

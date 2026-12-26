@@ -1,0 +1,18 @@
+/* A filled dot while all is well and a ring otherwise, so that the color is not the only sign beside the words. */
+.upToDate::before,
+.other::before {
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  box-sizing: border-box;
+  margin-inline-end: var(--distance-small);
+  border: 2px solid var(--color-success);
+  border-radius: 50%;
+  background: var(--color-success);
+  content: "";
+}
+
+.other::before {
+  border-color: var(--color-warning);
+  background: none;
+}

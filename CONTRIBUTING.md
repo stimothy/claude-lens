@@ -35,7 +35,7 @@ npm run build
 npm run browser:install
 ```
 
-It fetches Chromium without its window, about 230 MB on disk, and puts it where Playwright keeps its browsers, by default in your home folder. The variable `PLAYWRIGHT_BROWSERS_PATH` names another folder, for this command and for the tests.
+It fetches Chromium without its window, about 230 MB on disk, and puts it where Playwright keeps its browsers, by default in your home folder. The variable `PLAYWRIGHT_BROWSERS_PATH` names another folder, for this command and for everything that uses the browser. After a change of the logo, `npm run icon:make` draws the icon of the browser's tab anew in it, as [Frame of the web app](docs/design/0023-frame-of-the-web-app.md#the-logo-and-the-icon-of-the-tab) explains.
 
 The scripts in `scripts/` run without any setup. The tools that check them need Python 3.11 or later and go into a folder of their own, `scripts/.venv`:
 

@@ -15,11 +15,12 @@ async function expectEveryConnection({ canvas, mount }: StoryContext<ConnectionN
   await mount(<ConnectionNotice live={live} />);
   const notice: HTMLElement = canvas.getByRole("status");
   await expect(notice).toBeEmptyDOMElement();
+  await expect(notice.offsetHeight).toBe(0);
 
   live.become("lost");
   await waitFor((): Promise<void> =>
     expect(notice).toHaveTextContent(
-      /^This page gets no updates at the moment, so what it shows can be out of date\. If claude-lens was stopped, start it again with claude-lens start\. If its address stays the same, this page then goes on by itself\.$/,
+      /^No updates, so this page can be out of date\. If claude-lens was stopped, start it again with claude-lens start\. At the same address, this page then goes on by itself\.$/,
     ),
   );
   await expect(within(notice).getByRole("code")).toHaveTextContent(/^claude-lens start$/);

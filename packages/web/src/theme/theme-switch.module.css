@@ -1,5 +1,4 @@
 .switch {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--distance-small) var(--distance-large);
+  display: grid;
+  gap: var(--distance-medium);
 }

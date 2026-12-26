@@ -3,7 +3,7 @@ id: "0015"
 title: Live updates
 description: "How the pages of a browser share one stream of events, what each event makes a page ask for, what a page says when it has lost the server or has stopped it, and how it shows the state of the reading."
 createdAt: 2026-12-25T03:39:37Z
-updatedAt: 2026-12-26T08:24:09Z
+updatedAt: 2026-12-26T11:56:57Z
 ---
 
 # Live updates
@@ -87,17 +87,32 @@ A request has no time limit of the page's own, because the first list of a large
 
 ## When the server is gone
 
-A page is cut off from the server when the stream is lost or when the server was stopped. It then says so in a notice above its content. What it showed stays, except for what holds only at this moment: no session is said to run, the [charts of a session](0016-session-pages.md#older-charts) say until when they hold, and nothing is said of what the reading does. While it is cut off, the page asks for nothing by itself. Its leader only goes on trying to open the stream. As soon as that works, the notice goes and every page asks for everything. Returning to a page, or pressing "Try again" in it, still asks at once.
+A page is cut off from the server when the stream is lost or when the server was stopped. It then says so in a notice in the header, a line below the bar that stays in view while the page scrolls. What it showed stays, except for what holds only at this moment: no session is said to run, the [charts of a session](0016-session-pages.md#older-charts) say until when they hold, and nothing is said of what the reading does. While it is cut off, the page asks for nothing by itself. Its leader only goes on trying to open the stream. As soon as that works, the notice goes and every page asks for everything. Returning to a page, or pressing "Try again" in it, still asks at once.
 
-**The stop.** The button "Stop claude-lens" stands in the header of every page. It asks first, because a stop ends the reading for all pages. The question begins on "Keep running", so a key that is held too long stops nothing. When the server agrees, every page of the browser says that claude-lens has stopped, and not that it was lost. This holds until a stream opens again, also when another page leads by then. When the server does not agree or gives no answer, the question stays open and says so.
+**The stop.** The button that stops claude-lens stands in the header of every page. It shows an icon and, where the window has room, the word "Stop". Its name for a screen reader is "Stop claude-lens". It asks first, because a stop ends the reading for all pages. The question begins on "Keep running", so a key that is held too long stops nothing. When the server agrees, every page of the browser says that claude-lens has stopped, and not that it was lost. This holds until a stream opens again, also when another page leads by then. When the server does not agree or gives no answer, the question stays open and says so.
 
 A page of another browser, or one whose server was stopped in another way, only sees that the stream is gone. Its notice therefore names both possibilities.
 
-Both notices name the command that starts the server again, `claude-lens start`, and show it as code. They leave out `--detached`, because an open page goes on in the same way after a start in the terminal and after one in the background. The command uses the port of the [settings](0006-database-and-configuration.md#the-settings), so the page goes on by itself only when its own address has that port. The notice of a page that has lost the stream says so, and the notice of a stop promises nothing about the page. After a start with `--port`, or when the setting has changed since, it goes on once the server is started with `--port` and the port in the address of the page.
+Both notices are short, because they stay in view and take room from the page. They name the command that starts the server again, `claude-lens start`, and show it as code. They leave out `--detached`, because an open page goes on in the same way after a start in the terminal and after one in the background. The command uses the port of the [settings](0006-database-and-configuration.md#the-settings), so the page goes on by itself only when its own address has that port. The notice of a page that has lost the stream says so, and the notice of a stop promises nothing about the page. After a start with `--port`, or when the setting has changed since, it goes on once the server is started with `--port` and the port in the address of the page.
 
 ## The state of the reading
 
-Above the list and above the facts of a single session, the page says how far its figures can be trusted, as [the server tells it](0013-session-api.md#the-state-of-the-reading). When the reading has caught up, the folder of the transcripts is there and nothing is wrong, nothing shows.
+The page says how far its figures can be trusted, as [the server tells it](0013-session-api.md#the-state-of-the-reading). It does so in two places: in a line that always shows, and in a panel that appears when there is something to explain.
+
+**The line** stands in the footer of every page and says in a few words what the reading does, also when all is well. A filled dot stands before "Transcripts up to date", and a ring before everything else:
+
+| What the line says | When |
+| --- | --- |
+| Transcripts up to date | The reading has caught up, whatever is wrong with single files |
+| Reading transcripts | They are still being read |
+| Reading paused | It is paused after an error |
+| Reading stopped | It does not run |
+| No transcripts folder | The folder is missing, and the reading looks for it |
+| Reading not known | The first answer is still on its way, the last request failed, or the page is cut off |
+
+A mistake in the app at this request also leaves the line at "Reading not known", because an error in the footer would take the whole app away. On the list and on the page of a session, the panel meets the same error, and the error page shows. On any other page, such as the one for an unknown address, nothing else tells of it.
+
+**The panel** "State of the reading" stands above the list and above the facts of a single session. When the reading has caught up, the folder of the transcripts is there and nothing is wrong, it does not show. It also leaves out what the notice in the header or the page itself says already. It holds:
 
 - **What the reading does.** One sentence says that the transcripts are still being read, that the reading is paused and why, or that it does not run. While the folder of the transcripts is missing, one sentence in the same place says so, and that claude-lens goes on looking for it. This is a state and no problem: it is not counted, and there is nothing to unfold. It stands in place of the sentence that the transcripts are still being read. A reading that is paused or does not run looks for nothing, so its own sentence stays.
 - **What is wrong with files.** This stands only above the list, because it is about all sessions. One line each counts the transcripts that could not be saved in full, the problems with following the transcripts, and the problems with the small files about agents. It unfolds to the single items. When the server has cut a list, the page says how many it shows.
@@ -109,7 +124,7 @@ A session that lacks something carries [a mark in the list](0016-session-pages.m
 
 ## Where the texts and the look stand
 
-All of this is provisional. The texts stand in `connection/wording.ts` and `reading/wording.ts`, and the look in the style sheets beside them. The box of the notice and the look of the buttons come from the [topic `look`](0010-web-app.md#the-shared-pieces).
+The look is that of the picked draft, Instrument ([D0141](../decisions/2026-12-26.md#d0141-the-tool-gets-the-look-of-the-draft-instrument-with-its-logo-and-two-charts)), and the texts are provisional. They stand in `connection/wording.ts` and `reading/wording.ts`, and the look in the style sheets beside them. The look of the panel and of the buttons comes from the [topic `look`](0010-web-app.md#the-shared-pieces).
 
 ## How it is tested
 

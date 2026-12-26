@@ -1,0 +1,43 @@
+---
+id: "0023"
+title: Frame of the web app
+description: What stands around every page of the web app, how its header and footer stay in view and hide nothing, and where the logo, the icon of the tab and the small icons come from.
+createdAt: 2026-12-26T11:57:44Z
+updatedAt: 2026-12-26T11:57:44Z
+---
+
+# Frame of the web app
+
+Every page of the [web app](0010-web-app.md) stands in the same frame: a header at the top of the window and a footer at its bottom. The code is the topic `frame` in `packages/web/src/frame/`.
+
+`framedRoutes` in the topic `frame` takes the pages and puts them into the frame. The frame stays when a page fails: an error page takes the place of the page, and the browser's console holds the error. An address that belongs to no page gets a page that says so.
+
+## The header and the footer
+
+The header is a dark bar with the logo and the name of the tool, which lead to the first page. At its end stand a button that opens the [choices of the theme](0010-web-app.md#how-the-choice-is-kept) in a menu, and the button that stops the server. The footer is a thin line that says how the reading goes, and that the tool runs only on this computer. The frame takes from `routes.tsx` what it shows without knowing it: the button for the stop, the [notice of a page that gets no updates](0015-live-updates.md#when-the-server-is-gone), which stands as a line below the bar, and the [state of the reading](0015-live-updates.md#the-state-of-the-reading).
+
+**Both stay in view** while a page scrolls ([D0134](../decisions/2026-12-26.md#d0134-the-header-and-the-footer-stay-in-view-while-a-page-scrolls)). They take their room in the page, so its end can be scrolled above the footer. In a window 320 pixels wide, the header is 44 pixels high and the footer 29, and the longest notice makes the header 126. Nothing may come to rest behind them: `useRoomForBars` measures both and tells the browser with `scroll-padding-block` how much of the window they take. Whatever the browser then scrolls to, such as a link that gets the focus, stops between them. It measures them again whenever one changes its height, such as when the notice appears.
+
+**What has the focus in the bar** is outlined in `bar-mark` and not in `focus`, which has a contrast of only 1.6 to 2.7 on the bar in the light themes. The rule names only what stands on the bar itself. The menu and the question before a stop open from the bar but stand on the ground of a page, where `bar-mark` could not be seen, so they keep `focus`. A story puts the focus on each of them in all eight sets, and fails when an outline has less than 3 to 1 on what it stands on.
+
+## The pages in it
+
+To add a page, write a component in the folder of its topic and give it an address in `routes.tsx`. The component renders exactly one `Page`, which takes the title and sets both the main heading and the title of the browser's tab. A page whose title does not belong into the browser's history hands in another name for the tab with `tabName`. The file `index.html` holds no title, because the browser would show that one instead.
+
+A new page begins at its top, and "Back" leads to the place in the page that the user had left. React Router does this, with its component `ScrollRestoration` in the frame. It keeps the places in the browser's `sessionStorage`, which belongs to one tab and ends with it. A page that asks the server anew shows its older answer meanwhile, so the place is there at once. After the page is loaded anew no answer is held, so the page begins at its top.
+
+## The logo and the icon of the tab
+
+The logo is a ring with a scale, in which three bars rise. In the header it is the component [Logo](../../packages/web/src/frame/logo.tsx), which takes its colors from the theme. It has no name there for a screen reader, because the name of the tool stands beside it. Where it stands alone, it needs its property `name`.
+
+In the tab of the browser it is a file, [tab-icon.svg](../../packages/web/src/frame/tab-icon.svg), because the theme of the page does not reach the tab. There it stands on a small dark tile, so that it shows on light and on dark tabs. The colors in this file are the one exception to the rule that only `theme.css` names colors. The test [tab-icon.test.mjs](../../tab-icon.test.mjs) holds that they are those of the bar in the light theme, and that the file has the shapes of the component.
+
+Older versions of Safari show no SVG in a tab, so the same icon comes as a PNG of 32 by 32 pixels too. `index.html` names both with their types, by which a browser chooses. **After a change of the logo,** change the shapes in both the component and the SVG, run `npm run icon:make`, and commit the new `tab-icon.png`. The script draws the SVG in the [browser of the component tests](0018-stories-and-component-tests.md#the-browser), which has to be installed. The build does not do this, because it would then need a browser. A story draws both files and fails when they differ by more than the edges that each computer draws in its own way.
+
+A test of the whole flow loads both files from the server as images, under [the policy](0010-web-app.md#nothing-from-outside). The browser of the tests has no tabs, so how the icon looks in one, and which of the two files a browser takes, can only be seen by a person.
+
+## The icons
+
+The small icons, such as that of the stop, come from the package [`lucide-react`](https://lucide.dev), in version 1.96.0 ([D0122](../decisions/2026-12-26.md#d0122-the-icons-of-the-web-app-come-from-the-package-lucide-react)). It is under the ISC license, and some of its icons, which come from the project Feather, are under the MIT license. An icon is imported by its name, so the build takes only those that are used, which is about 1 KB for each. They are drawn by React as an SVG in the page and load nothing.
+
+**An icon is never the only sign of something.** It stands beside a text, or what is pressed has a name for a screen reader. `BarButton`, the button of the bar, demands such a name, and the accessibility check fails for a button without one. In a window narrower than 40rem, the button for the stop shows its icon alone, and the one for the theme always does. No check notices an icon that stands alone in a text that nobody can press, so this is left to the review. An icon takes the color of the text around it and is sized in `rem`, so it grows with the text.

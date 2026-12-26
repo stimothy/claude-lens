@@ -8,7 +8,7 @@ import {
   UnknownPlaceError,
 } from "../api";
 import { Connection, isCutOff } from "../live";
-import { Button } from "../look";
+import { Button, NoticeBox } from "../look";
 import styles from "./answer-notices.module.css";
 import { NEWEST_SESSIONS } from "./places";
 import { WORDING } from "./wording";
@@ -34,11 +34,6 @@ interface FailureNoticeProps {
   serverFailure: string;
   olderAnswer: string | null;
   askAgain: () => void;
-}
-
-interface NoticeProps {
-  text: string;
-  children?: React.ReactNode;
 }
 
 /**
@@ -70,7 +65,7 @@ function stateToSay({ state, failure, connection, olderAnswer = null }: AnswerNo
     return null;
   }
 
-  // The notice above every page says it already when the page is cut off as a whole.
+  // The notice in the header says it already when the page is cut off as a whole.
   return isCutOff(connection) ? olderAnswer : withOlderAnswer(WORDING.noAnswer, olderAnswer);
 }
 
@@ -82,40 +77,31 @@ function FailureNotice({ failure, serverFailure, olderAnswer, askAgain }: Failur
   const location: Location = useLocation();
 
   if (failure instanceof HistoryUnavailableError) {
-    return <Notice text={withOlderAnswer(WORDING.historyUnavailable, olderAnswer)} />;
+    return <NoticeBox text={withOlderAnswer(WORDING.historyUnavailable, olderAnswer)} />;
   }
   if (failure instanceof ServerFailureError) {
     return (
-      <Notice text={withOlderAnswer(serverFailure, olderAnswer)}>
+      <NoticeBox text={withOlderAnswer(serverFailure, olderAnswer)}>
         <Button onClick={askAgain}>{WORDING.tryAgain}</Button>
-      </Notice>
+      </NoticeBox>
     );
   }
   if (failure instanceof UnknownPlaceError) {
     return (
-      <Notice text={WORDING.unknownPlace}>
+      <NoticeBox text={WORDING.unknownPlace}>
         <Link to={NEWEST_SESSIONS}>{WORDING.newestSessions}</Link>
-      </Notice>
+      </NoticeBox>
     );
   }
   if (failure instanceof UnexpectedAnswerError) {
     return (
-      <Notice text={withOlderAnswer(WORDING.unexpectedAnswer, olderAnswer)}>
+      <NoticeBox text={withOlderAnswer(WORDING.unexpectedAnswer, olderAnswer)}>
         <Link to={location} reloadDocument>
           {WORDING.loadAnew}
         </Link>
-      </Notice>
+      </NoticeBox>
     );
   }
 
   throw failure;
-}
-
-function Notice({ text, children }: NoticeProps): React.ReactElement {
-  return (
-    <div role="alert" className={styles.notice}>
-      <p>{text}</p>
-      {children}
-    </div>
-  );
 }

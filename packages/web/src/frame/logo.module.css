@@ -1,0 +1,15 @@
+.logo {
+  display: block;
+  flex: none;
+  width: 1.375rem;
+  height: 1.375rem;
+  fill: none;
+}
+
+.ring {
+  stroke: currentColor;
+}
+
+.bars {
+  stroke: var(--color-bar-mark);
+}

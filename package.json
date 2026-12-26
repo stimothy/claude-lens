@@ -28,6 +28,7 @@
     "test:coverage": "vitest run --config vitest.coverage.config.mjs --merge-reports test-reports",
     "test:end-to-end": "playwright test",
     "storybook": "storybook dev --config-dir packages/web/.storybook --host 127.0.0.1 --port 6006 --no-version-updates",
+    "icon:make": "node packages/web/make-tab-icon.mjs",
     "browser:install": "playwright install --only-shell chromium",
     "lint:md": "markdownlint-cli2",
     "lint:md:fix": "markdownlint-cli2 --fix",

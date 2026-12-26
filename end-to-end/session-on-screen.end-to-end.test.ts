@@ -6,10 +6,19 @@ import { FlowArguments, test } from "./whole-flow.test-helper";
 
 const NARROW_WIDTH = 320;
 const WIDE_WIDTH = 1200;
+// The browser places an element at a fraction of a pixel, which can lie outside the window.
+const NEARLY_ALL = 0.95;
 const WHY_DASHED = "Dashed: at least this much, because calls up to there have no sure price.";
 
 /** How a line is drawn: solid where the total is sure, and dashed where it can have been higher. */
 type Line = "solid" | "dashed";
+
+/** A file of the icon of the tab, as the browser has loaded it. */
+interface IconOfTab {
+  server: string;
+  path: string;
+  sides: [number, number];
+}
 
 test("what a transcript holds reaches the screen, also what is added later", async ({
   context,
@@ -34,8 +43,18 @@ test("what a transcript holds reaches the screen, also what is added later", asy
     await expect.poll((): Promise<string[]> => page.evaluate(fontsOfPage)).toEqual(["IBM Plex Sans: loaded"]);
   });
 
+  await test.step("the tab has the icon that the app brings, in both of its files", async (): Promise<void> => {
+    // The browser of the tests shows no tab and so asks for no icon. An image is held to the same rule of the policy.
+    expect(await page.evaluate(iconsOfTab)).toEqual([
+      { server: server.address, path: expect.stringMatching(/^\/assets\/tab-icon-[\w-]+\.png$/), sides: [32, 32] },
+      { server: server.address, path: expect.stringMatching(/^\/assets\/tab-icon-[\w-]+\.svg$/), sides: [32, 32] },
+    ]);
+  });
+
   await test.step("its link leads to its page", async (): Promise<void> => {
-    await page.getByLabel("Theme").selectOption("dark");
+    await page.getByRole("button", { name: "Theme and colors" }).click();
+    await page.getByRole("combobox", { name: "Theme" }).selectOption("dark");
+    await page.keyboard.press("Escape");
     await listed(page).getByRole("link").click();
     await expect(page).toHaveURL(`${server.address}/sessions/${rolls.id}`);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Rolls");
@@ -44,6 +63,14 @@ test("what a transcript holds reaches the screen, also what is added later", asy
 
   await test.step("its solid lines are drawn in a wide and in a narrow window", async (): Promise<void> => {
     await expectChartsInBothWindows(page, [["solid"], ["solid"]]);
+  });
+
+  await test.step("the header and the footer stay in view in the middle of the long page", async (): Promise<void> => {
+    await page.evaluate((): void => window.scrollTo(0, document.documentElement.scrollHeight / 2));
+    await expect.poll((): Promise<number> => page.evaluate((): number => window.scrollY)).toBeGreaterThan(0);
+    for (const bar of [page.getByRole("banner"), page.getByRole("contentinfo")]) {
+      await expect(bar).toBeInViewport({ ratio: NEARLY_ALL });
+    }
   });
 
   const list: Page = await context.newPage();
@@ -104,6 +131,22 @@ async function expectChartsInBothWindows(page: Page, lines: Line[][]): Promise<v
 /** Runs in the page. Tells the fonts that its styles bring, and what has become of the file of each. */
 function fontsOfPage(): string[] {
   return [...document.fonts].map(({ family, status }: FontFace): string => `${family}: ${status}`);
+}
+
+/** Runs in the page. Loads each icon that the page names for its tab, and tells where it comes from and how large it is. */
+async function iconsOfTab(): Promise<IconOfTab[]> {
+  const icons: HTMLLinkElement[] = [...document.querySelectorAll<HTMLLinkElement>("link[rel=icon]")];
+
+  return Promise.all(
+    icons.map(async ({ href }: HTMLLinkElement): Promise<IconOfTab> => {
+      const { origin, pathname }: URL = new URL(href);
+      const image = new Image();
+      image.src = href;
+      await image.decode();
+
+      return { server: origin, path: pathname, sides: [image.naturalWidth, image.naturalHeight] };
+    }),
+  );
 }
 
 /** Runs in the page. Tells of each chart whether its drawing is wider than the one width and narrower than the other. */

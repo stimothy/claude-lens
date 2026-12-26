@@ -52,7 +52,7 @@ export const ServerFailure: StoryObj<typeof SessionsPage> = { play: tryAgainAfte
 export const NoAnswer: StoryObj<typeof SessionsPage> = { play: expectDoubtUntilAnswer };
 
 /**
- * A page that no change reaches. No session is said to run any more, and the list leaves it to the notice above every page
+ * A page that no change reaches. No session is said to run any more, and the list leaves it to the notice in the header
  * to say why, also when a request fails meanwhile.
  */
 export const CutOff: StoryObj<typeof SessionsPage> = { play: expectDoubtUntilStreamOpens };

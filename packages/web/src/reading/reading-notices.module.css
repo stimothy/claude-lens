@@ -1,17 +1,18 @@
-.state:not(:empty) {
-  margin-bottom: var(--distance-large);
-}
-
-.unfolding {
-  margin-bottom: var(--distance-large);
+.unfolding + .unfolding,
+.state:not(:empty) + .unfolding {
+  margin-top: var(--distance-small);
 }
 
 .unfolding summary {
   color: var(--color-warning);
 }
 
+.unfolding p {
+  margin: var(--distance-small) 0 0;
+}
+
 .unfolding ul {
-  margin: var(--distance-small) 0;
+  margin: var(--distance-small) 0 0;
   padding-inline-start: var(--distance-list-indent);
 }
 

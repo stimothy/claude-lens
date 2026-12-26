@@ -16,11 +16,16 @@ const START =
 // Without it, a phone lays the page out for a wide screen and shows it small. No other <meta> with a name may stand in the
 // page, and none that keeps the user from zooming.
 const VIEWPORT = '<meta name="viewport" content="width=device-width, initial-scale=1" />';
+// The icon of the tab, as an SVG and for a browser that shows none there as a PNG. The browser chooses by these attributes.
+const ICONS = [
+  /^<link rel="icon" type="image\/svg\+xml" href="[^"]+\.svg" \/>$/,
+  /^<link rel="icon" type="image\/png" sizes="32x32" href="[^"]+\.png" \/>$/,
+];
 // What else may stand below the start.
 const ATTRIBUTES_OF_ELEMENT = new Map([
   ["meta", ["charset"]],
   ["script", ["type", "crossorigin", "src"]],
-  ["link", ["rel", "crossorigin", "href"]],
+  ["link", ["rel", "type", "sizes", "crossorigin", "href"]],
   ["body", []],
   ["div", ["id"]],
 ]);
@@ -72,6 +77,11 @@ export function checkBuiltPage({ html, styles, files }) {
   const tags = tagsOf(html.slice(start.length));
   if (!tags.includes(VIEWPORT)) {
     throw new Error(`The built page has to hold ${VIEWPORT}, so that a phone shows it as wide as its screen.`);
+  }
+  if (!ICONS.every((icon) => tags.some((tag) => icon.test(tag)))) {
+    throw new Error(
+      "The built page has to name the icon of the tab twice, as an SVG and as a PNG, each with its type.",
+    );
   }
 
   // Only one is taken out, so a second one is refused like any other <meta> with a name.

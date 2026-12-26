@@ -1,12 +1,3 @@
 .state:not(:empty) {
   margin-bottom: var(--distance-large);
 }
-
-.notice {
-  margin-bottom: var(--distance-large);
-}
-
-.notice p {
-  margin: 0 0 var(--distance-small);
-  color: var(--color-error);
-}
