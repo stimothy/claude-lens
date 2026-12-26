@@ -1,13 +1,36 @@
+/* The browser places the menu by the button that opens it, because the bar can have more than one line. */
 .menu {
   position: fixed;
-  inset: calc(var(--bar-height) + var(--distance-tiny)) var(--distance-page) auto;
+  inset: auto;
+  position-area: block-end span-all;
+  justify-self: end;
   box-sizing: border-box;
   /* As wide as the longest option, and never wider than the window. */
   width: fit-content;
-  margin: 0 0 0 auto;
+  /* The menu scrolls in the room between its button and the end of the window. With less than the least height there, it
+     takes the whole window, because reaching every choice counts more than leaving the bar free. */
+  position-try-fallbacks: --whole-window;
+  min-height: min(5rem, 100dvh - 2 * var(--distance-tiny));
+  max-height: calc(100% - 2 * var(--distance-tiny));
+  margin: var(--distance-tiny) var(--distance-page);
   padding: var(--distance-large);
+  overflow: auto;
   border: 1px solid var(--color-border);
   border-radius: var(--corner);
   background: var(--color-page);
   color: var(--color-text);
+}
+
+@position-try --whole-window {
+  position-area: none;
+  inset: 0 0 auto auto;
+  max-height: calc(100dvh - 2 * var(--distance-tiny));
+}
+
+/* A browser that cannot place it by the button places it below a bar of one line. */
+@supports not (position-area: block-end) {
+  .menu {
+    inset: var(--bar-height) 0 auto auto;
+    max-height: calc(100dvh - var(--bar-height) - 2 * var(--distance-tiny));
+  }
 }

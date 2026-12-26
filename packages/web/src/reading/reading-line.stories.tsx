@@ -31,7 +31,9 @@ async function expectEveryState({ canvas, canvasElement, mount }: StoryContext<R
 
   for (const [text, state] of STATES) {
     api.readings.answer(state);
-    await expect(await canvas.findByText(text)).toBeVisible();
+    const line: HTMLElement = await canvas.findByText(text);
+    await expect(line).toBeVisible();
+    await expect(isDotFilled(line)).toBe(text === "Transcripts up to date");
     server.gate.askAgain(READING_STATE_KEY);
     await waitFor((): Promise<void> => expect(api.readings.inFlight).toBe(1));
   }
@@ -42,4 +44,10 @@ async function expectEveryState({ canvas, canvasElement, mount }: StoryContext<R
   api.readings.fail(new NoAnswerError({ cause: new TypeError("Failed to fetch") }));
 
   await expect(await canvas.findByText("Reading not known")).toBeVisible();
+}
+
+function isDotFilled(line: HTMLElement): boolean {
+  const { backgroundColor, borderTopColor }: CSSStyleDeclaration = getComputedStyle(line, "::before");
+
+  return backgroundColor === borderTopColor;
 }

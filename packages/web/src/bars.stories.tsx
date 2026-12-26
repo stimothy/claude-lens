@@ -1,6 +1,6 @@
 import type { Meta, StoryContext, StoryObj } from "@storybook/react-vite";
 import { createMemoryRouter, RouteObject } from "react-router";
-import { expect, userEvent } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 
 import { ApiInMemory } from "./api/api-in-memory.test-helper";
 import { heldAnswers } from "./api/server-answers.test-helper";
@@ -18,7 +18,11 @@ import { SessionSummary } from "@claude-lens/contract";
 // Browsers place an element at a fraction of a pixel.
 const UNSEEN_PIXELS = 1;
 const SEEN_AS_A_SHAPE = 3;
-const LARGE_TEXT = "24px";
+const PIXELS_BELOW_THE_HEADER = 10;
+const PIXELS_ABOVE_THE_FOOTER = 10;
+const PIXELS_OUT_OF_VIEW = 300;
+// Far more than a window is high, so that the page can be scrolled in both directions.
+const LONGER_THAN_A_WINDOW = 40;
 
 /**
  * A long page that is cut off from the server, so that a notice makes the header higher. The header and the footer stay in
@@ -27,13 +31,28 @@ const LARGE_TEXT = "24px";
 export const BetweenTheBars: StoryObj<typeof App> = { play: walkDownAndUp };
 
 /**
+ * A bar that grows over what has the focus while nobody scrolls, as the header does when a notice appears. What has the focus
+ * comes back into view, but not when the user has scrolled it away.
+ */
+export const BarThatGrows: StoryObj<typeof App> = { play: growTheBars };
+
+/**
  * What has the focus is outlined so that it can be seen, in every set of colors: on the bar at the top, where the color of
  * the focus would be too dark in the light themes, and in what opens from the bar and stands on the page.
  */
 export const OutlineInEverySet: StoryObj<typeof App> = { play: expectOutlinesToBeSeen };
 
-/** A user with a large text and a page that is cut off. Whether all of it fits is left to the check that follows. */
-export const LargeText: StoryObj<typeof App> = { beforeEach: enlargeText, play: openTheMenu };
+/**
+ * A user with a large text and a page that is cut off. The menu begins below its button and ends inside the window. That
+ * nothing is too wide is left to the check that follows.
+ */
+export const LargeText: StoryObj<typeof App> = { beforeEach: enlargeText("24px"), play: openTheMenu };
+
+/** The same with a text so large that the bar has two lines in the narrow window, and the button stands on the second. */
+export const TextTwiceAsLarge: StoryObj<typeof App> = { beforeEach: enlargeText("32px"), play: openTheMenu };
+
+/** The menu of the theme closes when the keyboard leaves it in either direction, and the focus stays where the user put it. */
+export const MenuLeftByKeyboard: StoryObj<typeof App> = { play: leaveTheMenu };
 
 export default { component: App } satisfies Meta<typeof App>;
 
@@ -43,7 +62,7 @@ type Mount = StoryContext<AppProps>["mount"];
 async function walkDownAndUp({ canvas, mount }: StoryContext<AppProps>): Promise<void> {
   const live: LiveUpdatesInMemory = await showLongList(canvas, mount);
   live.become("lost");
-  await canvas.findByText(/^No updates/);
+  await findNoticeInHeader(canvas);
   const newest: HTMLElement = canvas.getByRole("link", { name: "Session 0" });
   const last: HTMLElement = canvas.getByRole("link", { name: "Older sessions" });
 
@@ -60,7 +79,42 @@ async function walkDownAndUp({ canvas, mount }: StoryContext<AppProps>): Promise
   }
 
   window.scrollTo(0, document.documentElement.scrollHeight);
-  await expect(canvas.getByRole("main").getBoundingClientRect().bottom).toBeLessThanOrEqual(footerTop(canvas));
+  await expect(canvas.getByRole("main").getBoundingClientRect().bottom).toBeLessThanOrEqual(
+    footerStart(canvas) + UNSEEN_PIXELS,
+  );
+}
+
+async function growTheBars({ canvas, mount }: StoryContext<AppProps>): Promise<void> {
+  const live: LiveUpdatesInMemory = await showLongList(canvas, mount, LONGER_THAN_A_WINDOW);
+  const link: HTMLElement = canvas.getByRole("link", { name: `Session ${LONGER_THAN_A_WINDOW / 2}` });
+  link.focus();
+  window.scrollBy(0, link.getBoundingClientRect().top - headerEnd(canvas) - PIXELS_BELOW_THE_HEADER);
+  await expect(Math.abs(link.getBoundingClientRect().top - headerEnd(canvas) - PIXELS_BELOW_THE_HEADER)).toBeLessThan(
+    UNSEEN_PIXELS,
+  );
+
+  live.become("lost");
+  await findNoticeInHeader(canvas);
+  await waitFor((): Promise<void> => expectFocusBetweenTheBars(canvas));
+
+  window.scrollBy(0, link.getBoundingClientRect().bottom - footerStart(canvas) + PIXELS_ABOVE_THE_FOOTER);
+  await expect(
+    Math.abs(footerStart(canvas) - link.getBoundingClientRect().bottom - PIXELS_ABOVE_THE_FOOTER),
+  ).toBeLessThan(UNSEEN_PIXELS);
+  // No text of the footer needs so many lines at both widths, so the story gives it the height of a few.
+  canvas.getByRole("contentinfo").style.minHeight = "6rem";
+  await waitFor((): Promise<void> => expectFocusBetweenTheBars(canvas));
+
+  live.become("open");
+  await waitFor((): Promise<void> => expect(canvas.queryByText(/^No updates/)).toBeNull());
+  window.scrollBy(0, link.getBoundingClientRect().bottom + PIXELS_OUT_OF_VIEW);
+  live.become("lost");
+  await findNoticeInHeader(canvas);
+  await twoFrames();
+  await expect(link).toHaveFocus();
+  await expect(link.getBoundingClientRect().bottom).toBeLessThan(0);
+  // The accessibility check that follows counts a link that is half behind a bar as too small to press.
+  window.scrollTo(0, 0);
 }
 
 async function expectOutlinesToBeSeen({ canvas, mount }: StoryContext<AppProps>): Promise<void> {
@@ -90,30 +144,64 @@ async function expectOutlinesToBeSeen({ canvas, mount }: StoryContext<AppProps>)
   });
 }
 
-function enlargeText(): () => void {
-  const { style }: HTMLElement = document.documentElement;
-  style.fontSize = LARGE_TEXT;
+function enlargeText(size: string): () => () => void {
+  return (): (() => void) => {
+    const { style }: HTMLElement = document.documentElement;
+    style.fontSize = size;
 
-  return (): void => {
-    style.fontSize = "";
+    return (): void => {
+      style.fontSize = "";
+    };
   };
 }
 
 async function openTheMenu({ canvas, mount }: StoryContext<AppProps>): Promise<void> {
   const live: LiveUpdatesInMemory = await showLongList(canvas, mount);
   live.become("lost");
-  await canvas.findByText(/^No updates/);
+  await findNoticeInHeader(canvas);
+  const button: HTMLElement = canvas.getByRole("button", { name: "Theme and colors" });
 
-  await userEvent.click(canvas.getByRole("button", { name: "Theme and colors" }));
+  await userEvent.click(button);
 
-  await expect(canvas.getByRole("combobox", { name: "Colors" })).toBeVisible();
-  await expect(getComputedStyle(document.documentElement).fontSize).toBe(LARGE_TEXT);
+  const colors: HTMLElement = canvas.getByRole("combobox", { name: "Colors" });
+  await expect(colors).toBeVisible();
+  const { top, bottom }: DOMRect = (colors.closest("[popover]") ?? document.body).getBoundingClientRect();
+  await expect(top).toBeGreaterThanOrEqual(button.getBoundingClientRect().bottom);
+  await expect(bottom).toBeLessThanOrEqual(window.innerHeight);
 }
 
-async function showLongList(canvas: Canvas, mount: Mount): Promise<LiveUpdatesInMemory> {
+async function leaveTheMenu({ canvas, mount }: StoryContext<AppProps>): Promise<void> {
+  await showApp(mount, "/no/such/page", new ApiInMemory(), new LiveUpdatesInMemory());
+  const button: HTMLElement = canvas.getByRole("button", { name: "Theme and colors" });
+  const theme: HTMLElement = canvas.getByLabelText("Theme");
+
+  await userEvent.click(button);
+  await userEvent.tab();
+  await expect(theme).toHaveFocus();
+  await userEvent.tab({ shift: true });
+  await expect(button).toHaveFocus();
+  await expect(theme).toBeVisible();
+  await userEvent.tab({ shift: true });
+  await expect(canvas.getByRole("link", { name: "claude-lens" })).toHaveFocus();
+  await expect(theme).not.toBeVisible();
+
+  await userEvent.click(button);
+  for (const next of [
+    theme,
+    canvas.getByLabelText("Colors"),
+    canvas.getByRole("button", { name: "Stop claude-lens" }),
+  ]) {
+    await expect(theme).toBeVisible();
+    await userEvent.tab();
+    await expect(next).toHaveFocus();
+  }
+  await expect(theme).not.toBeVisible();
+}
+
+async function showLongList(canvas: Canvas, mount: Mount, length: number = 10): Promise<LiveUpdatesInMemory> {
   const api = new ApiInMemory();
   const live = new LiveUpdatesInMemory();
-  const sessions: SessionSummary[] = Array.from({ length: 10 }, (_: unknown, index: number): SessionSummary =>
+  const sessions: SessionSummary[] = Array.from({ length }, (_: unknown, index: number): SessionSummary =>
     aSession({ id: `made-up-${index}`, title: `Session ${index}` }),
   );
   await showApp(mount, "/", api, live);
@@ -134,6 +222,18 @@ async function showApp(mount: Mount, address: string, api: ApiInMemory, live: Li
   await mount(<App router={createMemoryRouter(routes, { initialEntries: [address] })} />);
 }
 
+// The notice has its place in the header, where it stays in view.
+async function findNoticeInHeader(canvas: Canvas): Promise<void> {
+  await expect(await within(canvas.getByRole("banner")).findByText(/^No updates/)).toBeVisible();
+}
+
+// Gives the browser the time to lay out the page and to tell of it whatever watches its size.
+async function twoFrames(): Promise<void> {
+  for (let frame: number = 0; frame < 2; frame += 1) {
+    await new Promise<number>((resolve: (time: number) => void): number => requestAnimationFrame(resolve));
+  }
+}
+
 async function expectFocusBetweenTheBars(canvas: Canvas): Promise<void> {
   const { top, bottom }: DOMRect = (document.activeElement ?? document.body).getBoundingClientRect();
   const header: DOMRect = canvas.getByRole("banner").getBoundingClientRect();
@@ -145,8 +245,12 @@ async function expectFocusBetweenTheBars(canvas: Canvas): Promise<void> {
   await expect(bottom).toBeLessThanOrEqual(footer.top);
 }
 
-function footerTop(canvas: Canvas): number {
-  return canvas.getByRole("contentinfo").getBoundingClientRect().top + UNSEEN_PIXELS;
+function headerEnd(canvas: Canvas): number {
+  return canvas.getByRole("banner").getBoundingClientRect().bottom;
+}
+
+function footerStart(canvas: Canvas): number {
+  return canvas.getByRole("contentinfo").getBoundingClientRect().top;
 }
 
 async function expectOutlineToBeSeen(element: HTMLElement, ground: Element, set: ThemeChoice): Promise<void> {

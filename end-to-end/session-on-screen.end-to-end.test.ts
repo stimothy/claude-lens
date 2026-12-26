@@ -6,6 +6,9 @@ import { FlowArguments, test } from "./whole-flow.test-helper";
 
 const NARROW_WIDTH = 320;
 const WIDE_WIDTH = 1200;
+// What a window 1280 pixels wide and 600 high has left at a zoom of 400%, together with the narrow width.
+const LOW_HEIGHT = 150;
+const LOW_HEIGHT_FOR_LARGE_TEXT = 250;
 // The browser places an element at a fraction of a pixel, which can lie outside the window.
 const NEARLY_ALL = 0.95;
 const WHY_DASHED = "Dashed: at least this much, because calls up to there have no sure price.";
@@ -55,10 +58,25 @@ test("what a transcript holds reaches the screen, also what is added later", asy
     await page.getByRole("button", { name: "Theme and colors" }).click();
     await page.getByRole("combobox", { name: "Theme" }).selectOption("dark");
     await page.keyboard.press("Escape");
+    await expect(page.getByRole("combobox", { name: "Theme" })).toBeHidden();
     await listed(page).getByRole("link").click();
     await expect(page).toHaveURL(`${server.address}/sessions/${rolls.id}`);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Rolls");
     await expect(page.getByText("Cost so far: $8.00")).toBeVisible();
+  });
+
+  await test.step("every choice of the theme can be reached in a low window, also with a large text", async (): Promise<void> => {
+    await page.setViewportSize({ width: NARROW_WIDTH, height: LOW_HEIGHT });
+    await expectEveryChoiceInView(page);
+    // The menu leaves its button free, so that a press there closes it again.
+    await page.getByRole("button", { name: "Theme and colors" }).click();
+    await expect(page.getByRole("combobox", { name: "Theme" })).toBeHidden();
+    // The bar then has two lines and leaves the menu next to no room below it.
+    await page.setViewportSize({ width: NARROW_WIDTH, height: LOW_HEIGHT_FOR_LARGE_TEXT });
+    await page.evaluate((): void => void (document.documentElement.style.fontSize = "32px"));
+    await expectEveryChoiceInView(page);
+    await page.keyboard.press("Escape");
+    await page.evaluate((): void => void (document.documentElement.style.fontSize = ""));
   });
 
   await test.step("its solid lines are drawn in a wide and in a narrow window", async (): Promise<void> => {
@@ -109,6 +127,17 @@ test("what a transcript holds reaches the screen, also what is added later", asy
     await expectChartsInBothWindows(list, [["solid"], ["dashed"]]);
   });
 });
+
+/** Opens the menu of the theme, goes through it with the Tab key and expects to see each choice. */
+async function expectEveryChoiceInView(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "Theme and colors" }).click();
+  for (const name of ["Theme", "Colors"]) {
+    const choice: Locator = page.getByRole("combobox", { name });
+    await page.keyboard.press("Tab");
+    await expect(choice).toBeFocused();
+    await expect(choice).toBeInViewport({ ratio: NEARLY_ALL });
+  }
+}
 
 /**
  * Expects that a page draws the BITE and the cost of its session with these lines, first in a wide window and then in a

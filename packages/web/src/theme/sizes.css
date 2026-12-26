@@ -33,7 +33,7 @@
   /* Beside a text of any size, because the letters of a font for code look larger. */
   --font-size-code: 0.95em;
 
-  /* The least height of the bar at the top. What opens from the bar stands below it. */
+  /* The least height of the bar at the top. A large text makes the bar higher. */
   --bar-height: 2.75rem;
 }
 

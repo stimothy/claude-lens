@@ -1,5 +1,5 @@
 // Holds the icon of the tab to the logo of the app and to its theme. The icon is a file of its own with colors of its own,
-// because the theme of the page does not reach the tab, as docs/design/0010-web-app.md describes.
+// because the theme of the page does not reach the tab, as docs/design/0023-frame-of-the-web-app.md describes.
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";

@@ -33,7 +33,7 @@ export function Frame({ themeChoices, actions, notice, state }: FrameProps): Rea
   const address: string = pathname + search;
   const shownAddress: RefObject<string> = useRef<string>(address);
 
-  useRoomForBars(header, footer);
+  useRoomForBars({ header, content, footer });
   useEffect((): void => {
     // The first page leaves the focus where the browser puts it.
     if (address !== shownAddress.current) {

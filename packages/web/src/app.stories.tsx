@@ -1,6 +1,6 @@
 import type { Meta, StoryContext, StoryObj } from "@storybook/react-vite";
 import { createMemoryRouter, DataRouter, RouteObject } from "react-router";
-import { expect, userEvent, waitFor } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 
 import {
   DETAILS_OF_SESSIONS,
@@ -28,6 +28,8 @@ import { SessionSummary } from "@claude-lens/contract";
 
 // In CSS pixels. The accessibility check asks for the same, but not of a field that stands inside its label.
 const LEAST_SIZE_FOR_TOUCH = 24;
+// 40rem at the usual size of text.
+const LEAST_WIDTH_FOR_WORDS = 640;
 const NEWEST: SessionListPlace = { before: null, limit: 50 };
 
 /** The first page in its frame. The Tab key reaches everything in it, and the first button leads past the header. */
@@ -110,16 +112,19 @@ async function walkThroughByKeyboard({ canvas, mount }: StoryContext<AppProps>):
   }
   await userEvent.tab();
   await expect(canvas.getByRole("main")).not.toHaveFocus();
+  await expect(links[0]?.querySelector("svg")).toBeVisible();
+  await expect(within(stop).getByText("Stop").offsetWidth > 0).toBe(window.innerWidth >= LEAST_WIDTH_FOR_WORDS);
   menu.focus();
   await userEvent.keyboard("{Enter}");
   const theme: HTMLElement = canvas.getByRole("combobox", { name: "Theme" });
   const colors: HTMLElement = canvas.getByRole("combobox", { name: "Colors" });
-  for (const next of [theme, colors, stop]) {
+  for (const next of [theme, colors]) {
     await userEvent.tab();
     await expect(next).toHaveFocus();
+    await expect(shorterSideOf(next)).toBeGreaterThanOrEqual(LEAST_SIZE_FOR_TOUCH);
   }
   // The accessibility check asks the same of the links in the page, which may instead have enough room around them.
-  for (const pressed of [skip, ...links.slice(0, 1), menu, theme, colors, stop]) {
+  for (const pressed of [skip, ...links.slice(0, 1), menu, stop]) {
     await expect(shorterSideOf(pressed)).toBeGreaterThanOrEqual(LEAST_SIZE_FOR_TOUCH);
   }
 

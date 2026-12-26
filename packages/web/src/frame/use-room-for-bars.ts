@@ -3,33 +3,73 @@ import { RefObject, useLayoutEffect } from "react";
 // More than the outline of what has the focus, which stands outside it.
 const ROOM_BESIDE_A_BAR_IN_PIXELS = 8;
 
-/** A bar that stays in view, once the browser has it. */
-export type Bar = RefObject<HTMLElement | null>;
+/** The elements of the frame that share the height of the window. */
+export interface PartsOfFrame {
+  /** Stays in view at the top. */
+  header: RefObject<HTMLElement | null>;
+  /** Holds the page, which scrolls below both bars. */
+  content: RefObject<HTMLElement | null>;
+  /** Stays in view at the bottom. */
+  footer: RefObject<HTMLElement | null>;
+}
+
+interface Heights {
+  header: number;
+  footer: number;
+}
 
 /**
- * Tells the browser how much of the window the two bars take. Whatever it then scrolls to, such as what gets the focus, comes
- * to rest between them. It measures the bars, because a notice, a narrow window and a large text each make them higher.
+ * Keeps what has the focus between the two bars. It tells the browser how much of the window they take, so that whatever the
+ * browser scrolls to comes to rest between them. It measures them, because a notice, a narrow window and a large text each
+ * make them higher. That can happen while nobody scrolls, so when a bar grows over what has the focus, it brings that back.
  */
-export function useRoomForBars(top: Bar, bottom: Bar): void {
-  useLayoutEffect((): (() => void) => {
-    const { style }: HTMLElement = document.documentElement;
-    const bars: HTMLElement[] = [top.current, bottom.current].filter(
-      (bar: HTMLElement | null): bar is HTMLElement => bar !== null,
-    );
-    const observer = new ResizeObserver(makeRoom);
-
-    function makeRoom(): void {
-      style.scrollPaddingBlock = bars
-        .map(({ offsetHeight }: HTMLElement): string => `${offsetHeight + ROOM_BESIDE_A_BAR_IN_PIXELS}px`)
-        .join(" ");
+export function useRoomForBars({ header, content, footer }: PartsOfFrame): void {
+  useLayoutEffect((): (() => void) | undefined => {
+    const [top, page, bottom]: (HTMLElement | null)[] = [header.current, content.current, footer.current];
+    if (!top || !page || !bottom) {
+      return undefined;
     }
 
-    bars.forEach((bar: HTMLElement): void => observer.observe(bar));
-    makeRoom();
+    const { style }: HTMLElement = document.documentElement;
+    let heights: Heights = makeRoom(top, bottom);
+    const observer = new ResizeObserver((): void => {
+      const earlier: Heights = heights;
+      heights = makeRoom(top, bottom);
+      const focused: Element | null = document.activeElement;
+      if (focused !== null && focused !== page && page.contains(focused) && isNewlyCovered(focused, earlier, heights)) {
+        focused.scrollIntoView({ block: "nearest" });
+      }
+    });
+    observer.observe(top);
+    observer.observe(bottom);
 
     return (): void => {
       observer.disconnect();
       style.scrollPaddingBlock = "";
     };
-  }, [top, bottom]);
+  }, [header, content, footer]);
+}
+
+function makeRoom(top: HTMLElement, bottom: HTMLElement): Heights {
+  const heights: Heights = { header: top.offsetHeight, footer: bottom.offsetHeight };
+  document.documentElement.style.scrollPaddingBlock = [heights.header, heights.footer]
+    .map((height: number): string => `${height + ROOM_BESIDE_A_BAR_IN_PIXELS}px`)
+    .join(" ");
+
+  return heights;
+}
+
+// Whether an element reaches into the part of the window by which a bar has grown. What was behind a bar before, or outside
+// the window, is there because the user has scrolled it away.
+function isNewlyCovered(element: Element, earlier: Heights, now: Heights): boolean {
+  const { top, bottom }: DOMRect = element.getBoundingClientRect();
+  const isBelowHeaderNow: boolean = top >= now.header;
+  const wasBehindHeader: boolean = bottom <= earlier.header;
+  const isAboveFooterNow: boolean = bottom <= window.innerHeight - now.footer;
+  const wasBehindFooter: boolean = top >= window.innerHeight - earlier.footer;
+
+  return (
+    (now.header > earlier.header && !isBelowHeaderNow && !wasBehindHeader) ||
+    (now.footer > earlier.footer && !isAboveFooterNow && !wasBehindFooter)
+  );
 }
