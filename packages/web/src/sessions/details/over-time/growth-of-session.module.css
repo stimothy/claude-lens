@@ -1,4 +1,4 @@
-/* The words lie over the space that the charts are going to take, so nothing below moves once they are there. */
+/* The words lie over the space that the charts are going to take, so nothing below moves down once they are there. */
 .awaited {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

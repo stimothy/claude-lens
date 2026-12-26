@@ -3,7 +3,7 @@ id: "0016"
 title: Session pages
 description: "What the pages of the web app show of the sessions, what they say of what is not known, and what they do when the server gives no answer."
 createdAt: 2026-12-25T05:44:33Z
-updatedAt: 2026-12-26T15:24:44Z
+updatedAt: 2026-12-26T16:07:35Z
 ---
 
 # Session pages
@@ -119,7 +119,7 @@ A stretch without a call has no row. Each row says until when its totals hold, w
 
 A cost in the table has its cents, like every other amount of money on the page. Where costs differ but have the same cents, as at the start of a session, these get as many further digits as tell them apart, and enough that none reads as nothing. A single cost below a cent reads [as everywhere else](#the-list-of-sessions), but with the words "at least" in place of the sign, because it stands among words here and above the charts. The BITE has every digit, because rows this close to each other would read the same with fewer. A total that is only a least one is rounded down, so that it never says too much. Its whole column is then rounded down with it, because the total would otherwise seem to fall where the doubt begins. This table has two forms for the same reason as [that of the tokens](#the-page-of-a-session): where it has less than 30rem of room, the time and the calls stand on one line and both totals below them, each below its own head. A total that is longer than its half takes a line of its own.
 
-The page asks for the calls over time once it knows the session, and not together with it. The charts need to know whether a part is missing and whether there were web searches, and the facts of a large session show sooner when nothing else is worked out beside them. Until the answer is there, the charts and the line below them keep their space, so the panel of the tokens does not move, also with a large text. The server gathers the calls into at most 500 stretches, which is about what a wide window can show.
+The page asks for the calls over time once it knows the session, and not together with it. The charts need to know whether a part is missing and whether there were web searches, and the facts of a large session show sooner when nothing else is worked out beside them. Until the answer is there, the charts and the line below them keep their space, so the panel of the tokens does not move down, also with a large text. In a narrow window with a large text it can move up by one line. The number of rows of the table is known only with the answer, and can have fewer digits than the number of calls, at most 500, that the room was kept for. The server gathers the calls into at most 500 stretches, which is about what a wide window can show.
 
 #### Two answers in step
 

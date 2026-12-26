@@ -43,7 +43,10 @@ export const Growth: StoryObj<typeof GrowthOfSession> = { play: expectGrowthAndT
 /** Every reason why a total can be higher. The notes are known before the charts, so again nothing moves. */
 export const EveryDoubt: StoryObj<typeof GrowthOfSession> = { play: expectEveryReason };
 
-/** The same place is kept for a user with a large text, with which the line below the charts takes two lines in a narrow window. */
+/**
+ * What stands below does not move down for a user with a large text either, with which the line below the charts takes two
+ * lines in a narrow window.
+ */
 export const GrowthInLargeText: StoryObj<typeof GrowthOfSession> = {
   beforeEach: enlargeText("24px"),
   play: expectPlaceToBeKept,
