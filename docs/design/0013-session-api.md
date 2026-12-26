@@ -3,7 +3,7 @@ id: "0013"
 title: Session API
 description: "Which routes tell the pages about sessions and the reading, which events say that something changed, what each answer holds and may leave open, how a running session is recognized, and what a page has to keep to."
 createdAt: 2026-12-24T22:16:05Z
-updatedAt: 2026-12-26T22:20:40Z
+updatedAt: 2026-12-26T22:36:03Z
 ---
 
 # Session API
@@ -211,7 +211,7 @@ The measurements come from the built server and histories with made-up calls, on
 | The same again | 4 ms | 4 ms | 4 ms |
 | Another request | 0.07 s | 0.08 s | 0.04 s |
 
-[Figures of a session](0025-figures-of-a-session.md#what-it-costs) has the measurements of one session: its series, and both answers after a saving. A session that is watched while it runs is asked for at each event that names it, at most [once a second](#the-events), and a page asks once more only after an answer. A session that is too large to be remembered is therefore read as fast as the server can answer, and not faster. An event about other sessions makes the page ask for the session as a whole [too](0015-live-updates.md#what-a-page-asks-for). Nothing was saved for it then, so its sums are still remembered and none of its calls is read.
+[Figures of a session](0025-figures-of-a-session.md#what-it-costs) has the measurements of one session: its series, and both answers after a saving. A session that is watched while it runs is asked for at each event that names it, at most [once a second](#the-events), and a page asks once more only after an answer. A session that is too large to be remembered is therefore read as fast as the server can answer, and not faster. An event about other sessions makes the page ask for the session as a whole [too](0015-live-updates.md#what-a-page-asks-for). Nothing was saved for it then, so its sums are still remembered and its calls are not gone through again.
 
 The list looks at every agent of the history to find the latest activity, because no index knows it.
 

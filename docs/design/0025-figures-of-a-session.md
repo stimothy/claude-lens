@@ -3,7 +3,7 @@ id: "0025"
 title: Figures of a session
 description: "How the server works out what the calls of a session have used: the ledger that holds each call with its price, how the sums and the series come from it, what is remembered and what a saving makes out of date, and what it costs."
 createdAt: 2026-12-26T19:45:00Z
-updatedAt: 2026-12-26T20:23:19Z
+updatedAt: 2026-12-26T22:36:03Z
 ---
 
 # Figures of a session
@@ -107,7 +107,7 @@ The measurements come from a made-up session, a fifth of whose calls are in its 
 
 This follows from it:
 
-- **A watched session costs what its changed conversation costs.** Each [event](0013-session-api.md#the-events) that names a session makes a page ask for the session and for its series. The first of the two reads the calls of the conversations that changed, and the second reads none. A second page that shows the same session adds no reading.
+- **A watched session costs what its changed conversation costs.** Each [event](0013-session-api.md#the-events) that names a session makes a page ask for the session and for its series. The first of the two reads the calls of the conversations that changed, and the second reads none. A second page that shows the same session does not make the server go through the calls again.
 - **A long main conversation is still read as a whole** at each saving that names it.
 - **A session above the limit is as slow as without a ledger.** One with 2 million calls takes about 20 seconds for each answer that is not remembered. A series that ends early is even slower than without one, because the whole session is read for it and not only the calls up to its end: in one trial it took 16 seconds instead of 8.
 - **Above the limit, the memory grows with the session.** While the ledger of 2 million calls was made, the server took up to 600 MB, against 260 MB without a ledger. One of 11 million calls took about 2.1 GB of heap. With around 10 million calls in one session the server can run out of memory, and sooner where the limit of the heap is lower. Should sessions of millions of calls appear, a ledger can hold its entries in columns of numbers. In a trial these took 49 bytes a call. They are not built.
