@@ -3,7 +3,7 @@ id: "0017"
 title: Roadmap
 description: "The milestones in which claude-lens is built, what the first two brought, what each later one brings and has to watch for, and what the tool is not going to do."
 createdAt: 2026-12-25T22:33:31Z
-updatedAt: 2026-12-26T16:45:58Z
+updatedAt: 2026-12-26T20:31:57Z
 ---
 
 # Roadmap
@@ -119,7 +119,7 @@ Each of these cases needs a test. If no server runs, the hook starts one in the 
 
 ### 5. Agents
 
-This milestone shows the tree of the agents of a session and of the agents that these started. Each agent and each subtree gets the figures that a session has.
+This milestone shows the tree of the agents of a session and of the agents that these started. Each agent and each subtree gets the figures that a session has. It also says what a turn set in motion, which the charts over turns of the third milestone leave out by [D0153](../decisions/2026-12-26.md#d0153-on-the-axis-of-turns-a-call-stands-in-the-turn-that-had-begun-last-before-it): which turn started an agent, and what the agents that a turn started cost ([G0073](../backlog/G0073-nothing-says-what-a-turn-set-in-motion.md)).
 
 The charts and lists have to stay quick with hundreds of agents. The assumed size is a session ten times as large as the largest that was seen. That one had several thousand calls and well over a hundred agents within one day, so the pages have to carry tens of thousands of calls and more than a thousand agents. The server was [measured](0013-session-api.md#what-it-costs) with sessions of that many calls and more, and the pages were not. No [set of colors](0010-web-app.md#colors-that-can-be-told-apart) can tell hundreds of agents apart, so they are told apart by more than color.
 

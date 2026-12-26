@@ -3,7 +3,7 @@ id: "S0004"
 title: A session in depth
 description: "How the third milestone shows one session call by call: charts that share one window over time, calls or turns, a table of the calls, the compactions with what each saved, the API errors, the background requests, the initial prompt and the recaps."
 createdAt: 2026-12-26T19:00:33Z
-updatedAt: 2026-12-26T19:07:10Z
+updatedAt: 2026-12-26T20:31:57Z
 ---
 
 # A session in depth
@@ -116,13 +116,13 @@ Every call gets a place on three axes, and all three keep the order of time:
 | --- | --- |
 | Time | When it was answered |
 | Calls | Its number among all calls of the session, those of the agents included, from 1 on |
-| Turns | The turn of the main conversation that ran when it was answered, and within it a share by its order among the calls of that turn |
+| Turns | The highest-ranked turn of the main conversation that had begun before it was answered, and within it a share by its order among the calls of that turn |
 
 Because the order is the same, a window on one axis is a window on the others. A person can zoom on the calls and then switch to time without losing the place. The share within a turn lets a zoom go below one turn, down to single calls.
 
 **The turns are numbered by their rank**, as [Session store](../design/0009-session-store.md#turns) asks, so a rewind leaves no gap. Calls from before the first turn stand before number 1.
 
-**A call of an agent belongs to the turn that ran at its time**, whichever turn started the agent. [D0057](../decisions/2026-12-24.md#d0057-a-turn-is-claude-codes-own-turn-and-a-queued-message-starts-none) left this open, and question 11 asks it. The other rule would put more than half of the agents' calls before calls that came earlier, so a running total would no longer be one.
+**A call stands in the turn that had begun last before it was answered**, whichever turn started its agent. [D0057](../decisions/2026-12-24.md#d0057-a-turn-is-claude-codes-own-turn-and-a-queued-message-starts-none) left this open, and [D0153](../decisions/2026-12-26.md#d0153-on-the-axis-of-turns-a-call-stands-in-the-turn-that-had-begun-last-before-it) settles it. The rule goes by time for every call, compaction and error of every conversation, the main one included, and not by the turn that the history stores with a row. A call that is answered between two turns stays in the turn before, so a turn gains calls until the next prompt, and only the newest turn can still grow. The other rule would put more than half of the agents' calls before calls that came earlier, a window on turns would be none on time, and a turn long past could gain cost hours later. The chart and the table of the calls say "during turn N" and carry the sentence of the decision, because a turn here also holds the calls of agents that an earlier turn started. The decision lists the tests that change 3 needs.
 
 **The page holds the window** as an axis, a start and an end. An end that is left open follows a running session. A window with a set end stays where it is, and the rail shows that the session has grown. The window is not in the address, so loading the page anew shows the whole session.
 
@@ -341,7 +341,7 @@ Changes 3 to 6 each bring files of their own to `web/api/` and add a few lines t
 
 ## Questions
 
-The work needs eleven decisions, and each is logged as a question with its options. The text above names them by the number in the first column. The Commander's come first, and the first seven can be answered in one line, such as "1A, 2A, 3A, 4A, 5A, 6A, 7B". Questions 8 to 10 wait for the Commander first and are then settled by the Quartermaster, and question 11 is the Quartermaster's. The priorities take the start of this milestone as upcoming work. Change 2 needs no answer, so work can start at once.
+The work needs eleven decisions, and each was logged as a question with its options. The text above names them by the number in the first column. The Commander's come first, and the first seven can be answered in one line, such as "1A, 2A, 3A, 4A, 5A, 6A, 7B". Questions 8 to 10 wait for the Commander first and are then settled by the Quartermaster. Question 11 was the Quartermaster's and is settled. The priorities take the start of this milestone as upcoming work. Change 2 needs no answer, so work can start at once.
 
 | Number | Question | What it asks | Rank | Priority | Changes that need it | Suggested option |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -355,7 +355,7 @@ The work needs eleven decisions, and each is logged as a question with its optio
 | 8 | [Q0037](../questions/Q0037-what-a-compaction-saved-when-its-own-request-is-not-known.md) | How does the page show what a compaction saved, when the request of the compaction itself is in no transcript? | R4 | P3 | 1, 5, 12 | A |
 | 9 | [Q0038](../questions/Q0038-the-line-of-the-auto-compact-window-for-an-old-session.md) | Does the chart of the context draw the line of the auto-compact window for an old session, though the window is known only by today's settings? | R4 | P3 | 10 | A |
 | 10 | [Q0039](../questions/Q0039-whether-the-background-requests-count-in-the-cost-of-a-session.md) | Do the background requests count in the cost at the top of the page of a session and in the list, or do they stand beside it? | R4 | P3 | 14 | A |
-| 11 | [Q0040](../questions/Q0040-where-a-call-of-an-agent-stands-on-the-axis-of-turns.md) | On the axis of turns, does a call of an agent stand in the turn that ran when it was answered, or in the turn that started the agent? | R3 | P3 | 3 | A |
+| 11 | Q0040, settled by [D0153](../decisions/2026-12-26.md#d0153-on-the-axis-of-turns-a-call-stands-in-the-turn-that-had-begun-last-before-it) | On the axis of turns, does a call of an agent stand in the turn that ran when it was answered, or in the turn that started the agent? | R3 | P3 | 3 | A, as the decision words it |
 
 ### Already logged
 
