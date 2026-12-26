@@ -82,9 +82,9 @@ export const BackDuringARequest: StoryObj<typeof App> = { play: comeBackDuringAR
 export const WayBetweenSessions: StoryObj<typeof App> = { play: goBetweenSessions };
 
 /**
- * What the server says of a change reaches the page of a session, also when it is about another one, and the list is not
- * asked for meanwhile. The calls over time are asked for only when the change is about this session. A session that the server does not know yet appears by itself, and then its charts, which only news of its calls
- * asks for again.
+ * What the server says of a change reaches the page of a session, also when it is about another one, and the list is
+ * not asked for meanwhile. The calls over time are asked for only when the change is about this session. A session that
+ * the server does not know yet appears by itself, and then its charts, which only news of its calls asks for again.
  */
 export const LiveSession: StoryObj<typeof App> = { play: followOneSession };
 

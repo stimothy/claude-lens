@@ -3,7 +3,7 @@ id: "0021"
 title: Copies of a transcript
 description: "What Claude Code copies when a session is branched, whose a copied row is and what it gives to the history, what a branch says of the session that it was made of, and which limits are known."
 createdAt: 2026-12-26T10:57:09Z
-updatedAt: 2026-12-26T20:43:38Z
+updatedAt: 2026-12-26T21:10:51Z
 ---
 
 # Copies of a transcript
@@ -40,7 +40,7 @@ The rows in the copied files of the agents say the same twice. The branch keeps 
 
 A branch shows fewer calls than the conversation that its user remembers, so [its page](0016-session-pages.md#a-branch) names the session that it was branched from. This follows from the [origins](0009-session-store.md#the-tables) that the first own rows of the branch name, and not from the copies.
 
-**An origin makes a session a branch** when it is another session and Claude Code says `branch` or `fork` of it, the two words that were seen in a branch. The two come one after the other for the same original, and the history keeps the last one. A session that names itself went through a compaction. What any other word means [is not known](0007-transcripts.md#sessions-that-a-session-derives-from), so a session with such an origin is not called a branch. Should a session ever name several originals, the one that stands last in its file holds.
+**An origin makes a session a branch** when it is another session and Claude Code says `branch` or `fork` of it, the two words that were seen in a branch. The two come one after the other for the same original, and the history keeps the last one. A session that names itself went through a compaction. What any other word means [is not known](0007-transcripts.md#sessions-that-a-session-derives-from), so a session with such an origin is not called a branch. Should a session ever name several originals, the one in the later row of its file holds. Between several in one row the order is not kept, so the ID that sorts first is taken, which can be the wrong one. No such transcript was seen.
 
 **A branch of a branch names the session between**, because each branch names the session that it was made of. Its page leads to that one, whose page leads on to the first original. No real branch of a branch was seen, so this follows from what a branch of an original writes.
 

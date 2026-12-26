@@ -260,6 +260,7 @@ test.each<[string, SessionOrigin[], string | null]>([
     "session-0",
   ],
   ["two origins, the later one first", [aBranchOf("later", 9), aBranchOf("a-earlier", 8)], "later"],
+  ["two origins in one row", [aBranchOf("b", 8), aBranchOf("a", 8)], "a"],
 ])(
   "a session that names %s has the right original",
   (_case: string, origins: SessionOrigin[], sessionId: string | null): void => {

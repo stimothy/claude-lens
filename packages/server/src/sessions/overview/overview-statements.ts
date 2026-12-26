@@ -61,7 +61,10 @@ export const COUNT_PROBLEM_ROWS = `
 /**
  * Finds the session that a session was branched from, whether the history has it or not. Claude Code gives the origin of a
  * branch as `branch` and then as `fork`. After a compaction it names the session itself, and what any other word means is
- * not known. The place in the file tells which of several is the newest.
+ * not known.
+ *
+ * Of several originals, the one in the later row of the file holds. The order between several in one row is not kept, so the
+ * ID that sorts first is taken, which can be the wrong one. No such transcript was seen.
  */
 export const FIND_ORIGINAL = `
   SELECT origin_claude_session_id AS sessionId, session.id IS NOT NULL AS isInHistory,
@@ -70,6 +73,6 @@ export const FIND_ORIGINAL = `
   LEFT JOIN session ON session.claude_session_id = origin_claude_session_id
   WHERE session_origin.session_id = $sessionKey AND via IN ('branch', 'fork')
     AND origin_claude_session_id <> (SELECT claude_session_id FROM session WHERE id = $sessionKey)
-  ORDER BY position DESC
+  ORDER BY position DESC, origin_claude_session_id
   LIMIT 1
 `;
