@@ -44,7 +44,7 @@ export const WORDING = {
     setting: "Your setting for all models",
     variable: "Variable in your settings",
   } satisfies Record<AutoCompactWindowSource, string>,
-  defaultWindow: (tokens: string | null): string => `Default: ${tokens ?? "not known"}`,
+  defaultWindow: (tokens: string | null): string => `Default without settings: ${tokens ?? "not known"}`,
 
   missing:
     "There is no settings file in .claude in your home folder, so Claude Code uses its defaults. They are shown here.",
@@ -55,9 +55,9 @@ export const WORDING = {
   otherShape:
     "Your settings file holds something other than settings, so Claude Code uses nothing of it. The defaults that apply instead are shown here.",
   byteOrderMark:
-    "Your settings file begins with a byte order mark, which some editors write. Whether Claude Code uses such a file is not known, so which windows apply is not known either.",
+    "Your settings file begins with a byte order mark, which some editors write. Whether Claude Code uses such a file is not known, so which windows apply is not known either. Only the defaults are shown here.",
   doubtful: (values: string, isOne: boolean): string =>
-    `${values} ${isOne ? "value" : "values"} for auto-compact in your settings file ${isOne ? "is" : "are"} not understood. Claude Code can refuse the whole file for this, so which windows apply is not known.`,
+    `${values} ${isOne ? "value" : "values"} for auto-compact in your settings file ${isOne ? "is" : "are"} not understood. Claude Code can refuse the whole file for this, or for a byte order mark if the file begins with one, so which windows apply is not known. Only the defaults are shown here.`,
   valuesPassedOver: (values: string, isOne: boolean): string =>
     isOne
       ? "1 variable for auto-compact in your settings has a value that is not understood, so it is left out here."
@@ -67,11 +67,11 @@ export const WORDING = {
   extendedContextOff:
     "CLAUDE_CODE_DISABLE_1M_CONTEXT turns the long context windows off. The table shows the ones that are left.",
   percentage: (percentage: string): string =>
-    `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE is ${percentage}. Claude Code then compacts at ${percentage} of the auto-compact window, but only for a model that it compacts before the context window is full. Without a setting for the window, the whole context window then counts.`,
+    `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE is ${percentage}. Claude Code then compacts at ${percentage} of the auto-compact window, but only for a model that it compacts before the context window is full. Without a setting for the window, the whole context window then counts for each model whose default is known.`,
   assumedForEveryModel: (tokens: string): string =>
-    `CLAUDE_CODE_MAX_CONTEXT_TOKENS sets the context window of every model to ${tokens} tokens while DISABLE_COMPACT is on.`,
+    `CLAUDE_CODE_MAX_CONTEXT_TOKENS sets the context window of every model to at most ${tokens} tokens while DISABLE_COMPACT is on.`,
   assumedForUnknownModels: (tokens: string): string =>
-    `CLAUDE_CODE_MAX_CONTEXT_TOKENS sets a context window of ${tokens} tokens for models that Claude Code does not know.`,
+    `CLAUDE_CODE_MAX_CONTEXT_TOKENS sets a context window of at most ${tokens} tokens for models that Claude Code does not know.`,
   unknownModels: (models: string, isOne: boolean): string =>
     `Your settings also set a window for ${models} ${isOne ? "model" : "models"} that claude-lens does not know.`,
 

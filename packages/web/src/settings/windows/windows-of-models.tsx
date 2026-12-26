@@ -3,7 +3,13 @@ import { TriangleAlert } from "lucide-react";
 import { Formats } from "../../figures";
 import { Panel } from "../../look";
 import { WORDING } from "../wording";
-import { daysOfDefaults, sentenceOnFile, sentencesOnSettings, undocumentedModels } from "./sentences";
+import {
+  compactsNearTheEnd,
+  daysOfDefaults,
+  sentenceOnFile,
+  sentencesOnSettings,
+  undocumentedModels,
+} from "./sentences";
 import { TableOfWindows } from "./table-of-windows";
 import styles from "./windows-of-models.module.css";
 import { AutoCompactOverview } from "@claude-lens/contract";
@@ -32,9 +38,8 @@ export function WindowsOfModels({ overview, formats }: WindowsOfModelsProps): Re
       <TableOfWindows models={overview.models} formats={formats} />
       <div className={styles.notes}>
         <p>{WORDING.looksOnlyThere}</p>
-        <p>
-          {WORDING.beforeFull} {days !== null && WORDING.defaultsReadOn(formats.days(...days))}
-        </p>
+        {compactsNearTheEnd(overview) && <p>{WORDING.beforeFull}</p>}
+        {days !== null && <p>{WORDING.defaultsReadOn(formats.days(...days))}</p>}
         {undocumented.length > 0 && <p>{WORDING.undocumented(undocumented)}</p>}
       </div>
     </Panel>

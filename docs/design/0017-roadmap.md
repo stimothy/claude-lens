@@ -3,7 +3,7 @@ id: "0017"
 title: Roadmap
 description: "The milestones in which claude-lens is built, what the first two brought, what each later one brings and has to watch for, and what the tool is not going to do."
 createdAt: 2026-12-25T22:33:31Z
-updatedAt: 2026-12-26T16:32:58Z
+updatedAt: 2026-12-26T16:45:58Z
 ---
 
 # Roadmap
@@ -121,7 +121,7 @@ Each of these cases needs a test. If no server runs, the hook starts one in the 
 
 This milestone shows the tree of the agents of a session and of the agents that these started. Each agent and each subtree gets the figures that a session has.
 
-The charts and lists have to stay quick with hundreds of agents. The assumed size is a session ten times as large as the largest that was seen. That one had several thousand calls and well over a hundred agents within one day, so the pages have to carry tens of thousands of calls and more than a thousand agents. The server was [measured](0013-session-api.md#what-it-costs) with sessions of that many calls and more, and the pages were not.
+The charts and lists have to stay quick with hundreds of agents. The assumed size is a session ten times as large as the largest that was seen. That one had several thousand calls and well over a hundred agents within one day, so the pages have to carry tens of thousands of calls and more than a thousand agents. The server was [measured](0013-session-api.md#what-it-costs) with sessions of that many calls and more, and the pages were not. No [set of colors](0010-web-app.md#colors-that-can-be-told-apart) can tell hundreds of agents apart, so they are told apart by more than color.
 
 Agents can start agents of their own, by default three layers deep. An agent below the first layer was seen in one real session, and [its link to its parent](0007-transcripts.md#agents-and-their-parents) is like that of every other agent. The tree holds only the [agents of which a row was read](0009-session-store.md#which-agents-a-session-has-started).
 

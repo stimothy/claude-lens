@@ -27,6 +27,7 @@ test.each([
   ["[One](a.md#part) and [`two`](../b.ts), ![three](c.png)", ["a.md", "../b.ts", "c.png"]],
   ["[Elsewhere](https://example.com/a.md), [here](#part) and [mail](mailto:a@example.com)", []],
   ["`[no link](a.md)`", []],
+  ["Between `code` and [a link](a.md) and `code`, [``two ` ticks``](b.md) and ``[no ` link](c.md)``", ["a.md", "b.md"]],
   ["```text\n[no link](a.md)\n```", []],
 ])("the files that are linked in %j are found", (text, files) => {
   expect(filesLinkedIn(text)).toEqual(files);
@@ -34,8 +35,9 @@ test.each([
 
 function filesLinkedIn(markdown) {
   const withoutFences = markdown.replace(/^(```+).*?^\1/gms, "");
-  // A link whose text is code is a link all the same, so only code that holds a whole link is left out.
-  const withoutCode = withoutFences.replace(/`[^`\n]*\]\([^`\n]*`/g, "");
+  // From the left, each span of code goes from some backticks to the next ones that are as many. What stands between two spans
+  // is no code, and a link whose text is code stays a link.
+  const withoutCode = withoutFences.replace(/(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)/g, "");
 
   return [...withoutCode.matchAll(/\]\(([^)\s#]+)[^)]*\)/g)]
     .map(([, target]) => target)

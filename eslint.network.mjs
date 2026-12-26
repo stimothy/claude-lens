@@ -28,8 +28,10 @@ const GLOBAL_OBJECTS = ["globalThis", "self", "window"];
 // Refused on every object, because the navigator can be reached through others.
 const WAYS_OUT_OF_THE_NAVIGATOR = ["locks", "sendBeacon", "serviceWorker"];
 
-// The event with which the browser tells a page that another one has written to the storage that they share.
+// The event with which the browser tells a page that another one has written to the storage that they share, and the property
+// that takes a listener for it.
 const STORAGE_EVENT = "storage";
+const STORAGE_LISTENER = `on${STORAGE_EVENT}`;
 // Follows a choice of the theme that another page has made. This is the one exception to the port LiveUpdates.
 const THEME_ADAPTER = [
   "packages/web/src/theme/local-storage-theme-choices.ts",
@@ -46,17 +48,17 @@ const noStorageEvent = {
     },
   },
   create(context) {
-    const refuse = (node, text, refused) => {
-      if (text === refused) {
+    const refuse = (node, text, ...refused) => {
+      if (refused.includes(text)) {
         context.report({ node, messageId: "storageEvent" });
       }
     };
 
-    // The name of the event is refused as a text wherever it stands, because it can reach a listener through a constant.
+    // Both names are refused as a text wherever they stand, because they can come to a listener through a constant.
     return {
-      Literal: (node) => refuse(node, node.value, STORAGE_EVENT),
-      TemplateElement: (node) => refuse(node, node.value.cooked, STORAGE_EVENT),
-      Identifier: (node) => refuse(node, node.name, `on${STORAGE_EVENT}`),
+      Literal: (node) => refuse(node, node.value, STORAGE_EVENT, STORAGE_LISTENER),
+      TemplateElement: (node) => refuse(node, node.value.cooked, STORAGE_EVENT, STORAGE_LISTENER),
+      Identifier: (node) => refuse(node, node.name, STORAGE_LISTENER),
     };
   },
 };

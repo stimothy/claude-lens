@@ -23,7 +23,10 @@ export function sentenceOnFile(
   }
 }
 
-/** Says what the settings hold beside the window of each model. It is empty for most users. */
+/**
+ * Says what the settings hold beside the window of each model. It is empty for most users. The settings are told together, so
+ * none of these sentences may say what another setting undoes.
+ */
 export function sentencesOnSettings(
   overview: AutoCompactOverview,
   formats: Pick<Formats, "count" | "percentage">,
@@ -35,11 +38,21 @@ export function sentencesOnSettings(
   return [
     turnedOffBy.length > 0 && WORDING.turnedOffBy(turnedOffBy),
     isExtendedContextOff && WORDING.extendedContextOff,
-    percentageOfWindow !== null && WORDING.percentage(formats.percentage(percentageOfWindow)),
+    turnedOffBy.length === 0 &&
+      percentageOfWindow !== null &&
+      WORDING.percentage(formats.percentage(percentageOfWindow)),
     assumed !== null &&
       (isForEveryModel ? WORDING.assumedForEveryModel : WORDING.assumedForUnknownModels)(formats.count(assumed)),
     unknownModels > 0 && WORDING.unknownModels(formats.count(unknownModels), unknownModels === 1),
   ].filter((sentence: string | false): sentence is string => sentence !== false);
+}
+
+/** Tells whether Claude Code compacts a little before a window is full, which it does unless the settings say otherwise. */
+export function compactsNearTheEnd({
+  turnedOffBy,
+  percentageOfWindow,
+}: Pick<AutoCompactOverview, "turnedOffBy" | "percentageOfWindow">): boolean {
+  return turnedOffBy.length === 0 && percentageOfWindow === null;
 }
 
 /** Names the models of which the page shows their own context window, because nobody knows how much Claude Code uses of it. */

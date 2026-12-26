@@ -13,7 +13,7 @@ import { contrastOf } from "./theme/contrast.test-helper";
 import { enlargeText } from "./theme/large-text.test-helper";
 import { ThemeChoice } from "./theme/theme-choice";
 import { ThemeChoicesInMemory } from "./theme/theme-choices.test-helper";
-import { inEverySet } from "./theme/theme-colors.test-helper";
+import { inEverySet, shownColors } from "./theme/theme-colors.test-helper";
 import { SessionSummary } from "@claude-lens/contract";
 
 // Browsers place an element at a fraction of a pixel.
@@ -68,7 +68,7 @@ export const TextTwiceAsLarge: StoryObj<typeof App> = { beforeEach: enlargeText(
 
 /**
  * The first page and the one for the settings with a large text. Everything on the bar stays inside the window, also on a page
- * whose link is marked.
+ * whose link is marked, with a color and with a line below it.
  */
 export const BarInLargeText: StoryObj<typeof App> = { beforeEach: enlargeText("24px"), play: expectBarInsideTheWindow };
 
@@ -241,11 +241,21 @@ async function expectBarInsideTheWindow({ canvas, mount }: StoryContext<AppProps
   const api = new ApiInMemory();
   await showApp(mount, "/", api, new LiveUpdatesInMemory());
   await expectBarToFit(canvas);
+  const settings: HTMLElement = canvas.getByRole("link", { name: "Settings" });
+  const [mark]: string[] = shownColors(["bar-mark"]);
+  await expect(getComputedStyle(settings).color).not.toBe(mark);
+  await expect(getComputedStyle(settings).borderBottomWidth).toBe("0px");
 
-  await userEvent.click(canvas.getByRole("link", { name: "Settings" }));
+  await userEvent.click(settings);
   await canvas.findByRole("heading", { level: 1, name: "Settings" });
 
-  await expect(canvas.getByRole("link", { name: "Settings" })).toHaveAttribute("aria-current", "page");
+  await expect(settings).toHaveAttribute("aria-current", "page");
+  await expect(getComputedStyle(settings)).toMatchObject({
+    color: mark,
+    borderBottomColor: mark,
+    borderBottomStyle: "solid",
+    borderBottomWidth: "2px",
+  });
   await expectBarToFit(canvas);
 }
 
@@ -361,10 +371,11 @@ function footerStart(canvas: Canvas): number {
 
 async function expectOutlineToBeSeen(element: HTMLElement, ground: Element, set: ThemeChoice): Promise<void> {
   element.focus();
-  const { outlineColor, outlineStyle }: CSSStyleDeclaration = getComputedStyle(element);
+  const { outlineColor, outlineStyle, outlineWidth }: CSSStyleDeclaration = getComputedStyle(element);
   const { backgroundColor }: CSSStyleDeclaration = getComputedStyle(ground);
 
   await expect(outlineStyle).toBe("solid");
+  await expect(outlineWidth).toBe("2px");
   await expect(
     contrastOf(outlineColor, backgroundColor),
     `${element.outerHTML} in ${set.theme}, ${set.colorVision}`,

@@ -33,7 +33,10 @@ const LINES_OF_A_CHART = 5;
 /** Every source that a window can have. While the first answer is awaited, the page says so, and the look can be chosen. */
 export const EverySource: StoryObj<typeof SettingsPage> = { play: expectEverySource };
 
-/** More models than there are now, each with everything that a row can hold, and every sentence that the settings lead to. */
+/**
+ * More models than there are now, each with everything that a row can hold, and every sentence that the settings lead to while
+ * auto-compact is on. The longest one is among them.
+ */
 export const ManyModels: StoryObj<typeof SettingsPage> = { play: showManyModels };
 
 /** The same for a user with a large text. Whether everything fits is left to the check that follows every story. */
@@ -104,6 +107,7 @@ async function expectEverySource({ canvas, mount }: Context): Promise<void> {
           source: "setting",
           defaultWindow: null,
         }),
+        aModel({ id: "h", name: "By default with a percentage", windowInTokens: 1_000_000 }),
       ],
     }),
   );
@@ -113,17 +117,19 @@ async function expectEverySource({ canvas, mount }: Context): Promise<void> {
   await expect(rowsOf(canvas)).toEqual([
     "Model | Context window | Auto-compact window | Set by",
     "By default | 1,000,000 | 400,000 | Default of Claude Code",
-    "With a suffix with [1m] | 1,000,000 | 250,000 | Your setting for this model Default: 400,000",
-    "For all | 1,000,000 | 300,000 | Your setting for all models Default: 400,000",
-    "By a variable | 1,000,000 | 200,000 | Variable in your settings Default: 400,000",
-    "Turned off | 1,000,000 | Off | Turned off by your settings Default: 400,000",
+    "With a suffix with [1m] | 1,000,000 | 250,000 | Your setting for this model Default without settings: 400,000",
+    "For all | 1,000,000 | 300,000 | Your setting for all models Default without settings: 400,000",
+    "By a variable | 1,000,000 | 200,000 | Variable in your settings Default without settings: 400,000",
+    "Turned off | 1,000,000 | Off | Turned off by your settings Default without settings: 400,000",
     "Without a default | 1,000,000 | Not known | Not known",
-    "Set without a default | 1,000,000 | 300,000 | Your setting for all models Default: not known",
+    "Set without a default | 1,000,000 | 300,000 | Your setting for all models Default without settings: not known",
+    "By default with a percentage | 1,000,000 | 1,000,000 | Default of Claude Code",
   ]);
   const windows: HTMLElement = canvas.getByRole("region", { name: "Context and auto-compact" });
   await expect(windows).toHaveTextContent("By your settings of Claude Code");
   await expect(windows).toHaveTextContent("looks only at settings.json in .claude in your home folder");
   await expect(windows).toHaveTextContent(/a project or an administrator, a flag, a variable of the terminal/);
+  await expect(windows).toHaveTextContent("Claude Code compacts a little before a window is full.");
   await expect(windows).toHaveTextContent("The defaults were read in the documentation of Claude Code on Dec 20, 2026");
   await expect(windows).toHaveTextContent("does not name Without a default and Set without a default");
   await expect(warningsOf(canvas)).toEqual([]);
@@ -151,7 +157,6 @@ async function showManyModels({ canvas, mount }: Context): Promise<void> {
       models,
       valuesNotUnderstood: 2,
       unknownModels: 3,
-      turnedOffBy: ["autoCompactEnabled", "DISABLE_AUTO_COMPACT", "DISABLE_COMPACT"],
       isExtendedContextOff: true,
       percentageOfWindow: 80,
       assumedContextWindowInTokens: 300_000,
@@ -160,6 +165,7 @@ async function showManyModels({ canvas, mount }: Context): Promise<void> {
 
   await expect(await canvas.findAllByRole("rowheader")).toHaveLength(MANY_MODELS);
   await expect(canvas.getByText(/^CLAUDE_AUTOCOMPACT_PCT_OVERRIDE is 80%/)).toBeVisible();
+  await expect(canvas.queryByText(/a little before a window is full/)).toBeNull();
   // A number that is cut in two would look like two numbers.
   for (const cell of canvas.getAllByText(/^[\d,]+$/)) {
     await expect(linesOf(cell), cell.outerHTML).toBe(1);
@@ -186,6 +192,7 @@ async function expectDefaultsBesideWarning({ canvas, mount }: Context): Promise<
     server.gate.askAgain(EVERYTHING);
     api.settingsRequests.answer(settingsWith({ file }));
     await waitFor((): Promise<void> => expect(warningsOf(canvas)).toEqual([expect.stringContaining(words)]));
+    await expect([getComputedStyle(canvas.getByText(new RegExp(`^${words}`))).color]).toEqual(shownColors(["warning"]));
     await expect(rowsOf(canvas).slice(1)).toEqual(["Example 1 | 1,000,000 | 400,000 | Default of Claude Code"]);
   }
 }
@@ -204,7 +211,9 @@ async function expectNothingKnown({ canvas, mount }: Context): Promise<void> {
     server.gate.askAgain(EVERYTHING);
     api.settingsRequests.answer(settingsWith(overview));
     await waitFor((): Promise<void> => expect(warningsOf(canvas)).toEqual([expect.stringContaining(words)]));
-    await expect(rowsOf(canvas).slice(1)).toEqual(["Example 1 | 1,000,000 | Not known | Not known Default: 400,000"]);
+    await expect(rowsOf(canvas).slice(1)).toEqual([
+      "Example 1 | 1,000,000 | Not known | Not known Default without settings: 400,000",
+    ]);
   }
 }
 
@@ -226,20 +235,29 @@ async function chooseByKeyboard({ canvas, mount }: Context): Promise<void> {
 
   await userEvent.tab();
   await expect(within(theme).getByRole("radio", { name: "Same as the system" })).toHaveFocus();
-  await pressOnRealKeyboard("{ArrowRight}{ArrowRight}");
-  await expect(within(theme).getByRole("radio", { name: "Dark" })).toHaveFocus();
-  await expect(within(theme).getByRole("radio", { name: "Dark" })).toBeChecked();
-  await expect(document.documentElement).toHaveAttribute("data-theme", "dark");
-  await expect(themeChoices.load()).toEqual({ theme: "dark", colorVision: "default" });
-  await expect(getComputedStyle(focusedOption()).outlineWidth).toBe("3px");
-
-  // One press of the Tab key leaves the group, and the next group is one stop too.
+  // One press of the Tab key leaves the group, and the next group is one stop too. The theme is still that of the system, so
+  // nothing but the color vision tells the page of this choice.
   await pressOnRealKeyboard("{Tab}{ArrowUp}");
   const tritan: HTMLElement = within(colorVision).getByRole("radio", { name: "Tritan (weak blue)" });
   await expect(tritan).toHaveFocus();
   await expect(tritan).toBeChecked();
   await expect(document.documentElement).toHaveAttribute("data-color-vision", "tritan");
+  await expect(themeChoices.load()).toEqual({ theme: "system", colorVision: "tritan" });
+
+  await pressOnRealKeyboard("{Shift>}{Tab}{/Shift}{ArrowRight}{ArrowRight}");
+  const dark: HTMLElement = within(theme).getByRole("radio", { name: "Dark" });
+  await expect(dark).toHaveFocus();
+  await expect(dark).toBeChecked();
+  await expect(document.documentElement).toHaveAttribute("data-theme", "dark");
   await expect(themeChoices.load()).toEqual({ theme: "dark", colorVision: "tritan" });
+  const [focus, action]: string[] = shownColors(["focus", "action"]);
+  await expect(getComputedStyle(optionOf(dark))).toMatchObject({
+    outlineStyle: "solid",
+    outlineWidth: "3px",
+    outlineColor: focus,
+  });
+  // What is chosen has a frame of its own beside the mark of the browser.
+  await expect(framedIn(action, canvas)).toEqual(["Dark", "Tritan (weak blue)"]);
 }
 
 async function expectSampleInEverySet({ canvas, mount }: Context): Promise<void> {
@@ -390,12 +408,19 @@ function linesOf(element: Element): number {
   return range.getClientRects().length;
 }
 
-function focusedOption(): Element {
-  return document.activeElement?.closest("label") ?? document.body;
+function framedIn(color: string | undefined, canvas: Context["canvas"]): string[] {
+  return canvas
+    .getAllByRole("radio")
+    .filter((radio: HTMLElement): boolean => getComputedStyle(optionOf(radio)).borderTopColor === color)
+    .map(valueOfOption);
 }
 
 function valueOfOption(radio: HTMLElement): string {
-  return radio.closest("label")?.textContent ?? "";
+  return optionOf(radio).textContent;
+}
+
+function optionOf(radio: HTMLElement): Element {
+  return radio.closest("label") ?? document.body;
 }
 
 function routerTo(

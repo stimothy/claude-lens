@@ -3,7 +3,7 @@ id: "0024"
 title: Page for the settings
 description: "What the page for the settings shows and sets, how a choice of the look is kept and reaches the other open pages, what the page says of the settings file of Claude Code, and when it asks for that."
 createdAt: 2026-12-26T15:51:49Z
-updatedAt: 2026-12-26T15:52:15Z
+updatedAt: 2026-12-26T16:45:58Z
 ---
 
 # Page for the settings
@@ -52,7 +52,7 @@ sequenceDiagram
     Other->>Other: shows it
 ```
 
-The browser sends the event `storage` to every page of an address but the one that wrote. `LocalStorageThemeChoices` listens to it, behind the method `onChangeElsewhere` of the port. **This is the one exception to the rule that a page hears of the others only through [the port `LiveUpdates`](0015-live-updates.md#one-stream-for-all-pages).** It is an exception because the browser already does the whole work, and because a page follows the look also when it has no channel. The linter refuses the event in every other file of `packages/web`, so it stays the only one. Nothing but the two choices may be passed on this way.
+The browser sends the event `storage` to every page of an address but the one that wrote. `LocalStorageThemeChoices` listens to it, behind the method `onChangeElsewhere` of the port. **This is the one exception to the rule that a page hears of the others only through [the port `LiveUpdates`](0015-live-updates.md#one-stream-for-all-pages).** It is an exception because the browser already does the whole work, and because a page follows the look also when it has no channel. The linter refuses the name of the event, and that of the property for its listener, in every other file of `packages/web`. This stops an accident and not an author who means to get around it, like [its other rules on the ways out of a page](0010-web-app.md#the-ways-out-of-a-page). Nothing but the two choices may be passed on this way.
 
 Two more things keep a page from missing a choice:
 
@@ -61,7 +61,7 @@ Two more things keep a page from missing a choice:
 
 ## Context and auto-compact
 
-The page shows what the route [`GET /api/settings`](0020-settings-of-claude-code.md#what-the-route-answers) tells and works out nothing of its own. A window that the settings set has the default of Claude Code below its source, where the two differ. A default that nobody knows is called not known. Below the table stands on which day the defaults were read.
+The page shows what the route [`GET /api/settings`](0020-settings-of-claude-code.md#what-the-route-answers) tells and works out nothing of its own. A window that the settings set has the default of Claude Code below its source, where the two differ. The words there are "Default without settings", because it is what holds when the file sets nothing at all, and another setting can keep the model from ever having it. With long context windows turned off, a row can show a context window of 200,000 above a default of 400,000. A default that nobody knows is called not known. Below the table stands on which day the defaults were read.
 
 **What the page says of the settings file** depends on what became of reading it:
 
@@ -71,13 +71,20 @@ The page shows what the route [`GET /api/settings`](0020-settings-of-claude-code
 | `missing` | That there is no file in `.claude` in the home folder | The defaults |
 | `notJson`, `otherShape` | That Claude Code uses nothing of the file, and why | The defaults |
 | `unreadable` | That the file could not be read | Not known, with the defaults below |
-| `doubtful` | That Claude Code can refuse the whole file, for a value that is not understood or for a byte order mark | Not known, with the defaults below |
+| `doubtful` | That Claude Code can refuse the whole file, for a value that is not understood or for a byte order mark, and that only the defaults are shown | Not known, with the defaults below |
+
+The answer counts the values that are not understood and says nothing of a byte order mark. A doubtful file without such a value therefore has the mark. One with such a value can have it too, so the text then names both reasons.
 
 Each of these but a missing file is a warning, with the icon of one beside its words. A missing file is how Claude Code begins.
 
-Further sentences appear only when the settings hold what they are about: what turns auto-compact off, that long context windows are turned off, the percentage, the assumed context window, and how many models of the file claude-lens does not know. The page works out no moment from the percentage, because [it does not count for every model](0020-settings-of-claude-code.md#when-the-percentage-applies).
+Further sentences appear only when the settings hold what they are about: what turns auto-compact off, that long context windows are turned off, the percentage, the assumed context window, and how many models of the file claude-lens does not know. **No sentence says what another setting undoes:**
 
-**The page does not claim more than it knows.** Its part is headed "By your settings of Claude Code". One sentence below the table says where the tool looks and names [what can lead to another window](0020-settings-of-claude-code.md#what-the-route-cannot-know). A second one says that Claude Code compacts a little before a window is full. A third names the models that the documentation of Claude Code does not mention, because the context window there can be smaller than the one shown. No text of the settings file is ever shown, and no path beyond the two fixed names of folders.
+- While auto-compact is turned off, the page says nothing of when Claude Code compacts, neither the percentage nor that it is a little before a window is full. With a percentage, only the percentage is told.
+- The assumed context window is told as "at most", because turning off the long context windows can cut it down.
+
+The page works out no moment from the percentage, because [it does not count for every model](0020-settings-of-claude-code.md#when-the-percentage-applies).
+
+**The page does not claim more than it knows.** Its part is headed "By your settings of Claude Code". One sentence below the table says where the tool looks and names [what can lead to another window](0020-settings-of-claude-code.md#what-the-route-cannot-know). A second one says that Claude Code compacts a little before a window is full, unless a setting says otherwise. A third names the models that the documentation of Claude Code does not mention, because the context window there can be smaller than the one shown. No text of the settings file is ever shown, and no path beyond the two fixed names of folders.
 
 ## When it asks
 

@@ -3,7 +3,7 @@ id: "0010"
 title: Web app
 description: "How the web app is laid out and built, what its frame gives every page, how it asks the server, how it fits a narrow screen, how its theme works and which font it brings, how it draws charts, and how it is kept from loading anything from outside."
 createdAt: 2026-12-24T11:24:00Z
-updatedAt: 2026-12-26T16:32:58Z
+updatedAt: 2026-12-26T16:45:58Z
 ---
 
 # Web app
@@ -225,6 +225,7 @@ A piece that has states of its own has a story. The others are seen in the stori
 The component `TotalsOverTime` draws totals that only grow, each in a chart of its own below the others, over the same stretch of time. It keeps to these rules:
 
 - **A total rises only where something was added.** The line is a stair without a gap, so a pause is level. It is solid as far as the total is sure, and dashed from the moment on at which it can have been higher.
+- **A line has its name beside it,** and not only in a legend, which matters once a chart draws several lines, as the [third milestone](0017-roadmap.md#3-a-session-in-depth) does with five kinds of token.
 - **No two labels of an axis say the same.** The amounts are at most five round steps from 0 up. The times stand at equal distances, and name the day, the second or the year only when they need it to differ. In an hour that comes twice because the clocks go back, they also name the time zone, such as "1:30 AM EDT" and "1:30 AM EST". They are fewer when the stretch is too short for five. When even its two ends read alike, only the first one stands there.
 - **No width is worked out from a number of characters.** The amounts are ordinary text in the first column of a grid that all charts share, so the browser makes this column as wide as the longest of them, in whatever language and font. The axes of time therefore stay in line. The library measures how much room the times have.
 - **A time that lacks the room is left out.** It has to stand at least 6 pixels from the next one. In a narrow window some of the times between the two ends go in this way. The last one always stays. The first one goes too when the two ends do not fit beside each other, as with a large text in a window 320 pixels wide when the session went on over midnight and both name their day. The start of the session is among its facts.

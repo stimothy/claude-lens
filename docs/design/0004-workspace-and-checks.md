@@ -3,7 +3,7 @@ id: "0004"
 title: Workspace and checks
 description: "How the monorepo is laid out and built, how its imports resolve, and how the type check, the linter, the formatter, the tests and the coverage mark hold the code to its conventions, the Python scripts included."
 createdAt: 2026-12-24T06:52:18Z
-updatedAt: 2026-12-26T15:52:15Z
+updatedAt: 2026-12-26T16:45:58Z
 ---
 
 # Workspace and checks
@@ -193,7 +193,7 @@ These are left to the review.
 
 ### The tests of the whole flow
 
-These tests use claude-lens as a person does. They write made-up transcripts as Claude Code does, start the built command and open its pages in a real browser, the same one that the component tests use. The test runner of Playwright runs them, with the configuration [playwright.config.mjs](../../playwright.config.mjs). They stand in two files:
+These tests use claude-lens as a person does. They write made-up transcripts as Claude Code does, start the built command and open its pages in a real browser, the same one that the component tests use. The test runner of Playwright runs them, with the configuration [playwright.config.mjs](../../playwright.config.mjs). They stand in three files:
 
 - [session-on-screen](../../end-to-end/session-on-screen.end-to-end.test.ts) follows one session from its transcript to the list, to its own page and to the charts there. It adds calls while two pages are open, and expects both to show them. It also expects the [font of the app](0010-web-app.md#the-font) and the [icon of the tab](0023-frame-of-the-web-app.md#the-logo-and-the-icon-of-the-tab) to be loaded from the server, a header and a footer that stay in view in the middle of a long page, a menu whose choices can all be reached in a low window, a real path in the address, a choice of theme that holds after the page is loaded anew, and charts that draw each kind of line in a wide and in a narrow window. It ends on the page of [what the figures mean](0016-session-pages.md#what-the-two-figures-mean), which it opens by its address and loads anew. A second test in this file opens the list in a browser with another language and another time zone, and expects the times and the figures to follow both.
 - [settings-on-screen](../../end-to-end/settings-on-screen.end-to-end.test.ts) reaches the [page for the settings](0024-page-for-the-settings.md) through the header, with a made-up settings file of Claude Code that holds a secret in every place. It expects the size of the database and the windows of two models, no secret and no path on the page, a second tab that follows a choice of the look, and no request that changes something.

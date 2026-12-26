@@ -10,7 +10,7 @@ export type Theme = (typeof THEMES)[number];
 /** One of the color sets. */
 export type ColorVision = (typeof COLOR_VISIONS)[number];
 
-/** What a user chose in the theme switch. */
+/** What a user chose, in the menu of the header or on the page for the settings. */
 export interface ThemeChoice {
   /** Light, dark or whatever the operating system asks for. */
   theme: Theme;
