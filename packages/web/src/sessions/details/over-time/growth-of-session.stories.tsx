@@ -18,6 +18,7 @@ import { anotherUsage } from "../../../api/session-list.test-helper";
 import { aSeries } from "../../../api/session-series.test-helper";
 import { Corner, cornersOf, DASHED_LINE, LINE } from "../../../charts/drawing.test-helper";
 import { Formats } from "../../../figures";
+import { enlargeText } from "../../../theme/large-text.test-helper";
 import { GrowthOfSession, GrowthOfSessionProps } from "./growth-of-session";
 import { SessionDetails, SessionSeries } from "@claude-lens/contract";
 
@@ -41,6 +42,12 @@ export const Growth: StoryObj<typeof GrowthOfSession> = { play: expectGrowthAndT
 
 /** Every reason why a total can be higher. The notes are known before the charts, so again nothing moves. */
 export const EveryDoubt: StoryObj<typeof GrowthOfSession> = { play: expectEveryReason };
+
+/** The same place is kept for a user with a large text, with which the line below the charts takes two lines in a narrow window. */
+export const GrowthInLargeText: StoryObj<typeof GrowthOfSession> = {
+  beforeEach: enlargeText("24px"),
+  play: expectPlaceToBeKept,
+};
 
 /** Web searches alone. Their charge is missing in the cost, and the BITE is sure. */
 export const WebSearches: StoryObj<typeof GrowthOfSession> = { play: expectDoubtInCostAlone };
@@ -96,6 +103,8 @@ async function expectGrowthAndTable({
   const { api }: ShownGrowth = await showGrowth(mount);
   await expect(canvas.getByRole("status")).toHaveTextContent("Loading the chart...");
   await expect(canvas.getByText(/^BITE so far:/)).not.toBeVisible();
+  // As long as the line that takes its place can be, with a row for each of the 6 calls.
+  await expect(canvas.getByText("The same as a table, 6 rows")).not.toBeVisible();
   await expect(canvas.queryByRole("img")).toBeNull();
   await expect(api.seriesRequests.asked).toEqual([{ id: ID, points: 500 }]);
   const place: number = placeBelow(canvas);
@@ -130,6 +139,20 @@ async function expectGrowthAndTable({
     ["11:05 AM", "2", "1,000", "$0.005"],
     ["1:05 PM", "4", "1,500", "$0.008"],
   ]);
+}
+
+async function expectPlaceToBeKept({
+  canvas,
+  canvasElement,
+  mount,
+}: StoryContext<GrowthOfSessionProps>): Promise<void> {
+  const { api }: ShownGrowth = await showGrowth(mount);
+  const place: number = placeBelow(canvas);
+
+  api.seriesRequests.answer(aSeries([{ calls: 2, bite: 1000 }, null, { calls: 4, bite: 500 }], HOUR_IN_MILLISECONDS));
+
+  await waitForLines(canvasElement, 2);
+  await expect(placeBelow(canvas)).toBe(place);
 }
 
 async function expectEveryReason({ canvas, canvasElement, mount }: StoryContext<GrowthOfSessionProps>): Promise<void> {
@@ -222,6 +245,9 @@ async function showLongFigures({ canvas, canvasElement, mount }: StoryContext<Gr
     session: EVERY_DOUBT,
     formats: new Formats("de-DE", "UTC"),
   });
+
+  // The session has more calls than the table can have rows.
+  await expect(canvas.getByText("The same as a table, 500 rows")).not.toBeVisible();
 
   api.seriesRequests.answer(series);
 

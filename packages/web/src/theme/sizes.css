@@ -1,6 +1,6 @@
 /*
- * The only place that writes a distance, a corner or a font size as a figure. A height that more than one style sheet has to
- * know stands here too.
+ * The only place that writes a distance, a corner or a font size as a figure. A height stands here too when more than one
+ * style sheet has to know it, or when it is what a whole page has to spare.
  */
 :root {
   /* The scale for the space around and between things. */

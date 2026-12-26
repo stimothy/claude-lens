@@ -9,6 +9,8 @@ import styles from "./totals-over-time.module.css";
 // In pixels. The style sheet puts the amounts beside the lines with them.
 const SPACE_ABOVE = 8;
 const TIME_AXIS = 30;
+// Less than the width of a letter. With more, the first time would go in a narrow window although it fits beside the last one.
+const ROOM_BETWEEN_TIMES = 6;
 const SIZES: Record<string, string> = { "--space-above": `${SPACE_ABOVE}px`, "--time-axis": `${TIME_AXIS}px` };
 
 const AXIS_COLOR = "var(--color-border)";
@@ -115,7 +117,7 @@ function TotalOverTime({ window, chart, timeLabels }: TotalOverTimeProps): React
             ticks={timeLabels.map(({ time }: TimeTick): number => time)}
             tickFormatter={textOf}
             interval="preserveStartEnd"
-            minTickGap={16}
+            minTickGap={ROOM_BETWEEN_TIMES}
             height={TIME_AXIS}
             stroke={AXIS_COLOR}
             tick={(tick: XAxisTickContentProps): React.ReactElement => (

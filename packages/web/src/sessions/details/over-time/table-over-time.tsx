@@ -4,7 +4,7 @@ import { Formats, KnownTotal } from "../../../figures";
 import { tableStyles } from "../../../look";
 import { GrowingFigure } from "../../session-figures";
 import { WORDING } from "../../wording";
-import { CallsOverTime, TotalsAt } from "./calls-over-time";
+import { CallsOverTime, MOST_STRETCHES, TotalsAt } from "./calls-over-time";
 import { doubtsOfTotal } from "./doubts-over-time";
 import styles from "./table-over-time.module.css";
 import { SessionDetails } from "@claude-lens/contract";
@@ -13,7 +13,7 @@ import { SessionDetails } from "@claude-lens/contract";
 export interface TableOverTimeProps {
   /** The session as a whole, which knows of doubts that no single call shows. */
   session: SessionDetails;
-  /** What the calls had added up to over time, or `null` for the line alone that unfolds the table. */
+  /** What the calls had added up to over time, or `null` to lay out the line alone that unfolds the table. */
   calls: CallsOverTime | null;
   /** Writes the figures and the times. */
   formats: Formats;
@@ -40,12 +40,16 @@ export function TableOverTime({ session, calls, formats }: TableOverTimeProps): 
       className={styles.place}
       onToggle={({ currentTarget }: ToggleEvent<HTMLDetailsElement>): void => setIsUnfolded(currentTarget.open)}
     >
-      <summary>
-        {rows === null ? WORDING.sameAsTable : WORDING.sameAsTableOf(formats.count(rows.length), rows.length === 1)}
-      </summary>
+      <summary>{WORDING.sameAsTable(formats.count(rows?.length ?? mostRowsOf(session)))}</summary>
       {rows !== null && isUnfolded && <UnfoldedTable session={session} rows={rows} formats={formats} />}
     </details>
   );
+}
+
+// Until the calls are there, the line is only laid out and not seen. With the most rows that the calls can lead to, it is as
+// long as the one that takes its place can be. With a large text that decides on how many lines it takes.
+function mostRowsOf({ calls }: SessionDetails): number {
+  return Math.min(calls, MOST_STRETCHES);
 }
 
 // Its narrow form is not laid out as a table, for which some browsers take its rows and cells away from a screen reader. The

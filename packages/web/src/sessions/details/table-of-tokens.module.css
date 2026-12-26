@@ -3,10 +3,6 @@
   container-type: inline-size;
 }
 
-.table {
-  max-width: none;
-}
-
 /*
  * A kind takes a line of its own, with its numbers below it, each at the end of its half. A number that is longer than its
  * half leaves no room for the other half, so the two then stand on two lines. Each stays on its own side of the table.

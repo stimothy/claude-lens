@@ -3,7 +3,7 @@ id: "0010"
 title: Web app
 description: "How the web app is laid out and built, what its frame gives every page, how it asks the server, how it fits a narrow screen, how its theme works and which font it brings, how it draws charts, and how it is kept from loading anything from outside."
 createdAt: 2026-12-24T11:24:00Z
-updatedAt: 2026-12-26T15:19:23Z
+updatedAt: 2026-12-26T15:24:44Z
 ---
 
 # Web app
@@ -176,7 +176,7 @@ How plain elements look, such as a heading, a link and the outline of the focus,
 
 The distances, the corners and the font sizes have names like the colors. They stand in [sizes.css](../../packages/web/src/theme/sizes.css) beside the colors. Five distances make a scale for the space around and between things, from `--distance-tiny` to `--distance-huge`. A distance beside the scale is named after the one place that it is for, such as `--distance-list-indent`.
 
-The text is 15 pixels large at the usual size of text, and so are the names of facts, such as "Cost" beside an amount. Small labels, such as the heads of table columns, the marks beside a title and the path of a project in the list, are 13, with the name `--font-size-tiny`. Every font size is one pixel larger than in the picked draft, so that the text is easier to read. With this text, a list of seven sessions, as in the draft, still fits into a window of 1200 by 900 pixels, and so does the [page of a session](0016-session-pages.md#the-page-of-a-session) with its two charts. A few of the names wait for the parts of the look that are still to be built, as some of the colors do.
+The text is 15 pixels large at the usual size of text, and so are the names of facts, such as "Cost" beside an amount. Small labels, such as the heads of table columns, the marks beside a title and the path of a project in the list, are 13, with the name `--font-size-tiny`. Every font size is one pixel larger than in the picked draft, so that the text is easier to read. With this text, a list of seven sessions, as in the draft, still fits into a window of 1200 by 900 pixels, and so does the [page of a session](0016-session-pages.md#the-page-of-a-session) with its two charts. Every one of these names is in use.
 
 Two of the names are heights. `--chart-height` is that of [each chart](#charts), and stands here because it is what the page of a session has to spare. `--bar-height` is the least height of the bar at the top, and a browser that cannot place the menu of the bar [by its button](0023-frame-of-the-web-app.md#the-header-and-the-footer) needs it too.
 
@@ -232,7 +232,8 @@ The component `TotalsOverTime` draws totals that only grow, each in a chart of i
 
 - **A total rises only where something was added.** The line is a stair without a gap, so a pause is level. It is solid as far as the total is sure, and dashed from the moment on at which it can have been higher.
 - **No two labels of an axis say the same.** The amounts are at most five round steps from 0 up. The times stand at equal distances, and name the day, the second or the year only when they need it to differ. In an hour that comes twice because the clocks go back, they also name the time zone, such as "1:30 AM EDT" and "1:30 AM EST". They are fewer when the stretch is too short for five. When even its two ends read alike, only the first one stands there.
-- **No width is worked out from a number of characters.** The amounts are ordinary text in the first column of a grid that all charts share, so the browser makes this column as wide as the longest of them, in whatever language and font. The axes of time therefore stay in line. The library measures how much room the times have, and leaves out those that have none.
+- **No width is worked out from a number of characters.** The amounts are ordinary text in the first column of a grid that all charts share, so the browser makes this column as wide as the longest of them, in whatever language and font. The axes of time therefore stay in line. The library measures how much room the times have.
+- **A time that lacks the room is left out.** It has to stand at least 6 pixels from the next one. In a narrow window some of the times between the two ends go in this way. The last one always stays. The first one goes too when the two ends do not fit beside each other, as with a large text in a window 320 pixels wide when the session went on over midnight and both name their day. The start of the session is among its facts.
 - **It is 9.5rem high at every width,** which is 152 pixels at the usual size of text and is named `--chart-height`. Both charts of a session so fit [into a window of 1200 by 900 pixels](0016-session-pages.md#the-page-of-a-session) with the rest of its page, also with a line below each. The height grows with the text, because the amounts beside the lines need room below each other. The style sheet gives the row of the drawing this height. Left to itself, the SVG would keep its old shape whenever the page gets wider, and be drawn over what stands below it.
 - **It is one image for a screen reader**, with a name that says what it shows. The library could also let the arrow keys walk through the points, and this is turned off, because a chart has up to 500 of them. A page therefore gives the same figures as a table.
 - **It appears without an animation.** The chart of a running session is drawn anew again and again, and would never rest.

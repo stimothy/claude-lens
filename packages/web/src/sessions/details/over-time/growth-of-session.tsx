@@ -5,14 +5,11 @@ import { Formats } from "../../../figures";
 import { Connection, isCutOff } from "../../../live";
 import { AnswerNotices } from "../../answer-notices";
 import { WORDING } from "../../wording";
-import { callsOverTime } from "./calls-over-time";
+import { callsOverTime, MOST_STRETCHES } from "./calls-over-time";
 import { GrowthCharts } from "./growth-charts";
 import styles from "./growth-of-session.module.css";
 import { nothingToDraw } from "./nothing-to-draw";
 import { SeriesBucket, SessionDetails, SessionSeries } from "@claude-lens/contract";
-
-// About as many as a wide window has room for. A number that follows the window would ask anew whenever it changes.
-const POINTS = 500;
 
 /** A series, `null` when the server does not find the calls, or `undefined` as long as there is no answer. */
 type HeldSeries = SessionSeries | null | undefined;
@@ -43,7 +40,7 @@ export function GrowthOfSession(props: GrowthOfSessionProps): React.ReactElement
     answer: newest,
     failure,
     askAgain,
-  }: ShownAnswer<SessionSeries | null> = useSessionSeries(server, { id, points: POINTS });
+  }: ShownAnswer<SessionSeries | null> = useSessionSeries(server, { id, points: MOST_STRETCHES });
   const isSessionOnItsWay: boolean = useIsSessionOnItsWay(server, id);
   const answer: HeldSeries = useSeriesInStep(newest, session, isSessionOnItsWay);
   const isAwaited: boolean = answer === undefined && failure === null;

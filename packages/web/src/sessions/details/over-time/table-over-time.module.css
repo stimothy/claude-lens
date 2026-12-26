@@ -9,7 +9,6 @@
 }
 
 .table {
-  max-width: none;
   margin-top: var(--distance-small);
   font-size: var(--font-size-small);
 }

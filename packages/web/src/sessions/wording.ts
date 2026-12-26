@@ -90,8 +90,7 @@ export const WORDING = {
     webSearches: "the charge for web searches is not known",
     uncheckedCalls: "the newest calls are not yet checked for web searches",
   },
-  sameAsTable: "The same as a table",
-  sameAsTableOf: (rows: string, isOne: boolean): string => `The same as a table, ${rows} ${isOne ? "row" : "rows"}`,
+  sameAsTable: (rows: string): string => `The same as a table, ${rows} rows`,
   until: "Until",
   callsInBetween: "Calls",
 

@@ -94,6 +94,8 @@ async function expectFormToFollowRoom({ canvas, mount }: StoryContext<TableOverT
   const time: HTMLElement | undefined = canvas.getAllByRole("rowheader")[0];
   const cells: HTMLElement[] = canvas.getAllByRole("cell").slice(0, 3);
   const [calls, biteSoFar, cost]: HTMLElement[] = cells;
+  // The day alone would not say when in the day.
+  await expect(time).toHaveTextContent(/2028, 1:05$/);
   await expect(cost).toHaveTextContent("at least 1.234.567,89 $");
 
   for (const [room, isOneLine] of [

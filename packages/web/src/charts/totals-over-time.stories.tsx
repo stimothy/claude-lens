@@ -13,6 +13,8 @@ const MINUTE_IN_MILLISECONDS = 60_000;
 // The browser places a label at a fraction of a pixel.
 const UNSEEN_PIXELS = 1;
 const NARROWER_PLACE = "250px";
+// In pixels, and less than the width of two letters.
+const ROOM_BETWEEN_ENDS = 10;
 
 /**
  * Everything that a chart draws, the solid and the dashed line among it, in each of the eight sets of the theme. The browser
@@ -34,6 +36,12 @@ export const AnotherLanguage: StoryObj<typeof TotalsOverTime> = { play: expectLa
  * nor drawn higher than the room they have.
  */
 export const AnotherWidth: StoryObj<typeof TotalsOverTime> = { play: expectChartsDrawnAnew };
+
+/**
+ * Hardly more room than the first and the last time need, as in a narrow window for a session over midnight. Both stand there
+ * as long as they do not touch.
+ */
+export const BothEnds: StoryObj<typeof TotalsOverTime> = { play: expectBothEndsBesideEachOther };
 
 export default { component: TotalsOverTime } satisfies Meta<typeof TotalsOverTime>;
 
@@ -105,6 +113,33 @@ async function expectChartsDrawnAnew({
     await waitFor((): Promise<void> => expectOwnSize(canvasElement));
     await expectLabelsWithRoom(canvasElement);
   }
+}
+
+async function expectBothEndsBesideEachOther({
+  canvas,
+  canvasElement,
+  mount,
+}: StoryContext<TotalsOverTimeProps>): Promise<void> {
+  await mount(
+    <div data-testid="place">
+      <TotalsOverTime {...chartsIn(new Formats("en-US", "UTC"), [1.4, 1.4])} />
+    </div>,
+  );
+  await waitForCharts(canvasElement);
+  const place: HTMLElement = canvas.getByTestId("place");
+  const drawing: Element = canvas.getByRole("img", { name: /^Tokens/ });
+  const labels: SVGTextElement[] = [...drawing.querySelectorAll("text")];
+  const ends: DOMRect[] = [labels.at(0), labels.at(-1)].map(
+    (label: Element | undefined): DOMRect => label?.getBoundingClientRect() ?? new DOMRect(),
+  );
+  const besidePlot: number = place.offsetWidth - (drawing.querySelector("svg")?.clientWidth ?? Number.NaN);
+
+  const widthOfEnds: number = ends.reduce((sum: number, { width }: DOMRect): number => sum + width, 0);
+  place.style.width = `${Math.ceil(besidePlot + widthOfEnds + ROOM_BETWEEN_ENDS)}px`;
+
+  await waitFor((): Promise<void> => expect(textsOf(drawing)).toEqual(["10:05 AM", "1:05 PM"]));
+  await expectOwnSize(canvasElement);
+  await expectLabelsWithRoom(canvasElement);
 }
 
 async function expectOwnSize(canvasElement: HTMLElement): Promise<void> {
@@ -228,6 +263,10 @@ function middleOf(element: Element): number {
 
 function byNumber(first: number, second: number): number {
   return first - second;
+}
+
+function textsOf(drawing: Element): string[] {
+  return Array.from(drawing.querySelectorAll("text"), ({ textContent }: Element): string => textContent);
 }
 
 function placesOfTimes(drawing: Element): string[] {

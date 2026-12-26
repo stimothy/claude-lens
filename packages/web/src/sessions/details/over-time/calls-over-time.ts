@@ -3,6 +3,12 @@ import { hasUnsurePrice } from "../../session-figures";
 import { CountedCalls } from "./doubts-over-time";
 import { SeriesBucket, SessionSeries } from "@claude-lens/contract";
 
+/**
+ * The most stretches of time that the calls of a session are gathered into, about as many as a wide window has room for. A
+ * number that follows the window would ask anew whenever it changes.
+ */
+export const MOST_STRETCHES = 500;
+
 /** What the calls of a session had added up to at a moment. */
 export interface TotalsAt extends CountedCalls {
   /** The moment in milliseconds. */

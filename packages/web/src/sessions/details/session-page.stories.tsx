@@ -28,11 +28,20 @@ import { SessionPage, SessionPageProps } from "./session-page";
 import { SeriesBucket, SeriesFigure, SessionDetails, SessionModel, SessionSeries } from "@claude-lens/contract";
 
 const ID: string = aDetailedSession().id;
+// The browser places a line of text at a fraction of a pixel.
+const UNSEEN_PIXELS = 1;
 const NOT_CHECKED = "Dashed: at least this much, because the newest calls are not yet checked for web searches.";
 const LONG_WORD: string = "a".repeat(200);
 const ANOTHER_MODEL: SessionModel = { id: "claude-haiku-5-5", name: "Haiku 5.5" };
 const YEAR_IN_MILLISECONDS: number = 365 * 24 * 3_600_000;
 const SHARE_OF_A_CHEAPER_MODEL = 0.2;
+// The least room in which the facts stand at the side.
+const LEAST_ROOM_FOR_THE_SIDE = "54rem";
+// The least room in which the cost and the BITE are larger than the other facts.
+const LEAST_ROOM_FOR_LARGE_FIGURES = "14rem";
+// Two facts of 18rem and the space between them.
+const LEAST_ROOM_FOR_TWO_COLUMNS = "37rem";
+const HEIGHT_OF_CHART_AT_USUAL_TEXT = 152;
 
 /** A session about which nothing is in doubt. While its first answer is awaited, the page says so. */
 export const EveryFact: StoryObj<typeof SessionPage> = { play: expectEveryFact };
@@ -42,6 +51,13 @@ export const EveryFact: StoryObj<typeof SessionPage> = { play: expectEveryFact }
  * no longer do. The page has two charts for both, over the same time.
  */
 export const OneModelAndSeveral: StoryObj<typeof SessionPage> = { play: expectTwoChartsAlways };
+
+/**
+ * The place of the facts goes by the room that the page has, and not by the window. They stand at the side, then above the rest
+ * in two columns, and then in one. In each form, a fact stands right below its name when it does not fit beside it, and ends
+ * where all others do.
+ */
+export const EveryForm: StoryObj<typeof SessionPage> = { play: expectFormToFollowRoom };
 
 /** Every reason to doubt the figures, first of several things each and then of one each. */
 export const EveryDoubt: StoryObj<typeof SessionPage> = { play: expectEveryDoubt };
@@ -55,10 +71,10 @@ export const NothingKnown: StoryObj<typeof SessionPage> = { play: expectUnknownF
 /** The longest texts and figures. Whether they fit is left to the check that follows every story. */
 export const LongTextsAndFigures: StoryObj<typeof SessionPage> = { play: showLongTexts };
 
-/** The same for a user with a large text. */
+/** The same for a user with a large text, with which the charts are higher and the facts stand above the rest in any window. */
 export const LongTextsInLargeText: StoryObj<typeof SessionPage> = {
   beforeEach: enlargeText("24px"),
-  play: showLongTexts,
+  play: expectLongTextsToGrow,
 };
 
 /**
@@ -121,7 +137,12 @@ async function expectEveryFact({ canvas, mount }: StoryContext<SessionPageProps>
   await expect(await canvas.findByRole("heading", { level: 1, name: "Fix the flaky login test" })).toBeVisible();
   await expect(document.title).toBe("3f9c2a71 - claude-lens");
   await expect(stateOfPage(canvas)).toBeEmptyDOMElement();
-  await expect(canvas.getByText("Running")).toBeVisible();
+  // The mark stands beside the title, and is no part of its text.
+  const title: HTMLElement = canvas.getByRole("heading", { level: 1, name: "Fix the flaky login test" });
+  await expect(title.parentElement).toContainElement(canvas.getByText("Running"));
+  const [cost, bite, context]: HTMLElement[] = canvas.getAllByRole("definition");
+  await expect(fontSizeOf(cost)).toBeGreaterThan(fontSizeOf(context));
+  await expect(fontSizeOf(bite)).toBe(fontSizeOf(cost));
   await expect(factsOf(canvas)).toEqual([
     "Cost: $12.48",
     "BITE: 2,500,000",
@@ -153,6 +174,59 @@ async function expectEveryFact({ canvas, mount }: StoryContext<SessionPageProps>
   // The name of the tool in the header leads to the list, and nothing on the page does.
   await expect(within(canvas.getByRole("main")).getAllByRole("link")).toHaveLength(1);
   await expect(canvas.queryByText(/calls? ha(s|ve)|missing/)).toBeNull();
+}
+
+async function expectFormToFollowRoom({ canvas, mount }: StoryContext<SessionPageProps>): Promise<void> {
+  const { api }: ShownPage = await showPage(mount);
+  // Both are longer than their column. The names of the models take more lines than the path beside them.
+  const models: SessionModel[] = Array.from({ length: 12 }, (_: unknown, index: number): SessionModel => ({
+    id: `claude-made-up-${index}`,
+    name: null,
+  }));
+  api.details.answer(aDetailedSession({ models, project: `/home/ada/work/${"shop/".repeat(12)}` }));
+  const facts: HTMLElement = await canvas.findByRole("region", { name: "Facts" });
+  const growth: HTMLElement = canvas.getByRole("region", { name: "Over time" });
+  const place: HTMLElement = facts.parentElement?.parentElement ?? document.body;
+  const [cost, bite, context]: HTMLElement[] = canvas.getAllByRole("definition");
+  const list: HTMLElement = cost?.closest("dl") ?? document.body;
+
+  place.style.width = LEAST_ROOM_FOR_THE_SIDE;
+  await expect(topOf(facts)).toBe(topOf(growth));
+  await expect(rightOf(facts)).toBeLessThan(leftOf(growth));
+  await expect(topOf(bite)).toBeGreaterThan(topOf(cost));
+  await expectFactsByTheirNames(list);
+
+  place.style.width = `calc(${LEAST_ROOM_FOR_THE_SIDE} - 1px)`;
+  await expect(facts.getBoundingClientRect().bottom).toBeLessThan(topOf(growth));
+  await expect(leftOf(facts)).toBe(leftOf(growth));
+  await expect(topOf(bite)).toBe(topOf(cost));
+  await expect(topOf(context)).toBeGreaterThan(topOf(cost));
+  await expectFactsByTheirNames(list);
+
+  const besideFacts: number = place.offsetWidth - list.offsetWidth;
+  place.style.width = `calc(${LEAST_ROOM_FOR_TWO_COLUMNS} + ${besideFacts}px)`;
+  await expect(topOf(bite)).toBe(topOf(cost));
+  place.style.width = `calc(${LEAST_ROOM_FOR_TWO_COLUMNS} + ${besideFacts - 1}px)`;
+  await expect(topOf(bite)).toBeGreaterThan(topOf(cost));
+  await expectFactsByTheirNames(list);
+
+  place.style.width = LEAST_ROOM_FOR_LARGE_FIGURES;
+  await expect(fontSizeOf(cost)).toBeGreaterThan(fontSizeOf(context));
+  place.style.width = `calc(${LEAST_ROOM_FOR_LARGE_FIGURES} - 1px)`;
+  await expect(fontSizeOf(cost)).toBe(fontSizeOf(context));
+
+  // The check of the width that follows is about the window.
+  place.style.width = "";
+}
+
+/** Each fact ends at the end of its line. It begins on the line of its name or right below it. */
+async function expectFactsByTheirNames(list: HTMLElement): Promise<void> {
+  for (const fact of list.children) {
+    const [name, text]: DOMRect[] = Array.from(fact.children, (part: Element): DOMRect => part.getBoundingClientRect());
+
+    await expect(text?.right, fact.textContent).toBeCloseTo(rightOf(fact));
+    await expect(text?.top, fact.textContent).toBeLessThanOrEqual((name?.bottom ?? Number.NaN) + UNSEEN_PIXELS);
+  }
 }
 
 async function expectTwoChartsAlways({ canvas, canvasElement, mount }: StoryContext<SessionPageProps>): Promise<void> {
@@ -295,7 +369,11 @@ async function expectUnknownFacts({ canvas, mount }: StoryContext<SessionPagePro
   await expect(factsOf(canvas)).toContain("Context at the last call: 1 token");
 }
 
-async function showLongTexts({ canvas, canvasElement, mount }: StoryContext<SessionPageProps>): Promise<void> {
+async function showLongTexts({
+  canvas,
+  canvasElement,
+  mount,
+}: Pick<StoryContext<SessionPageProps>, "canvas" | "canvasElement" | "mount">): Promise<void> {
   const { api }: ShownPage = await showPage(mount);
 
   api.details.answer(
@@ -353,6 +431,18 @@ async function showLongTexts({ canvas, canvasElement, mount }: StoryContext<Sess
   for (const cell of canvas.getAllByRole("cell")) {
     await expect(getComputedStyle(cell).overflowWrap).not.toBe("anywhere");
   }
+}
+
+async function expectLongTextsToGrow({ canvas, canvasElement, mount }: StoryContext<SessionPageProps>): Promise<void> {
+  await showLongTexts({ canvas, canvasElement, mount });
+
+  for (const chart of canvas.getAllByRole("img", { name: /so far/ })) {
+    await expect(chart.offsetHeight).toBeGreaterThan(HEIGHT_OF_CHART_AT_USUAL_TEXT);
+  }
+  const facts: HTMLElement = canvas.getByRole("region", { name: "Facts" });
+  await expect(facts.getBoundingClientRect().bottom).toBeLessThan(
+    topOf(canvas.getByRole("region", { name: "Over time" })),
+  );
 }
 
 async function expectSessionToReturn({ canvas, mount }: StoryContext<SessionPageProps>): Promise<void> {
@@ -667,6 +757,22 @@ function withLastCallOfACheaperModel(series: SessionSeries): SessionSeries {
 async function unfoldTable(canvas: StoryContext["canvas"]): Promise<void> {
   await userEvent.click(canvas.getByText(/^The same as a table, /));
   await expect(await canvas.findByRole("table", { name: "Over time" })).toBeVisible();
+}
+
+function topOf(element: Element | undefined): number {
+  return element?.getBoundingClientRect().top ?? Number.NaN;
+}
+
+function leftOf(element: Element | undefined): number {
+  return element?.getBoundingClientRect().left ?? Number.NaN;
+}
+
+function rightOf(element: Element | undefined): number {
+  return element?.getBoundingClientRect().right ?? Number.NaN;
+}
+
+function fontSizeOf(element: Element | undefined): number {
+  return element ? Number.parseFloat(getComputedStyle(element).fontSize) : Number.NaN;
 }
 
 function costsInTable(canvasElement: HTMLElement): string[] {
