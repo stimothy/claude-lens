@@ -12,7 +12,15 @@ import { aReading } from "./reading-state.test-helper";
 import { aDetailedSession } from "./session-details.test-helper";
 import { aList, aSession } from "./session-list.test-helper";
 import { aSeries } from "./session-series.test-helper";
-import { ReadingState, SessionDetails, SessionList, SessionSeries, StopAnswer } from "@claude-lens/contract";
+import { someSettings } from "./settings-overview.test-helper";
+import {
+  ReadingState,
+  SessionDetails,
+  SessionList,
+  SessionSeries,
+  SettingsOverview,
+  StopAnswer,
+} from "@claude-lens/contract";
 
 const LIST: SessionList = aList([aSession()], "a-place");
 // The server refuses a change that does not say that it is JSON.
@@ -134,6 +142,21 @@ test("the state of the reading is asked for at its own address", async (): Promi
 
   expect(reading).toEqual(aReading());
   expect(send.mock.calls).toEqual([["/api/reading", undefined]]);
+});
+
+test("the settings are asked for at their own address", async (): Promise<void> => {
+  const send: Mock<SendRequest> = vi.fn<SendRequest>(answering(200, someSettings()));
+
+  const settings: SettingsOverview = await new HttpApi(send).settings();
+
+  expect(settings).toEqual(someSettings());
+  expect(send.mock.calls).toEqual([["/api/settings", undefined]]);
+});
+
+test("settings of another shape are told by their own error", async (): Promise<void> => {
+  const api = new HttpApi(answering(200, aReading()));
+
+  await expect(api.settings()).rejects.toBeInstanceOf(UnexpectedAnswerError);
 });
 
 test("the server is asked to stop with a change that says that it is JSON", async (): Promise<void> => {

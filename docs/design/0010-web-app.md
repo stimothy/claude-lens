@@ -3,14 +3,14 @@ id: "0010"
 title: Web app
 description: "How the web app is laid out and built, what its frame gives every page, how it asks the server, how it fits a narrow screen, how its theme works and which font it brings, how it draws charts, and how it is kept from loading anything from outside."
 createdAt: 2026-12-24T11:24:00Z
-updatedAt: 2026-12-26T15:24:44Z
+updatedAt: 2026-12-26T17:11:34Z
 ---
 
 # Web app
 
-The package `packages/web` holds the pages in which a user sees their sessions. So far these are a [frame](0023-frame-of-the-web-app.md), with a header and a footer that stay in view and a theme that can be switched, and in it three [pages](0016-session-pages.md): the list of the sessions, what is known of a single one, and what the two main figures mean. The first two [update by themselves](0015-live-updates.md). The app is written in React and built with Vite into files that the [local server](0012-http-server.md) serves.
+The package `packages/web` holds the pages in which a user sees their sessions. So far these are a [frame](0023-frame-of-the-web-app.md), with a header and a footer that stay in view and a theme that can be switched, and in it four pages: the [list of the sessions, what is known of a single one, and what the two main figures mean](0016-session-pages.md), and the [settings](0024-page-for-the-settings.md). The first two [update by themselves](0015-live-updates.md). The app is written in React and built with Vite into files that the [local server](0012-http-server.md) serves.
 
-Its colors, its type, its sizes, its frame, its logo, its notices, its list of the sessions, its page of a session and its page of what the figures mean are those of the look that the Commander has picked, the draft called Instrument ([D0141](../decisions/2026-12-26.md#d0141-the-tool-gets-the-look-of-the-draft-instrument-with-its-logo-and-two-charts)).
+Its colors, its type, its sizes, its frame, its logo, its notices, its list of the sessions, its page of a session, its page of what the figures mean and its page for the settings are those of the look that the Commander has picked, the draft called Instrument ([D0141](../decisions/2026-12-26.md#d0141-the-tool-gets-the-look-of-the-draft-instrument-with-its-logo-and-two-charts)).
 
 ## How the code is laid out
 
@@ -19,13 +19,14 @@ Each folder in `src/` is a topic, as in the server, and other topics reach it on
 | Place | What it holds |
 | --- | --- |
 | `src/look/` | The [pieces that the pages share](#the-shared-pieces), such as the button |
-| `src/theme/` | The colors, [the font](#the-font), the [named sizes](#the-named-sizes), the choice of the user, and the switch for it with the menu that holds it |
+| `src/theme/` | The colors, [the font](#the-font), the [named sizes](#the-named-sizes), [the choice of the user](0024-page-for-the-settings.md#how-the-choice-is-kept), and the switch for it with the menu that holds it |
 | `src/frame/` | [What stands around every page](0023-frame-of-the-web-app.md) with [the logo](0023-frame-of-the-web-app.md#the-logo-and-the-icon-of-the-tab), and the pages for an unknown address and for a failure |
 | `src/figures/` | How amounts, counts and times are written, and in `meaning/` the page that says [what the two main figures mean](0016-session-pages.md#what-the-two-figures-mean) |
 | `src/charts/` | How totals over time are [drawn](#charts) |
 | `src/api/` | What the app asks the server, how it checks the answers and [when it asks](#asking-the-server) |
 | `src/live/`, `connection/`, `reading/` | The [live updates](0015-live-updates.md), the notice of a lost server with the stop button, and the state of the reading |
 | `src/sessions/` | The [pages of the sessions](0016-session-pages.md): the list, which is the first page, in `list/`, and the page behind each entry in `details/` |
+| `src/settings/` | The [page for the settings](0024-page-for-the-settings.md): the look, the windows of the models and the size of the history |
 | `src/main.tsx`, `app.tsx`, `routes.tsx` | The start of the app and the list of its addresses |
 | `src/first-script.ts` | What runs before the app, as [The first script](#the-first-script) explains |
 | `.storybook/` | The configuration of Storybook, and what the component tests load before the stories: the [warm-up](0018-stories-and-component-tests.md#the-warm-up) and the check that everything [fits into the window](0018-stories-and-component-tests.md#both-widths) |
@@ -46,13 +47,13 @@ React Router decides by the address which page is shown. The addresses are real 
 
 Every page works in a window that is 320 CSS pixels wide, on a phone as well as beside other windows on a monitor. Nothing scrolls sideways and nothing is cut off, neither at that width nor at any above it. A box inside a page does not scroll sideways either.
 
-The styles are written for the narrow window first. What stands side by side moves onto more lines when it lacks the room, so the frame needs no break point for its layout. Only the word "Stop" in the bar and the space at the sides of a page follow the width of the window. A part of a page that does need two forms, such as the [table of the tokens](0016-session-pages.md#the-page-of-a-session), takes its form from the width of its own place, with a container query, and not from that of the window. A story can then give it a place on each side of the break point, which it cannot do with the window. `index.html` tells a phone to show the page as wide as its screen.
+The styles are written for the narrow window first. What stands side by side moves onto more lines when it lacks the room, so the frame needs no break point for its layout. The words in the bar, the space at the sides of a page and the two parts that stand beside each other on the [page for the settings](0024-page-for-the-settings.md) follow the width of the window. A part of a page that does need two forms, such as the [table of the tokens](0016-session-pages.md#the-page-of-a-session), takes its form from the width of its own place, with a container query, and not from that of the window. A story can then give it a place on each side of the break point, which it cannot do with the window. `index.html` tells a phone to show the page as wide as its screen.
 
 The frame breaks a word or an address in a running text when it is longer than its line. A table cell, an item of a flex or grid row, an item that is centered in a flex column, an `inline-block`, a `fieldset` and a button are different: they never get narrower than their longest word, so that a number in a table is not cut in two. Where such an element holds a long address, the check fails until its own style lets the address break. An item of a row needs `min-width: 0`, and each of the others needs `overflow-wrap: anywhere`.
 
 The app brings [a font of its own](#the-font), so a text is about as wide on one computer as on another. A letter that this font lacks, such as a Japanese one in the title of a session, comes from a font of the user's system, and so does a command that the user is to type. What fits must therefore have room to spare.
 
-**A large text** needs more room in the same window. With a text size of 24 pixels in a window 320 pixels wide, the bar still holds the logo, the name and both buttons on one line in the font of the app, and is 66 pixels high. In a wider font it takes a second line. The choices of the theme are in a menu at every size, which is never wider than the window. The footer takes two lines. The notice of a page that gets no updates takes seven, so that the header is then 271 pixels high and leaves little of a small screen. A story draws the frame at this size with the notice and the open menu, and two more the [list of the sessions](0016-session-pages.md#the-list-of-sessions) and the [page of a session](0016-session-pages.md#the-page-of-a-session) with their longest texts. No story draws the other pages at another size of text than the usual one.
+**A large text** needs more room in the same window. With a text size of 24 pixels in a window 320 pixels wide, the bar takes two lines, with the button for the stop on the second, and is 108 pixels high. The choices of the theme are in a menu at every size, which is never wider than the window. The footer takes two lines. The notice of a page that gets no updates takes seven, so that the header is then 313 pixels high and leaves little of a small screen. A story draws the frame at this size with the notice and the open menu, two more the [list of the sessions](0016-session-pages.md#the-list-of-sessions) and the [page of a session](0016-session-pages.md#the-page-of-a-session) with their longest texts, and another one the page for the settings. No story draws the other pages at another size of text than the usual one.
 
 Every story is held to this, as [Both widths](0018-stories-and-component-tests.md#both-widths) and [A wide font](0018-stories-and-component-tests.md#a-wide-font) explain, so a new page needs no test of its own for it. It needs a story that shows it.
 
@@ -94,7 +95,7 @@ The schemas are written with Zod. It normally makes JavaScript out of a schema w
 
 ### The ways out of a page
 
-The linter refuses `fetch`, `EventSource`, `WebSocket`, `BroadcastChannel`, workers, locks and the other ways in which a page reaches a server or another page, everywhere in `packages/web`, also in stories. The list of files that may use them, in [eslint.network.mjs](../../eslint.network.mjs), names each adapter. This keeps the rule of one request in flight from being gone around by accident, and a story from reaching a server. It does not stop an author who means to get around it, such as through another name for `window`. That a page reaches no other address is the work of [the policy](#nothing-from-outside).
+The linter refuses `fetch`, `EventSource`, `WebSocket`, `BroadcastChannel`, workers, locks and the other ways in which a page reaches a server or another page, everywhere in `packages/web`, also in stories. The list of files that may use them, in [eslint.network.mjs](../../eslint.network.mjs), names each adapter. A rule beside it refuses the event `storage`, with which a page hears what another one has written, outside the [adapter of the look](0024-page-for-the-settings.md#how-open-pages-follow). This keeps the rule of one request in flight from being gone around by accident, and a story from reaching a server. It does not stop an author who means to get around it, such as through another name for `window`. That a page reaches no other address is the work of [the policy](#nothing-from-outside).
 
 ## The theme
 
@@ -160,7 +161,7 @@ A set for color blindness also has to hold as it is, for those who have a milder
 
 **A state is not held apart from plain text.** The word stays readable when "Running" looks like the text around it, and only emphasis is lost. A color of a state that is drawn into a chart one day joins the first group.
 
-The calculation has limits. It cannot say whether real people with each type of color vision see what it says, and it looks at no form between the full one and none. It compares two colors as large areas, and thin lines are harder to tell apart. The default colors are not held to any type of color blindness: with deutan vision, their success, warning and error look nearly the same in the light theme. No color may therefore be the only sign of anything.
+The calculation has limits. It cannot say whether real people with each type of color vision see what it says, and it looks at no form between the full one and none. It compares two colors as large areas, and thin lines are harder to tell apart. There is room for more lines than five: by a calculation with an earlier set, five that keep the needed contrast can be at least 24 apart in every set, and six at least 21. The default colors are not held to any type of color blindness: with deutan vision, their success, warning and error look nearly the same in the light theme. No color may therefore be the only sign of anything. A chart with several lines has to write the name of each beside it, and not only in a legend, as the one with five kinds of token in the [third milestone](0017-roadmap.md#3-a-session-in-depth) will.
 
 ### The font
 
@@ -184,14 +185,6 @@ No other style sheet writes such a size as a figure. The test [named-sizes.test.
 
 Other measures stand where they are used: the width of a border, how wide or high something is, and the width at which a table changes its form. The test also misses a figure that another style sheet first puts into a custom property of its own, one in a property whose name is written with an escape, and one that a component sets through `style`. These are left to the review. It does not know which names there are either. A misspelled one is caught only once the app is built, by [the check of the built page](#what-the-check-of-the-built-page-refuses).
 
-### How the choice is kept
-
-The switch in the menu of the header changes the two attributes at once and keeps the choice for the next visit. It keeps it through the port `ThemeChoices`, for which the start-up code picks the adapter `LocalStorageThemeChoices`. That one uses the browser's `localStorage`, under the names `claude-lens.theme` and `claude-lens.color-vision`. A stored value that the app does not know counts as no choice. The port saves the theme and the color set apart, and the adapter writes only the one that changed. A choice in one tab of the browser therefore never takes back one that was made in another, even when both save at the same moment. A tab that is open already shows the other choice after it is loaded anew.
-
-The browser keeps such a choice for one address, and the browser alone keeps it ([D0139](../decisions/2026-12-26.md#d0139-the-browser-keeps-a-choice-of-the-look-and-open-tabs-follow-it)). When the tool runs on another port, the choice starts anew, so it never lasts for a server that is started with `--port 0`. Another browser has a choice of its own, also the default browser of the system when the tool opens the page there. A browser can drop what it keeps: in a private window, when it is set to clear on quit, and possibly after some days without a visit, which nobody has checked for this address. A setting that the server has to know cannot be kept this way, and the place of the look is weighed again when the first one is built.
-
-A browser can refuse its storage and throw an error. The app still works: it starts in the theme of the system, and a choice in the switch shows at once but is gone on the next visit. The error appears in the browser's console.
-
 ### The first script
 
 The app starts only after the browser has read the whole page, and by then the browser may have painted it. A user who chose the dark theme on a light system would see a white flash. A script of its own therefore sets the two attributes before anything is painted, as the following diagram shows.
@@ -208,7 +201,7 @@ sequenceDiagram
     App->>Browser: shows the page and the switch
 ```
 
-The script is written in TypeScript in `src/first-script.ts` and uses the same code as the app for the names, the values and the storage. A small Vite plugin of the project, [page-head.mjs](../../packages/web/page-head.mjs), builds it into a file of its own and puts it at the top of the page.
+From then on it also has the page [follow a choice of another page](0024-page-for-the-settings.md#how-open-pages-follow). The script is written in TypeScript in `src/first-script.ts` and uses the same code as the app for the names, the values and the storage. A small Vite plugin of the project, [page-head.mjs](../../packages/web/page-head.mjs), builds it into a file of its own and puts it at the top of the page.
 
 ## The shared pieces
 
@@ -216,6 +209,7 @@ The topic `look` holds what looks the same on every page, so that a change of th
 
 - **`Button`** is what the user presses on a page. Only the first button of the frame has a look of its own, because it lies over the header and shows only while it has the focus.
 - **`BarButton`** is what the user presses in the bar at the top: an icon with a name, and with a word beside it where there is room.
+- **`BarLink`** is a link in the same bar, marked while its page is shown. In a narrow window it shows its icon alone, or nothing when it has none.
 - **`ChoiceField`** is a label above a native list, such as that of the themes. It shows the choice that it is given and keeps none itself.
 - **`Panel`** is a part of a page with a thin frame and a heading, such as that for the state of the reading. Something small can stand beside the heading, such as a link. While a panel has nothing to show it takes no room, but what is in it stays in the page, because a screen reader reads out only what changes in a place that it knows already.
 - **`NoticeBox`** is the box that says that something has failed, with what the user can do about it. A screen reader reads it out when it appears.

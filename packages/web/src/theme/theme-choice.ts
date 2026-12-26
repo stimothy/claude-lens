@@ -10,7 +10,7 @@ export type Theme = (typeof THEMES)[number];
 /** One of the color sets. */
 export type ColorVision = (typeof COLOR_VISIONS)[number];
 
-/** What a user chose in the theme switch. */
+/** What a user chose, in the menu of the header or on the page for the settings. */
 export interface ThemeChoice {
   /** Light, dark or whatever the operating system asks for. */
   theme: Theme;
@@ -26,6 +26,11 @@ export interface ThemeChoices {
   saveTheme(theme: Theme): void;
   /** Keeps the color set for the next visit, and leaves the theme that is kept as it is. */
   saveColorVision(colorVision: ColorVision): void;
+  /**
+   * Has a function called when another page may have kept another choice, until the function that it gives back is called.
+   * What is kept now has to be loaded then. A choice of this page itself does not count.
+   */
+  onChangeElsewhere(listener: () => void): () => void;
 }
 
 /** The part of the page's root element that the style sheet reads the choice from. */
@@ -39,9 +44,17 @@ export function toThemeChoice(theme: string | null | undefined, colorVision: str
   };
 }
 
-/** Shows what the user chose on an earlier visit. The page does this before anything is painted, so it never flashes. */
-export function showSavedChoice(page: ThemedElement, choices: ThemeChoices): void {
+/**
+ * Shows what the user chose on an earlier visit, and from then on every choice that another page of the browser keeps. The
+ * page does this before anything is painted, so it never flashes and misses no choice while the app is still loading.
+ *
+ * @returns A function that ends the following.
+ */
+export function followSavedChoice(page: ThemedElement, choices: ThemeChoices): () => void {
+  const stop: () => void = choices.onChangeElsewhere((): void => showChoice(page, choices.load()));
   showChoice(page, choices.load());
+
+  return stop;
 }
 
 /** Reads the choice that the page shows at the moment. */

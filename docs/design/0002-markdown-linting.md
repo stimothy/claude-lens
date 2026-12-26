@@ -3,7 +3,7 @@ id: "0002"
 title: Markdown linting
 description: "How the repository's Markdown is linted, what is left out and why, how local and CI runs give the same result, and how the linter is kept up to date."
 createdAt: 2026-12-22T23:27:42Z
-updatedAt: 2026-12-24T07:15:28Z
+updatedAt: 2026-12-26T18:04:43Z
 ---
 
 # Markdown linting
@@ -23,6 +23,25 @@ The files of both installers are excluded by path, not by leaving out all of `.c
 ## Rules
 
 The linter's default rules apply. A rule is changed only where the [documentation rules](../../.claude/rules/documentation.md) or the fixed form of a file calls for it. [.markdownlint-cli2.jsonc](../../.markdownlint-cli2.jsonc) holds these changes, each with its reason in a comment, together with the list of what is linted.
+
+## Links to files
+
+The linter does not look at whether a link leads anywhere. The test [doc-links.test.mjs](../../doc-links.test.mjs), one of the unit tests, does so for links to files: every relative link in the Markdown files at the root, in `docs/` and in `.github/` has to lead to a file or a folder that is there. It leaves out the decisions, the questions, the backlog and the progress, because a link there can wait for the change that brings these records up to date.
+
+It sees a link or a picture in the text, and each definition for references, such as `[guide]: guide.md`, whether or not something uses it. The target may stand in angle brackets. It does not check these:
+
+- the part of a link after a `#`;
+- an address on the internet;
+- a reference without a definition, which Markdown shows as plain text;
+- a link written in HTML, such as `<a href="guide.md">`.
+
+**The test never hides a real link to leave out an example.** An example in a block or a span of code is no link, so the test leaves it out, also in a list, in a quote and over several lines of a paragraph. It reads Markdown only roughly, though, in [doc-links.test-helper.mjs](../../doc-links.test-helper.mjs). Where it cannot tell what is code, it takes everything for text, and fails for an example whose target is not there. Whoever meets this writes the example in a simpler way. It happens in these places:
+
+- after a block of code that never ends, or whose beginning or end is not clear, up to the end of the document or the quote;
+- in the same way after HTML at the beginning of a line, other than a comment on one line, and after a quote with a line of text right below it;
+- in a paragraph with a tag or a comment outside of code;
+- in a list, a table or another piece that is no plain paragraph, when one of its lines or cells has a backtick without a second one;
+- in code that is marked by its indentation alone.
 
 ## One version and one configuration
 

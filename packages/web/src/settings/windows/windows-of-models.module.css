@@ -1,0 +1,35 @@
+.sentence {
+  margin: 0 0 var(--distance-medium);
+  /* The name of a variable can be longer than its line. */
+  overflow-wrap: anywhere;
+}
+
+.warning {
+  display: flex;
+  align-items: baseline;
+  gap: var(--distance-small);
+  color: var(--color-warning);
+}
+
+.warning span {
+  min-width: 0;
+}
+
+.warning svg {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  /* The icon has no line of text to stand on, so it is moved to where the letters are. */
+  transform: translateY(0.125rem);
+}
+
+.notes {
+  margin-top: var(--distance-medium);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+  overflow-wrap: anywhere;
+}
+
+.notes p {
+  margin: var(--distance-small) 0 0;
+}

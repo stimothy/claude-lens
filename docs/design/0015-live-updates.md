@@ -3,7 +3,7 @@ id: "0015"
 title: Live updates
 description: "How the pages of a browser share one stream of events, what each event makes a page ask for, what a page says when it has lost the server or has stopped it, and how it shows the state of the reading."
 createdAt: 2026-12-25T03:39:37Z
-updatedAt: 2026-12-26T11:56:57Z
+updatedAt: 2026-12-26T15:52:15Z
 ---
 
 # Live updates
@@ -47,6 +47,8 @@ sequenceDiagram
 
 `SharedLiveUpdates` holds these rules. It reaches the lock, the channel and the stream through ports, whose adapters stand in `live/browser/`, and it takes its waits as parameters. The rest of the app knows only the port `LiveUpdates`.
 
+A page hears of the others only this way, with one exception: **a choice of the look reaches the other pages through the browser's event `storage`.** Only the adapter of the port `ThemeChoices` listens to it, which the linter holds. [Page for the settings](0024-page-for-the-settings.md#how-open-pages-follow) explains it.
+
 ### When the leader says nothing
 
 A page can hold the lock and still be of no use, such as when the browser has frozen it. A follower that somebody sees therefore says hello to the leader: when it is loaded, when it becomes visible, when the browser goes on with it, and every 30 seconds. When it has heard nothing at all of a leader 2 seconds later, it takes the lock away and leads. The old leader learns of this once it runs again. It closes its stream, waits for the lock like any other page and asks for everything. What it knows of the stream is old by then, and it may have told the others so. It therefore says hello once more, and the answer of the new leader sets all pages right.
@@ -81,7 +83,7 @@ The start-up code connects the news with the [gate](0010-web-app.md#when-a-page-
 | `reading` | The state of the reading |
 | The stream has opened, or something cannot be understood or can have been missed | Everything |
 
-A page that nobody sees asks for nothing, and asks for everything once it is seen. The data of an event is checked with a schema of the contract's type, as every answer is.
+A page that nobody sees asks for nothing, and asks for everything once it is seen. The data of an event is checked with a schema of the contract's type, as every answer is. No event concerns the [settings](0024-page-for-the-settings.md#when-it-asks), so only "everything" has them asked for again.
 
 A request has no time limit of the page's own, because the first list of a large history [can take many seconds](0013-session-api.md#what-it-costs). A request whose server ends does not hang, because the browser ends it with an error.
 

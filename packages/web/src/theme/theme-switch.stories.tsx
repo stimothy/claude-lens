@@ -1,8 +1,8 @@
 import type { Meta, StoryContext, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent } from "storybook/test";
+import { expect, userEvent, waitFor } from "storybook/test";
 
 import { LocalStorageThemeChoices } from "./local-storage-theme-choices";
-import { showChoice } from "./theme-choice";
+import { followSavedChoice, showChoice } from "./theme-choice";
 import { ThemeChoicesInMemory } from "./theme-choices.test-helper";
 import { ThemeSwitch, ThemeSwitchProps } from "./theme-switch";
 
@@ -29,9 +29,16 @@ export const OnlyTheChangeWritten: StoryObj<typeof ThemeSwitch> = {
 /** Another tab has kept a choice since this page was opened. A choice here adds to it and does not take it back. */
 export const ChoiceOfAnotherTab: StoryObj<typeof ThemeSwitch> = { play: chooseTritanBesideDark };
 
+/** Another page of the browser writes to the storage that they share. This page shows its choice at once, and so does the switch. */
+export const FollowsAnotherPage: StoryObj<typeof ThemeSwitch> = {
+  args: { choices: new LocalStorageThemeChoices() },
+  beforeEach: followFromEmptyStorage,
+  play: expectChoiceOfAnotherPage,
+};
+
 /** A browser that refuses its storage. The choice still shows, and the error stands in the console. */
 export const RefusedStorage: StoryObj<typeof ThemeSwitch> = {
-  args: { choices: { load: refuse, saveTheme: refuse, saveColorVision: refuse } },
+  args: { choices: { load: refuse, saveTheme: refuse, saveColorVision: refuse, onChangeElsewhere: refuse } },
   play: chooseDarkInVain,
 };
 
@@ -87,6 +94,37 @@ async function chooseTritanBesideDark({ canvas, mount }: StoryContext<ThemeSwitc
   await userEvent.selectOptions(canvas.getByRole("combobox", { name: "Colors" }), "Tritan (weak blue)");
 
   await expect(choicesOfTwoTabs.load()).toEqual({ theme: "dark", colorVision: "tritan" });
+}
+
+function followFromEmptyStorage(): () => void {
+  localStorage.clear();
+  const stop: () => void = followSavedChoice(document.documentElement, new LocalStorageThemeChoices());
+
+  return (): void => {
+    stop();
+    localStorage.clear();
+  };
+}
+
+async function expectChoiceOfAnotherPage({ canvas, canvasElement }: StoryContext<ThemeSwitchProps>): Promise<void> {
+  // A page inside this one shares its storage, and the browser tells this page of what it writes, as with another tab.
+  const other: HTMLIFrameElement = document.createElement("iframe");
+  other.hidden = true;
+  canvasElement.append(other);
+
+  other.contentWindow?.localStorage.setItem("claude-lens.theme", "dark");
+  await waitFor((): Promise<void> => expect(document.documentElement).toHaveAttribute("data-theme", "dark"));
+  await expect(canvas.getByRole("combobox", { name: "Theme" })).toHaveDisplayValue("Dark");
+  other.contentWindow?.localStorage.setItem("claude-lens.color-vision", "deutan");
+  await waitFor((): Promise<void> =>
+    expect(canvas.getByRole("combobox", { name: "Colors" })).toHaveDisplayValue("Deutan (weak green)"),
+  );
+  other.contentWindow?.localStorage.clear();
+  await waitFor((): Promise<void> => expect(document.documentElement).not.toHaveAttribute("data-theme"));
+  await expect(canvas.getByRole("combobox", { name: "Theme" })).toHaveDisplayValue("Same as the system");
+  await expect(canvas.getByRole("combobox", { name: "Colors" })).toHaveDisplayValue("Default");
+
+  other.remove();
 }
 
 async function chooseDarkInVain({ canvas }: StoryContext<ThemeSwitchProps>): Promise<void> {

@@ -9,7 +9,7 @@ import { useRoomForBars } from "./use-room-for-bars";
 
 /** What the frame needs from the code that puts pages into it. */
 export interface FrameProps {
-  /** Keeps what the user chooses in the theme menu. */
+  /** Keeps the theme and the color set that the user chooses. */
   themeChoices: ThemeChoices;
   /** What the user can do from every page. It stands at the end of the bar at the top. */
   actions?: React.ReactNode;

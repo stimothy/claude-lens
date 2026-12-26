@@ -1,4 +1,11 @@
-import { ReadingState, SessionDetails, SessionList, SessionSeries, StopAnswer } from "@claude-lens/contract";
+import {
+  ReadingState,
+  SessionDetails,
+  SessionList,
+  SessionSeries,
+  SettingsOverview,
+  StopAnswer,
+} from "@claude-lens/contract";
 
 /** Which part of the list of sessions is asked for. */
 export interface SessionListPlace {
@@ -38,6 +45,8 @@ export interface Api {
   series(question: SeriesQuestion): Promise<SessionSeries | null>;
   /** Asks how the reading of the transcripts goes. */
   reading(): Promise<ReadingState>;
+  /** Asks what the settings of Claude Code say of auto-compact, and how large the history is. */
+  settings(): Promise<SettingsOverview>;
   /** Asks the server to stop. It answers before it does. */
   stop(): Promise<StopAnswer>;
 }

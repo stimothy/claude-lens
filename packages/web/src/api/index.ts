@@ -24,5 +24,6 @@ export {
 } from "./asking/use-session-details";
 export { SESSION_LISTS, useSessionList } from "./asking/use-session-list";
 export { SERIES_OF_SESSIONS, seriesOfSession, useSessionSeries } from "./asking/use-session-series";
+export { useSettings } from "./asking/use-settings";
 export type { StopWish } from "./asking/use-stop";
 export { useStop } from "./asking/use-stop";

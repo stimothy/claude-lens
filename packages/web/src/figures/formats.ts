@@ -10,6 +10,10 @@ const MINUTE_IN_MILLISECONDS = 60_000;
 const MINUTES_IN_HOUR = 60;
 const HOURS_IN_DAY = 24;
 const MOMENT: Intl.DateTimeFormatOptions = { dateStyle: "medium", timeStyle: "short" };
+// A day without a time is the same day everywhere, so no time zone may move it.
+const DAY: Intl.DateTimeFormatOptions = { dateStyle: "medium", timeZone: "UTC" };
+const FILE_SIZE_UNITS = ["kilobyte", "megabyte", "gigabyte"] as const;
+const FACTOR_BETWEEN_UNITS = 1000;
 
 /** How the pages write amounts, counts and times. It is the one place that decides on their look. */
 export class Formats {
@@ -21,6 +25,9 @@ export class Formats {
   private readonly leastCountFormat: Intl.NumberFormat;
   private readonly momentFormat: Intl.DateTimeFormat;
   private readonly distinctMoments: DistinctMoments;
+  private readonly calendarFormat: Intl.DateTimeFormat;
+  private readonly percentFormat: Intl.NumberFormat;
+  private readonly fileSizeFormats: Intl.NumberFormat[];
   private readonly dayFormat: Intl.NumberFormat;
   private readonly hourFormat: Intl.NumberFormat;
   private readonly minuteFormat: Intl.NumberFormat;
@@ -36,6 +43,12 @@ export class Formats {
     this.leastCountFormat = new Intl.NumberFormat(locale, { ...WHOLE, ...ROUNDED_DOWN });
     this.momentFormat = new Intl.DateTimeFormat(locale, { ...MOMENT, timeZone });
     this.distinctMoments = new DistinctMoments(locale, timeZone);
+    this.calendarFormat = new Intl.DateTimeFormat(locale, DAY);
+    this.percentFormat = new Intl.NumberFormat(locale, { style: "percent" });
+    this.fileSizeFormats = FILE_SIZE_UNITS.map(
+      (unit: string): Intl.NumberFormat =>
+        new Intl.NumberFormat(locale, { style: "unit", unit, maximumSignificantDigits: 3 }),
+    );
     // Intl.DurationFormat would do this alone, but the oldest browsers that the app supports do not have it.
     this.dayFormat = new Intl.NumberFormat(locale, { ...DURATION, unit: "day" });
     this.hourFormat = new Intl.NumberFormat(locale, { ...DURATION, unit: "hour" });
@@ -97,6 +110,34 @@ export class Formats {
   /** Writes how many there are of something, with every digit. A part of one is rounded. */
   count(amount: number): string {
     return this.countFormat.format(amount);
+  }
+
+  /** Writes a percentage, such as 80 as 80%. */
+  percentage(percentage: number): string {
+    return this.percentFormat.format(percentage / 100);
+  }
+
+  /** Writes how large a file is with three digits, in the largest unit of which it holds one, such as 48.2 MB. */
+  fileSize(bytes: number): string {
+    const largest: number = this.fileSizeFormats.length - 1;
+    let unit = 0;
+    let amount: number = bytes / FACTOR_BETWEEN_UNITS;
+    while (amount >= FACTOR_BETWEEN_UNITS && unit < largest) {
+      amount /= FACTOR_BETWEEN_UNITS;
+      unit += 1;
+    }
+
+    return this.fileSizeFormats[unit]?.format(amount) ?? "";
+  }
+
+  /**
+   * Writes the stretch from one day to another, or the one day when they are the same.
+   *
+   * @param first - The earlier day, such as `2026-12-20`.
+   * @param last - The later one.
+   */
+  days(first: string, last: string): string {
+    return this.calendarFormat.formatRange(new Date(first), new Date(last));
   }
 
   /** Writes the date and the time of a moment in the form of ISO 8601. */

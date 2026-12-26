@@ -1,4 +1,5 @@
 export { BarButton } from "./bar-button";
+export { BarLink } from "./bar-link";
 export { Button } from "./button";
 export { ChoiceField } from "./choice-field";
 export { NoticeBox } from "./notice-box";

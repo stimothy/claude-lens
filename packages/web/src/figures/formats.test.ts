@@ -132,6 +132,31 @@ test("everything follows the language and the time zone", (): void => {
   ]);
 });
 
+test.each([
+  [0, "0 kB"],
+  [512, "0.512 kB"],
+  [4096, "4.1 kB"],
+  [4_120_000, "4.12 MB"],
+  [48_210_000, "48.2 MB"],
+  [999_999, "1,000 kB"],
+  [1_340_000_000, "1.34 GB"],
+  [5_000_000_000_000, "5,000 GB"],
+])("a file of %d bytes is as large as %s", (bytes: number, text: string): void => {
+  expect(withPlainSpaces(AMERICAN.fileSize(bytes))).toBe(text);
+});
+
+test("a day without a time is the same day in every time zone", (): void => {
+  const west = new Formats("en-US", "America/Los_Angeles");
+
+  expect(west.days("2026-12-26", "2026-12-26")).toBe("Dec 26, 2026");
+  expect(withPlainSpaces(west.days("2026-12-20", "2026-12-26"))).toBe("Dec 20 – 26, 2026");
+});
+
+test("a percentage is written with its sign", (): void => {
+  expect(AMERICAN.percentage(80)).toBe("80%");
+  expect(withPlainSpaces(GERMAN.percentage(80))).toBe("80 %");
+});
+
 // The browser and Node.js put spaces between a number and its unit at which no line breaks.
 function withPlainSpaces(text: string): string {
   return text.replace(/\s/g, " ");

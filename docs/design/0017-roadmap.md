@@ -1,21 +1,21 @@
 ---
 id: "0017"
 title: Roadmap
-description: "The milestones in which claude-lens is built, what the first one holds, what each later one brings and has to watch for, and what the tool is not going to do."
+description: "The milestones in which claude-lens is built, what the first two brought, what each later one brings and has to watch for, and what the tool is not going to do."
 createdAt: 2026-12-25T22:33:31Z
-updatedAt: 2026-12-26T15:19:17Z
+updatedAt: 2026-12-26T16:45:58Z
 ---
 
 # Roadmap
 
 claude-lens is built in eight milestones. Each is a series of small changes that leaves the tool usable. [D0009](../decisions/2026-12-24.md#d0009-build-the-product-in-milestones-from-one-study) records that the Commander, who leads the project, chose to build it this way.
 
-**The first milestone is built. The other seven are planned, in the order below.** Each of them gets a [study](../../.claude/rules/documentation.md#design-studies) of its own before it starts, which settles how it is built. This document says what each is for, and what is already known that its study has to take into account. [Architecture](0001-architecture.md) and the documents that it links describe what exists.
+**The first two milestones are built. The other six are planned, in the order below.** Each of them gets a [study](../../.claude/rules/documentation.md#design-studies) of its own before it starts, which settles how it is built. This document says what each is for, and what is already known that its study has to take into account. [Architecture](0001-architecture.md) and the documents that it links describe what exists.
 
 | Milestone | What it brings | State |
 | --- | --- | --- |
 | [1. Thin slice](#1-thin-slice) | The whole way from a transcript on the disk to a chart on the screen | Built |
-| [2. Look, themes and settings](#2-look-themes-and-settings) | The visual design, the logo and a page for the settings | Planned |
+| [2. Look, themes and settings](#2-look-themes-and-settings) | The visual design, the logo and a page for the settings | Built |
 | [3. A session in depth](#3-a-session-in-depth) | Every call of a session, in charts that zoom together and in a table | Planned |
 | [4. Beside Claude](#4-beside-claude) | A start together with a Claude session, and the usage limits | Planned |
 | [5. Agents](#5-agents) | The tree of the agents of a session, with the figures of each | Planned |
@@ -40,8 +40,8 @@ The table lists what the Commander asked for, how much of it exists and which mi
 | A zoom that all charts share, a slider rail and a reset | Nothing | 3 |
 | Sessions whose transcripts are gone | All of it, for what was read before | |
 | A professional look with a header, a footer and a logo | All of it: the header, the footer, the logo, the notices and every page have the picked look | |
-| Light and dark, color vision and a settings page | Eight sets of colors with a switch | 2 |
-| The auto-compact settings | A route that tells them, and no page yet | 2, and 3 for a line in the chart of the context |
+| Light and dark, color vision and a settings page | All of it | |
+| The auto-compact settings | The windows of each model, on the page for the settings | 3 for a line in the chart of the context |
 | A server for this computer only, and no calls to the outside | All of it | |
 | API errors | In the history | 3 |
 | Very long sessions with many agents | Figures and series that the server works out in steps | 3 and 5 for what the pages show |
@@ -60,21 +60,21 @@ The table lists what the Commander asked for, how much of it exists and which mi
 
 ### 1. Thin slice
 
-A command starts a local server. It reads the transcripts of Claude Code into a history of its own and tells the web app about them. The web app lists the sessions and gives each a page with its facts and with two charts, of the BITE and of the cost as they grew. Everything updates by itself. The look is plain on purpose.
+A command starts a local server. It reads the transcripts of Claude Code into a history of its own and tells the web app about them. The web app lists the sessions and gives each a page with its facts and with two charts, of the BITE and of the cost as they grew. Everything updates by itself. The look was plain on purpose, until the second milestone.
 
 The history already keeps what the later milestones take from the transcripts, although no page shows it yet. Claude Code deletes its transcripts, so a later milestone would otherwise begin with an empty past. [Session store](0009-session-store.md#the-tables) lists what is kept, and [Transcripts](0007-transcripts.md#rows-that-wait-for-a-later-change) names three kinds of rows that are not. By [D0015](../decisions/2026-12-24.md#d0015-the-history-keeps-figures-and-a-few-named-texts), little text is ever kept, so a later wish for more of it would start without a past.
 
 ### 2. Look, themes and settings
 
-This milestone brings the visual design, the logo in the header and in the tab of the browser, the final header and footer, the final colors, and a page for the settings. It comes early because every later page builds on it. It opens with two or three drafts in Storybook, of which the Commander picks one, as [D0030](../decisions/2026-12-24.md#d0030-the-commander-picks-the-look-from-drafts) says.
+This milestone gave the tool the look that every later page builds on: the colors in eight sets, a font, named sizes, a header and a footer that stay in view, the notices, and a logo that also stands in the tab of the browser. The Commander picked the look from three drafts ([D0141](../decisions/2026-12-26.md#d0141-the-tool-gets-the-look-of-the-draft-instrument-with-its-logo-and-two-charts)). [Web app](0010-web-app.md#the-theme) and [Frame of the web app](0023-frame-of-the-web-app.md) describe it. A calculation holds that the colors of each set [can be told apart](0010-web-app.md#colors-that-can-be-told-apart).
 
-The settings page holds the theme and the color vision. It also shows three things that the tool does not set:
+It also brought the [page for the settings](0024-page-for-the-settings.md), which holds the theme and the color vision. The browser alone keeps that choice, and open tabs follow it ([D0139](../decisions/2026-12-26.md#d0139-the-browser-keeps-a-choice-of-the-look-and-open-tabs-follow-it)). The page shows three things that the tool does not set:
 
-- **The auto-compact window that applies.** Claude Code keeps it in its settings files, for all models or for a single one, and an environment variable or a flag can override it. Such an override need not show in the files, so the page must not claim more than it knows. [Settings of Claude Code](0020-settings-of-claude-code.md) describes the route that tells it.
-- **The size of the context window.** No row of a transcript holds it. The [catalog of models](0005-pricing.md#the-catalog) has it for each model.
+- **The auto-compact window that applies** to each model, by the user's own [settings of Claude Code](0020-settings-of-claude-code.md), which are only read.
+- **The size of the context window** of each model, which no row of a transcript holds. It comes from the [catalog of models](0005-pricing.md#the-catalog).
 - **The size of the database.** It is small at the present pace, but nothing limits it. [Session store](0009-session-store.md#size-and-time) has measurements.
 
-The tool never writes its own [settings file](0006-database-and-configuration.md#the-settings) so far, and the browser [keeps the theme](0010-web-app.md#how-the-choice-is-kept). A choice on the page is kept by the browser alone, and open tabs follow it ([D0139](../decisions/2026-12-26.md#d0139-the-browser-keeps-a-choice-of-the-look-and-open-tabs-follow-it)). The settings of Claude Code are only read, never changed.
+The tool never writes its own [settings file](0006-database-and-configuration.md#the-settings) so far.
 
 ### 3. A session in depth
 
@@ -121,7 +121,7 @@ Each of these cases needs a test. If no server runs, the hook starts one in the 
 
 This milestone shows the tree of the agents of a session and of the agents that these started. Each agent and each subtree gets the figures that a session has.
 
-The charts and lists have to stay quick with hundreds of agents. The assumed size is a session ten times as large as the largest that was seen. That one had several thousand calls and well over a hundred agents within one day, so the pages have to carry tens of thousands of calls and more than a thousand agents. The server was [measured](0013-session-api.md#what-it-costs) with sessions of that many calls and more, and the pages were not.
+The charts and lists have to stay quick with hundreds of agents. The assumed size is a session ten times as large as the largest that was seen. That one had several thousand calls and well over a hundred agents within one day, so the pages have to carry tens of thousands of calls and more than a thousand agents. The server was [measured](0013-session-api.md#what-it-costs) with sessions of that many calls and more, and the pages were not. No [set of colors](0010-web-app.md#colors-that-can-be-told-apart) can tell hundreds of agents apart, so they are told apart by more than color.
 
 Agents can start agents of their own, by default three layers deep. An agent below the first layer was seen in one real session, and [its link to its parent](0007-transcripts.md#agents-and-their-parents) is like that of every other agent. The tree holds only the [agents of which a row was read](0009-session-store.md#which-agents-a-session-has-started).
 

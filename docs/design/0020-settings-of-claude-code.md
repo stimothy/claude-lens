@@ -3,12 +3,12 @@ id: "0020"
 title: Settings of Claude Code
 description: "What the server reads of the user's settings file of Claude Code and what it never reads, how it works out the auto-compact window of each model from that, what the route for the settings answers, and what it cannot know."
 createdAt: 2026-12-26T08:26:06Z
-updatedAt: 2026-12-26T09:22:47Z
+updatedAt: 2026-12-26T15:52:15Z
 ---
 
 # Settings of Claude Code
 
-Claude Code compacts a conversation when its context has grown to a certain size, the auto-compact window. The user can set that window in the settings file of Claude Code. The topic `claude-settings` in `packages/server/src/` reads what stands there, works out which window follows for each model, and tells it together with the size of the history under `GET /api/settings`. No page asks for it yet.
+Claude Code compacts a conversation when its context has grown to a certain size, the auto-compact window. The user can set that window in the settings file of Claude Code. The topic `claude-settings` in `packages/server/src/` reads what stands there, works out which window follows for each model, and tells it together with the size of the history under `GET /api/settings`. The [page for the settings](0024-page-for-the-settings.md) shows it.
 
 What this document says of Claude Code comes from the pages [Model configuration](https://code.claude.com/docs/en/model-config.md), [Settings reference](https://code.claude.com/docs/en/settings-reference.md) and [Environment variables](https://code.claude.com/docs/en/env-vars.md) of its documentation, as they stood on 2026-12-26. Nothing of it was tried with Claude Code itself.
 
@@ -135,7 +135,7 @@ A page must therefore not work out a moment from the percentage and the window a
 
 ## What the route cannot know
 
-A page that shows the answer has to say that it holds by the user's own settings file only. The following can lead to another window, and the server sees none of them:
+The page that shows the answer therefore says that it holds by the user's own settings file only. The following can lead to another window, and the server sees none of them:
 
 - **Other settings files.** Those of a project and of an administrator come before the user's own.
 - **A flag.** `--autocompact` comes before the settings, but not before the variable. `--settings` hands Claude Code a file of its own.
