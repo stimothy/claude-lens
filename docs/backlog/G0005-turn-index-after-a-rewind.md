@@ -19,4 +19,4 @@ A real transcript with a rewind showed it, as the [study](../study/S0003-copies-
 
 ## Proposed fix
 
-The second change of the study goes on counting when an index comes back, without a migration. A new reading then mends the stored turns while Claude Code still has the transcript. Question Q0023 asks whether a turn is known by its prompt instead, which needs a migration.
+The second change of the study goes on counting when an index comes back, without a migration. A new reading then mends the stored turns while Claude Code still has the transcript. [D0137](../decisions/2026-12-26.md#d0137-after-a-rewind-the-history-goes-on-counting-the-turns) settles the rule.
