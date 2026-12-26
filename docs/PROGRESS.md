@@ -9,7 +9,7 @@ It is not a changelog or a history.
 
 This section lists work being done now.
 
-- The second milestone, with the look, the themes and the page for the settings, has its [study](study/S0002-look-themes-and-settings.md), in ten changes. Four of its questions are the Quartermaster's to settle with a Proofmaster: [Q0018](questions/Q0018-where-a-choice-on-the-settings-page-is-kept.md), [Q0019](questions/Q0019-default-auto-compact-window-in-the-catalog.md), [Q0020](questions/Q0020-check-that-colors-can-be-told-apart.md) and [Q0021](questions/Q0021-whether-the-drafts-of-the-look-are-merged.md).
+- The second milestone, with the look, the themes and the page for the settings, has its [study](study/S0002-look-themes-and-settings.md), in ten changes. Three of its questions are the Quartermaster's to settle with a Proofmaster: [Q0018](questions/Q0018-where-a-choice-on-the-settings-page-is-kept.md), [Q0019](questions/Q0019-default-auto-compact-window-in-the-catalog.md) and [Q0021](questions/Q0021-whether-the-drafts-of-the-look-are-merged.md).
 - The script that updates the model prices is built and waits, as a draft, for the answers to [Q0009](questions/Q0009-python-for-the-checks-of-the-scripts.md) and [Q0010](questions/Q0010-required-checks-for-the-python-scripts.md).
 
 ## Waiting on the Commander
@@ -36,7 +36,7 @@ This section lists work that needs a decision or input from the Commander.
 
 This section lists work that is ready to start, in the order it should be picked up.
 
-- The second change of the second milestone, which needs no answer: the shared pieces and named sizes of the look ([G0043](backlog/G0043-look-of-tables-and-buttons-stands-twice.md)). The [study](study/S0002-look-themes-and-settings.md#changes) has the split of the whole milestone.
+- The second and the third change of the second milestone, which wait for no answer: the shared pieces and named sizes of the look ([G0043](backlog/G0043-look-of-tables-and-buttons-stands-twice.md)), and the check that the colors of a set can be told apart ([G0008](backlog/G0008-color-rules-without-a-check.md)), as [D0119](decisions/2026-12-26.md#d0119-a-test-holds-that-the-colors-of-a-set-can-be-told-apart) settles it. The [study](study/S0002-look-themes-and-settings.md#changes) has the split of the whole milestone.
 
 ## Blocked
 
