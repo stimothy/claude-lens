@@ -242,7 +242,7 @@ async function showLongFigures({ canvas, canvasElement, mount }: StoryContext<Gr
     9_999 * HOUR_IN_MILLISECONDS,
   );
   const { api, server }: ShownGrowth = await showGrowth(mount, {
-    session: EVERY_DOUBT,
+    session: { ...EVERY_DOUBT, calls: 1160 },
     formats: new Formats("de-DE", "UTC"),
   });
 
