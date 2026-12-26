@@ -3,7 +3,7 @@ id: "0019"
 title: Updating the prices
 description: "How the script that compares the catalog of models and prices with Claude's documentation is used, how it reads the two pages, what it writes, and what it leaves to a person."
 createdAt: 2026-12-24T18:03:15Z
-updatedAt: 2026-12-26T08:25:36Z
+updatedAt: 2026-12-26T09:05:45Z
 ---
 
 # Updating the prices
@@ -113,6 +113,7 @@ flowchart TD
 - **An ID** is never worked out from the name of a model. An ID that already belongs to another model, or that differs from the one in the catalog, is an open point.
 - **A price that begins later** can already be in the catalog, because somebody added it by hand. If the page then shows a third price, the script leaves the change to a person.
 - **A changed context window** is replaced, because the catalog keeps no date for it.
+- **What Claude Code does with a model** is kept as it is, and the report says nothing of it. The two pages do not tell the auto-compact window that Claude Code uses by default, nor how much context it uses without the suffix `[1m]`. A person brings [these figures](0005-pricing.md#what-claude-code-does-with-a-model) and their day up to date by hand, from the documentation of Claude Code. A model that the script adds gets none, so its default is not known until then.
 - **A model that the pages no longer list** stays in the catalog, because calls of the past still need its price. The report names it.
 - **An answer that nothing asked for** is an open point too, so that a misspelled name does not go unnoticed. The two options are looked at apart, so a name that belongs to the other one counts as misspelled.
 - **Pages that are older than the catalog** are an open point, because they cannot say what is new.
@@ -123,7 +124,7 @@ The script only adds what is new today. A change that was missed or a figure tha
 
 ## Writing the file
 
-The rules of the file belong to the server, which checks them when it reads the catalog. The script does not repeat them all. Three things keep the two from drifting apart:
+The rules of the file belong to the server, which checks them when it reads the catalog. The script does not repeat them all, but it checks the figures of Claude Code as strictly as the server does, because it only passes them on. When a page gives a model a smaller context window than these figures fit in, the script still keeps them. The server's tests then refuse the new file, and a person corrects the figures by hand. Three things keep the two from drifting apart:
 
 - The script refuses a catalog with a property that it does not know, so a new property is never lost.
 - It also refuses a catalog that it would not write back exactly as it is. A test holds the catalog that ships to this.

@@ -3,7 +3,7 @@ id: "0005"
 title: Pricing
 description: "How BITE and the cost of a call are worked out, what the catalog of models holds, including how Claude Code runs each, how a call gets its price from it, and what is reported instead of guessed."
 createdAt: 2026-12-24T08:05:05Z
-updatedAt: 2026-12-26T08:26:34Z
+updatedAt: 2026-12-26T09:05:45Z
 ---
 
 # Pricing
@@ -89,7 +89,7 @@ On 2026-12-26, the documentation named three cases:
 
 The documentation does not name the Mythos models. They have a million tokens of context, but nothing says whether Claude Code compacts them at 400,000. They therefore have no part `claudeCode`, which means that the default is not known.
 
-The figures have no history. When one changes, replace it and its day: it says what Claude Code does now, and nothing that is past is worked out from it.
+The figures have no history. When one changes, replace it and its day by hand, from the documentation of Claude Code: it says what Claude Code does now, and nothing that is past is worked out from it. The script of [Updating the prices](0019-updating-the-prices.md) keeps the figures as they are, compares them with nothing and gives none to a model that it adds.
 
 ### Prices over time
 

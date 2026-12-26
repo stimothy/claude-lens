@@ -11,7 +11,7 @@ from decimal import Decimal
 from pathlib import Path
 from unittest import mock
 
-from model_prices.catalog import Catalog, catalog_text, read_catalog
+from model_prices.catalog import Catalog, ClaudeCodeFigures, catalog_text, read_catalog
 from model_prices.command_line import Workplace, run
 from model_prices.pages.made_up_pages import MODELS_PAGE, PRICING_PAGE, changed
 from model_prices.pages.page_source import (
@@ -90,6 +90,29 @@ class CommandLineTest(unittest.TestCase):
         prices = self._catalog().models[0].prices
         self.assertEqual([dated.applies_from for dated in prices], [None, date(2030, 1, 15)])
         self.assertEqual([dated.price.base_input_price for dated in prices], [Decimal("6"), Decimal("4")])
+
+    def test_what_claude_code_does_with_a_model_is_kept_and_not_reported(self) -> None:
+        figures = ClaudeCodeFigures(
+            read_on=date(2030, 1, 3),
+            default_auto_compact_window_in_tokens=1500,
+            context_window_without_suffix_in_tokens=2000,
+        )
+        catalog: Catalog = self._catalog()
+        sonata, old_sonata, _ballad = catalog.models
+        # The model that is missing is new to the script, which adds it again.
+        models = (replace(sonata, claude_code=figures), old_sonata)
+        self.catalog.write_text(catalog_text(replace(catalog, models=models)), encoding="utf-8")
+
+        result: Result = self._run(
+            "--changed-on", f"{SONATA_ID}=2030-01-15", "--write", pages=_pages_with_a_lower_price()
+        )
+
+        self.assertEqual(result.exit_code, 0)
+        self.assertNotIn("claudeCode", result.output)
+        self.assertNotIn("1500", result.output)
+        written: Catalog = self._catalog()
+        self.assertEqual(len(written.models[0].prices), 2)
+        self.assertEqual([model.claude_code for model in written.models], [figures, None, None])
 
     def test_the_report_names_every_finding(self) -> None:
         catalog: Catalog = self._catalog()

@@ -10,6 +10,7 @@ from typing import Callable
 from model_prices.catalog import (
     Catalog,
     CatalogModel,
+    ClaudeCodeFigures,
     DatedPrice,
     InvalidCatalogError,
     LargePromptPrice,
@@ -49,6 +50,11 @@ CATALOG = Catalog(
             name="Poem 2",
             context_window_in_tokens=5000,
             prices=(DatedPrice(None, SMALL_PRICE), DatedPrice(date(2030, 1, 5), FULL_PRICE)),
+            claude_code=ClaudeCodeFigures(
+                read_on=date(2030, 1, 20),
+                default_auto_compact_window_in_tokens=1500,
+                context_window_without_suffix_in_tokens=2000,
+            ),
         ),
         CatalogModel("claude-ode-1", "Ode 1", 4000, (DatedPrice(None, SMALL_PRICE),)),
     ),
@@ -61,6 +67,11 @@ CATALOG_TEXT = """{
       "id": "claude-poem-2",
       "name": "Poem 2",
       "contextWindowInTokens": 5000,
+      "claudeCode": {
+        "readOn": "2030-01-20",
+        "defaultAutoCompactWindowInTokens": 1500,
+        "contextWindowWithoutSuffixInTokens": 2000
+      },
       "prices": [
         {
           "appliesFrom": null,
@@ -170,6 +181,52 @@ class CatalogTest(unittest.TestCase):
                 with self.assertRaisesRegex(InvalidCatalogError, message.replace("[", r"\[")):
                     read_catalog(json.dumps(content, indent=2) + "\n")
 
+    def test_figures_of_claude_code_that_the_server_would_refuse_are_refused(self) -> None:
+        day, default, without_suffix = (
+            "readOn",
+            "defaultAutoCompactWindowInTokens",
+            "contextWindowWithoutSuffixInTokens",
+        )
+        cases: dict[str, tuple[Callable[[dict[str, object]], object], str]] = {
+            "no day": (lambda figures: figures.pop(day), day),
+            "a day that does not exist": (lambda figures: figures.update({day: "2030-02-30"}), day),
+            "no default window": (lambda figures: figures.pop(default), default),
+            "a default window as text": (lambda figures: figures.update({default: "1500"}), default),
+            "a default window with a fraction": (lambda figures: figures.update({default: 1500.5}), default),
+            "a default window of zero": (lambda figures: figures.update({default: 0}), default),
+            "no number for the window without the suffix": (
+                lambda figures: figures.update({without_suffix: None}),
+                without_suffix,
+            ),
+            "a negative window without the suffix": (
+                lambda figures: figures.update({without_suffix: -2000}),
+                without_suffix,
+            ),
+            "an unknown figure": (lambda figures: figures.update(extra=1), "extra"),
+            "a default beyond the window without the suffix": (
+                lambda figures: figures.update({default: 2001}),
+                "context window",
+            ),
+            "a window without the suffix beyond the model's own": (
+                lambda figures: figures.update({without_suffix: 5001}),
+                "context window",
+            ),
+        }
+        for name, (break_it, message) in cases.items():
+            with self.subTest(name):
+                content: dict[str, object] = json.loads(CATALOG_TEXT)
+                break_it(_object(_model(content)["claudeCode"]))
+
+                with self.assertRaisesRegex(InvalidCatalogError, message):
+                    read_catalog(json.dumps(content, indent=2) + "\n")
+
+    def test_claude_code_cannot_fill_more_than_the_whole_context_window_of_a_model_without_a_suffix(self) -> None:
+        whole_window: str = _with_the_default_as_the_only_figure(5000)
+
+        self.assertEqual(catalog_text(read_catalog(whole_window)), whole_window)
+        with self.assertRaisesRegex(InvalidCatalogError, "context window"):
+            read_catalog(_with_the_default_as_the_only_figure(5001))
+
     def test_prices_out_of_order_are_refused(self) -> None:
         for later in ("2030-01-05", "2030-01-04"):
             with self.subTest(later):
@@ -213,6 +270,13 @@ class CatalogTest(unittest.TestCase):
                 "multipliers.batch": "0.5",
             },
         )
+
+
+def _with_the_default_as_the_only_figure(tokens: int) -> str:
+    content: dict[str, object] = json.loads(CATALOG_TEXT)
+    _model(content).update(claudeCode={"readOn": "2030-01-20", "defaultAutoCompactWindowInTokens": tokens})
+
+    return json.dumps(content, indent=2) + "\n"
 
 
 def _model(content: dict[str, object]) -> dict[str, object]:

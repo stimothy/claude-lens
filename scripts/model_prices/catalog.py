@@ -1,7 +1,7 @@
 """The catalog of models and prices: what it holds, and how its file is read and written.
 
 The rules of the file belong to the server, which checks them in parse-model-catalog.ts. This module refuses only what
-the script could not work with or would lose.
+the script could not work with or would lose, and figures of Claude Code that the server would refuse.
 """
 
 from __future__ import annotations
@@ -65,13 +65,29 @@ class DatedPrice:
 
 
 @dataclass(frozen=True)
+class ClaudeCodeFigures:
+    """How Claude Code runs a model by default. The script only keeps this, because its pages say nothing of it.
+
+    Without its suffix, a model can have less context than its own window. This is None when it has all of it anyway.
+    """
+
+    read_on: date
+    default_auto_compact_window_in_tokens: int
+    context_window_without_suffix_in_tokens: int | None
+
+
+@dataclass(frozen=True)
 class CatalogModel:
-    """A model with all its known prices, from the oldest to the newest. There is always at least one."""
+    """A model with all its known prices, from the oldest to the newest. There is always at least one.
+
+    What Claude Code does with it is None when that is not known, as for a model that the script has just added.
+    """
 
     id: str
     name: str
     context_window_in_tokens: int
     prices: tuple[DatedPrice, ...]
+    claude_code: ClaudeCodeFigures | None = None
 
 
 @dataclass(frozen=True)
@@ -113,6 +129,7 @@ def catalog_text(catalog: Catalog) -> str:
                 "id": model.id,
                 "name": model.name,
                 "contextWindowInTokens": model.context_window_in_tokens,
+                **_claude_code_content(model.claude_code),
                 "prices": [
                     {
                         "appliesFrom": dated.applies_from and dated.applies_from.isoformat(),
@@ -153,6 +170,19 @@ def read_day(text: str) -> date:
 
 def _refuse_constant(name: str) -> NoReturn:
     raise ValueError(f"{name} is no number of JSON.")
+
+
+def _claude_code_content(figures: ClaudeCodeFigures | None) -> dict[str, dict[str, str | int]]:
+    if figures is None:
+        return {}
+    content: dict[str, str | int] = {
+        "readOn": figures.read_on.isoformat(),
+        "defaultAutoCompactWindowInTokens": figures.default_auto_compact_window_in_tokens,
+    }
+    if figures.context_window_without_suffix_in_tokens is not None:
+        content["contextWindowWithoutSuffixInTokens"] = figures.context_window_without_suffix_in_tokens
+
+    return {"claudeCode": content}
 
 
 def _price_content(price: Price) -> dict[str, Decimal | dict[str, Decimal]]:
@@ -198,7 +228,7 @@ def _catalog(content: object) -> Catalog:
 
 
 def _model(content: object, place: str) -> CatalogModel:
-    properties = _properties(content, place, {"id", "name", "contextWindowInTokens", "prices"})
+    properties = _properties(content, place, {"id", "name", "contextWindowInTokens", "prices"}, {"claudeCode"})
     prices = tuple(
         _dated_price(price, f"{place}.prices[{index}]")
         for index, price in enumerate(_items(properties["prices"], f"{place}.prices"))
@@ -206,12 +236,34 @@ def _model(content: object, place: str) -> CatalogModel:
     if not _are_in_order([dated.applies_from for dated in prices]):
         raise InvalidCatalogError(f"The prices of {place} are missing or not in order.")
 
+    window: int = _whole_number(properties["contextWindowInTokens"], f"{place}.contextWindowInTokens")
+
     return CatalogModel(
         id=_text(properties["id"], f"{place}.id"),
         name=_text(properties["name"], f"{place}.name"),
-        context_window_in_tokens=_whole_number(properties["contextWindowInTokens"], f"{place}.contextWindowInTokens"),
+        context_window_in_tokens=window,
         prices=prices,
+        claude_code=_claude_code(properties["claudeCode"], f"{place}.claudeCode", window)
+        if "claudeCode" in properties
+        else None,
     )
+
+
+def _claude_code(content: object, place: str, context_window_in_tokens: int) -> ClaudeCodeFigures:
+    default, without_suffix = "defaultAutoCompactWindowInTokens", "contextWindowWithoutSuffixInTokens"
+    properties = _properties(content, place, {"readOn", default}, {without_suffix})
+    figures = ClaudeCodeFigures(
+        read_on=_day(properties["readOn"], f"{place}.readOn"),
+        default_auto_compact_window_in_tokens=_token_count(properties[default], f"{place}.{default}"),
+        context_window_without_suffix_in_tokens=_token_count(properties[without_suffix], f"{place}.{without_suffix}")
+        if without_suffix in properties
+        else None,
+    )
+    used_window: int = figures.context_window_without_suffix_in_tokens or context_window_in_tokens
+    if not figures.default_auto_compact_window_in_tokens <= used_window <= context_window_in_tokens:
+        raise InvalidCatalogError(f"{place} has a larger window than the context window that it has to fit in.")
+
+    return figures
 
 
 def _are_in_order(days: list[date | None]) -> bool:
@@ -304,6 +356,14 @@ def _whole_number(content: object, place: str) -> int:
         raise InvalidCatalogError(f"{place} is not a whole number.")
 
     return int(number)
+
+
+def _token_count(content: object, place: str) -> int:
+    count: int = _whole_number(content, place)
+    if count <= 0:
+        raise InvalidCatalogError(f"{place} is not above zero.")
+
+    return count
 
 
 def _day(content: object, place: str) -> date:
