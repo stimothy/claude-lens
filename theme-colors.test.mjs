@@ -157,6 +157,7 @@ test.each([
   '<p style={{ textDecoration: "underline red" }} />',
   '<p style={{ textEmphasis: "filled red" }} />',
   'const COLOR_VISION_SAMPLE = "red";',
+  'const COLOR_VISION_STROKE = "Canvas";',
   'const COLOR_HINT = "For people who cannot tell red from green.";',
   'const lines = pick(["linear-gradient(to right, red 10%, blue)"]);',
   'function strokeOf() { return "canvas"; }',

@@ -3,7 +3,7 @@ id: "0010"
 title: Web app
 description: "How the web app is laid out and built, what its frame gives every page, how it asks the server, how it fits a narrow screen, how its theme works, how it draws charts, and how it is kept from loading anything from outside."
 createdAt: 2026-12-24T11:24:00Z
-updatedAt: 2026-12-26T07:48:40Z
+updatedAt: 2026-12-26T08:04:34Z
 ---
 
 # Web app
@@ -114,15 +114,15 @@ Every color is written as a pair, `light-dark(light, dark)`, so none can lack on
 
 No other style sheet and no code may name a color. The test [theme-colors.test.mjs](../../theme-colors.test.mjs) refuses a color in the theme that is not a pair, and any color in the other style sheets, whether it is written as a number, with a function or by its name, such as `red`. A name that is written with an escape, such as `C\61nvas`, counts as the name that it stands for. The names of the system's colors, such as `CanvasText`, count too, and so does `transparent`: it is a color of its own and can hide a text, so a style sheet that needs it has to take it from the theme. The theme holds only pairs so far, so the test has to learn of it there first. `currentColor` is allowed on purpose. It names no color but takes the one that the theme gave the element, as icons and borders need.
 
-The same test reads every string in the `.ts` and `.tsx` files of the app and its stories, because a component can be handed a color there. It leaves out the unit tests and the test helpers, whose colors are made up. A number or a function for a color is refused in any string. A name is refused where a color is asked for, such as in the attribute `stroke` or in a variable named `AXIS_COLOR`, and in a string that can only be the value of a property, such as `1px solid red`. A sentence may speak of a red dot. It is still refused inside something whose name asks for a color, such as `COLOR_HINT`, unless that name speaks of color vision. A string that is nothing but such a name, such as a label "Orange", is refused as well, because nothing tells it from a color.
+The same test reads every string in the `.ts` and `.tsx` files of the app and its stories, because a component can be handed a color there. It leaves out the unit tests and the test helpers, whose colors are made up. A number or a function for a color is refused in any string. A name is refused where a color is asked for, such as in the attribute `stroke` or in a variable named `AXIS_COLOR`, and in a string that can only be the value of a property, such as `1px solid red`. Of the names around a string, only the nearest counts: in `AXIS_COLORS = { dark: "Canvas" }` that is `dark`, which asks for no color. A sentence may speak of a red dot. It is still refused where the nearest name asks for a color, such as `COLOR_HINT`. The words "color vision" in a name ask for none, so `COLOR_VISION_HINT` can hold such a sentence. A string that is nothing but the name of a color, such as a label "Orange", is refused as well, because nothing tells it from a color.
 
 The test looks at the code and does not run it, so some colors get past it and are left to the review. These are known:
 
 - a color that is put together while the app runs, such as `"r" + "ed"`;
 - a color that a library brings itself. For the charts, [their story](#charts) sees it, because it looks at what the browser shows;
 - a color in `index.html` or in an image, which the test does not read;
-- a name of the system's colors that is also an ordinary word, such as `Canvas` or `Menu`, where no name around it asks for a color. This holds also for what is handed to a function, as in `setProperty("color", "Canvas")` and `setAttribute("stroke", "canvas")`;
-- a name of a color in a string with a word that the test does not know from the values of properties, where no name around it asks for a color. Examples are the variables `tone = "red !important"` and `sky = "radial-gradient(circle, red, blue)"`.
+- a name of the system's colors that is also an ordinary word, such as `Canvas` or `Menu`, where the nearest name around it asks for no color, or where there is none. An example is `AXIS_COLORS = { dark: "Canvas" }`. The name of a function does not count for what is handed to it, and neither does another text that is handed over with it, as in `setProperty("color", "Canvas")` and `setAttribute("stroke", "canvas")`;
+- a name of a color in a string with a word that the test does not know from the values of properties, where the nearest name around it asks for no color, or where there is none. Examples are the variables `tone = "red !important"` and `sky = "radial-gradient(circle, red, blue)"`.
 
 Every color of the theme stands in one of four blocks of [theme.css](../../packages/web/src/theme/theme.css), one for the default colors and one for each type of color blindness. The test in the [next section](#colors-that-can-be-told-apart) refuses one anywhere else, such as inside `@media`. A color there would be shown only at times, and neither that test nor the story that measures the contrast would see it.
 

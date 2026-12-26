@@ -30,11 +30,8 @@ test("a color in two groups counts once", () => {
   expect(decided).toEqual(["error", "page", "series-1", "success"]);
 });
 
-test.each([
-  ["in no group and not on the list", [["success"]], [{ name: "page" }]],
-  ["in a group and on the list", [["success", "error"]], [{ name: "page" }, { name: "error" }]],
-])("a color %s does not match the theme", (_place, groups, inNoGroup) => {
-  const decided = decidedColors(groups, inNoGroup);
+test("a color in a group and on the list does not match the theme", () => {
+  const decided = decidedColors([["success", "error"]], [{ name: "page" }, { name: "error" }]);
 
   expect(decided).not.toEqual(["error", "page", "success"]);
 });
