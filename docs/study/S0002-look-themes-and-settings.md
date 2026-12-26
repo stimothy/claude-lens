@@ -3,7 +3,7 @@ id: "S0002"
 title: Look, themes and settings
 description: "How the second milestone brings the visual design, the logo, the final colors in eight sets and a page for the settings, starting with drafts from which the Commander picks."
 createdAt: 2026-12-26T06:38:54Z
-updatedAt: 2026-12-26T07:57:36Z
+updatedAt: 2026-12-26T08:29:21Z
 ---
 
 # Look, themes and settings
@@ -65,7 +65,7 @@ The work goes in three steps. First come the parts that need no look: tidying, c
 
 ### The drafts
 
-**What each draft shows.** Three drafts, each a whole look with made-up sessions. A draft is a set of colors in all eight versions, a type and spacing, a header and footer with a logo, the list, the page of a session with its charts, the notices, and the page for the settings. Each also has one picture that looks ahead to the third milestone, as [Risks](#risks-and-out-of-scope) explains.
+**What each draft shows.** Three drafts, each a whole look with made-up sessions. A draft is a set of colors in all eight versions, a type and spacing, a header and footer with a logo, which both stay in view while the page scrolls ([D0134](../decisions/2026-12-26.md#d0134-the-header-and-the-footer-stay-in-view-while-a-page-scrolls)), the list, the page of a session with its charts, the notices, and the page for the settings. Each also has one picture that looks ahead to the third milestone, as [Risks](#risks-and-out-of-scope) explains.
 
 **The drafts differ in more than color.** Three drafts of the same layout would be a choice between paints. Each therefore takes another option of the largest open points:
 
@@ -188,7 +188,7 @@ flowchart TD
 | 4. `feat:` Route for the settings | Adds `GET /api/settings`, its type, and the default window to the catalog if question 10 says so | `contract`, `server` | 1, questions 6 and 10 |
 | 5. Drafts | Draws the three drafts and the logos, runs the checks, takes the pictures. Its branch holds the link color to the distance too | A branch of its own | 2 and 3, questions 1, 2, 3 and 12 |
 | 6. `feat:` Final colors and type | Puts the eight sets, the fifth line color, the type and the sizes into the theme | `theme/`, `look/` | The pick |
-| 7. `feat:` Frame, logo and notices | Final header and footer, logo, icon of the tab, the look of the notices, a story at a text size of 24 pixels. Closes G0029 | `frame/`, `connection/`, `reading/`, `index.html`, `app.stories.tsx`, `end-to-end/` | 6, question 13 |
+| 7. `feat:` Frame, logo and notices | Final header and footer, which stay in view while a page scrolls, logo, icon of the tab, the look of the notices, a story at a text size of 24 pixels. Closes G0029 | `frame/`, `connection/`, `reading/`, `index.html`, `app.stories.tsx`, `end-to-end/` | 6, question 13 |
 | 8. `feat:` List of sessions | The list as picked, and what both pages share. A least cost below a cent gets the digits it needs. Closes G0031 and Q0012 | `sessions/list/`, the files beside it, `figures/` | 6, question 4 |
 | 9. `feat:` Page of a session | The facts, the tokens and the charts as picked. Closes Q0013 | `sessions/details/`, `charts/` | 6, questions 4 and 5 |
 | 10. `feat:` Page for the settings | The page, its link in the header, the choices of the theme in their final place, and tabs that follow each other. Brings the roadmap up to date and removes this study | `settings/`, `api/`, `theme/`, `frame/`, `routes.tsx` | 4, 7, 8 and 9, question 9 |

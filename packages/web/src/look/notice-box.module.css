@@ -1,0 +1,6 @@
+.box:not(:empty) {
+  margin-bottom: var(--distance-large);
+  padding: var(--distance-small) var(--distance-medium);
+  border: 1px solid var(--color-warning);
+  border-radius: var(--corner);
+}

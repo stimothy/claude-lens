@@ -9,7 +9,7 @@
 
 .skip {
   position: absolute;
-  padding: 0.5rem 1rem;
+  padding: var(--distance-small) var(--distance-large);
   border: 0;
   background: var(--color-action);
   color: var(--color-action-text);
@@ -26,8 +26,8 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem 1rem;
-  padding: 0.75rem 1rem;
+  gap: var(--distance-small) var(--distance-large);
+  padding: var(--distance-medium) var(--distance-large);
   background: var(--color-surface);
 }
 
@@ -35,7 +35,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem 1rem;
+  gap: var(--distance-small) var(--distance-large);
 }
 
 .home {
@@ -45,7 +45,7 @@
 
 .content {
   flex: 1;
-  padding: 1rem;
+  padding: var(--distance-large);
 }
 
 .footer {

@@ -185,6 +185,35 @@ test("styles whose pairs of colors were rewritten for older browsers are refused
   expect(() => check({ styles })).toThrow("light-dark()");
 });
 
+test.each([
+  ["a { padding: var(--distance-medum); }", "--distance-medum"],
+  ["a { margin: calc(2 * VAR( --distnce-small )); }", "--distnce-small"],
+  ["a { color: var(--color-txt, var(--color-page)); }", "--color-txt"],
+  ["a { color: var(--color-page, var(--color-txt)); }", "--color-txt"],
+  ["a { color: var(--Color-Page); }", "--Color-Page"],
+  ["a { --empty: ; padding: var(--empty); }", "--empty"],
+  ["a { --empty: /* 1px */; padding: var(--empty); }", "--empty"],
+  ["/* a { --mine: 1px; } */ a { padding: var(--mine); }", "--mine"],
+])("styles that use a name without a value are refused: %s", (part, name) => {
+  expect(() => check({ styles: `${THEME}\n${part}` })).toThrow(`use ${name}, to which no style sheet gives a value`);
+});
+
+test("styles may use a name that any of them gives a value, or that a component sets", () => {
+  const styles = [
+    ["/assets/app.css", "a{--mine:1px;margin:var(--space-above) var(--time-axis);padding:var(--mine) var(--size)}"],
+    [
+      "/assets/theme.css",
+      `${THEME}:root{--color-text:var(--color-page);--size:1px}/* var(--none) */a{content:"var(--none)"}`,
+    ],
+  ];
+
+  expect(() => checkBuiltPage({ html: PAGE, styles, files: FILES })).not.toThrow();
+});
+
+test.each(['"x"', "'x'", '""', '/* c */ "x"', "url(#a)"])("a name whose whole value is %s has a value", (value) => {
+  expect(() => check({ styles: `${THEME} a{--mine:${value};content:var(--mine)}` })).not.toThrow();
+});
+
 test("the program reads the page, its styles and the names of the files from the build", () => {
   expect(runs.withoutBuild).toEqual({ failed: true, output: expect.stringContaining("Run npm run build first") });
   expect(runs.withOwnFiles).toEqual({ failed: false, output: "The built page loads only its own files.\n" });

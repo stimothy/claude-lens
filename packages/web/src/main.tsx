@@ -18,6 +18,7 @@ import { shareWhileShown } from "./live/sharing/share-while-shown";
 import { SharedLiveUpdates } from "./live/sharing/shared-live-updates";
 import { appRoutes } from "./routes";
 import { LocalStorageThemeChoices } from "./theme/local-storage-theme-choices";
+import "./theme/sizes.css";
 import "./theme/theme.css";
 
 const root: HTMLElement | null = document.getElementById("root");

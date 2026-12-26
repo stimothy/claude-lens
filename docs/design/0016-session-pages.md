@@ -3,7 +3,7 @@ id: "0016"
 title: Session pages
 description: "What the pages of the web app show of the sessions, what they say of what is not known, and what they do when the server gives no answer."
 createdAt: 2026-12-25T05:44:33Z
-updatedAt: 2026-12-26T06:55:51Z
+updatedAt: 2026-12-26T08:24:09Z
 ---
 
 # Session pages
@@ -131,4 +131,4 @@ While a newer answer for the charts is only on its way, the amount above a chart
 
 ## Where the look stands
 
-The look of both pages is provisional, and each part of it stands in one place: an entry of the list in `list/session-entry.tsx`, the facts of a single session in `details/facts-of-session.tsx`, its tokens in `details/table-of-tokens.tsx`, its growth in `details/over-time/`, the charts in `charts/totals-over-time.tsx`, the look of the facts on both pages and of the line on the two figures in `session-facts.module.css`, every text in `wording.ts`, the size of a part of the list in `list/list-of-sessions.tsx`, and the formats in `figures/formats.ts`. Amounts and times follow the language and the time zone of the browser. The texts of the app are English.
+The look of both pages is provisional, and each part of it stands in one place: an entry of the list in `list/session-entry.tsx`, the facts of a single session in `details/facts-of-session.tsx`, its tokens in `details/table-of-tokens.tsx`, its growth in `details/over-time/`, what the two tables have in common and the button "Try again" in the [topic `look`](0010-web-app.md#the-shared-pieces), the charts in `charts/totals-over-time.tsx`, the look of the facts on both pages and of the line on the two figures in `session-facts.module.css`, every text in `wording.ts`, the size of a part of the list in `list/list-of-sessions.tsx`, and the formats in `figures/formats.ts`. Amounts and times follow the language and the time zone of the browser. The texts of the app are English.

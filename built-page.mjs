@@ -1,5 +1,6 @@
 // Says what the built page of the web app may hold: the few elements and attributes that it is known to need, and only
-// addresses of files of the build. Everything else is refused, so that nothing has to be foreseen.
+// addresses of files of the build. Everything else is refused, so that nothing has to be foreseen. The styles may use only
+// names that have a value.
 // docs/design/0010-web-app.md explains it.
 
 import { CONTENT_SECURITY_POLICY } from "./packages/web/content-security-policy.mjs";
@@ -42,6 +43,11 @@ const PART_OF_STYLES =
 // An address of another server cannot be written without one of these.
 const COULD_BE_ADDRESS = /[/\\:]/;
 
+const USED_NAME = /var\(\s*(--[^\s,()]+)/gi;
+const NAME_WITH_VALUE = /(?<=^|[{};\s])(--[^\s:;{}()]+)\s*:\s*[^\s;}]/g;
+// The charts set these two themselves, in totals-over-time.tsx, because they give the library the same sizes as numbers.
+const NAMES_SET_BY_A_COMPONENT = ["--space-above", "--time-axis"];
+
 /**
  * Checks the built page and its styles.
  *
@@ -49,7 +55,8 @@ const COULD_BE_ADDRESS = /[/\\:]/;
  * @param {string} build.html The page.
  * @param {[string, string][]} build.styles The path and the content of each style sheet.
  * @param {string[]} build.files The path of every file of the build, from the root of the site, such as /index.html.
- * @throws {Error} If the page or a style sheet holds anything that is not known to be harmless.
+ * @throws {Error} If the page or a style sheet holds anything that is not known to be harmless, or if a style sheet uses a
+ *   name that has no value.
  */
 export function checkBuiltPage({ html, styles, files }) {
   const [start, policy, firstScript] = START.exec(html) ?? [];
@@ -76,6 +83,7 @@ export function checkBuiltPage({ html, styles, files }) {
   for (const [file, content] of styles) {
     checkAddresses(file, addressesInStyles(file, content), files);
   }
+  checkNames(styles.map(([, content]) => content.replace(PART_OF_STYLES, withoutContent)).join("\n"));
 }
 
 function tagsOf(html) {
@@ -125,4 +133,24 @@ function checkAddresses(place, addresses, files) {
       throw new Error(`${place} of the built web app names ${address}, which is no file of the build.`);
     }
   }
+}
+
+// A quoted text or a url() stays a value, but a comment is none.
+function withoutContent(part) {
+  return part.startsWith("/*") ? " " : '""';
+}
+
+// A browser drops a value that uses an unknown name, without a word.
+function checkNames(styles) {
+  const known = [...namesIn(styles, NAME_WITH_VALUE), ...NAMES_SET_BY_A_COMPONENT];
+  const unknown = namesIn(styles, USED_NAME).find((name) => !known.includes(name));
+  if (unknown !== undefined) {
+    throw new Error(
+      `The built styles use ${unknown}, to which no style sheet gives a value. Either the name is misspelled, or the page does not load the style sheet that holds it. A name that a component sets is added to the list in built-page.mjs knowingly.`,
+    );
+  }
+}
+
+function namesIn(styles, pattern) {
+  return [...styles.matchAll(pattern)].map(([, name]) => name);
 }

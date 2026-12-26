@@ -8,6 +8,7 @@ import {
   UnknownPlaceError,
 } from "../api";
 import { Connection, isCutOff } from "../live";
+import { Button } from "../look";
 import styles from "./answer-notices.module.css";
 import { NEWEST_SESSIONS } from "./places";
 import { WORDING } from "./wording";
@@ -86,9 +87,7 @@ function FailureNotice({ failure, serverFailure, olderAnswer, askAgain }: Failur
   if (failure instanceof ServerFailureError) {
     return (
       <Notice text={withOlderAnswer(serverFailure, olderAnswer)}>
-        <button type="button" className={styles.button} onClick={askAgain}>
-          {WORDING.tryAgain}
-        </button>
+        <Button onClick={askAgain}>{WORDING.tryAgain}</Button>
       </Notice>
     );
   }

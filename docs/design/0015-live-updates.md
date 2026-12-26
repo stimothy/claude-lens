@@ -3,7 +3,7 @@ id: "0015"
 title: Live updates
 description: "How the pages of a browser share one stream of events, what each event makes a page ask for, what a page says when it has lost the server or has stopped it, and how it shows the state of the reading."
 createdAt: 2026-12-25T03:39:37Z
-updatedAt: 2026-12-26T06:40:39Z
+updatedAt: 2026-12-26T08:24:09Z
 ---
 
 # Live updates
@@ -109,7 +109,7 @@ A session that lacks something carries [a mark in the list](0016-session-pages.m
 
 ## Where the texts and the look stand
 
-All of this is provisional. The texts stand in `connection/wording.ts` and `reading/wording.ts`, and the look in the style sheet beside each.
+All of this is provisional. The texts stand in `connection/wording.ts` and `reading/wording.ts`, and the look in the style sheets beside them. The box of the notice and the look of the buttons come from the [topic `look`](0010-web-app.md#the-shared-pieces).
 
 ## How it is tested
 

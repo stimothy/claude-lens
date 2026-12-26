@@ -1,0 +1,9 @@
+.list {
+  margin-inline-start: var(--distance-small);
+  padding: var(--distance-tiny) var(--distance-small);
+  border: 1px solid var(--color-border);
+  border-radius: var(--corner);
+  background: var(--color-page);
+  color: var(--color-text);
+  font: inherit;
+}

@@ -3,7 +3,7 @@ id: "0010"
 title: Web app
 description: "How the web app is laid out and built, what its frame gives every page, how it asks the server, how it fits a narrow screen, how its theme works, how it draws charts, and how it is kept from loading anything from outside."
 createdAt: 2026-12-24T11:24:00Z
-updatedAt: 2026-12-26T08:04:34Z
+updatedAt: 2026-12-26T08:24:09Z
 ---
 
 # Web app
@@ -18,7 +18,8 @@ Each folder in `src/` is a topic, as in the server, and other topics reach it on
 
 | Place | What it holds |
 | --- | --- |
-| `src/theme/` | The colors, the choice of the user and the switch for it |
+| `src/look/` | The [pieces that the pages share](#the-shared-pieces), such as the button |
+| `src/theme/` | The colors, the [named sizes](#the-named-sizes), the choice of the user and the switch for it |
 | `src/frame/` | What stands around every page, and the pages for an unknown address and for a failure |
 | `src/figures/` | How amounts, counts and times are written |
 | `src/charts/` | How totals over time are [drawn](#charts) |
@@ -31,7 +32,7 @@ Each folder in `src/` is a topic, as in the server, and other topics reach it on
 | `src/window-fit.stories.tsx` | The stories that test this check |
 | `vite.config.mjs`, `page-head.mjs`, `content-security-policy.mjs` | The build |
 
-A topic may import only the topics above it in the list `WEB_TOPICS`: the pages stand in the frame, and the frame knows no page. The web app imports nothing from the server and no module of Node.js. The two share only the types of the answers, which stand in `packages/contract`. [Import boundaries](0004-workspace-and-checks.md#import-boundaries) describes how this is checked.
+A topic may import only the topics above it in the list `WEB_TOPICS`: the pages stand in the frame, and the frame knows no page. The topic `look` stands first, so every other one can use it and it knows none of them. The web app imports nothing from the server and no module of Node.js. The two share only the types of the answers, which stand in `packages/contract`. [Import boundaries](0004-workspace-and-checks.md#import-boundaries) describes how this is checked.
 
 The compiler options differ from those of the server in three points. The code runs in a browser, so it knows the types of the browser and not those of Node.js. Vite resolves the imports, so the compiler follows the rules of a bundler. And JSX is allowed. The stories and the tests load packages that bring in the types of Node.js for every file that is checked with them. The type check therefore runs a second time without them, with `tsconfig.build.json`, and this run refuses `process` or `Buffer` in the app's own code. The type check, the linter and the formatter cover the configuration of Storybook too. The files of the build are JavaScript, which only the linter and the formatter check.
 
@@ -153,6 +154,14 @@ A set for color blindness also has to hold as it is, for those who have a milder
 
 The calculation has limits. It cannot say whether real people with each type of color vision see what it says, and it looks at no form between the full one and none. It compares two colors as large areas, and thin lines are harder to tell apart. The default colors are not held to any type of color blindness: with deutan vision, their success and error look the same in the light theme. No color may therefore be the only sign of anything.
 
+### The named sizes
+
+The distances, the corners and the font sizes have names like the colors. They stand in [sizes.css](../../packages/web/src/theme/sizes.css) beside the colors. Four distances make a scale for the space around and between things, from `--distance-tiny` to `--distance-large`. A distance beside the scale is named after the one place that it is for, such as `--distance-list-indent`. These values are provisional as well.
+
+No other style sheet writes such a size as a figure. The test [named-sizes.test.mjs](../../named-sizes.test.mjs) looks at each `font-size`, `font`, `border-radius`, `margin`, `padding` and `gap`, with their longhands. It allows a name in `var(...)` without a value to fall back on, `0`, `auto`, `inherit`, a percentage, and a `calc(...)` over these. A length in any unit is a figure, also one that follows the text, such as `0.5lh`. The amounts of a chart need just that one, so it has the name `--distance-half-line`.
+
+Other measures stand where they are used: the width of a border, how wide or high something is, and the width at which a table changes its form. The test also misses a figure that another style sheet first puts into a custom property of its own, one in a property whose name is written with an escape, and one that a component sets through `style`. These are left to the review. It does not know which names there are either. A misspelled one is caught only once the app is built, by [the check of the built page](#what-the-check-of-the-built-page-refuses).
+
 ### How the choice is kept
 
 The switch in the header changes the two attributes at once and keeps the choice for the next visit. It keeps it through the port `ThemeChoices`, for which the start-up code picks the adapter `LocalStorageThemeChoices`. That one uses the browser's `localStorage`, under the names `claude-lens.theme` and `claude-lens.color-vision`. A stored value that the app does not know counts as no choice. The port saves the theme and the color set apart, and the adapter writes only the one that changed. A choice in one tab of the browser therefore never takes back one that was made in another, even when both save at the same moment. A tab that is open already shows the other choice after it is loaded anew.
@@ -178,6 +187,17 @@ sequenceDiagram
 ```
 
 The script is written in TypeScript in `src/first-script.ts` and uses the same code as the app for the names, the values and the storage. A small Vite plugin of the project, [page-head.mjs](../../packages/web/page-head.mjs), builds it into a file of its own and puts it at the top of the page.
+
+## The shared pieces
+
+The topic `look` holds what looks the same on every page, so that a change of the look is made once:
+
+- **`Button`** is what the user presses. Only the first button of the frame has a look of its own, because it lies over the header and shows only while it has the focus.
+- **`ChoiceField`** is a label with a native list, such as that of the themes. It shows the choice that it is given and keeps none itself.
+- **`NoticeBox`** is the box around the notice of a lost or a stopped server. It stays in the page while it is empty and takes no room then, because a screen reader reads out only what changes in a place that it knows already. The other notices are plain text and have no box.
+- **`tableStyles`** are the rules that the tables share. They are a style sheet and no component, because the tables hold different things and only look alike. A table takes the class `table` from there and adds one of its own, with [its form for a narrow place](#narrow-screens).
+
+A piece that has states of its own has a story. The others are seen in the stories of the pages.
 
 ## Charts
 
@@ -214,6 +234,7 @@ The check knows the few things that the page needs and refuses everything else, 
 - **Every address names a file of the build.** In the page, these are the attributes `src` and `href`. In the styles, they are every `url()` and every quoted text that holds `/`, `\` or `:`, wherever it stands, such as in `@import` or `image-set()`. No address of another server can be written without one of these three characters. A file that is named without them in `image-set()`, and is missing, is not noticed. There, an address that starts with `#` may stand too, because it points into the page itself.
 - **The styles hold nothing that the check cannot read.** It refuses a backslash outside a quoted text, because CSS reads `u\72l(` as `url(` and an escape could so hide an address. It refuses a quote without its partner and a `url()` whose bare address holds a quote, a space or a parenthesis, because what follows would be read wrongly. A comment may hold all of these. The check does not learn the spellings but refuses them all, and the build writes none today.
 - **The pairs of the theme were not rewritten.**
+- **Every name that the styles use has a value.** For each `var(--...)`, one of the built style sheets has to give the name a value, also when there is another value to fall back on. A browser would drop the whole value without a word, so a misspelled distance would be 0. The check also fails when the app no longer loads `sizes.css` or `theme.css`. Only `--space-above` and `--time-axis` are left out, because the charts set them while the page runs. A name in a component, such as the color of an axis, is not checked.
 
 The check does not look for addresses in the scripts, because the texts of React's error messages hold some that nothing loads. There, the policy alone is the guard.
 

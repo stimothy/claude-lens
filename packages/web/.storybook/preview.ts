@@ -1,6 +1,7 @@
 import type { Preview } from "@storybook/react-vite";
 
 import { readShownChoice, showChoice, ThemeChoice } from "../src/theme/theme-choice";
+import "../src/theme/sizes.css";
 import "../src/theme/theme.css";
 import { giveWindowItsWidth } from "./window-width";
 

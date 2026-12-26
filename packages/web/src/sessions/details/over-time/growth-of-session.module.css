@@ -1,5 +1,5 @@
 .heading {
-  margin: 1.5rem 0 0.5rem;
+  margin: var(--distance-above-heading) 0 var(--distance-small);
 }
 
 /* The words lie over the space that the charts are going to take, so nothing below moves once they are there. */
