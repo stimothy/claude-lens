@@ -3,7 +3,7 @@ id: "0004"
 title: Workspace and checks
 description: "How the monorepo is laid out and built, how its imports resolve, and how the type check, the linter, the formatter, the tests and the coverage mark hold the code to its conventions, the Python scripts included."
 createdAt: 2026-12-24T06:52:18Z
-updatedAt: 2026-12-26T08:25:36Z
+updatedAt: 2026-12-26T08:25:57Z
 ---
 
 # Workspace and checks
@@ -303,7 +303,7 @@ The [code workflow](../../.github/workflows/code.yml) runs on every pull request
 
 `End-to-end tests` builds the packages itself, downloads the browser and runs the tests of the whole flow. It waits for no other job and uploads nothing, also when it fails: what a failed test has to say stands in its log. Its limit is 10 minutes, so that both tests can reach their own limit and still tell what was wrong.
 
-The [test workflow](../../.github/workflows/test.yml) checks the scripts in three jobs, which all begin with `npm run scripts:install`. `Script tests` runs `npm run test:scripts`, `Script lint` runs `npm run lint:scripts`, and `Script format` runs `npm run format:scripts`. The ruleset requires only the first. All three use the Python that GitHub's runner brings along.
+The [test workflow](../../.github/workflows/test.yml) checks the scripts in four jobs, each of them a required check of its own. All begin with `npm run scripts:install`. Then `Script tests` runs `npm run test:scripts`, `Script lint` runs `npm run lint:scripts`, `Script format` runs `npm run format:scripts`, and `Script type check` runs `npm run typecheck:scripts`. They use the Python that GitHub's runner brings along, because the project [installs none](../decisions/2026-12-26.md#d0126-the-checks-of-the-python-scripts-use-the-python-that-is-already-on-the-machine). When it is older than 3.11, the installation fails and says so.
 
 As with the Markdown linter, the jobs have no path filter and do not run on `master`, for the reasons that [Markdown linting](0002-markdown-linting.md#one-version-and-one-configuration) gives.
 
