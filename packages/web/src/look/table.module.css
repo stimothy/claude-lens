@@ -1,0 +1,35 @@
+/*
+ * What every table has in common: a head, rows with a line above each, the first column at the start and all others, which
+ * hold numbers, at the end. How a table is laid out where it lacks the room is left to the table itself.
+ */
+.table {
+  width: 100%;
+  max-width: 40rem;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.table th,
+.table td {
+  padding: var(--distance-tiny) 0;
+  font-weight: normal;
+  text-align: end;
+  vertical-align: top;
+}
+
+.table td,
+.table th + th {
+  padding-inline-start: var(--distance-small);
+}
+
+.table th:first-child {
+  text-align: start;
+}
+
+.table thead th {
+  color: var(--color-text-muted);
+}
+
+.table tbody tr {
+  border-top: 1px solid var(--color-border);
+}

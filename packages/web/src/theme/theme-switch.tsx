@@ -1,5 +1,6 @@
 import { useState } from "react";
 
+import { ChoiceField } from "../look";
 import {
   COLOR_VISIONS,
   ColorVision,
@@ -28,14 +29,6 @@ const COLOR_VISION_LABELS: Record<ColorVision, string> = {
 export interface ThemeSwitchProps {
   /** Keeps each choice for the next visit. */
   choices: ThemeChoices;
-}
-
-interface ChoiceFieldProps<Value extends string> {
-  label: string;
-  options: readonly Value[];
-  optionLabels: Record<Value, string>;
-  value: Value;
-  onChoose: (value: Value) => void;
 }
 
 /** Lets the user choose the theme and the color set. A choice changes the page at once and is kept for the next visit. */
@@ -77,29 +70,5 @@ export function ThemeSwitch({ choices }: ThemeSwitchProps): React.ReactElement {
         onChoose={chooseColorVision}
       />
     </div>
-  );
-}
-
-function ChoiceField<Value extends string>(props: ChoiceFieldProps<Value>): React.ReactElement {
-  const { label, options, optionLabels, value, onChoose }: ChoiceFieldProps<Value> = props;
-
-  function chooseSelected(event: React.ChangeEvent<HTMLSelectElement>): void {
-    const chosen: Value | undefined = options[event.target.selectedIndex];
-    if (chosen !== undefined) {
-      onChoose(chosen);
-    }
-  }
-
-  return (
-    <label>
-      {label}
-      <select className={styles.select} value={value} onChange={chooseSelected}>
-        {options.map((option: Value): React.ReactElement => (
-          <option key={option} value={option}>
-            {optionLabels[option]}
-          </option>
-        ))}
-      </select>
-    </label>
   );
 }

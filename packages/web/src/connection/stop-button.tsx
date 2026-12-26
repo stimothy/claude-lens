@@ -2,7 +2,8 @@ import { RefObject, useId, useRef } from "react";
 
 import { NoAnswerError, ServerAnswers, StopWish, useStop } from "../api";
 import { LiveUpdates } from "../live";
-import styles from "./connection.module.css";
+import { Button } from "../look";
+import styles from "./stop-button.module.css";
 import { WORDING } from "./wording";
 
 /** What the button needs from the code that starts the app. */
@@ -32,9 +33,7 @@ export function StopButton({ server, live }: StopButtonProps): React.ReactElemen
 
   return (
     <>
-      <button type="button" className={styles.button} onClick={ask}>
-        {WORDING.stop}
-      </button>
+      <Button onClick={ask}>{WORDING.stop}</Button>
       <dialog ref={dialog} className={styles.dialog} aria-labelledby={questionId}>
         <h2 id={questionId}>{WORDING.question}</h2>
         <p>{WORDING.consequence}</p>
@@ -42,17 +41,10 @@ export function StopButton({ server, live }: StopButtonProps): React.ReactElemen
           {failure !== null && textOf(failure)}
         </div>
         <div className={styles.choices}>
-          <button type="button" className={styles.button} onClick={stop}>
-            {WORDING.confirm}
-          </button>
-          <button
-            ref={keepRunning}
-            type="button"
-            className={styles.button}
-            onClick={(): void => dialog.current?.close()}
-          >
+          <Button onClick={stop}>{WORDING.confirm}</Button>
+          <Button ref={keepRunning} onClick={(): void => dialog.current?.close()}>
             {WORDING.keepRunning}
-          </button>
+          </Button>
         </div>
       </dialog>
     </>

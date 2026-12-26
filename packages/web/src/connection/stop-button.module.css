@@ -1,0 +1,22 @@
+.dialog {
+  max-width: 30rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--corner);
+  background: var(--color-page);
+  color: var(--color-text);
+}
+
+.dialog h2 {
+  margin-top: 0;
+}
+
+.failure:not(:empty) {
+  margin-bottom: var(--distance-large);
+  color: var(--color-error);
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--distance-small) var(--distance-large);
+}

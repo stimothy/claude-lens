@@ -2,8 +2,8 @@
 .facts {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
-  gap: 0.25rem 1rem;
-  margin: 0.25rem 0 0;
+  gap: var(--distance-tiny) var(--distance-large);
+  margin: var(--distance-tiny) 0 0;
 }
 
 .wide {
@@ -32,14 +32,14 @@
 }
 
 .doubt {
-  margin: 0.25rem 0 0;
+  margin: var(--distance-tiny) 0 0;
   color: var(--color-warning);
 }
 
 .meaning {
-  margin: 1rem 0;
+  margin: var(--distance-large) 0;
 }
 
 .meaning p {
-  margin: 0.5rem 0 0;
+  margin: var(--distance-small) 0 0;
 }

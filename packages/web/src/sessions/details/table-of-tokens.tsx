@@ -1,6 +1,7 @@
 import { useId } from "react";
 
 import { Formats } from "../../figures";
+import { tableStyles } from "../../look";
 import { WORDING } from "../wording";
 import styles from "./table-of-tokens.module.css";
 import { SessionDetails, TokenUsage } from "@claude-lens/contract";
@@ -34,7 +35,7 @@ export function TableOfTokens({ session, formats }: TableOfTokensProps): React.R
     <>
       <div className={styles.place}>
         <h2 id={headingId}>{WORDING.tokens}</h2>
-        <table role="table" aria-labelledby={headingId} className={styles.table}>
+        <table role="table" aria-labelledby={headingId} className={`${tableStyles.table} ${styles.table}`}>
           <thead role="rowgroup">
             <tr role="row">
               <th scope="col" role="columnheader">

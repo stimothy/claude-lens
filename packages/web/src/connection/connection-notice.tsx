@@ -1,5 +1,5 @@
 import { Connection, LiveUpdates, useConnection } from "../live";
-import styles from "./connection.module.css";
+import { NoticeBox } from "../look";
 import { WORDING } from "./wording";
 
 const NOTICES: Record<Connection, NoticeWithCommand | null> = {
@@ -27,7 +27,7 @@ export function ConnectionNotice({ live }: ConnectionNoticeProps): React.ReactEl
   const notice: NoticeWithCommand | null = NOTICES[connection];
 
   return (
-    <div role="status" className={styles.notice}>
+    <NoticeBox>
       {notice !== null && (
         <>
           {notice.beforeCommand}
@@ -35,6 +35,6 @@ export function ConnectionNotice({ live }: ConnectionNoticeProps): React.ReactEl
           {notice.afterCommand}
         </>
       )}
-    </div>
+    </NoticeBox>
   );
 }

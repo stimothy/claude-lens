@@ -1,4 +1,5 @@
 import { Formats, KnownTotal } from "../../../figures";
+import { tableStyles } from "../../../look";
 import { GrowingFigure } from "../../session-figures";
 import { WORDING } from "../../wording";
 import { CallsOverTime } from "./calls-over-time";
@@ -41,7 +42,7 @@ export function TableOverTime({ session, calls, formats }: TableOverTimeProps): 
     <details className={styles.place}>
       <summary>{WORDING.sameAsTable}</summary>
       {calls !== null && (
-        <table role="table" className={styles.table}>
+        <table role="table" className={`${tableStyles.table} ${styles.table}`}>
           <thead role="rowgroup">
             <tr role="row">
               {[WORDING.until, WORDING.callsInBetween, WORDING.soFar.bite, WORDING.soFar.costInDollars].map(

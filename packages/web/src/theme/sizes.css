@@ -1,0 +1,22 @@
+/*
+ * The only place that writes a distance, a corner or a font size as a figure. All values are provisional until the look is
+ * chosen.
+ */
+:root {
+  /* The scale for the space around and between things. */
+  --distance-tiny: 0.25rem;
+  --distance-small: 0.5rem;
+  --distance-medium: 0.75rem;
+  --distance-large: 1rem;
+
+  /* What stands beside the scale. Each is for one place. */
+  --distance-beside-amounts: 0.375rem;
+  --distance-list-indent: 1.25rem;
+  --distance-above-heading: 1.5rem;
+  /* Half as high as a line of the text that uses it. */
+  --distance-half-line: 0.5lh;
+
+  --corner: 0.25rem;
+
+  --font-size-small: 0.8125rem;
+}

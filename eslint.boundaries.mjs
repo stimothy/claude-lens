@@ -20,8 +20,9 @@ const SERVER_TOPICS = [
   "ingestion",
 ];
 
-// The same for the topics of the web app: the pages stand in the frame, and the frame knows no page.
-const WEB_TOPICS = ["theme", "frame", "figures", "charts", "api", "live", "connection", "reading", "sessions"];
+// The same for the topics of the web app: every part takes its look from the first one, and the pages stand in the frame,
+// which knows no page.
+const WEB_TOPICS = ["look", "theme", "frame", "figures", "charts", "api", "live", "connection", "reading", "sessions"];
 
 // The same for the topics of the command line: the commands know how a server is found and started in the background and
 // how a page is opened, and none of these knows a command.
