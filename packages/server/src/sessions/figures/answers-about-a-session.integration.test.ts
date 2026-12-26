@@ -99,6 +99,7 @@ const DETAILS: SessionDetails = {
     { unknown: "serviceTier", calls: 1 },
   ],
   rowsNotUnderstood: 0,
+  branchedFrom: null,
 };
 
 const WHOLE_SERIES: SessionSeries = {
