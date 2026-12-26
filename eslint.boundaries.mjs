@@ -173,6 +173,7 @@ function httpPolicies() {
 function testPolicies() {
   const anyTest = { file: { categories: TESTS } };
   const unitTest = { file: { categories: "unit-test" } };
+  const integrationTest = { file: { categories: "integration-test" } };
 
   return [
     { from: { ...TOPIC, ...anyTest }, allow: { to: topicFile("test-helper") } },
@@ -183,6 +184,11 @@ function testPolicies() {
     ),
     refuse(unitTest, { to: DATA_LAYER }, "Only an integration test reaches the database."),
     refuse(unitTest, { dependency: { source: "node:sqlite" } }, "Only an integration test reaches the database."),
+    refuse(
+      integrationTest,
+      { dependency: { specifiers: "MadeUpClock" } },
+      "A step of this clock waits for nothing real. Use ServerClock, or wait for what the code does next.",
+    ),
   ];
 }
 

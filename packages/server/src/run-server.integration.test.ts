@@ -17,6 +17,7 @@ import { IngestionService } from "./ingestion";
 import { Program } from "./node-program";
 import { RunOptions, runServer } from "./run-server";
 import { watchTheProcess } from "./silent-process.test-helper";
+import { until } from "./started-server.test-helper";
 
 // No test waits this long: one that did would run into its time limit.
 const ENDLESS_IN_MILLISECONDS = 60_000;
@@ -451,7 +452,7 @@ test("a stop that takes too long is given up", async (): Promise<void> => {
   const socket: Socket = await hangingRequest(await program.address());
 
   program.signal();
-  await vi.waitUntil((): boolean => program.exits.length > 0);
+  await until((): boolean => program.exits.length > 0);
 
   expect(program.exits).toEqual([1]);
   expect(program.warned).toEqual(["claude-lens did not stop in time and was ended."]);

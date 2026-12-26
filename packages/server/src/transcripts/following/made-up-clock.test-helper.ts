@@ -42,7 +42,13 @@ export class MadeUpClock implements Clock {
     return new Date(CLOCK_START.getTime() + this.passed);
   }
 
-  /** Lets time pass, rings every timer that is then due, and waits until the code under test has done what follows. */
+  /**
+   * Lets time pass, rings every timer that is then due, and waits until the code under test has done what follows.
+   *
+   * One call does not wait for what reads a real file or asks a real server, which is still under way when the call ends.
+   * An integration test may therefore not import this clock, and moves it only through `ServerClock`, which goes on step
+   * by step.
+   */
   async pass(milliseconds: number): Promise<void> {
     this.passed += milliseconds;
     for (const timer of [...this.timers]) {
