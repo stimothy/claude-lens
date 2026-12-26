@@ -15,7 +15,7 @@ A branch can be marked as not fully understood for a row that its original holds
 
 ## Details
 
-Claude Code copies the files of the agents byte for byte into the folder of a branched session. Their rows carry no `forkedFrom`, so what the reader does not understand in them is counted for the branch whose folder holds the file. An unknown row among the copies in the main transcript of a branch says where it was copied from and is counted for both. The row at which the branch was made stays with the branch. [Session store](../design/0009-session-store.md#copies-of-a-transcript) names the three.
+Claude Code copies the files of the agents byte for byte into the folder of a branched session. Their rows carry no `forkedFrom`, so what the reader does not understand in them is counted for the branch whose folder holds the file. An unknown row among the copies in the main transcript of a branch says where it was copied from and is counted for both. The row at which the branch was made stays with the branch. [Copies of a transcript](../design/0021-copies-of-a-transcript.md) names the three.
 
 ## Proposed fix
 

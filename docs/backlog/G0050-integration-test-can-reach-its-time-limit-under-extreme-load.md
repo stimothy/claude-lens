@@ -19,6 +19,8 @@ The 5 seconds are the default of Vitest, and no integration test sets another li
 
 The Quartermaster decided to change no limit for this, because a longer limit also notices a test that hangs later, and no slow run on GitHub justifies it.
 
+On 2026-12-26 one test of `packages/server/src/ingestion/sections/copies/reading-order.integration.test.ts` reached the limit once, at a load average of 42 to 52, while several agents ran checks at the same time. It read a folder again for every stop. The change that met it made every stop a test of its own, which also holds for the tests that came with that change.
+
 ## Proposed fix
 
 Do nothing until a test reaches the limit on GitHub or in an ordinary run. Then write the history faster first, such as by copying a prepared database, and raise a limit only if that is not enough.
