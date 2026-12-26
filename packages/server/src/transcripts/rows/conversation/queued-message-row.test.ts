@@ -1,7 +1,14 @@
 import { expect, test } from "vitest";
 
 import { readRow } from "../read-row";
-import { attachmentRow, fieldsNamed, MadeUpRow, queuedMessageRow, rowLine } from "../row-builders.test-helper";
+import {
+  attachmentRow,
+  fieldsNamed,
+  forwardedPromptRow,
+  MadeUpRow,
+  queuedMessageRow,
+  rowLine,
+} from "../row-builders.test-helper";
 import { RowReading } from "../row-reading";
 import { UnreadableRowError } from "../unreadable-row-error";
 
@@ -74,3 +81,29 @@ test.each([undefined, null, "queued_command", {}, { type: "date" }])(
     expect(reading).toMatchObject({ outcome: "noFact", rowType: "attachment" });
   },
 );
+
+test("a prompt that was handed down to an agent is no message and does not say where it belongs", (): void => {
+  const row: MadeUpRow = forwardedPromptRow();
+
+  const reading: RowReading = readRow(rowLine(row));
+
+  expect(reading).toEqual({ outcome: "noFact", rowType: "attachment", context: null, unknownParts: [] });
+});
+
+test("what a prompt that was handed down lacks of its surroundings is still reported", (): void => {
+  const withoutBranch: MadeUpRow = { ...forwardedPromptRow(), gitBranch: undefined };
+  const withoutTime: MadeUpRow = { ...forwardedPromptRow(), timestamp: undefined };
+
+  const reading: RowReading = readRow(rowLine(withoutBranch));
+
+  expect(reading).toMatchObject({ outcome: "noFact", unknownParts: ["gitBranch"] });
+  expect((): RowReading => readRow(rowLine(withoutTime))).toThrow(new UnreadableRowError("attachment", ["timestamp"]));
+});
+
+test("a queued message that says it was not handed down is a message", (): void => {
+  const row: MadeUpRow = queuedMessageRow({ forwardedIntent: null });
+
+  const reading: RowReading = readRow(rowLine(row));
+
+  expect(reading).toMatchObject({ fact: { kind: "queuedMessage" }, unknownParts: [] });
+});

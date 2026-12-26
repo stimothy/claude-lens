@@ -3,7 +3,7 @@ id: "0011"
 title: Ingestion
 description: "How the server reads the transcripts into its history: which row becomes what, how turns and problems are counted, what happens when something fails, what the status tells, and when a file is read again."
 createdAt: 2026-12-24T16:01:57Z
-updatedAt: 2026-12-25T01:21:16Z
+updatedAt: 2026-12-26T10:04:21Z
 ---
 
 # Ingestion
@@ -74,6 +74,8 @@ Two values of the facts are not kept: the block of the answer that a row of a ca
 
 Every row of the conversation, also one without a fact such as an attachment, can tell [how a conversation started](#how-a-conversation-started). The other rows without a fact become nothing. They count as read, and [Rows that wait for a later change](0007-transcripts.md#rows-that-wait-for-a-later-change) names those that hold something worth keeping.
 
+**A row that was [copied into a branched session](0009-session-store.md#copies-of-a-transcript)** goes into the same lists, but gives nothing that depends on its place in the file: it starts no turn and gets none, and it names no type of an agent. The running turn of the file goes on as if the row were not there.
+
 **Whose a row is** decides the [`FactOwner`](0009-session-store.md#whose-a-row-is) of the history. The ingestion hands over all that a row says about it, and also whether the agent is among the parts of the row that the reader did not understand.
 
 ## Turns
@@ -84,7 +86,7 @@ The history gives a fact the turn that was running where its row stands. The mai
 
 **In the transcript of an agent** there are no numbers, so the turns are counted. The first prompt of the agent starts turn 1, whoever sent it. Each later prompt starts the next turn when its origin is `coordinator`, which is what Claude Code calls the parent. A prompt with any other origin, such as one that the user sent to the agent, belongs to the running turn. So does the summary after a compaction.
 
-No transcript that was read holds a row of somebody else. If one does, these rules hold:
+Two kinds of rows of somebody else were seen in a transcript. Copied rows [have no part in the turns](#what-each-row-becomes). The rows in the files of agents that were [copied into the folder of a branch](0009-session-store.md#copies-of-a-transcript) name the original without saying that they are copies. For these and for any other row of somebody else, these rules hold:
 
 - **A prompt of somebody else in the transcript of an agent** leaves the count of the agent alone. If it carries a number of its main conversation, it starts that turn there.
 - **A prompt of an agent in the transcript of a main conversation** starts no turn, because nobody can say which one it would be.
@@ -93,6 +95,11 @@ No transcript that was read holds a row of somebody else. If one does, these rul
 ## How a conversation started
 
 The folder, the branch and the version that a conversation started with come from the earliest of its rows, and of several with the same earliest time from the last one. It is not simply the first row of the file, because the times in a file do not only grow. The history applies the same rule to what it already has, so the result does not depend on where the file was cut. A row whose agent is in doubt says nothing about a start.
+
+Two kinds of row are treated apart:
+
+- **A copied row** says how its original started only as long as nothing else does. Of several, the first one in the file counts, whatever its time, because [the earliest would depend on where the file was cut](0009-session-store.md#copies-of-a-transcript).
+- **An earlier prompt of the user that was [handed down to an agent](0007-transcripts.md#prompts-handed-down-to-an-agent)** says nothing about a start. It carries the time at which the user wrote it, long before the agent ran.
 
 When several rows share the earliest time and name different surroundings, the result depends on the reading in two cases:
 
@@ -133,9 +140,11 @@ When the step begins at the start of the file, the progress from before it is th
 
 [reader-version.ts](../../packages/server/src/ingestion/reader-version.ts) holds one number, which is stored with the progress of each file. When it is raised, every transcript that still exists is read again from its start.
 
-**Raise it whenever the same row would lead to something else in the history.** That can come from a change of the reader of the rows as well as from a change of this topic. A test holds what two made-up transcripts become, and says this when it fails: the whole section of a main conversation with every kind of row, and the turns of an agent. It notices only what their rows show, so a changed rule for a case that they do not hold passes it.
+**Raise it whenever the same row would lead to something else in the history.** That can come from a change of the reader of the rows as well as from a change of this topic. A test holds what made-up transcripts become, and says this when it fails: the whole section of a main conversation with every kind of row, the facts of copied rows, and the turns of an agent. It notices only what their rows show, so a changed rule for a case that they do not hold passes it.
 
 A change after which an agent has fewer turns than before needs more than a new number: the old turns would stay. [What comes again](0009-session-store.md#what-comes-again) describes this.
+
+**A new reading adds and corrects, but takes nothing away.** The version 3 brought the rule for copied rows. In a history that an earlier version had filled, a new reading clears the names that were not understood then. When the original of a branch was never read, it also adds the original, or its main conversation, with the start that the first copied row gives and without a call. It mends nothing else that this version changes. Copied calls stay with a branch that had been read before its original, and every branch keeps the turns, the initial prompt, the early start and the type of agent that it got from its copies. The prompts that were handed down to agents stay as messages, and these agents keep their early starts. How many agents a session has started is right at once, because this is worked out [when it is asked for](0009-session-store.md#which-agents-a-session-has-started).
 
 The number began at 2, because 1 stands for a reading from before the history kept the running turn and the number of rows.
 
@@ -264,3 +273,5 @@ The unit tests hold a table of cases for the turns, the edges of each limit, the
 An integration test of the service reads real files in a temporary folder into a real database: a first run, a restart, a file that grows, one that is replaced, one that the tables refuse, a locked database, and a stop in four of these states. After each it compares the history with one that has read the same files without a stop. No test waits for a pause or for the lock, and a run that does not end or does not pause fails the test at once or within its time limit.
 
 An integration test of the sections reads three made-up transcripts, of a main conversation, an agent and a copy with rows in doubt, into a real database. It compares every table after reading each file whole with the same tables after a stop at every line, after another order of the files, after taking the files in turns, after reading everything twice and after a stop between two parts of a step.
+
+The integration tests in `sections/copies/` do the same with a made-up session that was rewound and branched, with the files of its agents in both folders. They also stop between any two rows of a main transcript while everything else is read. They try copies that have IDs of their own and a branch of a branch in the same way, and hold what each session has in the end, what a branch says when it is read alone, and what each order leaves when the copies name the session between.

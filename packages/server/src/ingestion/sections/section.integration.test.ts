@@ -23,7 +23,6 @@ import {
   queuedMessageRow,
   recapRow,
   requestRow,
-  rowLine,
   toolCallBlock,
   toolResultRow,
   turnDurationRow,
@@ -31,6 +30,14 @@ import {
   writtenByAgent,
 } from "../../transcripts/rows/row-builders.test-helper";
 import { READER_VERSION } from "../reader-version";
+import {
+  linesOf,
+  readInTurns,
+  readLineByLine,
+  readWhole,
+  saveSections,
+  Transcript,
+} from "./made-up-reading.test-helper";
 import { AGENT_FILE, aStep, aStoredProgress, MAIN_FILE } from "./made-up-step.test-helper";
 import { sectionsFrom } from "./section";
 
@@ -91,7 +98,8 @@ const AGENT: Transcript = {
   ]),
 };
 
-// The rows of another session that it begins with still name that one. In one of its own rows the agent is in doubt.
+// The rows of another session that it begins with name that one and do not say that they are copies. Claude Code was not
+// seen to write such a file, but the row still decides whose it is. In one of its own rows the agent is in doubt.
 const COPY: Transcript = {
   file: COPY_FILE,
   lines: [
@@ -122,11 +130,6 @@ const NOTHING_READ: ReadingProgress = {
 // Reading a full part takes seconds on a busy machine, so both readings are done here, where no test has a time limit yet.
 const FIRST_READING: TranscriptSection[] = [...sectionsFrom(STEP_OF_TWO_PARTS, null)];
 const READING_AFTER_THE_STOP: TranscriptSection[] = [...sectionsFrom(STEP_OF_TWO_PARTS, NOTHING_READ)];
-
-interface Transcript {
-  file: TranscriptFile;
-  lines: string[];
-}
 
 test("a folder of transcripts reaches every table of the history", (): void => {
   const store: Store = emptyStore();
@@ -187,10 +190,6 @@ test("a step that is stopped between its parts is read again as a whole, also wh
   expect(namedContentsOf(stopped)).toEqual(namedContentsOf(whole));
 });
 
-function linesOf(rows: MadeUpRow[]): string[] {
-  return rows.map(rowLine);
-}
-
 /** Gives a row an ID and a time of its own. */
 function at(second: number, row: MadeUpRow): MadeUpRow {
   const timestamp: string = new Date(Date.UTC(2026, 0, 15, 10, 0, second)).toISOString();
@@ -200,54 +199,4 @@ function at(second: number, row: MadeUpRow): MadeUpRow {
 
 function linesWithoutAFact(count: number): string[] {
   return Array.from({ length: count }, (): string => '{"type":"mode"}');
-}
-
-function readWhole(store: Store, transcripts: Transcript[]): void {
-  for (const { file, lines } of transcripts) {
-    saveStep(store, aStep(lines, file));
-  }
-}
-
-function readLineByLine(store: Store, transcripts: Transcript[]): void {
-  for (const { file, lines } of transcripts) {
-    for (const step of stepsOfOneLine(file, lines)) {
-      saveStep(store, step);
-    }
-  }
-}
-
-function readInTurns(store: Store, transcripts: Transcript[]): void {
-  const steps: AddedLines[][] = transcripts.map(({ file, lines }: Transcript): AddedLines[] =>
-    stepsOfOneLine(file, lines),
-  );
-  const mostSteps: number = Math.max(...steps.map((ofOneFile: AddedLines[]): number => ofOneFile.length));
-  for (let index = 0; index < mostSteps; index += 1) {
-    for (const step of steps.flatMap((ofOneFile: AddedLines[]): AddedLines[] => ofOneFile.slice(index, index + 1))) {
-      saveStep(store, step);
-    }
-  }
-}
-
-function stepsOfOneLine(file: TranscriptFile, lines: string[]): AddedLines[] {
-  const steps: AddedLines[] = [];
-  let offset = 0;
-  for (const line of lines) {
-    const step: AddedLines = aStep([line], file, offset);
-    offset = step.position.offset;
-    steps.push(step);
-  }
-
-  return steps;
-}
-
-/** Saves a step as after a new start of the tool: nothing is known but what the history holds. */
-function saveStep({ repository }: Store, step: AddedLines): void {
-  const service: SessionService = savingService(repository);
-  saveSections(service, sectionsFrom(step, service.resumeFrom(step.position.fileId, READER_VERSION)));
-}
-
-function saveSections(service: SessionService, sections: Iterable<TranscriptSection>): void {
-  for (const section of sections) {
-    service.save(section);
-  }
 }

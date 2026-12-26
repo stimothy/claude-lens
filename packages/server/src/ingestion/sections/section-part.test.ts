@@ -10,8 +10,10 @@ import {
   apiErrorRow,
   attachmentRow,
   callRow,
+  copiedInto,
   costTotalRow,
   derivedFromRow,
+  forwardedPromptRow,
   generatedTitleRow,
   MadeUpRow,
   mainAgentRow,
@@ -106,6 +108,48 @@ test.each<[string, MadeUpRow, TranscriptFile, FactOwner]>([
     expect(section.apiErrors[0]?.owner).toEqual(owner);
   },
 );
+
+test("a copied row belongs to its original and gives nothing that is known by its place in the file", (): void => {
+  const ofTheBranch: MadeUpRow = { sessionId: "branch", turnPosition: { turnIndex: 5, promptIndex: 5 } };
+  const copies: MadeUpRow[] = [
+    promptRow({ uuid: "copied prompt" }),
+    callRow({ row: { attributionAgent: AGENT_TYPE }, message: { content: [toolCallBlock()] } }),
+    toolResultRow(),
+  ].map((row: MadeUpRow): MadeUpRow => copiedInto("branch", row));
+
+  const section: TranscriptSection = sectionOf([promptRow({ uuid: "own prompt", ...ofTheBranch }), ...copies], {
+    ...MAIN_FILE,
+    sessionId: "branch",
+  });
+
+  expect(section).toMatchObject({
+    starts: [
+      { owner: mainOf("branch"), isFromCopy: false },
+      { owner: MAIN, isFromCopy: true },
+    ],
+    agentTypes: [],
+    turns: [{ owner: mainOf("branch"), promptRowUuid: "own prompt" }],
+    messages: [{ owner: mainOf("branch") }, { owner: MAIN, turn: null, rowUuid: "copied prompt" }],
+    calls: [{ owner: MAIN, turn: null }],
+    toolCalls: [{ toolUseId: "toolu_made_up_1" }],
+    toolResults: [{ owner: MAIN }],
+    progress: { runningTurn: { owner: mainOf("branch"), turnIndex: 5 } },
+  });
+});
+
+test("the prompts that are handed down to an agent are no messages, no turns and not its start", (): void => {
+  const section: TranscriptSection = sectionOf(
+    [forwardedPromptRow(), agentPromptRow({ timestamp: "2026-01-15T10:01:00.000Z" })],
+    AGENT_FILE,
+  );
+
+  expect(section).toMatchObject({
+    starts: [{ owner: AGENT, time: new Date("2026-01-15T10:01:00.000Z") }],
+    turns: [{ owner: AGENT, turnIndex: 1 }],
+    messages: [{ kind: "prompt" }],
+    progress: { readRows: 2, problems: [] },
+  });
+});
 
 test("a prompt in doubt is kept as a message, and neither it nor what follows gets a turn", (): void => {
   const section: TranscriptSection = sectionOf([

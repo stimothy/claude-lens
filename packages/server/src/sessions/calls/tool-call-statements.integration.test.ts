@@ -8,6 +8,7 @@ import {
   aCall,
   AGENT,
   aSection,
+  aStart,
   aToolCall,
   aToolResult,
   MAIN,
@@ -82,7 +83,7 @@ test.each<[string, TranscriptSection[]]>([
   "a tool call belongs to the known owner of its call, also when only the row in doubt holds it, with %s",
   (_case: string, sections: TranscriptSection[]): void => {
     const { database, repository }: Store = emptyStore();
-    repository.save(aSection({ agentId: "agent-1" }));
+    repository.save(aSection({ agentId: "agent-1", starts: [aStart({ owner: AGENT })] }));
 
     for (const section of [...sections, resultFor(MAIN, new Date(9000))]) {
       repository.save(section);

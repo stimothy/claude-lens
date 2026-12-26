@@ -16,7 +16,7 @@ test.each<[string, Partial<ReadingProgress>]>([
   ["inside a skipped line", { insideSkippedLine: true }],
   ["in a turn of the main conversation", { runningTurn: FIRST_TURN }],
   ["in a turn of an agent", { runningTurn: { owner: AGENT, turnIndex: 1 } }],
-  ["in a turn that was copied from another session", { runningTurn: { owner: mainOf("session-0"), turnIndex: 1 } }],
+  ["in a turn of another session", { runningTurn: { owner: mainOf("session-0"), turnIndex: 1 } }],
   ["with problems", { problems: PROBLEMS }],
 ])("the progress of a file is found again by its ID, %s", (_case: string, changes: Partial<ReadingProgress>): void => {
   const { repository }: Store = emptyStore();

@@ -3,7 +3,7 @@ id: "0013"
 title: Session API
 description: "Which routes tell the pages about sessions and the reading, which events say that something changed, what each answer holds and may leave open, how the figures are worked out, how a running session is recognized, and what a page has to keep to."
 createdAt: 2026-12-24T22:16:05Z
-updatedAt: 2026-12-26T03:49:48Z
+updatedAt: 2026-12-26T09:32:49Z
 ---
 
 # Session API
@@ -79,7 +79,7 @@ A session on its own has all fields of the list and four more:
 
 | Field | What it says |
 | --- | --- |
-| `agents` | How many agents the session has started. The main conversation is not among them, and neither is [the unknown agent](0009-session-store.md#whose-a-row-is) |
+| `agents` | How many agents the session has started, as far as [a row of them was read](0009-session-store.md#which-agents-a-session-has-started). The main conversation is not among them, and neither is [the unknown agent](0009-session-store.md#whose-a-row-is) |
 | `context` | How full the context was at the last call of the main conversation. `null` while that has made no call |
 | `missingPrices` | For how many calls no price is known, by the property that the catalog lacks |
 | `rowsNotUnderstood` | How many rows of the transcripts were of an unknown kind or could not be read. A row of which only a part was unknown is not among them |

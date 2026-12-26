@@ -93,7 +93,7 @@ test.each<[string, Turn[], string | null]>([
   ["no prompt that has lost its text since", [aTurn(), aTurn({ initialText: null })], null],
   ["no prompt of a later turn", [aTurn({ turnIndex: 2 })], null],
   ["no prompt of another agent", [aTurn({ owner: AGENT })], null],
-  ["no prompt that was copied from another session", [aTurn({ owner: mainOf("session-2") })], null],
+  ["no prompt of another session", [aTurn({ owner: mainOf("session-2") })], null],
 ])("the text that a session keeps is that of %s", (_case: string, turns: Turn[], expected: string | null): void => {
   const { database, repository }: Store = emptyStore();
   repository.save(aSection());
@@ -137,7 +137,7 @@ test.each<[string, Table, Partial<TranscriptSection>, Partial<TranscriptSection>
       row_source: null,
       own_turn_index: null,
       own_prompt_index: null,
-      follows_row_uuid: null,
+      follows_row_uuid: "row-0",
     },
   ],
   [
@@ -186,7 +186,7 @@ test.each<[string, Table, Partial<TranscriptSection>, Partial<TranscriptSection>
     { row_uuid: "recap-1", agent_id: 1, turn_index: 1, written_at: 9001, text: null },
   ],
 ])(
-  "a %s that is read again is replaced also by what the reader now holds back, except for its turn",
+  "a %s that is read again is replaced also by what the reader now holds back, except for its place in the conversation",
   (
     _case: string,
     table: Table,
@@ -202,6 +202,19 @@ test.each<[string, Table, Partial<TranscriptSection>, Partial<TranscriptSection>
     expect(rowsOf(database, table)).toEqual([expected]);
   },
 );
+
+test.each<[string, Partial<Message>, string | null]>([
+  ["the row that the same message names now", { followsRowUuid: "row-9" }, "row-9"],
+  ["the known one, when the message names none now", { followsRowUuid: null }, "row-0"],
+  ["the known one, when a message of another owner names another", { owner: AGENT, followsRowUuid: "row-9" }, "row-0"],
+])("the row that a message follows is %s", (_case: string, again: Partial<Message>, expected: string | null): void => {
+  const { database, repository }: Store = emptyStore();
+  repository.save(aSection({ messages: [aMessage({ turn: null })] }));
+
+  repository.save(aSection({ messages: [aMessage({ turn: null, ...again })] }));
+
+  expect(rowsOf(database, "message")).toEqual([expect.objectContaining({ follows_row_uuid: expected })]);
+});
 
 test("two prompts with one turn index are both kept, with what a later repair of the turns needs", (): void => {
   const { database, repository }: Store = emptyStore();

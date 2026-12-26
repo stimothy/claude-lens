@@ -1,5 +1,5 @@
-import { UNKNOWN_AGENT_ID } from "../fact-owner";
 import { RECORDED_CALL_COLUMNS } from "../figures/slice-statements";
+import { STARTED_AGENTS } from "../session/agent-statements";
 
 // An agent that has started and not yet done anything is as new as its start.
 const LAST_ACTIVITY = "max(coalesce(last_active_at, started_at))";
@@ -29,11 +29,8 @@ export const FIND_SESSION_FACTS = `
   FROM session WHERE id = $sessionKey
 `;
 
-/** Counts the agents of a session that are known by their ID. */
-export const COUNT_AGENTS = `
-  SELECT count(*) AS count FROM agent
-  WHERE session_id = $sessionKey AND claude_agent_id IS NOT NULL AND claude_agent_id <> '${UNKNOWN_AGENT_ID}'
-`;
+/** Counts the agents that a session has started. */
+export const COUNT_AGENTS = `SELECT count(*) AS count FROM ${STARTED_AGENTS} WHERE session_id = $sessionKey`;
 
 /** Finds the last call of the main conversation, from the end of the index over the agent and the time. */
 export const FIND_LAST_MAIN_CALL = `

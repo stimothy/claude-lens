@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 
 import { ApiCall, FactOwner, RunningTurn, TranscriptSection, Turn } from "../sessions";
 import { mainOf } from "../sessions/transcript-section.test-helper";
+import { TranscriptFile } from "../transcripts";
 import {
   agentPromptRow,
   apiErrorRow,
@@ -9,10 +10,12 @@ import {
   callRow,
   compactionRow,
   compactionSummaryRow,
+  copiedInto,
   costTotalRow,
   customTitleRow,
   derivedFromRow,
   FOLDER,
+  forwardedPromptRow,
   generatedTitleRow,
   MadeUpRow,
   mainAgentRow,
@@ -104,6 +107,7 @@ test("a transcript with every kind of row makes this section", (): void => {
         version: "2.1.358",
         entrypoint: "cli",
         sessionKind: "bg",
+        isFromCopy: false,
       },
     ],
     agentTypes: [{ owner: OWNER, agentType: "baker", position: positionOf("call") }],
@@ -296,7 +300,7 @@ test("a transcript with every kind of row makes this section", (): void => {
     progress: {
       ...aStep(LINES).position,
       path: MAIN_FILE.path,
-      readerVersion: 2,
+      readerVersion: 3,
       runningTurn: TURN,
       readRows: 22,
       problems: [
@@ -310,8 +314,25 @@ test("a transcript with every kind of row makes this section", (): void => {
   });
 });
 
+test("the copies in the transcript of a branched session make these facts of the original", (): void => {
+  const copies: MadeUpRow[] = [at(1, promptRow()), at(2, callRow())].map((row: MadeUpRow): MadeUpRow =>
+    copiedInto("branch", row),
+  );
+  const file: TranscriptFile = { ...MAIN_FILE, sessionId: "branch" };
+
+  const { starts, turns, messages, calls }: TranscriptSection = sectionOf(copies, file);
+
+  expect({ starts, turns, messages, calls }, WHEN_IT_FAILS).toMatchObject({
+    starts: [{ owner: OWNER, time: timeAt(1), isFromCopy: true }],
+    turns: [],
+    messages: [{ owner: OWNER, rowUuid: "row 1", turn: null, followsRowUuid: "row 0" }],
+    calls: [{ owner: OWNER, turn: null }],
+  });
+});
+
 test("the transcript of an agent has these turns", (): void => {
   const rows: MadeUpRow[] = [
+    forwardedPromptRow(),
     agentPromptRow({ uuid: "first prompt" }),
     writtenByAgent(callRow({ message: { id: "call 1" } })),
     agentPromptRow({ uuid: "prompt of the user", origin: { kind: "human" } }),

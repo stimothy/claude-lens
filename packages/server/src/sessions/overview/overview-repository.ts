@@ -23,7 +23,7 @@ export interface SessionFacts {
 
 /** What the page of a single session needs beside the facts. */
 export interface SessionExtent {
-  /** How many agents it started that are known by their ID. */
+  /** How many agents it has started, of which at least a row was read. */
   agents: number;
   /** The last call of its main conversation. */
   lastMainCall: RecordedCall | null;

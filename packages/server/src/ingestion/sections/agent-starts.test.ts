@@ -48,12 +48,26 @@ test("each conversation has a start of its own, and nobody knows that of an unkn
   expect(starts.found().map(({ owner }: AgentStart): FactOwner => owner)).toEqual(owners.slice(0, 3));
 });
 
+test("the first copied row counts, whatever its time, and is kept apart from the rows of the conversation itself", (): void => {
+  const starts = new AgentStarts();
+
+  starts.lookAt(MAIN, { ...contextIn("copied first", 2000), isCopy: true });
+  starts.lookAt(MAIN, contextIn("own", 3000));
+  starts.lookAt(MAIN, { ...contextIn("copied later", 1000), isCopy: true });
+
+  expect(starts.found()).toMatchObject([
+    { folder: "copied first", isFromCopy: true },
+    { folder: "own", isFromCopy: false },
+  ]);
+});
+
 function contextIn(folder: string, time: number): RowContext {
   return {
     sessionId: "session-1",
     agentId: null,
     isSidechain: false,
     uuid: "row-1",
+    isCopy: false,
     parentUuid: null,
     promptId: null,
     time: new Date(time),

@@ -53,6 +53,16 @@ export function writtenByAgent(row: MadeUpRow): MadeUpRow {
   };
 }
 
+/**
+ * Turns a row into the copy of it that Claude Code writes into the transcript of a branched session. The row needs its own
+ * `sessionId` and `uuid`, which the copy says it comes from.
+ */
+export function copiedInto(sessionId: string, row: MadeUpRow): MadeUpRow {
+  const request: MadeUpRow = row.type === "assistant" ? { requestSessionId: row.sessionId } : {};
+
+  return { ...row, ...request, sessionId, forkedFrom: { sessionId: row.sessionId, messageUuid: row.uuid } };
+}
+
 /** Makes one of the rows of an answered call. Claude Code writes such a row for each block of the answer. */
 export function callRow(changes: CallRowChanges = {}): MadeUpRow {
   const usage: MadeUpRow = {
@@ -292,6 +302,30 @@ export function queuedMessageRow(changes: MadeUpRow = {}): MadeUpRow {
     rendered: "The oven is free.",
     renderedRole: "user",
   });
+}
+
+/** Makes the row of an earlier prompt of the user that is handed down to an agent, with which its transcript begins. */
+export function forwardedPromptRow(changes: MadeUpRow = {}): MadeUpRow {
+  return writtenByAgent(
+    queuedMessageRow({
+      origin: { kind: "unclassified" },
+      forwardedIntent: { lineage: "made up", source: "made up" },
+      ...changes,
+    }),
+  );
+}
+
+/** Makes the row of a command that Claude Code ran itself. A branched session has such rows of its own. */
+export function localCommandRow(changes: MadeUpRow = {}): MadeUpRow {
+  return {
+    ...conversationFields(),
+    type: "system",
+    subtype: "local_command",
+    content: "Branched the conversation",
+    level: "info",
+    isMeta: false,
+    ...changes,
+  };
 }
 
 /** Makes the row that marks where a conversation was compacted. The changes apply to what it says of the compaction. */

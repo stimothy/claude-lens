@@ -99,7 +99,14 @@ export class SectionPart {
   }
 
   private addToConversation(reading: ConversationFactReading, owner: FactOwner, position: number): void {
-    const { fact }: ConversationFactReading = reading;
+    const { fact, context }: ConversationFactReading = reading;
+    if (context.isCopy) {
+      // Not every row was copied, so the place of a copy tells nothing about the conversation that it belongs to.
+      addConversationFact(this.facts, reading, { owner, turn: null, startedTurn: null, position: null });
+
+      return;
+    }
+
     const started: RunningTurn | null = fact.kind === "prompt" ? this.turns.startedBy(fact, owner) : null;
     addConversationFact(this.facts, reading, {
       owner,

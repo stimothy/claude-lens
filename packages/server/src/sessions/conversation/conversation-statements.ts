@@ -29,7 +29,7 @@ export const SAVE_MESSAGE = `
   SET agent_id = excluded.agent_id, turn_index = coalesce(excluded.turn_index, turn_index), kind = excluded.kind, sent_at = excluded.sent_at,
     origin = excluded.origin, prompt_source = excluded.prompt_source, row_source = excluded.row_source,
     own_turn_index = excluded.own_turn_index, own_prompt_index = excluded.own_prompt_index,
-    follows_row_uuid = excluded.follows_row_uuid
+    follows_row_uuid = coalesce(excluded.follows_row_uuid, follows_row_uuid)
   WHERE ${OWNER_MAY_CHANGE_ROW}
 `;
 
