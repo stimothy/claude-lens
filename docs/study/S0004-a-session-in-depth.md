@@ -3,7 +3,7 @@ id: "S0004"
 title: A session in depth
 description: "How the third milestone shows one session call by call: charts that share one window over time, calls or turns, a table of the calls, the compactions with what each saved, the API errors, the background requests, the initial prompt and the recaps."
 createdAt: 2026-12-26T19:00:33Z
-updatedAt: 2026-12-26T20:41:40Z
+updatedAt: 2026-12-26T21:17:20Z
 ---
 
 # A session in depth
@@ -246,7 +246,7 @@ The initial prompt and the recaps are the first texts of a session, besides its 
 
 ### A branch says that it is one
 
-The answer for a session gets the ID of the session that it was branched from, which the history has. The page says "Branched from" with a link, and that only its own calls count here. When the history does not have the other session, the ID stands there without a link. An origin that names the session itself comes from a compaction and is left out. This closes [G0065](../backlog/G0065-a-branch-does-not-say-that-it-is-one.md).
+The answer for a session gets the ID of the session that it was branched from, which the history has. The page says "Branched from" with a link, and that only its own calls count here. When the history does not have the other session, the ID stands there without a link. An origin that names the session itself comes from a compaction and is left out. This closed G0065, and [D0154](../decisions/2026-12-26.md#d0154-how-the-page-of-a-branch-names-its-original) records how it was built: the change is merged, ahead of change 14.
 
 ### What the draft gives
 
