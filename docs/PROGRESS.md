@@ -10,7 +10,7 @@ It is not a changelog or a history.
 This section lists work being done now.
 
 - The third milestone, [a session in depth](design/0017-roadmap.md#3-a-session-in-depth), is studied in [S0004](study/S0004-a-session-in-depth.md), which splits it into sixteen changes. The one change that needs no answer is being built first: one ledger for the calls of a session, which closes the gap [G0028](backlog/G0028-a-watched-session-is-gone-through-at-every-event.md).
-- What the end of the second milestone found is being mended, the defects of the page for the settings first: [B0005](backlog/B0005-a-set-percentage-misleads-on-the-page-for-the-settings.md), [B0006](backlog/B0006-the-second-file-of-the-database-is-called-its-log.md), [B0007](backlog/B0007-a-focused-choice-of-the-look-can-stop-behind-a-bar.md) and [B0008](backlog/B0008-four-design-documents-say-what-the-second-milestone-made-untrue.md). The review of all its changes together and the trial by a first-time user found no critical fault.
+- What the end of the second milestone found is being mended. Next are the focus and the layout of the page for the settings, the tests that were missing and the sentences of the design documents that the milestone made untrue: [B0007](backlog/B0007-a-focused-choice-of-the-look-can-stop-behind-a-bar.md), [B0008](backlog/B0008-four-design-documents-say-what-the-second-milestone-made-untrue.md), [B0009](backlog/B0009-the-page-for-the-settings-scrolls-sideways-with-a-very-large-text.md), [B0011](backlog/B0011-leftovers-of-the-second-milestone-that-nothing-uses.md) and [G0068](backlog/G0068-a-link-of-the-header-and-two-forms-of-pages-have-no-test.md).
 
 ## Waiting on the Commander
 
