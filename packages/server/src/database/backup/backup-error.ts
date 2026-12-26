@@ -1,8 +1,9 @@
 import { isDamaged, isFull, isReadOnly, isUnopenable } from "../sqlite-failure";
 
-// What Node.js calls the failures of the system. ENOTDIR and EEXIST mean that something else has the name of the folder.
+// What Node.js calls the failures of the system. ENOTDIR and EEXIST mean that something else has the name of the folder,
+// and ENOENT that a link in its place leads nowhere.
 const NO_ROOM: readonly string[] = ["ENOSPC", "EDQUOT"];
-const NOT_WRITABLE: readonly string[] = ["EACCES", "EPERM", "EROFS", "ENOTDIR", "EEXIST"];
+const NOT_WRITABLE: readonly string[] = ["EACCES", "EPERM", "EROFS", "ENOTDIR", "EEXIST", "ENOENT"];
 
 // What the user is told of each failure: why there is no copy, and what to do about it. No sentence comes from SQLite or
 // from the system, because theirs quote the path.
@@ -10,11 +11,12 @@ const WORDS: Record<BackupFailure, BackupWords> = {
   damaged: {
     reason: "history.db is damaged",
     advice:
-      "The README of claude-lens says how to put an earlier copy in its place. Without one, move history.db away, " +
-      "together with history.db-wal and history.db-shm, and claude-lens begins a new history.",
+      "The README of claude-lens says how to put an earlier copy in its place. Without one, move history.db into a new " +
+      "folder in .claude-lens, together with history.db-wal, history.db-shm and history.db-journal if they are there, " +
+      "and claude-lens begins a new history.",
   },
   failedCheck: {
-    reason: "the copy did not pass its check",
+    reason: "the copy did not pass its check, although history.db does",
     advice: "Start claude-lens again. If this comes back, the disk may be damaged.",
   },
   nameTaken: {
@@ -27,7 +29,8 @@ const WORDS: Record<BackupFailure, BackupWords> = {
   },
   notWritable: {
     reason: "the folder backups in .claude-lens cannot be made or written to",
-    advice: "Make sure that it is a folder that your user can write to, and start claude-lens again.",
+    advice:
+      "Make sure that it is a folder, or a link to one, that your user can write to, and start claude-lens again.",
   },
   unknown: {
     reason: "the copy failed",

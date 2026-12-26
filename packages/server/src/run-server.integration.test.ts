@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { connect, Socket } from "node:net";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -228,6 +228,26 @@ test("a start that cannot copy the history ends in words that quote no path, and
   expect(program.exits).toEqual([1]);
   expect(readFileSync(join(homeFolder, ".claude-lens", "history.db")).equals(databaseBefore)).toBe(true);
   await expectLockToBeFree(homeFolder);
+});
+
+test("copies of the history that cannot be removed are reported, and the server goes on", async (): Promise<void> => {
+  const homeFolder: string = temporaryFolder();
+  const backups: string = join(homeFolder, ".claude-lens", "backups");
+  mkdirSync(backups, { recursive: true });
+  // Nobody can tell what lies in it. The user of the tests has to be an ordinary one for that.
+  chmodSync(backups, 0o000);
+  onTestFinished((): void => chmodSync(backups, 0o700));
+  const program = new MadeUpProgram();
+
+  const run: Promise<void> = runServer(homeFolder, optionsWith(program));
+  const answer: Response = await fetch(`${await program.address()}/api/health`);
+  program.signal();
+  await run;
+
+  expect(answer.status).toBe(200);
+  expect(program.reported).toEqual([expect.objectContaining({ name: "BackupNotRemovedError" })]);
+  expect(program.warned).toEqual([]);
+  expect(program.exits).toEqual([0]);
 });
 
 test.each<[Error]>([

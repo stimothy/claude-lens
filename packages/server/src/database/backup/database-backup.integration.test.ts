@@ -9,7 +9,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import { DatabaseSync, StatementSync } from "node:sqlite";
+import { DatabaseSync, SQLOutputValue, StatementSync } from "node:sqlite";
 import { expect, Mock, MockInstance, onTestFinished, test, vi } from "vitest";
 
 import { temporaryFolder } from "../../configuration/temporary-folder.test-helper";
@@ -130,12 +130,31 @@ test.each<[string, (file: string) => void]>([
     const older: string[] = leaveCopies(shelf.plan.folder, OLDEST, OLDER);
     beforeTheCheck(damage);
 
-    expect((): void => migrateShelf(shelf, LOSE_PARCELS)).toThrow(backupError("the copy did not pass its check"));
+    expect((): void => migrateShelf(shelf, LOSE_PARCELS)).toThrow(
+      backupError("the copy did not pass its check, although history.db does"),
+    );
 
     expect(contentsOf(shelf.databaseFile)).toEqual({ version: 1, labels: ["a clock"] });
     expect(readdirSync(shelf.plan.folder)).toEqual(older);
   },
 );
+
+test("a damaged history that is copied without an error is named as damaged, with the way out", (): void => {
+  const shelf: Shelf = shelfWith();
+  loseAnEntryOfAnIndex(shelf.databaseFile);
+  const older: string[] = leaveCopies(shelf.plan.folder, OLDEST, OLDER);
+
+  expect((): void => migrateShelf(shelf, LOSE_PARCELS)).toThrow(
+    backupError(
+      "but history.db is damaged. Nothing in the history was changed. The README of claude-lens says how to put an " +
+        "earlier copy in its place. Without one, move history.db into a new folder in .claude-lens, together with " +
+        "history.db-wal, history.db-shm and history.db-journal if they are there, and claude-lens begins a new history.",
+    ),
+  );
+
+  expect(contentsOf(shelf.databaseFile)).toEqual({ version: 1, labels: ["a clock", "a lamp"] });
+  expect(readdirSync(shelf.plan.folder)).toEqual(older);
+});
 
 test("a folder that cannot be made stops everything: no migration runs", (): void => {
   const shelf: Shelf = shelfWith();
@@ -282,8 +301,9 @@ function beforeTheCheck(act: (file: string) => void): void {
     this: DatabaseSync,
     sql: string,
   ): StatementSync {
-    if (sql.startsWith("PRAGMA quick_check")) {
-      act(String(this.location()));
+    const file: string = String(this.location());
+    if (sql.startsWith("PRAGMA quick_check") && file.endsWith(".unfinished")) {
+      act(file);
     }
 
     return prepare.call(this, sql);
@@ -312,6 +332,20 @@ function closeUntilTheTestEnds(folder: string, mode: number = 0o500): void {
 function emptyTheLastPage(file: string): void {
   const bytes: Buffer = readFileSync(file);
   writeFileSync(file, bytes.fill(0, bytes.length - PAGE_IN_BYTES));
+}
+
+/** Leaves a row that its index does not know, which SQLite copies as it is. The index is out of sight for a moment. */
+function loseAnEntryOfAnIndex(databaseFile: string): void {
+  const database = new DatabaseSync(databaseFile, { defensive: false });
+  database.exec("CREATE INDEX parcel_by_label ON parcel (label); PRAGMA writable_schema = ON");
+  const index: Record<string, SQLOutputValue> =
+    database.prepare("SELECT * FROM sqlite_schema WHERE type = 'index'").get() ?? {};
+  database.exec("DELETE FROM sqlite_schema WHERE type = 'index'");
+  database.close();
+  const other = new DatabaseSync(databaseFile, { defensive: false });
+  other.exec("INSERT INTO parcel VALUES ('a lamp'); PRAGMA writable_schema = ON");
+  other.prepare("INSERT INTO sqlite_schema VALUES (?, ?, ?, ?, ?)").run(...Object.values(index));
+  other.close();
 }
 
 function setVersion(file: string, version: number): void {

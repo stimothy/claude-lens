@@ -108,15 +108,22 @@ export class DatabaseBackup {
     }
   }
 
+  /**
+   * Looks at the database itself only when the copy does not pass, because SQLite copies many kinds of damage without an
+   * error, and the user has to hear which of the two it is.
+   *
+   * @throws {@link BackupError} if the copy does not pass, and an error of SQLite if the database cannot be read either.
+   */
   private check(name: string, version: number): void {
-    let isWhole: boolean;
+    let isSound = false;
+    let cause: unknown;
     try {
-      isWhole = isWholeAt(version, this.pathOf(name));
+      isSound = isSoundAt(version, this.pathOf(name));
     } catch (error: unknown) {
-      throw new BackupError("failedCheck", { cause: error });
+      cause = error;
     }
-    if (!isWhole) {
-      throw new BackupError("failedCheck");
+    if (!isSound) {
+      throw new BackupError(isSoundAt(version, this.databaseFile) ? "failedCheck" : "damaged", { cause });
     }
   }
 
@@ -156,12 +163,16 @@ export class DatabaseBackup {
   }
 }
 
-/** The quick check does not compare the indexes with their tables, because SQLite has just built them anew. */
-function isWholeAt(version: number, file: string): boolean {
-  const copy = new DatabaseSync(file, { readOnly: true });
+/**
+ * Tells whether a database has a version and passes the quick check of SQLite. That check finds a broken page and an index
+ * with too many or too few entries, but not a wrong value in an index. SQLite copies the entries of an index as they are,
+ * so a copy has such a value only when the history had it before.
+ */
+function isSoundAt(version: number, file: string): boolean {
+  const database = new DatabaseSync(file, { readOnly: true });
   try {
-    return copy.prepare("PRAGMA quick_check").get()?.quick_check === "ok" && versionOf(copy) === version;
+    return database.prepare("PRAGMA quick_check").get()?.quick_check === "ok" && versionOf(database) === version;
   } finally {
-    copy.close();
+    database.close();
   }
 }

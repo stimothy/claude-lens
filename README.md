@@ -41,14 +41,34 @@ Besides figures, names and paths, the history keeps four kinds of text from your
 
 After an update, claude-lens sometimes has to change how its history is stored. It copies the history before that into the folder `backups` in `.claude-lens`, says where the copy is, and keeps the newest two copies. Each is about as large as the history itself, and still holds the four kinds of text as they were on its day, also those that the history has replaced or erased since. The first start after such an update can take half a minute or longer when the history is large. You can delete the copies, or the whole folder `backups`, whenever you like.
 
-If a history turns out to be damaged after an update, you can go back to a copy:
+### Going back to a copy
+
+If the history turns out to be damaged after an update, you can go back to a copy. The commands are those for macOS and Linux.
 
 1. Stop the server with `claude-lens stop`.
-2. Move `history.db` out of `.claude-lens`, and delete `history.db-wal`, `history.db-shm` and `history.db-journal` there if they exist.
-3. Copy the file from `backups` to `.claude-lens` and name it `history.db`.
-4. Check out the version of claude-lens that you had before the update, install and build it as above, and start it.
+2. Move `history.db` into a new folder inside `.claude-lens`, together with the files `history.db-wal`, `history.db-shm` and `history.db-journal`, whichever are there. Delete none of them, because `history.db-wal` can hold what was saved last. Leave none of them behind either, because it would get mixed into the copy. Outside of `.claude-lens`, other users of the computer could read them.
+3. Copy the file from `backups` to `.claude-lens` and name it `history.db`:
 
-[The way back](docs/design/0006-database-and-configuration.md#the-way-back) explains why, and what you can lose.
+   ```sh
+   cd ~/.claude-lens
+   mkdir set-aside && mv history.db* set-aside/
+   cp backups/<name of the copy> history.db
+   ```
+
+4. Go back to the version of claude-lens that you had before the update, because the newer one would change the copy in the same way. In your checkout, `git reflog --date=iso` lists what you had there and when, the newest first. Find the line of the `pull` that brought the update. The line below it begins with the commit from before:
+
+   ```sh
+   git reflog --date=iso
+   git switch --detach <commit>
+   npm ci --ignore-scripts
+   npm run build
+   ```
+
+5. Start the server again.
+
+Once a corrected version is out, stop the server, run `git switch master`, and update as usual. You can delete the folder `set-aside` when you no longer need it. It holds the same kinds of text as the history. [The way back](docs/design/0006-database-and-configuration.md#the-way-back) explains what you can lose.
+
+### Removing the history
 
 To remove the history, stop the server with `claude-lens stop` first, and then delete the folder `.claude-lens` in your home folder. This also deletes the copies, your settings and the log. If you start claude-lens again, it reads the sessions that Claude Code still has, but those whose transcripts Claude Code has deleted are lost for good.
 

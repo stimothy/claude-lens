@@ -21,11 +21,11 @@ export function aBackupPlan(changes: Partial<BackupPlan> = {}): BackupPlan {
  *
  * @throws if the database lies in memory, where it cannot be copied from.
  */
-export function aBackupOf(database: DatabaseSync, changes: Partial<BackupPlan> = {}): DatabaseBackup {
+export function aBackupOf(database: DatabaseSync): DatabaseBackup {
   const file: string | null = database.location();
   if (file === null) {
     throw new Error("Only a database in a file can be copied by another connection.");
   }
 
-  return new DatabaseBackup(file, aBackupPlan(changes));
+  return new DatabaseBackup(file, aBackupPlan());
 }

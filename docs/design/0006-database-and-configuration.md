@@ -3,7 +3,7 @@ id: "0006"
 title: Database and configuration
 description: "Where the tool keeps its files and who may read them, what the user can set, how only one server at a time uses the history, how the server opens its SQLite database, how migrations bring the tables up to date, and how a copy from before a migration is made, kept and put back."
 createdAt: 2026-12-24T08:04:10Z
-updatedAt: 2026-12-26T10:56:31Z
+updatedAt: 2026-12-26T11:30:58Z
 ---
 
 # Database and configuration
@@ -137,9 +137,9 @@ A migration that succeeds and is wrong cannot be undone by its transaction, and 
 
 **How it is made.** SQLite's `VACUUM INTO` writes a new file with everything that the database holds, also what is still only in the log. The path is handed over as a value and never becomes a part of the SQL text. The name of a copy tells the version that the database had and the time in UTC, such as `history-at-version-7-2026-12-26T09-40-00Z.db`.
 
-**A copy counts only once it is checked.** Until then its name ends in `.unfinished`. It gets its final name after it has passed SQLite's `quick_check` and has the same version as the database. When the server is killed on the way, the unfinished file and its journal stay, and the next start removes both before it opens the database for writing. SQLite would write into an empty file that already has the name, so `DatabaseBackup` looks for one first and refuses it. The full check of SQLite also compares each index with its table. The copy has just built all of them anew, so that would add little and take six times as long.
+**A copy counts only once it is checked.** Until then its name ends in `.unfinished`. It gets its final name after it has passed SQLite's `quick_check` and has the same version as the database. When the server is killed on the way, the unfinished file and its journal stay, and the next start removes both before it opens the database for writing. SQLite would write into an empty file that already has the name, so `DatabaseBackup` looks for one first and refuses it. The quick check finds a broken page and an index with too many or too few entries, but not a wrong value in an index, which only the full check of SQLite finds. `VACUUM INTO` takes the entries of an index over as they are, so a copy has such a value only when the history had it before, and is then as good as the history was. The full check would refuse to migrate a history for such an old fault, and takes six times as long.
 
-**Without a checked copy, no migration runs.** The start then ends with a `BackupError`, and the tables, the rows and the version stay as they were. Its message says in fixed words why there is no copy and what to do: the database is damaged, the copy did not pass its check, its name is taken, the disk is full or the folder cannot be written to. Any other failure is named by the number and the words of SQLite or the code of the system. The message of SQLite itself is never shown, because it quotes the path.
+**Without a checked copy, no migration runs.** The start then ends with a `BackupError`, and the tables, the rows and the version stay as they were. Its message says in fixed words why there is no copy and what to do: the database is damaged, the copy did not pass its check although the database does, its name is taken, the disk is full or the folder cannot be written to. SQLite copies many kinds of damage without an error, so when a copy does not pass, `DatabaseBackup` also checks the database itself, still under the lock, to tell the two apart. It does not do so before the copy, because a slightly damaged database can still give a sound copy. Any other failure is named by the number and the words of SQLite or the code of the system. The message of SQLite itself is never shown, because it quotes the path.
 
 **How long it takes.** On a made-up database of 692 MB, the copy took 13 seconds and the quick check 4. On one of 540 MB, on a machine whose memory still held much of the file, they took 3 to 7 seconds and 1.5. A year is [expected to bring](0009-session-store.md#size-and-time) about 957 MB, for which the two would take about 25 seconds. The server says nothing and answers nothing meanwhile, as during a migration, and [a start in the background](0014-command-line.md#in-the-background) may report that it still starts. Beside the copy, the disk needs room for the migration itself.
 
@@ -158,9 +158,11 @@ The copies can be deleted by hand at any time, one by one or with the folder `ba
 A person puts a copy back, because no command does. It takes these steps:
 
 1. Stop the server with `claude-lens stop`.
-2. Move `history.db` out of the data folder, and remove `history.db-wal`, `history.db-shm` and `history.db-journal` if they are there. **SQLite would otherwise replay such a log into the copy** without an error, and the database would be migrated again.
+2. Move `history.db` into a new folder inside the data folder, together with `history.db-wal`, `history.db-shm` and `history.db-journal`, whichever are there. **They belong together.** If one of them stayed, SQLite would replay it into the copy without an error, and the database would be migrated again. If one were deleted, the rows that a killed server saved last could be lost, because they stand only in the log. The new folder lies inside the data folder because that alone [keeps other users out](#who-may-read-it).
 3. Copy the file from `backups` into the data folder and name it `history.db`. Copy it rather than move it, so that the copy stays.
-4. Go back to the version of claude-lens that was used before the update, install and build it, and start it. The version that made the copy would migrate the database in the same wrong way again.
+4. Go back to the version of claude-lens that was used before the update, install and build it, and start it. The version that made the copy would migrate the database in the same wrong way again. The [README](../../README.md#going-back-to-a-copy) has the commands for this, and for the return to the newest version once it is corrected.
+
+The folder with the old files holds the same kinds of text as the history. It can be deleted when nobody needs it any more.
 
 **What is lost.** The copy also holds how far each transcript was read by then, so the server reads on from there. Within 30 days of the migration, Claude Code still has everything that came after it, and nothing is lost. Later, the sessions whose transcripts it has deleted meanwhile are missing.
 
@@ -177,7 +179,7 @@ SQLite can change a table only in a few ways. For any other change, a migration 
 - **Two migrations with the same number.** The version is only a count. When two unmerged branches each add a different migration at the same place, and the real history is opened with one and then the other, the second sees nothing to do. Its tables are then missing, and only a later query fails.
 - **A change of the version while a connection is open.** The version is checked only when the database is opened. What keeps a newer server from migrating the database under an older one is [the lock on the folder](#one-server-at-a-time) alone, so a program that opens the database for writing without it can do harm.
 - **A migration that is wrong but does not fail.** The transaction protects against a failure and not against a mistake in the SQL. The tool does not notice the mistake. A person does, and has [the way back](#the-way-back) as long as the copy is kept.
-- **A server that is killed during a migration.** The copy is finished by then and stays, and the next start makes another one of the same database. Each such start counts as one of the newest two, so two of them push out what was kept from earlier versions.
+- **A server that is killed during a migration.** The copy is finished by then and stays, and the next start makes another one of the same database. Nothing limits how many copies such starts leave. The next start whose migrations succeed leaves the newest two of all, and after a killed start these two hold the same state, so that the copies from earlier versions are gone.
 - **A full disk and Windows.** Neither was tried with a copy. A disk that is full should end the start like any other failed copy.
 
 ## How it is tested

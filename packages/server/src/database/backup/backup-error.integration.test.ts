@@ -11,6 +11,7 @@ test.each<[string, unknown, string]>([
   ["a file that SQLite cannot create", sqliteError(14), "cannot be made or written to."],
   ["a folder that is closed", systemError("EACCES"), "cannot be made or written to."],
   ["a file in the place of the folder", systemError("EEXIST"), "cannot be made or written to."],
+  ["a link that leads to no folder", systemError("ENOENT"), "a link to one, that your user can write to"],
   ["another failure of SQLite", sqliteError(10), "but the copy failed."],
   ["something that is no error", "SECRET", "but the copy failed."],
 ])("%s is told in fixed words, with the error as the cause", (_case: string, cause: unknown, reason: string): void => {

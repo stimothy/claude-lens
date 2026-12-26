@@ -3,7 +3,7 @@ id: "0012"
 title: HTTP server
 description: "How the local server starts and stops, which requests it answers and which it refuses, what it writes to the terminal, how it serves the web app, and where the later parts of the tool plug in."
 createdAt: 2026-12-24T19:31:29Z
-updatedAt: 2026-12-26T10:56:31Z
+updatedAt: 2026-12-26T11:30:58Z
 ---
 
 # HTTP server
@@ -134,7 +134,7 @@ The terminal can be read by others, and its output is easily copied into a repor
 
 A stop that goes well writes nothing. The address and the warnings are written in the same turn in which the server begins to answer, and what is said of a copy comes before, so all of it is there before the server can answer a second time. The command line [relies on this](0014-command-line.md#in-the-background).
 
-**The reason** stands on the same line when [the list](#what-is-logged-of-an-error) has the class of the error, such as that of a taken port. The user can do something about such an error, and its message says what. That of a taken port also names the file of the settings, in fixed words and without the path of the user's home folder. The list also says whether that message is enough. For a failed migration it is not, so the causes follow in their closed form. Any other error follows on the next lines in its closed form.
+**The reason** stands on the same line when [the list](#what-is-logged-of-an-error) has the class of the error, such as that of a taken port. The user can do something about such an error, and its message says what. That of a taken port also names the file of the settings, in fixed words and without the path of the user's home folder. The list also says whether that message is enough. For a failed copy of the history, a failed migration and a file `server.json` that cannot be written it is not, so the causes follow in their closed form. Any other error follows on the next lines in its closed form.
 
 **The console of Node.js** is led to this place by `NodeProgram`, before the server does anything else. Every method that writes is replaced in the console itself, so that code which has kept the console is led there as well. A test goes through all methods of the real console and fails for one that is on neither the list of those that write nor that of those that do not, such as one that a new version of Node.js brings. The code of the server uses no console, and [the linter](0004-workspace-and-checks.md#the-linter) holds it to that.
 
@@ -159,7 +159,7 @@ The message of an error can quote a row of a transcript, a value that was to be 
 
 **The function never throws**, because the error that it was given would then be lost. A part that cannot be read, such as an error whose message throws another error when it is asked for, is written as `<withheld>`.
 
-**The list** stands in [error-disclosure.ts](../../packages/server/src/error-disclosure.ts), in the start-up code, and there is no other. It names the eleven classes whose messages are made only of the tool's own files, settings, port and versions, of places in a file and of the fixed words of SQLite. For each it also says whether the causes have to follow when the error ends the program. A cause is judged by its own class. So when the settings file is no JSON, the message that names the file is shown, and that of the JSON parser below it, which quotes the file, is not.
+**The list** stands in [error-disclosure.ts](../../packages/server/src/error-disclosure.ts), in the start-up code, and there is no other. It names the classes whose messages are made only of the tool's own files, settings, port and versions, of places in a file and of the fixed words of SQLite. For each it also says whether the causes have to follow when the error ends the program. A cause is judged by its own class. So when the settings file is no JSON, the message that names the file is shown, and that of the JSON parser below it, which quotes the file, is not.
 
 **The places** are taken from the stack, which begins with the message. They are used only when that message can be cut off exactly, because a line of it can look like a frame. Otherwise one `<withheld>` stands for all of them.
 
