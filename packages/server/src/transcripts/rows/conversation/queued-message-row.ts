@@ -38,12 +38,12 @@ interface QueuedMessageRow {
   attachment: { origin: Origin | null };
 }
 
-/** Tells whether an attachment is a message that arrived while Claude was working. */
+/** Tells whether an attachment is a message that arrived while Claude was working, or a prompt handed down to an agent. */
 export function isQueuedMessageRow(row: RawRow): boolean {
   return QUEUED_MESSAGE.safeParse(row).success;
 }
 
-/** Tells whether a queued message is an earlier prompt of the user that was handed down to an agent. */
+/** Tells whether such an attachment is an earlier prompt of the user that was handed down to an agent. */
 export function isForwardedPromptRow(row: RawRow): boolean {
   return FORWARDED.safeParse(row).success;
 }

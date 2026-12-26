@@ -1,11 +1,11 @@
 import { FactOwner } from "../fact-owner";
 import { PositionedFact } from "./file-position";
 
-/** The surroundings that an agent started in, from the earliest of its rows that was read. */
+/** The surroundings that an agent started in, from the earliest of its own rows that was read or from a copied one. */
 export interface AgentStart {
   /** The conversation that started. */
   owner: FactOwner;
-  /** Whether that row was copied from another session. It then counts only while no other start is known. */
+  /** Whether that row stands as a copy in the transcript of a branch. It counts only while no other start is known. */
   isFromCopy: boolean;
   /** When that row was written. */
   time: Date;

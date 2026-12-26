@@ -39,7 +39,8 @@ export interface MainAgentFact {
 /**
  * Which sessions Claude Code says that this one derives from.
  *
- * Every row that was seen named the session itself. What another session in it means is not known.
+ * After a compaction the row names the session itself, and in a branched session the one that it was made of. What any
+ * other origin means is not known.
  */
 export interface DerivedFromFact {
   /** Marks a list of sessions that this one derives from. */

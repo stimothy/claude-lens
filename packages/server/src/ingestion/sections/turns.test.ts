@@ -34,7 +34,7 @@ test.each<TurnCase>([
     running: THIRD_TURN,
   },
   {
-    about: "a prompt that was copied from another session starts its turn there",
+    about: "a prompt of another session that does not say it is a copy starts its turn there",
     prompt: aPrompt({ turnPosition: { turnIndex: 7, promptIndex: 2 } }),
     owner: mainOf("session-2"),
     started: { owner: mainOf("session-2"), turnIndex: 7 },

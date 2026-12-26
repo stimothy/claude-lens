@@ -11,7 +11,7 @@ export interface TranscriptIdentity {
 
 /** What a row of the conversation says about where it belongs. All of it is needed to tell whose row it is. */
 export interface RowOrigin {
-  /** The session that the row names, which is not that of its file when the row was copied. */
+  /** The session that the row belongs to. For a copied row that is the one it was copied from, not that of its file. */
   sessionId: string;
   /** The agent that the row names, or `null` when it names none. */
   agentId: string | null;
