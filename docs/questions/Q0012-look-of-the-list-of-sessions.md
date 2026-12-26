@@ -31,6 +31,8 @@ At 320 pixels the same named figures stand two beside each other. A figure that 
 
 ## Options
 
+The Commander has answered the points on behavior: points 2, 3, 7, 8, 9, 10, 11, 14, 17 and 18 stay as they are built, by [D0124](../decisions/2026-12-26.md#d0124-the-behavior-of-the-list-and-of-the-page-of-a-session-stays-as-it-is-built). They stand below as they were asked. Open are points 1, 4, 5, 6, 12, 13, 15, 16 and 19, which the pick of a draft answers, in [Q0017](Q0017-which-draft-and-which-logo.md).
+
 An answer can be as short as "1A, 2A, 3B".
 
 1. **The list.**

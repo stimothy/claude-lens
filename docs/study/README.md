@@ -11,4 +11,4 @@ A study sets out a request, what exists today, the approach, the split into smal
 
 | ID | Title | Description | Created At | Updated At |
 | --- | --- | --- | --- | --- |
-| [S0002](S0002-look-themes-and-settings.md) | Look, themes and settings | How the second milestone brings the visual design, the logo, the final colors in eight sets and a page for the settings, starting with drafts from which the Commander picks. | 2026-12-26T06:38:54Z | 2026-12-26T07:09:48Z |
+| [S0002](S0002-look-themes-and-settings.md) | Look, themes and settings | How the second milestone brings the visual design, the logo, the final colors in eight sets and a page for the settings, starting with drafts from which the Commander picks. | 2026-12-26T06:38:54Z | 2026-12-26T07:57:36Z |

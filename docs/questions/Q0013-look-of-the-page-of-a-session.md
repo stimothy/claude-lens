@@ -46,6 +46,8 @@ The last call is that of the main conversation. All but its output is the contex
 
 ## Options
 
+The Commander has answered two points: point 1 stays as it is built, by [D0124](../decisions/2026-12-26.md#d0124-the-behavior-of-the-list-and-of-the-page-of-a-session-stays-as-it-is-built), and point 3, the name of the tab, by [D0125](../decisions/2026-12-26.md#d0125-the-tab-of-a-session-is-named-by-the-first-eight-characters-of-its-id). They stand below as they were asked. Point 7 moves to the study of the third milestone. Open are points 2, 4, 5, 6, 8 and 9, which the pick of a draft answers, in [Q0017](Q0017-which-draft-and-which-logo.md).
+
 An answer can be as short as "1A, 2A, 3B".
 
 1. **How long a session ran.** The request for the tool asks for it, in the words "session id, what project it ran in, how long it was running for". Question Q0012 first said in its point 7 that the page of a session knows when the session worked. It does not: the server tells only the start and the last activity.
