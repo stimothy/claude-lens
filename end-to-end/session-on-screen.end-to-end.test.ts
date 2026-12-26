@@ -79,6 +79,20 @@ test("what a transcript holds reaches the screen, also what is added later", asy
     await page.evaluate((): void => void (document.documentElement.style.fontSize = ""));
   });
 
+  await test.step("so can they in a browser that cannot place the menu by its button", async (): Promise<void> => {
+    const older: Page = await context.newPage();
+    await older.setViewportSize({ width: NARROW_WIDTH, height: LOW_HEIGHT });
+    await older.goto(server.address);
+    expect(await older.evaluate(applyRulesForOlderBrowser)).toBe(1);
+    for (const size of ["16px", "24px", "32px"]) {
+      await older.evaluate((text: string): void => void (document.documentElement.style.fontSize = text), size);
+      await expectEveryChoiceInView(older);
+      await expect(older.locator("[popover]"), `the menu at a text of ${size}`).toBeInViewport({ ratio: 1 });
+      await older.keyboard.press("Escape");
+    }
+    await older.close();
+  });
+
   await test.step("its solid lines are drawn in a wide and in a narrow window", async (): Promise<void> => {
     await expectChartsInBothWindows(page, [["solid"], ["solid"]]);
   });
@@ -130,7 +144,8 @@ test("what a transcript holds reaches the screen, also what is added later", asy
 
 /** Opens the menu of the theme, goes through it with the Tab key and expects to see each choice. */
 async function expectEveryChoiceInView(page: Page): Promise<void> {
-  await page.getByRole("button", { name: "Theme and colors" }).click();
+  // With the largest text in the lowest window, the footer lies over the button, where only the keyboard reaches it.
+  await page.getByRole("button", { name: "Theme and colors" }).press("Enter");
   for (const name of ["Theme", "Colors"]) {
     const choice: Locator = page.getByRole("combobox", { name });
     await page.keyboard.press("Tab");
@@ -160,6 +175,28 @@ async function expectChartsInBothWindows(page: Page, lines: Line[][]): Promise<v
 /** Runs in the page. Tells the fonts that its styles bring, and what has become of the file of each. */
 function fontsOfPage(): string[] {
   return [...document.fonts].map(({ family, status }: FontFace): string => `${family}: ${status}`);
+}
+
+/**
+ * Runs in the page. Has the browser apply what the style sheets hold for a browser that does not know position-area, and
+ * nothing of what such a browser would drop. It tells how many rules these are.
+ */
+function applyRulesForOlderBrowser(): number {
+  let applied: number = 0;
+  for (const sheet of document.styleSheets) {
+    const rules: CSSRule[] = [...sheet.cssRules]
+      .filter((rule: CSSRule): rule is CSSSupportsRule => rule instanceof CSSSupportsRule)
+      .filter(({ conditionText }: CSSSupportsRule): boolean => /^not \(position-area/.test(conditionText))
+      .flatMap(({ cssRules }: CSSSupportsRule): CSSRule[] => [...cssRules]);
+    for (const { cssText } of rules) {
+      const selector: string = cssText.slice(0, cssText.indexOf("{"));
+      sheet.insertRule(`${selector} { position-area: none; position-try-fallbacks: none; }`, sheet.cssRules.length);
+      sheet.insertRule(cssText, sheet.cssRules.length);
+      applied += 1;
+    }
+  }
+
+  return applied;
 }
 
 /** Runs in the page. Loads each icon that the page names for its tab, and tells where it comes from and how large it is. */

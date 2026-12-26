@@ -27,10 +27,15 @@
   max-height: calc(100dvh - 2 * var(--distance-tiny));
 }
 
-/* A browser that cannot place it by the button places it below a bar of one line. */
+/* A browser that cannot place it by the button places it below a bar of one line. Where less than the least height is left
+   there, the menu begins higher by just what is missing, because the least height would win over the greatest. */
 @supports not (position-area: block-end) {
   .menu {
-    inset: var(--bar-height) 0 auto auto;
-    max-height: calc(100dvh - var(--bar-height) - 2 * var(--distance-tiny));
+    --least-height: min(5rem, 100dvh - 2 * var(--distance-tiny));
+    --start: min(var(--bar-height), 100dvh - 2 * var(--distance-tiny) - var(--least-height));
+
+    inset: var(--start) 0 auto auto;
+    min-height: var(--least-height);
+    max-height: calc(100dvh - 2 * var(--distance-tiny) - var(--start));
   }
 }
