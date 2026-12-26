@@ -18,6 +18,7 @@ const IMPORTED_FILES = [
   "packages/server/src/pricing/index.ts",
   "packages/server/src/pricing/catalog.ts",
   "packages/server/src/transcripts/index.ts",
+  "packages/server/src/transcripts/following/made-up-clock.test-helper.ts",
   "packages/server/src/sessions/index.ts",
   "packages/server/src/sessions/session.ts",
   "packages/server/src/sessions/session.test-helper.ts",
@@ -113,6 +114,18 @@ test.each([
   ["packages/server/src/sessions/session.integration.test.ts", 'import { openDatabase } from "../database";'],
   ["packages/server/src/sessions/session.integration.test.ts", 'import { DatabaseSync } from "node:sqlite";'],
   ["packages/server/src/start-server.integration.test.ts", 'import { openDatabase } from "./database";'],
+  [
+    "packages/server/src/live/event-hub.test.ts",
+    'import { MadeUpClock } from "../transcripts/following/made-up-clock.test-helper";',
+  ],
+  [
+    "packages/server/src/server-clock.test-helper.ts",
+    'import { MadeUpClock } from "./transcripts/following/made-up-clock.test-helper";',
+  ],
+  [
+    "packages/server/src/ingestion/ingestion-service.integration.test.ts",
+    'import { everythingIsDone } from "../transcripts/following/made-up-clock.test-helper";',
+  ],
   // The command line
   ["packages/cli/src/main.ts", 'import { runCommand } from "./commands";'],
   ["packages/cli/src/main.ts", 'import { ServerFinder } from "./running-server/server-finder";'],
@@ -206,6 +219,22 @@ test.each([
   ["packages/server/src/sessions/session.test.ts", 'const sqlite = require("node:sqlite");'],
   ["packages/server/src/start-server.test.ts", 'import { openDatabase } from "./database";'],
   ["packages/server/src/start-server.test.ts", 'import { DatabaseSync } from "node:sqlite";'],
+  [
+    "packages/server/src/live-server.integration.test.ts",
+    'import { MadeUpClock } from "./transcripts/following/made-up-clock.test-helper";',
+  ],
+  [
+    "packages/server/src/live-server.integration.test.ts",
+    'import { MadeUpClock as Clock } from "./transcripts/following/made-up-clock.test-helper";',
+  ],
+  [
+    "packages/server/src/transcripts/following/transcript-follower.integration.test.ts",
+    'import { everythingIsDone, MadeUpClock } from "./made-up-clock.test-helper";',
+  ],
+  [
+    "packages/server/src/ingestion/ingestion-service.integration.test.ts",
+    'export { MadeUpClock } from "../transcripts/following/made-up-clock.test-helper";',
+  ],
   ["packages/cli/src/start.test.ts", 'import { DatabaseSync } from "node:sqlite";'],
   // The command line
   ["packages/cli/src/commands/stop.ts", 'import { ServerFinder } from "../running-server/server-finder";'],

@@ -239,9 +239,11 @@ test.each<[string, RunningSessionsReading[], string[]]>([
 
     madeUp.running = NOBODY;
     await madeUp.clock.pass(PAUSE_BETWEEN_LOOKS);
+    const afterTheNextLook: string[] = [...page.heard];
     await madeUp.clock.pass(PAUSE_BETWEEN_LOOKS);
 
     expect(answers).toEqual(told);
+    expect(afterTheNextLook).toEqual(events);
     expect(page.heard).toEqual(events);
   },
 );

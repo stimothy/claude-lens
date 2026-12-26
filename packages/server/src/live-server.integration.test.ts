@@ -7,6 +7,7 @@ import { ErrorReport } from "./disclosure";
 import { NodeHttpServer } from "./http-server";
 import { IngestionService } from "./ingestion";
 import { EventHub } from "./live";
+import { ServerClock } from "./server-clock.test-helper";
 import { TranscriptSection } from "./sessions";
 import { DatabaseSessionRepository } from "./sessions/database-session-repository";
 import { watchTheProcess } from "./silent-process.test-helper";
@@ -20,17 +21,13 @@ import {
   startUntilTheTestEnds,
   until,
 } from "./started-server.test-helper";
-import { MadeUpClock } from "./transcripts/following/made-up-clock.test-helper";
-import { SYSTEM_CLOCK } from "./transcripts/following/system-clock";
 import { callRow, MadeUpRow, promptRow, rowLine, SESSION_ID } from "./transcripts/rows/row-builders.test-helper";
 import { ErrorAnswer, ReadingState, SessionDetails, SessionList } from "@claude-lens/contract";
 
 // No test waits this long: a stop that waited for it would run into the time limit of the test.
 const ENDLESS_GRACE_IN_MILLISECONDS = 60_000;
-const PAUSE_BETWEEN_SWEEPS = 30_000;
-const PAUSE_BETWEEN_LOOKS = 5000;
 
-let clock: MadeUpClock;
+let clock: ServerClock;
 let expectSilence: () => void;
 
 interface Runs {
@@ -93,10 +90,7 @@ class Page {
 }
 
 beforeEach((): void => {
-  clock = new MadeUpClock();
-  vi.spyOn(SYSTEM_CLOCK, "after").mockImplementation((milliseconds: number, ring: () => void): (() => void) =>
-    clock.after(milliseconds, ring),
-  );
+  clock = ServerClock.inPlaceOfTheSystemClock();
   expectSilence = watchTheProcess();
 });
 
@@ -198,8 +192,7 @@ test("a page that was told of a session that ran only between two looks hears th
   haveMarker(configuration);
   const whileItRan: SessionDetails = await detailsFrom(server);
   rmSync(markerIn(configuration));
-  await clock.pass(PAUSE_BETWEEN_LOOKS);
-  await until((): boolean => page.text.includes("event: running"));
+  await untilHeard(page, "event: running\ndata: {}\n\n");
 
   expect(whileItRan.running).toBe("running");
   expect((await detailsFrom(server)).running).toBe("notRunning");
@@ -250,11 +243,7 @@ test("a mistake in a stream is reported once, and nobody else writes it to the c
   });
 
   haveMarker(configuration);
-  await until(async (): Promise<boolean> => {
-    await clock.pass(5000);
-
-    return page.hasEnded;
-  });
+  await clock.passUntil((): boolean => page.hasEnded);
   encode.mockRestore();
 
   expect(report.mock.calls).toEqual([[mistake]]);
@@ -479,9 +468,5 @@ async function untilTheReadingFollows(server: RunningServer): Promise<void> {
 
 /** Lets time pass on the clock of the server until a page has got an event. */
 async function untilHeard(page: Page, event: string): Promise<void> {
-  await until(async (): Promise<boolean> => {
-    await clock.pass(PAUSE_BETWEEN_SWEEPS);
-
-    return page.text.includes(event);
-  });
+  await clock.passUntil((): boolean => page.text.includes(event));
 }

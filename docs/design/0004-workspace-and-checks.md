@@ -3,7 +3,7 @@ id: "0004"
 title: Workspace and checks
 description: "How the monorepo is laid out and built, how its imports resolve, and how the type check, the linter, the formatter, the tests and the coverage mark hold the code to its conventions."
 createdAt: 2026-12-24T06:52:18Z
-updatedAt: 2026-12-25T22:36:01Z
+updatedAt: 2026-12-26T00:17:46Z
 ---
 
 # Workspace and checks
@@ -126,7 +126,7 @@ All of them may import files that name no layer, such as domain objects, plain d
 
 The files directly in the `src/` of the server, the web app or the command line are the start-up code, which creates the parts and connects them. They may import every file of their package, and so may their tests. Other tests may import every layer of their own topic. They reach another topic like any other code, and may also use its test helpers. Only tests import test helpers.
 
-A unit test may import neither `node:sqlite` nor the topic `database`, not even an error class of it, because only an integration test opens a real database. [Only an integration test opens a database](#only-an-integration-test-opens-a-database) explains what the linter does not see of this.
+A unit test may import neither `node:sqlite` nor the topic `database`, not even an error class of it, because only an integration test opens a real database. [Only an integration test opens a database](#only-an-integration-test-opens-a-database) explains what the linter does not see of this. An integration test may not import `MadeUpClock`, whose single step [waits for nothing real](0013-session-api.md#how-it-is-tested).
 
 ### What the linter cannot see
 
@@ -134,7 +134,7 @@ A unit test may import neither `node:sqlite` nor the topic `database`, not even 
 - A file that acts as a layer but does not say so in its name. It is stopped only when it imports a layer.
 - The adapter of an outside service, which only start-up code and tests may import. No name marks it.
 - An entry file that hands out more than it should, or a service whose name does not end in `Service`.
-- Another topic's service that is reached through `import *` or `export *`, because these name nothing.
+- Another topic's service, or `MadeUpClock` in an integration test, that is reached through `import *` or `export *`, because these name nothing.
 - A name that says too little or is abbreviated, a file name that is not in kebab-case, and a test that does not follow the arrange, act, assert format.
 - An abstract member of a class or a default export of an object or another expression without a docblock, a docblock with different words that still say nothing, and an error that a `@throws` leaves out or names wrongly.
 - `new Map()` without type arguments, which accepts `any`, because a value created with `new` counts as showing its type.
