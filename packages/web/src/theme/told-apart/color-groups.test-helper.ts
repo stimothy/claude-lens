@@ -1,6 +1,6 @@
 /**
  * The colors that have to be told apart, by their names without "--color-". Any two of a group have to look different. A new
- * color of the theme goes into a group here, or onto the list below with its reason.
+ * color of the theme goes into a group here, or onto the list below with its reason. A color can be in more than one group.
  */
 export const COLOR_GROUPS: string[][] = [
   // The lines of the charts.

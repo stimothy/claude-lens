@@ -3,7 +3,7 @@ id: "0010"
 title: Web app
 description: "How the web app is laid out and built, what its frame gives every page, how it asks the server, how it fits a narrow screen, how its theme works, how it draws charts, and how it is kept from loading anything from outside."
 createdAt: 2026-12-24T11:24:00Z
-updatedAt: 2026-12-26T07:23:10Z
+updatedAt: 2026-12-26T07:48:40Z
 ---
 
 # Web app
@@ -114,14 +114,15 @@ Every color is written as a pair, `light-dark(light, dark)`, so none can lack on
 
 No other style sheet and no code may name a color. The test [theme-colors.test.mjs](../../theme-colors.test.mjs) refuses a color in the theme that is not a pair, and any color in the other style sheets, whether it is written as a number, with a function or by its name, such as `red`. A name that is written with an escape, such as `C\61nvas`, counts as the name that it stands for. The names of the system's colors, such as `CanvasText`, count too, and so does `transparent`: it is a color of its own and can hide a text, so a style sheet that needs it has to take it from the theme. The theme holds only pairs so far, so the test has to learn of it there first. `currentColor` is allowed on purpose. It names no color but takes the one that the theme gave the element, as icons and borders need.
 
-The same test reads every string in the `.ts` and `.tsx` files of the app and its stories, because a component can be handed a color there. It leaves out the unit tests and the test helpers, whose colors are made up. A number or a function for a color is refused in any string. A name is refused where a color is asked for, such as in the attribute `stroke` or in a variable named `AXIS_COLOR`, and in a string that can only be the value of a property, such as `1px solid red`. A sentence may speak of a red dot. A string that is nothing but such a name, such as a label "Orange", is refused as well, because nothing tells it from a color.
+The same test reads every string in the `.ts` and `.tsx` files of the app and its stories, because a component can be handed a color there. It leaves out the unit tests and the test helpers, whose colors are made up. A number or a function for a color is refused in any string. A name is refused where a color is asked for, such as in the attribute `stroke` or in a variable named `AXIS_COLOR`, and in a string that can only be the value of a property, such as `1px solid red`. A sentence may speak of a red dot. It is still refused inside something whose name asks for a color, such as `COLOR_HINT`, unless that name speaks of color vision. A string that is nothing but such a name, such as a label "Orange", is refused as well, because nothing tells it from a color.
 
-The test looks at the code and does not run it, so four things are left to the review:
+The test looks at the code and does not run it, so some colors get past it and are left to the review. These are known:
 
 - a color that is put together while the app runs, such as `"r" + "ed"`;
 - a color that a library brings itself. For the charts, [their story](#charts) sees it, because it looks at what the browser shows;
 - a color in `index.html` or in an image, which the test does not read;
-- a name of the system's colors that is also an ordinary word, such as `Canvas` or `Menu`, where nothing beside it says that a color is asked for.
+- a name of the system's colors that is also an ordinary word, such as `Canvas` or `Menu`, where no name around it asks for a color. This holds also for what is handed to a function, as in `setProperty("color", "Canvas")` and `setAttribute("stroke", "canvas")`;
+- a name of a color in a string with a word that the test does not know from the values of properties, where no name around it asks for a color. Examples are the variables `tone = "red !important"` and `sky = "radial-gradient(circle, red, blue)"`.
 
 Every color of the theme stands in one of four blocks of [theme.css](../../packages/web/src/theme/theme.css), one for the default colors and one for each type of color blindness. The test in the [next section](#colors-that-can-be-told-apart) refuses one anywhere else, such as inside `@media`. A color there would be shown only at times, and neither that test nor the story that measures the contrast would see it.
 
@@ -134,7 +135,7 @@ Some colors have to be told from each other, such as those of two lines in a cha
 - the colors of the lines of the charts;
 - the colors for success, warning and error. The color of links and buttons belongs here too, and joins when the final colors are chosen. The provisional ones for success and for links are too close in all six sets for color blindness.
 
-Every other color stands on a list with the reason why it is in no group. The groups and the list are plain data in [color-groups.test-helper.ts](../../packages/web/src/theme/told-apart/color-groups.test-helper.ts). A color of the theme that is in neither fails the test, so each new one is decided on.
+A color can be in more than one group. Every other color stands on a list with the reason why it is in no group. The groups and the list are plain data in [color-groups.test-helper.ts](../../packages/web/src/theme/told-apart/color-groups.test-helper.ts). A color of the theme that is in neither fails the test, so each new one is decided on.
 
 **The distance** is the plain distance in the color space Oklab, times 100, so that black and white are 100 apart. Oklab is made so that equal distances look about equally large.
 
@@ -244,8 +245,8 @@ Everything in the frame that is pressed is at least 24 by 24 CSS pixels large, w
 
 The switch is made of two native `select` elements with labels, so the browser makes them work with the keyboard. A story checks that the Tab key reaches the first button, the link, both fields and the button that stops the server in this order, and then the line that explains the figures and the links of the list. The question before a stop is a native `dialog`, so the browser keeps the focus inside it and closes it with Escape. How a native field answers the other keys is the browser's to test, and the simulated keys of a story do not reach it. Where a story has to show that a key works on what the browser itself unfolds, it presses a key of the test browser with [real-keyboard.test-helper.ts](../../packages/web/src/sessions/real-keyboard.test-helper.ts). Storybook's interface has no such keyboard, so there such a story fails when it presses the key.
 
-A story shows every color of the theme in all eight sets and measures the contrast from what the browser shows. It fails when `theme.css` holds a color that it does not know, and when a choice does not show the light or the dark half that it should. Text needs 4.5 to 1, and the border, the outline of the focus and the series of a chart need 3 to 1, each on both backgrounds. The story also fails when two sets are the same. It does not look at colors inside a block such as `@media`, so a change that adds one to `theme.css` has to extend the story.
+A story shows every color of the theme in all eight sets and measures the contrast from what the browser shows. It fails when `theme.css` holds a color that it does not know, and when a choice does not show the light or the dark half that it should. Text needs 4.5 to 1, and the border, the outline of the focus and the series of a chart need 3 to 1, each on both backgrounds. The story also fails when two sets are the same. It does not look inside a block such as `@media`. It does not have to, because another test [refuses a color of the theme there](#the-theme).
 
 A screen reader is told of a notice when it appears and not again with every attempt that fails. It is not told when the list changes. The mark of a running session is a word beside its dot, so it does not depend on the color. After "Try again" has worked, the button is gone and the browser decides where the focus goes. No test uses a screen reader, or a browser other than Chromium.
 
-No test checks that the colors of a set can be told apart by the people it is made for. The provisional values were chosen with a simulation of each type of color blindness.
+A test works out [whether the colors of a set can be told apart](#colors-that-can-be-told-apart) by the people it is made for. It simulates their color vision, and no such person has looked at the colors.

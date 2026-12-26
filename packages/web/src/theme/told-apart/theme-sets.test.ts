@@ -38,7 +38,8 @@ test.each([
   ":root { --color-page: #111111; }",
   ":root { --color-page: var(--color-text); }",
   `:root { --color-page: ${PAIR} !important; }`,
-  `:root { --c\\6flor-page: ${PAIR}; }`,
+  // Neither the name nor the function shows here that this is a color.
+  ":root { --c\\6flor-page: light\\-dark(#111111, #eeeeee); }",
 ])("a color that no set shows for sure is refused: %s", (styles: string): void => {
   expect((): ColorSet[] => colorSetsOf(styles)).toThrow(TypeError);
 });

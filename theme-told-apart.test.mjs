@@ -11,12 +11,32 @@ import { tooClosePairs } from "./packages/web/src/theme/told-apart/told-apart.te
 
 const SETS = colorSetsOf(readFileSync(join(import.meta.dirname, "packages/web/src/theme/theme.css"), "utf8"));
 
-test("every color of the theme is in one group or on the list of those in none", () => {
+test("every color of the theme is in a group or on the list of those in none", () => {
   const inTheTheme = new Set(SETS.flatMap(({ colors }) => [...colors.keys()]));
 
-  const decided = [...COLOR_GROUPS.flat(), ...COLORS_IN_NO_GROUP.map(({ name }) => name)];
+  const decided = decidedColors(COLOR_GROUPS, COLORS_IN_NO_GROUP);
 
-  expect(decided.toSorted()).toEqual([...inTheTheme].toSorted());
+  expect(decided).toEqual([...inTheTheme].toSorted());
+});
+
+test("a color in two groups counts once", () => {
+  const groups = [
+    ["series-1", "error"],
+    ["success", "error"],
+  ];
+
+  const decided = decidedColors(groups, [{ name: "page" }]);
+
+  expect(decided).toEqual(["error", "page", "series-1", "success"]);
+});
+
+test.each([
+  ["in no group and not on the list", [["success"]], [{ name: "page" }]],
+  ["in a group and on the list", [["success", "error"]], [{ name: "page" }, { name: "error" }]],
+])("a color %s does not match the theme", (_place, groups, inNoGroup) => {
+  const decided = decidedColors(groups, inNoGroup);
+
+  expect(decided).not.toEqual(["error", "page", "success"]);
 });
 
 test.each(SETS)("the colors of each group can be told apart: $theme, $colorVision", (set) => {
@@ -24,3 +44,8 @@ test.each(SETS)("the colors of each group can be told apart: $theme, $colorVisio
 
   expect(tooClose).toEqual([]);
 });
+
+// A name that is in a group and also on the list comes twice, because the two contradict each other.
+function decidedColors(groups, inNoGroup) {
+  return [...new Set(groups.flat()), ...inNoGroup.map(({ name }) => name)].toSorted();
+}

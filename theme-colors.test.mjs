@@ -54,11 +54,21 @@ const DECLARATION = /([\w-]*)\s*:([^:;{}]+)(?=[;}]|$)/g;
 const ESCAPE = /\\(?:([\da-f]{1,6})\s?|(.))/gis;
 
 // What asks for a color in code: an attribute, a property, a variable or a function with one of these words in its name.
-const ASKS_FOR_A_COLOR = /(?<![a-z])(?:background|border|colou?rs?|fill|outline|shadow|stroke)(?![a-z])/;
+// One that speaks of color vision asks for none.
+const ASKS_FOR_A_COLOR =
+  /(?<![a-z])(?:background|border|colou?rs?(?!-vision)|decoration|emphasis|fill|outline|shadow|stroke)(?![a-z])/;
 // What stands beside a color in the value of a property, such as in "1px solid" and "linear-gradient(to right,". A text
 // that holds any other word is meant for a reader, who may well read of a red dot.
 const REST_OF_A_VALUE =
   /[\w-]+\(|[),/]|[+-]?[\d.]+[a-z%]*|\b(?:solid|dashed|dotted|double|groove|ridge|outset|inset|thin|medium|thick|to|top|right|bottom|left|center|none)\b/gi;
+
+// Shows that the test below reads the code of every kind.
+const ONE_FILE_OF_EACH_KIND = [
+  "packages/web/src/theme/theme-choice.ts",
+  "packages/web/src/theme/theme-switch.tsx",
+  "packages/web/src/theme/theme-switch.stories.tsx",
+  "packages/web/.storybook/preview.ts",
+];
 
 // Parsing is slow on a busy computer, so it happens here, where no limit of time holds.
 const CODE = globSync("packages/web/{src,.storybook}/**/*.{ts,tsx}", { cwd: import.meta.dirname })
@@ -77,7 +87,7 @@ test("no style sheet beside the theme names a color", () => {
 test("no code names a color", () => {
   const withColors = CODE.filter(({ colors }) => colors.length > 0);
 
-  expect(CODE).not.toEqual([]);
+  expect(CODE.map(({ file }) => file)).toEqual(expect.arrayContaining(ONE_FILE_OF_EACH_KIND));
   expect(withColors).toEqual([]);
 });
 
@@ -141,6 +151,13 @@ test.each([
   '<p style={{ "background-color": "Menu" }} />',
   'const AXIS_COLOR = "Window";',
   'const axis = "1px dashed gray";',
+  "const axis = `${width}px solid red`;",
+  'const PALETTE = ["#ff0000"];',
+  'const PALETTE = ["rgb(255 0 0)"];',
+  '<p style={{ textDecoration: "underline red" }} />',
+  '<p style={{ textEmphasis: "filled red" }} />',
+  'const COLOR_VISION_SAMPLE = "red";',
+  'const COLOR_HINT = "For people who cannot tell red from green.";',
   'const lines = pick(["linear-gradient(to right, red 10%, blue)"]);',
   'function strokeOf() { return "canvas"; }',
   'element.style.backgroundColor = "field";',
@@ -158,6 +175,8 @@ test.each([
   '<p style={{ color: "currentColor" }}>A red dot</p>',
   'const names = { protan: "Protan (weak red)" };',
   'const note = "Shown in: red, for an error";',
+  'const COLOR_VISION_HINT = "For people who cannot tell red from green.";',
+  '<Choice colorVision="Weak red" />',
   'const place = "window"; const role = <ul role="menu" />;',
   '<a href="#content" className="field">#12</a>;',
   "// red\nconst red = blue.green;",

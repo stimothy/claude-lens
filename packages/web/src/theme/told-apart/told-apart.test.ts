@@ -5,8 +5,8 @@ import { linearColorOf } from "./linear-color.test-helper";
 import { ColorSet } from "./theme-sets.test-helper";
 import { tooClosePairs } from "./told-apart.test-helper";
 
-// Each pair is too close in one way of looking at it, so that none of these ways can be left out unseen. The figures were
-// worked out apart from this code.
+// Each pair is too close in one way of looking at it, so that none of these ways can be left out unseen. A third color stands
+// between the two, so that a comparison of neighbors alone would miss them. The figures were worked out apart from this code.
 test.each<[ColorVision, string, string, string[]]>([
   ["default", "#c04a30", "#d68671", ["success and action are 14.5 apart without a simulation"]],
   ["protan", "#c04a30", "#d68671", ["success and action are 14.5 apart without a simulation"]],
@@ -34,7 +34,7 @@ test.each<[ColorVision, string, string, string[]]>([
     ]);
     const set: ColorSet = { theme: "dark", colorVision, colors };
 
-    const tooClose: string[] = tooClosePairs(["error", "success", "action"], set);
+    const tooClose: string[] = tooClosePairs(["success", "error", "action"], set);
 
     expect(tooClose).toEqual(expected);
   },
