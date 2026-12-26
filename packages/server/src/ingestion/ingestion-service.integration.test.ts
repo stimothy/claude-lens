@@ -104,6 +104,35 @@ test("a transcript that the tables refuse is set aside, and read from its stored
   expect(namedContentsOf(store)).toEqual(await wholeHistoryOf(root));
 });
 
+test("a turn with an absurd number before a rewind holds up neither its own file nor another one", async (): Promise<void> => {
+  const root: string = madeUpFolder();
+  const store: Store = emptyStore();
+  const absurd: MadeUpRow = { turnPosition: { turnIndex: Number.MAX_SAFE_INTEGER, promptIndex: 1 } };
+  writeTranscripts(root, {
+    [MAIN]: rowLines(promptRow({ uuid: "row 1", ...absurd }), promptRow({ uuid: "row 2" })) + callOfItsOwn(3),
+  });
+  const ingestion = new Ingestion(root, store);
+  await ingestion.runUntilCaughtUp();
+  appendFileSync(join(root, MAIN), callOfItsOwn(7));
+  appendFileSync(join(root, GARDEN), rowLines(customTitleRow({ sessionId: "session-2", customTitle: "Seeds" })));
+
+  await ingestion.sweep();
+
+  const status: IngestionStatus = ingestion.service.status();
+  await ingestion.stop();
+  expect(status).toMatchObject({ activity: { name: "following" }, filesSetAside: [] });
+  expect(rowsOf(store.database, "turn")).toContainEqual(
+    expect.objectContaining({ prompt_row_uuid: "row 2", turn_index: 1 }),
+  );
+  expect(rowsOf(store.database, "api_call").map(({ message_id: id }: Row): unknown => id)).toEqual(
+    expect.arrayContaining(["message 3", "message 7"]),
+  );
+  expect(rowsOf(store.database, "session_title")).toContainEqual(expect.objectContaining({ title: "Seeds" }));
+  expect(rowsOf(store.database, "reading_problem")).toEqual([
+    expect.objectContaining({ kind: "unreadableRow", name: "user", row_count: 1 }),
+  ]);
+});
+
 test("a locked database pauses the reading, which loses nothing", async (): Promise<void> => {
   const root: string = madeUpFolder();
   const store: Store = emptyStore();

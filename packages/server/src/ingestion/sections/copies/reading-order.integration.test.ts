@@ -2,7 +2,14 @@ import { expect, test } from "vitest";
 
 import { emptyStore, namedContentsOf, Store } from "../../../sessions/history.test-helper";
 import { savingService } from "../../../sessions/session-service.test-helper";
-import { readAroundOthers, readInTurns, readLineByLine, readWhole, Transcript } from "../made-up-reading.test-helper";
+import {
+  readAroundOthers,
+  readInTurns,
+  readLineByLine,
+  readWhole,
+  Transcript,
+  workedOutOnce,
+} from "../made-up-reading.test-helper";
 import { BRANCH, BRANCH_OF_THE_BRANCH, BRANCH_WITH_IDS_OF_ITS_OWN, ORIGINAL } from "./made-up-branch.test-helper";
 
 // Each begins with the original, so that the same files in the other order begin with a branch.
@@ -30,12 +37,23 @@ const READINGS: Reading[] = [
   },
 ];
 
+// What every other reading of the same files has to leave.
+const historyOfWhole: (files: Transcript[]) => History = workedOutOnce((files: Transcript[]): History =>
+  historyAfter((store: Store): void => readWhole(store, files)),
+);
+
 type ReadFiles = (store: Store, files: Transcript[]) => void;
 type History = Record<string, string[]>;
 
 interface Folder {
   folder: string;
   files: Transcript[];
+}
+
+interface Stop extends Folder {
+  stopped: Transcript;
+  /** After how many rows the reading stops. */
+  stop: number;
 }
 
 interface Reading {
@@ -48,32 +66,31 @@ test.each(
     READINGS.map((reading: Reading): Folder & Reading => ({ ...folder, ...reading })),
   ),
 )("a reading of $folder that $reading gives the same history", ({ files, read }: Folder & Reading): void => {
-  const expected: History = historyAfter((store: Store): void => readWhole(store, files));
-
   const history: History = historyAfter((store: Store): void => read(store, files));
 
-  expect(history).toEqual(expected);
+  expect(history).toEqual(historyOfWhole(files));
 });
 
-test.each(
-  FOLDERS.flatMap((folder: Folder): (Folder & { stopped: Transcript })[] =>
-    folder.files
-      .filter(({ file }: Transcript): boolean => file.agentId === null)
-      .map((stopped: Transcript): Folder & { stopped: Transcript } => ({ ...folder, stopped })),
-  ),
-)(
-  "a stop between any two rows of $stopped.file.sessionId while the rest of $folder is read changes nothing",
-  ({ files, stopped }: Folder & { stopped: Transcript }): void => {
+// Each stop is a test of its own, because all of them together can reach the time limit of one test on a busy machine.
+test.each(FOLDERS.flatMap(stopsIn))(
+  "a stop after row $stop of $stopped.file.sessionId while the rest of $folder is read changes nothing",
+  ({ files, stopped, stop }: Stop): void => {
     const others: Transcript[] = files.filter((file: Transcript): boolean => file !== stopped).toReversed();
-    const expected: History = historyAfter((store: Store): void => readWhole(store, files));
 
-    for (let stop = 1; stop < stopped.lines.length; stop += 1) {
-      const history: History = historyAfter((store: Store): void => readAroundOthers(store, stopped, stop, others));
+    const history: History = historyAfter((store: Store): void => readAroundOthers(store, stopped, stop, others));
 
-      expect({ stop, history }).toEqual({ stop, history: expected });
-    }
+    expect(history).toEqual(historyOfWhole(files));
   },
 );
+
+/** The places between two rows of each main transcript of a folder. */
+function stopsIn(folder: Folder): Stop[] {
+  return folder.files
+    .filter(({ file }: Transcript): boolean => file.agentId === null)
+    .flatMap((stopped: Transcript): Stop[] =>
+      stopped.lines.slice(1).map((_line: string, index: number): Stop => ({ ...folder, stopped, stop: index + 1 })),
+    );
+}
 
 function backwards(read: ReadFiles): ReadFiles {
   return (store: Store, files: Transcript[]): void => read(store, files.toReversed());

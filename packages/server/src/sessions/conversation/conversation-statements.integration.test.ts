@@ -77,6 +77,30 @@ test("a later prompt changes nothing about a turn, and the one that started it c
   ]);
 });
 
+test.each<[string, Date]>([
+  ["later", new Date(9000)],
+  ["at the same time", new Date(2000)],
+])(
+  "a prompt that was sent %s takes over a turn whose prompt has another number of Claude Code, so that an earlier count is replaced",
+  (_case: string, time: Date): void => {
+    const { database, repository }: Store = emptyStore();
+    repository.save(
+      aSection({
+        turns: [aTurn({ turnIndex: 3, ownIndex: 3 })],
+        messages: [aMessage({ turn: null, ownPosition: { turnIndex: 3, promptIndex: 3 } })],
+      }),
+    );
+
+    repository.save(
+      aSection({ turns: [aTurn({ turnIndex: 3, ownIndex: 1, promptRowUuid: "prompt after a rewind", time })] }),
+    );
+
+    expect(rowsOf(database, "turn")).toEqual([
+      expect.objectContaining({ turn_index: 3, prompt_row_uuid: "prompt after a rewind", started_at: time.getTime() }),
+    ]);
+  },
+);
+
 test.each<[string, Turn[], string | null]>([
   ["the prompt that starts turn 1 of the main conversation", [aTurn()], "Bake a cake"],
   [
@@ -216,9 +240,9 @@ test.each<[string, Partial<Message>, string | null]>([
   expect(rowsOf(database, "message")).toEqual([expect.objectContaining({ follows_row_uuid: expected })]);
 });
 
-test("two prompts with one turn index are both kept, with what a later repair of the turns needs", (): void => {
+test("two prompts of one turn are both kept, each with the place that its row gives", (): void => {
   const { database, repository }: Store = emptyStore();
-  const afterARewind: Partial<Message> = {
+  const secondPrompt: Partial<Message> = {
     rowUuid: "prompt-2",
     time: new Date(6000),
     ownPosition: { turnIndex: 1, promptIndex: 2 },
@@ -227,7 +251,7 @@ test("two prompts with one turn index are both kept, with what a later repair of
   repository.save(
     aSection({
       turns: [aTurn(), aTurn({ promptRowUuid: "prompt-2", time: new Date(6000) })],
-      messages: [aMessage(), aMessage(afterARewind), aMessage({ rowUuid: "note-1", ownPosition: null })],
+      messages: [aMessage(), aMessage(secondPrompt), aMessage({ rowUuid: "note-1", ownPosition: null })],
     }),
   );
 

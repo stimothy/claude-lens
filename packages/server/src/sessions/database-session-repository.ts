@@ -25,7 +25,7 @@ import { Message } from "./conversation/message";
 import { Turn } from "./conversation/turn";
 import { FactOwner, RowOrigin } from "./fact-owner";
 import { reachHistory } from "./history-access";
-import { ReadingProblem, ReadingProgress } from "./reading-progress";
+import { NumberedPrompt, ReadingProblem, ReadingProgress, StoredProgress } from "./reading-progress";
 import { SessionRepository } from "./session-repository";
 import { AgentFile, AgentStart } from "./session/agent-start";
 import {
@@ -64,6 +64,9 @@ const PROGRESS_ROW: z.ZodType<ProgressRow> = z.object({
   turnIndex: z.int().nullable(),
   turnSessionId: z.string().nullable(),
   turnAgentId: z.string().nullable(),
+  promptRowUuid: z.string().nullable(),
+  ownTurnIndex: z.int().nullable(),
+  followsRowUuid: z.string().nullable(),
 });
 
 const PROBLEM_ROW: z.ZodType<ReadingProblem> = z.object({
@@ -78,6 +81,9 @@ type ProgressRow = Omit<ReadingProgress, "problems" | "runningTurn"> & {
   turnIndex: number | null;
   turnSessionId: string | null;
   turnAgentId: string | null;
+  promptRowUuid: string | null;
+  ownTurnIndex: number | null;
+  followsRowUuid: string | null;
 };
 
 /** The rows that a fact belongs to, by their keys in the database. */
@@ -134,25 +140,36 @@ export class DatabaseSessionRepository implements SessionRepository {
   }
 
   /** @inheritDoc */
-  progressOf(fileId: string): ReadingProgress | null {
-    return reachHistory((): ReadingProgress | null => this.findProgress(fileId));
+  progressOf(fileId: string): StoredProgress | null {
+    return reachHistory((): StoredProgress | null => this.findProgress(fileId));
   }
 
   private saveTogether(work: () => void): void {
     reachHistory((): void => inWriteTransaction(this.database, work));
   }
 
-  private findProgress(fileId: string): ReadingProgress | null {
+  private findProgress(fileId: string): StoredProgress | null {
     const row: unknown = this.statement(FIND_PROGRESS).get({ fileId });
     if (row === undefined) {
       return null;
     }
-    const { turnIndex, turnSessionId, turnAgentId, ...progress }: ProgressRow = PROGRESS_ROW.parse(row);
+    const {
+      turnIndex,
+      turnSessionId,
+      turnAgentId,
+      promptRowUuid: rowUuid,
+      ownTurnIndex: ownIndex,
+      followsRowUuid,
+      ...progress
+    }: ProgressRow = PROGRESS_ROW.parse(row);
+    const runningPrompt: NumberedPrompt | null =
+      rowUuid === null || ownIndex === null ? null : { rowUuid, ownIndex, followsRowUuid };
 
     return {
       ...progress,
       runningTurn:
         turnIndex === null || turnSessionId === null ? null : runningTurn(turnIndex, turnSessionId, turnAgentId),
+      runningPrompt,
       problems: PROBLEM_ROW.array().parse(this.statement(FIND_PROBLEMS).all({ fileId })),
     };
   }

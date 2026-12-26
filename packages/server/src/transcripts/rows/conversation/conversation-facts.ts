@@ -19,7 +19,7 @@ export interface PromptFact {
   /** What wrote the row, in Claude Code's own words, such as `harness` for a note of Claude Code itself. */
   rowSource: string | null;
   /**
-   * The text of a prompt of turn 1 of the main conversation, and `null` for every other prompt.
+   * The text of a prompt of the main conversation that has the number 1, and `null` for every other prompt.
    *
    * It is also `null` when the row leaves it open whether it belongs to an agent. One row cannot tell whether it is the
    * first of its turn, so several rows can carry a text. Whoever puts the rows together has to keep only the text of the
@@ -30,9 +30,9 @@ export interface PromptFact {
 
 /** Where a turn stands in its session, as Claude Code counts it. */
 export interface TurnPosition {
-  /** The number of the turn among all turns of the session, counted from 1. */
+  /** How deep the turn stands in the conversation, counted from 1. After a rewind the same numbers come again. */
   turnIndex: number;
-  /** How many prompts the user has sent up to and including this turn. */
+  /** How many prompts of the user the conversation has up to and including this turn, without those that were rewound. */
   promptIndex: number;
 }
 

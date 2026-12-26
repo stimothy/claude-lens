@@ -1,7 +1,7 @@
 import { Mock, onTestFinished, vi } from "vitest";
 
 import { disclosureOf } from "../disclosure";
-import { AgentFile, HistoryUnavailableError, ReadingProgress, TranscriptSection } from "../sessions";
+import { AgentFile, HistoryUnavailableError, ReadingProgress, StoredProgress, TranscriptSection } from "../sessions";
 import { savingService } from "../sessions/session-service.test-helper";
 import { FollowingPace } from "../transcripts";
 import { MadeUpTranscriptFiles } from "../transcripts/following/files/made-up-transcript-files.test-helper";
@@ -69,9 +69,11 @@ export class MadeUpHistory {
     this.agentFiles.push(...files);
   }
 
-  /** Finds the progress that was saved last. */
-  progressOf(fileId: string): ReadingProgress | null {
-    return this.progress.get(fileId) ?? null;
+  /** Finds the progress that was saved last. Which prompt started the running turn is not known here. */
+  progressOf(fileId: string): StoredProgress | null {
+    const progress: ReadingProgress | undefined = this.progress.get(fileId);
+
+    return progress === undefined ? null : { ...progress, runningPrompt: null };
   }
 }
 

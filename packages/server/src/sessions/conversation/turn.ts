@@ -4,9 +4,20 @@ import { FactOwner } from "../fact-owner";
 export interface Turn {
   /** The conversation that the turn belongs to. A prompt whose owner is unknown starts none, so it is not saved here. */
   owner: FactOwner;
-  /** The number of the turn: Claude Code's own in the main conversation, and a running one in every other agent. */
+  /**
+   * The number of the turn, which says only in which order the turns of the conversation came. In the main conversation it
+   * is Claude Code's own as long as there was no rewind.
+   */
   turnIndex: number;
-  /** How many prompts the user had sent up to and including this turn, which only the main conversation says. */
+  /**
+   * The number that Claude Code gave the turn, or `null` when the turn was not counted from it. It is not kept with the
+   * turn, because the message of the prompt has it. It only tells a turn of this counting from one of another.
+   */
+  ownIndex: number | null;
+  /**
+   * How many prompts of the user the conversation has up to and including this turn, without those that were rewound. Only
+   * the main conversation says it.
+   */
   promptIndex: number | null;
   /** Identifies the prompt that started the turn, by the ID of its row. */
   promptRowUuid: string;

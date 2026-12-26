@@ -1,6 +1,13 @@
 import { OWNER_MAY_CHANGE_ROW } from "../ownership-statements";
 
-/** Saves a turn. The earliest prompt that has the index starts it, so an earlier one that is read later takes it over. */
+/**
+ * Saves a turn. The earliest prompt that has the number starts it, so an earlier one that is read later takes it over.
+ *
+ * All prompts to which one counting gives the same number have the same number of Claude Code. A stored prompt with another
+ * one got its place from another counting, such as that of an earlier reading, so the new one replaces it at whatever time.
+ * This needs the message of the stored prompt: when both prompts come in one section and it was not saved before, the
+ * earlier one stays.
+ */
 export const SAVE_TURN = `
   INSERT INTO turn (
     agent_id, turn_index, prompt_index, prompt_row_uuid, started_at, origin, prompt_source, row_source
@@ -10,6 +17,7 @@ export const SAVE_TURN = `
   SET prompt_index = excluded.prompt_index, prompt_row_uuid = excluded.prompt_row_uuid, started_at = excluded.started_at,
     origin = excluded.origin, prompt_source = excluded.prompt_source, row_source = excluded.row_source
   WHERE prompt_row_uuid = excluded.prompt_row_uuid OR excluded.started_at < started_at
+    OR (SELECT own_turn_index FROM message WHERE row_uuid = turn.prompt_row_uuid) <> $ownIndex
 `;
 
 /** Saves the text of the prompt that started the first turn of the main conversation. */

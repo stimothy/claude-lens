@@ -1,4 +1,4 @@
-import { ReadingProgress, TranscriptSection } from "../../sessions";
+import { StoredProgress, TranscriptSection } from "../../sessions";
 import { AddedLines, startOfFile } from "../../transcripts";
 import { READER_VERSION } from "../reader-version";
 import { ProblemCounts } from "./problem-counts";
@@ -21,23 +21,24 @@ import { Turns } from "./turns";
  */
 export function* sectionsFrom(
   { file, startOffset, fromStart, lines, position }: AddedLines,
-  stored: ReadingProgress | null,
+  stored: StoredProgress | null,
 ): Generator<TranscriptSection, void> {
   const { path, fileId }: AddedLines["position"] = position;
-  const start: ReadingProgress = {
+  const start: StoredProgress = {
     ...startOfFile(path, fileId),
     readerVersion: READER_VERSION,
     runningTurn: null,
+    runningPrompt: null,
     readRows: 0,
     problems: [],
   };
   // The file may have moved since the progress was stored, and another one may be at its old path by now.
-  const before: ReadingProgress = fromStart || stored === null ? start : { ...stored, path };
+  const { runningPrompt, ...before }: StoredProgress = fromStart || stored === null ? start : { ...stored, path };
   if (before.offset !== startOffset) {
     throw new ProgressMismatchError(before.offset, startOffset);
   }
 
-  const turns = new Turns(file, before.runningTurn);
+  const turns = new Turns(file, before.runningTurn, runningPrompt);
   const problems = new ProblemCounts(before.problems);
   const passesOverNewLine: boolean = position.insideSkippedLine && !before.insideSkippedLine;
   if (passesOverNewLine) {

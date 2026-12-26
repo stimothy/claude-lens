@@ -58,8 +58,8 @@ const SYNTHETIC_ROW: z.ZodType = z.object({ message: z.object({ model: z.literal
  *
  * The format of the rows belongs to Claude Code and changes between its versions. A row or a field that is not known is
  * therefore an ordinary outcome and says so. No text of the session leaves the row except a title, a recap and the text of
- * a prompt of turn 1. Several prompts can belong to that turn, and whoever puts the rows together has to keep only the
- * text of the one that started it.
+ * a prompt that has the number 1. Several prompts can have it, and whoever puts the rows together has to keep only the
+ * text of the one that started turn 1.
  *
  * @throws {@link UnreadableRowError} if the line is no JSON object with a type, or if a row of a known type lacks a field
  * that its fact or its context needs or has it in another form. The rows after it can still be read.

@@ -15,7 +15,7 @@ A session that was branched twice in a row can show calls and a cost that belong
 
 ## Details
 
-A copied row belongs to the session that its `forkedFrom` names. Whether Claude Code names the first original or the session between in a branch of a branch is not known: no real one was read. Where it names the first original, every order of reading leaves the same tables. Where it names the session between, the tests write down what each of the six orders leaves: the copied calls go to the session between only when the second branch is read before the original, and the session between gets the start of a copied row whenever the second branch is read before it. [Session store](../design/0009-session-store.md#copies-of-a-transcript) names the limit.
+A copied row belongs to the session that its `forkedFrom` names. Whether Claude Code names the first original or the session between in a branch of a branch is not known: no real one was read. Where it names the first original, every order of reading leaves the same tables. Where it names the session between, the tests write down what each of the six orders leaves: the copied calls go to the session between only when the second branch is read before the original, and the session between gets the start of a copied row whenever the second branch is read before it. [Copies of a transcript](../design/0021-copies-of-a-transcript.md) names the limit.
 
 ## Proposed fix
 

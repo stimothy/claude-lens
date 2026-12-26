@@ -64,11 +64,11 @@ test("the turns of an agent are counted, and its rows belong to the turn that is
   });
 });
 
-test("a prompt of the main conversation in the transcript of an agent starts its own turn and not one of the agent", (): void => {
+test("a prompt of the main conversation in the transcript of an agent is kept as a message and starts no turn", (): void => {
   const section: TranscriptSection = sectionOf([agentPromptRow(), promptRow(), writtenByAgent(callRow())], AGENT_FILE);
 
-  expect(section.turns).toMatchObject([{ owner: AGENT }, { owner: MAIN }]);
-  expect(section.messages).toMatchObject([{ turn: { owner: AGENT } }, { turn: { owner: MAIN } }]);
+  expect(section.turns).toMatchObject([{ owner: AGENT }]);
+  expect(section.messages).toMatchObject([{ owner: AGENT }, { owner: MAIN, ownPosition: { turnIndex: 1 } }]);
   expect(section.calls).toMatchObject([{ turn: { owner: AGENT, turnIndex: 1 } }]);
 });
 
@@ -82,15 +82,20 @@ test("before the first prompt nothing has a turn", (): void => {
   expect(section.toolCalls).toEqual([]);
 });
 
-test("every numbered prompt is handed over as a turn, because only the history knows the earliest of a number", (): void => {
+test("the turn after a rewind is counted on, and its prompt keeps the number of Claude Code and the row that it follows", (): void => {
   const section: TranscriptSection = sectionOf([
-    promptRow({ uuid: "prompt 1" }),
-    promptRow({ uuid: "prompt 2" }),
+    promptRow({ uuid: "prompt 1", parentUuid: "start" }),
+    promptRow({ uuid: "prompt 2", parentUuid: "prompt 1" }),
     promptRow({ uuid: "note", turnPosition: undefined }),
+    promptRow({ uuid: "prompt after the rewind", parentUuid: "start" }),
   ]);
 
-  expect(section.turns).toMatchObject([{ promptRowUuid: "prompt 1" }, { promptRowUuid: "prompt 2" }]);
-  expect(section.messages.map(({ turn }: Message): number | undefined => turn?.turnIndex)).toEqual([1, 1, 1]);
+  expect(section.turns).toMatchObject([
+    { turnIndex: 1, ownIndex: 1, promptRowUuid: "prompt 1" },
+    { turnIndex: 2, ownIndex: 1, promptRowUuid: "prompt after the rewind" },
+  ]);
+  expect(section.messages.map(({ turn }: Message): number | undefined => turn?.turnIndex)).toEqual([1, 1, 1, 2]);
+  expect(section.messages.at(-1)).toMatchObject({ ownPosition: { turnIndex: 1 }, followsRowUuid: "start" });
 });
 
 test.each<[string, MadeUpRow, TranscriptFile, FactOwner]>([

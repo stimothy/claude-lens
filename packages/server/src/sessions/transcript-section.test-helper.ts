@@ -120,6 +120,7 @@ export function aTurn(changes: Partial<Turn> = {}): Turn {
   return {
     owner: MAIN,
     turnIndex: 1,
+    ownIndex: 1,
     promptIndex: 1,
     promptRowUuid: "prompt-1",
     time: new Date(2000),

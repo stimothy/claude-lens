@@ -27,8 +27,8 @@ export interface Message extends ConversationFact {
 
 /** Where a message stands in its session, as Claude Code counts it. */
 export interface MessagePosition {
-  /** The number of the turn. */
+  /** The number of the turn, which comes again after a rewind. The turn itself then has another one in the history. */
   turnIndex: number;
-  /** How many prompts the user had sent up to and including that turn. */
+  /** How many prompts of the user the conversation has up to and including that turn, without those that were rewound. */
   promptIndex: number;
 }

@@ -1,4 +1,4 @@
-import { ReadingProgress, TranscriptSection } from "../../sessions";
+import { StoredProgress, TranscriptSection } from "../../sessions";
 import { AddedLines, TranscriptFile, TranscriptLine } from "../../transcripts";
 import { AGENT_ID, MadeUpRow, rowLine, SESSION_ID } from "../../transcripts/rows/row-builders.test-helper";
 import { READER_VERSION } from "../reader-version";
@@ -44,12 +44,13 @@ export function aStep(texts: string[], file: TranscriptFile = MAIN_FILE, startOf
 }
 
 /** The progress of the main transcript after its first 100 bytes, of which nothing is known. */
-export function aStoredProgress(changes: Partial<ReadingProgress> = {}): ReadingProgress {
+export function aStoredProgress(changes: Partial<StoredProgress> = {}): StoredProgress {
   return {
     ...aStep([]).position,
     offset: 100,
     readerVersion: READER_VERSION,
     runningTurn: null,
+    runningPrompt: null,
     readRows: 3,
     problems: [],
     ...changes,
@@ -66,7 +67,7 @@ export function sectionOf(rows: MadeUpRow[], file: TranscriptFile = MAIN_FILE): 
  *
  * @throws if the step makes several.
  */
-export function onlySectionFrom(step: AddedLines, stored: ReadingProgress | null): TranscriptSection {
+export function onlySectionFrom(step: AddedLines, stored: StoredProgress | null): TranscriptSection {
   const [section, ...others]: TranscriptSection[] = [...sectionsFrom(step, stored)];
   if (section === undefined || others.length > 0) {
     throw new Error("The step did not make exactly one section.");

@@ -1,5 +1,6 @@
 import { ConversationFact, FactOwner, RunningTurn } from "../../../sessions";
 import { CallFact, ConversationFactReading, PromptFact, RowContext } from "../../../transcripts";
+import { StartedTurn } from "../turns";
 import { SectionFacts } from "./section-facts";
 
 /** Where a row of the conversation stands. */
@@ -9,7 +10,7 @@ export interface ConversationPlace {
   /** The turn that is running there, which is the one that the row starts if it starts one. A copied row has none. */
   turn: RunningTurn | null;
   /** The turn that the row starts and that the history keeps, or `null` when there is none. */
-  startedTurn: RunningTurn | null;
+  startedTurn: StartedTurn | null;
   /** The byte at which the row begins in its file, or `null` for a copied row, whose place there means nothing. */
   position: number | null;
 }
