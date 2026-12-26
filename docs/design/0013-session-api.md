@@ -3,7 +3,7 @@ id: "0013"
 title: Session API
 description: "Which routes tell the pages about sessions and the reading, which events say that something changed, what each answer holds and may leave open, how the figures are worked out, how a running session is recognized, and what a page has to keep to."
 createdAt: 2026-12-24T22:16:05Z
-updatedAt: 2026-12-26T00:17:46Z
+updatedAt: 2026-12-26T01:05:30Z
 ---
 
 # Session API
@@ -238,7 +238,7 @@ Four limits follow from the way the figures are worked out:
 
 ## How it is tested
 
-The counters, the order of saving and asking, and the controller have unit tests without a database. The queries are tested against a real one, and a test reads SQLite's plan for the calls of a session and for the last one of a conversation. Integration tests save between two slices, read made-up markers in a temporary folder, and ask a running server for all routes. Some of these fail when a text shows in an answer that must not be there, when the server answers nobody else while it works, and when it works on after the page has left. The unit tests of the events and their second move a made-up clock on, one step at a time. Tests with a running server add a row to a made-up transcript, forbid the reading of one and allow it again, and start a made-up session, and wait each time for the event. Such a server reads real files, so it can set the timer that holds an event back only after a step of the clock. After a single step, the event would then never come. The clock of these tests, `ServerClock`, therefore goes on step by step until the event has come, and [the linter](0004-workspace-and-checks.md#import-boundaries) keeps the clock with single steps out of integration tests. No test measures time.
+The counters, the order of saving and asking, and the controller have unit tests without a database. The queries are tested against a real one, and a test reads SQLite's plan for the calls of a session and for the last one of a conversation. Integration tests save between two slices, read made-up markers in a temporary folder, and ask a running server for all routes. Some of these fail when a text shows in an answer that must not be there, when the server answers nobody else while it works, and when it works on after the page has left. The unit tests of the events and their second move a made-up clock on, one step at a time. Tests with a running server add a row to a made-up transcript, forbid the reading of one and allow it again, and start a made-up session, and wait each time for the event. Such a server reads real files, so it can set the timer that holds an event back only after a step of the clock. After a single step, the event would then never come. The clock of these tests, `ServerClock`, therefore goes on step by step until the event has come, and [the linter](0004-workspace-and-checks.md#import-boundaries) refuses to import the clock with single steps in an integration test. No test measures time.
 
 The checks in CI run all of these tests on Linux. They also run the [tests of the whole flow](0004-workspace-and-checks.md#the-tests-of-the-whole-flow) there, in which pages ask the built server and listen to its events. The markers and transcripts of all these tests are made up, so those that a real Claude Code writes on Linux are untried.
 
