@@ -3,14 +3,14 @@ id: "S0003"
 title: Copies and rewinds in the history
 description: "What Claude Code really writes for a rewind, a branched session and an agent that starts an agent, what the history gets wrong for them today, and the two changes that mend it without a migration."
 createdAt: 2026-12-26T08:38:48Z
-updatedAt: 2026-12-26T09:08:20Z
+updatedAt: 2026-12-26T10:08:57Z
 ---
 
 # Copies and rewinds in the history
 
 ## Request
 
-Two gaps of the backlog waited for a look at real transcripts: [G0005](../backlog/G0005-turn-index-after-a-rewind.md), on the turn index after a rewind, and [G0010](../backlog/G0010-copies-of-a-transcript.md), on copies of a transcript. The history was designed from 14 real transcripts, and none of them held a rewind, a branched session or an agent that started an agent. The Commander made a throwaway session with all three, and a Forgemaster read its transcripts, and nothing else, to see what Claude Code writes. Only the structure left its job folder: names of rows and fields, counts and positions.
+Two gaps of the backlog waited for a look at real transcripts: [G0005](../backlog/G0005-turn-index-after-a-rewind.md), on the turn index after a rewind, and G0010, on copies of a transcript. The history was designed from 14 real transcripts, and none of them held a rewind, a branched session or an agent that started an agent. The Commander made a throwaway session with all three, and a Forgemaster read its transcripts, and nothing else, to see what Claude Code writes. Only the structure left its job folder: names of rows and fields, counts and positions.
 
 The goal is a history that shows the same figures for such sessions in whatever order their files are read, with every call counted once, in the session that made it.
 
@@ -59,7 +59,7 @@ The two questions of this study are settled, by [D0136](../decisions/2026-12-26.
 
 **What stays open after both changes.** A branch of a branch whose copies name the session between can still depend on the order. The exact row at which a copy branched off is not stored, and can be told to the turn. A session known only from copies is incomplete, and no answer of a route says so yet. The reading problems of agent files that were copied into a branch's folder count for the branch. The first change logs each as a gap.
 
-**Small calls made here.** A branch has no initial prompt and no turn 1 of its own, and a page can show that of the original through the stored origin. The initial prompt of a session stays the earliest one, also when it was rewound. No page shows either yet. Both are the Quartermaster's reading and the Commander's to change.
+**Small calls made here.** A branch has no initial prompt and no turn 1 of its own, unless the user rewinds it to its first prompt ([D0140](../decisions/2026-12-26.md#d0140-what-a-copied-row-gives-in-the-cases-that-the-build-met)), and a page can show that of the original through the stored origin. The initial prompt of a session stays the earliest one, also when it was rewound. No page shows either yet. Both are the Quartermaster's reading and the Commander's to change.
 
 ## Changes
 

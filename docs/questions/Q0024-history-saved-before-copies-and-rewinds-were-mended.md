@@ -18,6 +18,8 @@ The server has saved the Commander's real sessions since they first started it. 
 
 It is the Commander's, because it is about their own saved history. No agent touches the real data folder: whatever is chosen, the Commander runs it, or the tool does it by code that a change adds.
 
+The first change is built, and its Forgemaster tried a new reading on made-up history that the earlier version had stored, in both orders. The names that were not understood disappear, and the count of agents is right at once. A branch keeps its copied turns, its copied initial prompt, its early start and the type of its agents. Forwarded prompts stay as messages to their agents, which keep their early starts. Where the branch was read before its original, the copied calls, tool calls and messages also stay with the branch. Only a history that is begun afresh gets all of these right.
+
 ## Options
 
 - **A. Start the history afresh once.** The Commander stops the server and moves the database file aside, with a command that the Quartermaster gives. The tool then reads every transcript that Claude Code still has, which it keeps for 30 days by default, and the history is days old. Lost from the pages is only a session whose transcript is gone already, and the file that was moved aside still holds it. No code.
