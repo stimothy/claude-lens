@@ -17,7 +17,7 @@ export function BarLink({ to, name, icon }: BarLinkProps): React.ReactElement {
   const isLeftOut: boolean = icon === undefined;
 
   return (
-    <NavLink to={to} end className={isLeftOut ? `${styles.button} ${styles.wide}` : styles.button} aria-label={name}>
+    <NavLink to={to} end className={isLeftOut ? `${styles.button} ${styles.leftOut}` : styles.button} aria-label={name}>
       {!isLeftOut && <span className={styles.icon}>{icon}</span>}
       <span className={styles.word}>{name}</span>
     </NavLink>
