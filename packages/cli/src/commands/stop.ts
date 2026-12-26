@@ -1,9 +1,10 @@
 import { Finding, FoundServer, isSameServer, Servers } from "../running-server";
 import { ExitCode, Surroundings } from "./surroundings";
 import { silenceOf } from "./words";
+import { LONGEST_STOP_IN_MILLISECONDS } from "@claude-lens/server";
 
-// The server gives up a stop itself after 10 seconds, and then ends.
-const LONGEST_STOP_IN_MILLISECONDS = 12_000;
+// Leaves the server the time to give up a stop itself, and then to end.
+const LONGEST_WAIT_IN_MILLISECONDS: number = LONGEST_STOP_IN_MILLISECONDS + 2000;
 const PAUSE_IN_MILLISECONDS = 50;
 
 /** Asks the server of the user to stop, and waits until it has ended. A server that does not run is what was asked for. */
@@ -46,7 +47,7 @@ async function askToStop(server: FoundServer, servers: Servers): Promise<void> {
 }
 
 async function endsInTime({ file }: FoundServer, servers: Servers, clock: Surroundings["clock"]): Promise<boolean> {
-  const end: number = clock.now() + LONGEST_STOP_IN_MILLISECONDS;
+  const end: number = clock.now() + LONGEST_WAIT_IN_MILLISECONDS;
   while (!(await servers.hasEnded(file))) {
     if (clock.now() >= end) {
       return false;

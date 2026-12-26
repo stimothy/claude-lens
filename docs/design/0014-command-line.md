@@ -3,7 +3,7 @@ id: "0014"
 title: Command line
 description: "How the command claude-lens starts the server in the terminal or in the background with a log, finds the one that runs, tells its status, opens its page and stops it, how it is set up and updated, and how it notices an old or a missing build."
 createdAt: 2026-12-25T03:34:06Z
-updatedAt: 2026-12-26T02:01:04Z
+updatedAt: 2026-12-26T02:06:51Z
 ---
 
 # Command line
@@ -78,7 +78,7 @@ The page is opened by a program of the system: `open` on macOS, `rundll32` with 
 
 ### Stopping
 
-`stop` asks the server through its [API](0012-http-server.md#health-and-stop) and never sends a signal to a process. It then waits up to 12 seconds, which is longer than the 10 after which the server gives up a stop itself. There is no way to force a stop: a server that does not answer is named with its process ID, and the person decides what to do about it.
+`stop` asks the server through its [API](0012-http-server.md#health-and-stop) and never sends a signal to a process. It then waits up to 12 seconds, which is longer than the 10 after which the server gives up a stop itself. The command works its wait out from the limit that `packages/server` exports, as 2 seconds more, so the two change together. There is no way to force a stop: a server that does not answer is named with its process ID, and the person decides what to do about it.
 
 None of `stop`, `status` and `open` reads the settings, so a mistake in `settings.json` keeps nobody from using them.
 
@@ -115,7 +115,7 @@ flowchart TD
 The process is looked at with the signal 0, which reaches no process and only tells whether one could be reached. While there is none, no request is sent anywhere, because by then the port can belong to anyone.
 
 - **One connection.** The request to stop goes over the connection on which the health was answered, so it reaches the same program. If that connection was closed meanwhile, the server is looked for anew first, and asked only when it has the same process ID and start time. Another one was started after the first had ended, so the first counts as stopped and the other one is left alone.
-- **Only this computer.** The command always asks `127.0.0.1` and follows no redirect. It uses `node:http` with an agent of its own, because the usual ways of Node.js can be told by the environment to use a proxy, which would then get the requests. An answer may take 10 seconds and hold 64 KB. A longer one is no answer of the server, however it begins.
+- **Only this computer.** The command always asks `127.0.0.1` and follows no redirect. It uses `node:http` with an agent of its own, because the usual ways of Node.js can be told by the environment to use a proxy, which would then get the requests. An answer may take 10 seconds and hold 64 KB. The command works these seconds out from the time that a step of the server's start waits for a locked database, which `packages/server` exports, as twice as long, so the two change together. An answer beyond either limit is none of the server, however it begins.
 - **The end of a server.** `stop` waits until the process is gone. A process that has ended can keep its ID until the program that started it takes notice, so it also counts as ended once its file is gone and nothing listens on its port, or once another server has written the file.
 - **The lock file** is never opened, as [its rules](0006-database-and-configuration.md#one-server-at-a-time) ask.
 

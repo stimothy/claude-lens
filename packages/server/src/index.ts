@@ -1,12 +1,13 @@
 export { buildIdOnDisk } from "./build-on-disk";
 export type { CheckedPort, Places } from "./configuration";
 export { checkPort, createDataFolder, placesIn } from "./configuration";
+export { OPENING_LOCK_WAIT_IN_MILLISECONDS } from "./database";
 export { reasonAfter } from "./error-disclosure";
 export { readServerHealth } from "./http-server";
 export type { Program } from "./node-program";
 export { NodeProgram } from "./node-program";
 export type { RunOptions } from "./run-server";
-export { listensOn, runServer } from "./run-server";
+export { listensOn, LONGEST_STOP_IN_MILLISECONDS, runServer } from "./run-server";
 export type { ServerFile } from "./server-file";
 export { readServerFile } from "./server-file";
 export type { TextOutput } from "./terminal";

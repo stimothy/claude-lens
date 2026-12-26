@@ -39,8 +39,8 @@ export interface FileSetAside {
  * - `unknownFile`: a file of rows lies where no transcript is expected, and is not read.
  * - `symbolicLink`: a link lies where a transcript or a folder of them can lie, and is not followed.
  * - `notAFile`: something else, such as a named pipe, has taken the place of a file, and is not read.
- * - `notWatched`: the system does not tell of changes, so the server finds them only by looking every 30 seconds. Without a
- *   code, this is always so on the platform.
+ * - `notWatched`: the system does not tell of changes, so the server finds them a little later, by looking from time to time.
+ *   Without a code, this is always so on the platform.
  */
 export type FollowingProblemKind =
   | "agentFileTooLong"

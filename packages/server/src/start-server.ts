@@ -28,6 +28,8 @@ import { ServerHealth } from "@claude-lens/contract";
 // Where Claude Code keeps the transcripts, in its own folder.
 const TRANSCRIPT_FOLDER = "projects";
 const GRACE_IN_MILLISECONDS = 2000;
+// Longer than a server that stops gives its open requests, so that a server can be started while another one stops.
+const LONGEST_WAIT_FOR_LOCK_IN_MILLISECONDS: number = GRACE_IN_MILLISECONDS + 1000;
 
 /** What a start needs to know beside the configuration. */
 export interface StartOptions {
@@ -44,7 +46,7 @@ export interface StartOptions {
   signal?: AbortSignal;
   /** The folder with the build of the web app, if it is not the one beside the code of the server. */
   webAppFolder?: string;
-  /** How to wait for a server that still runs with the same data folder. */
+  /** How to wait for a server that still runs with the same data folder, if not as long as one needs to stop. */
   lockPatience?: Partial<LockPatience>;
 }
 
@@ -94,7 +96,10 @@ export async function startServer(configuration: Configuration, options: StartOp
   const catalog: ModelCatalog = claudeModelCatalog();
 
   createDataFolder(configuration.dataFolder);
-  const lock: ServerLock = await ServerLock.take(configuration.lockFile, options.lockPatience);
+  const lock: ServerLock = await ServerLock.take(configuration.lockFile, {
+    longestWait: LONGEST_WAIT_FOR_LOCK_IN_MILLISECONDS,
+    ...options.lockPatience,
+  });
   // What gives back each thing that the start has taken, the first one first.
   const givesBack: (() => unknown)[] = [(): void => lock.release()];
   try {

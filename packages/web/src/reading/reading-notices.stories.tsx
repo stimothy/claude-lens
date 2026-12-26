@@ -101,7 +101,7 @@ async function expectEveryProblem({ canvas, mount }: StoryContext<ReadingNotices
     `Session ${LONG_NAME}, agent ${LONG_NAME}: MadeUpError MADE_UP: ${LONG_NAME}, Dec 24, 2026, 10:05 AM`,
     "The small file about an agent is too long to be read. Dec 24, 2026, 10:05 AM",
     "Something that is no file stands in the place of one, and is not read. Dec 24, 2026, 10:05 AM",
-    "The system does not tell of changes, so they are found within 30 seconds. EMFILE, Dec 24, 2026, 10:05 AM",
+    "The system does not tell of changes, so they are found a little later. EMFILE, Dec 24, 2026, 10:05 AM",
     "A link stands where a transcript or a folder can be, and is not followed. Dec 24, 2026, 10:05 AM",
     "A file stands where no transcript is expected, and is not read. Dec 24, 2026, 10:05 AM",
     "A file cannot be opened. Session a-session, EACCES, Dec 24, 2026, 10:05 AM",

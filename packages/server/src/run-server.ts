@@ -6,7 +6,9 @@ import { NodeProgram, Program } from "./node-program";
 import { RunningServer, startServer } from "./start-server";
 import { StopRequest } from "./stop-request";
 
-const LONGEST_STOP_IN_MILLISECONDS = 10_000;
+/** How long a stop may take before the server gives it up and ends without it. Whoever waits for the end has to wait longer. */
+export const LONGEST_STOP_IN_MILLISECONDS = 10_000;
+
 const SUCCESS = 0;
 const FAILURE = 1;
 const CANNOT_START = "claude-lens cannot start.";

@@ -3,7 +3,7 @@ id: "0006"
 title: Database and configuration
 description: "Where the tool keeps its files and who may read them, what the user can set, how only one server at a time uses the history, how the server opens its SQLite database, and how migrations bring the tables up to date."
 createdAt: 2026-12-24T08:04:10Z
-updatedAt: 2026-12-25T05:26:51Z
+updatedAt: 2026-12-26T02:06:51Z
 ---
 
 # Database and configuration
@@ -40,7 +40,7 @@ It sets the mode every time it runs, and not only when it creates the folder. A 
 
 Two servers that use one database would do all work twice, and an older one would go on writing after a newer one has changed the tables. The start-up code therefore takes a lock before it opens the database, and holds it until the database is closed. `ServerLock` does this with an exclusive lock of SQLite on the file `server.lock`, which stays empty. The operating system frees the lock when the process ends, also when it crashes or is killed, so no lock is left behind for a person to remove.
 
-A start waits up to 3 seconds for the lock. This is longer than a server that stops gives its open requests, so a server can be started while the last one ends. After that, the start is refused with a message that another server already runs. Only a lock that is held means this. Any other error of SQLite, such as a damaged file, is reported as itself.
+A start waits up to 3 seconds for the lock. This is longer than a server that stops gives its open requests, so a server can be started while the last one ends. `startServer` works the wait out from that time, as 1 second more, so the two change together, and hands it to `ServerLock`, which has no wait of its own. After those 3 seconds, the start is refused with a message that another server already runs. Only a lock that is held means this. Any other error of SQLite, such as a damaged file, is reported as itself.
 
 A lock file that can only be read stops the start with a message of its own. SQLite opens such a file for reading only, and would then lock nothing without an error. `ServerLock` therefore also writes to the file after it has begun the lock, which fails there. The write is never committed, so the file stays empty.
 
@@ -71,7 +71,7 @@ flowchart TD
     commit --> journal["openDatabase turns write-ahead logging on"]
 ```
 
-- **Waiting for a lock.** When another program holds a lock on the database, SQLite waits before it reports an error. While `openDatabase` runs, it waits up to 5 seconds, because nothing else needs the server yet and the other program may be about to end. Each step waits for itself, so a start that meets several locks can take longer. The connection that `openDatabase` returns waits up to 250 milliseconds, because [the whole server stands still](0011-ingestion.md#the-thread-and-the-write-lock) meanwhile. Whatever writes has to repeat its transaction later when it does not get the lock. A caller can name another wait.
+- **Waiting for a lock.** When another program holds a lock on the database, SQLite waits before it reports an error. While `openDatabase` runs, it waits up to 5 seconds, because nothing else needs the server yet and the other program may be about to end. Each step waits for itself, so a start that meets several locks can take longer. The command line works out from these 5 seconds [how long it waits for an answer](0014-command-line.md#finding-the-running-server), as twice as long. The connection that `openDatabase` returns waits up to 250 milliseconds, because [the whole server stands still](0011-ingestion.md#the-thread-and-the-write-lock) meanwhile. Whatever writes has to repeat its transaction later when it does not get the lock. A caller can name another wait.
 - **Write-ahead logging.** SQLite writes changes to a second file first, the log, so another program can read the history while the server writes. While the database is in use, the files `history.db-wal`, which is the log, and `history.db-shm` can therefore stand beside it. The setting is stored in the database file, so it is made only after the version is known to fit.
 - **Moving the log.** SQLite moves the log into the database file after a commit with which the log has reached a certain size, and the server stands still while it does. `openDatabase` sets this size, `wal_autocheckpoint`, to 200 pages of 4 KB instead of the usual 1,000, so that each time takes less. The setting holds for the connection.
 - **Turning write-ahead logging on.** This is the one step for which SQLite does not wait while another connection writes. It matters when two connections create the same database at once, which the lock on the folder rules out for two servers. `openDatabase` therefore waits for the lock with a transaction that changes nothing, and then tries again. It gives up after about 5 seconds in all.

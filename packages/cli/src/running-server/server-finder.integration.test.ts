@@ -7,7 +7,7 @@ import { expect, Mock, onTestFinished, test, vi } from "vitest";
 
 import { Finding, FoundServer, ServerFinder } from "./server-finder";
 import { ServerHealth } from "@claude-lens/contract";
-import { ServerFile } from "@claude-lens/server";
+import { OPENING_LOCK_WAIT_IN_MILLISECONDS, ServerFile } from "@claude-lens/server";
 
 // Only for tests in which no answer comes, so that no slow machine can make one of them fail.
 const SHORT_WAIT_IN_MILLISECONDS = 50;
@@ -177,13 +177,13 @@ test("without a file there is no server, and no process is looked for", async ()
   expect(isAlive).not.toHaveBeenCalled();
 });
 
-test("a server has ten seconds to answer unless its finder says otherwise", async (): Promise<void> => {
+test("a server has twice as long to answer as it waits for a locked database unless its finder says otherwise", async (): Promise<void> => {
   const timeout: Mock = vi.spyOn(AbortSignal, "timeout");
   onTestFinished((): void => timeout.mockRestore());
 
   await finderWith(PORT_OF_NOBODY).find();
 
-  expect(timeout).toHaveBeenCalledExactlyOnceWith(10_000);
+  expect(timeout).toHaveBeenCalledExactlyOnceWith(2 * OPENING_LOCK_WAIT_IN_MILLISECONDS);
 });
 
 test("a server is found in the process that it is looked for in", async (): Promise<void> => {
@@ -211,7 +211,7 @@ test("nothing is asked while the file names another process than the one that is
 test.each([
   [0.5, 1],
   [2000.1, 2001],
-  [60_000, 10_000],
+  [60_000, 2 * OPENING_LOCK_WAIT_IN_MILLISECONDS],
 ])(
   "a process that has %d milliseconds left to answer is waited for %d",
   async (longestAnswer: number, limit: number): Promise<void> => {

@@ -3,7 +3,7 @@ id: "0013"
 title: Session API
 description: "Which routes tell the pages about sessions and the reading, which events say that something changed, what each answer holds and may leave open, how the figures are worked out, how a running session is recognized, and what a page has to keep to."
 createdAt: 2026-12-24T22:16:05Z
-updatedAt: 2026-12-26T01:05:30Z
+updatedAt: 2026-12-26T01:44:44Z
 ---
 
 # Session API
@@ -56,7 +56,7 @@ The list and the answer about one session show the session's title and the folde
 
 | Field | What it says |
 | --- | --- |
-| `title` | The title that the user gave, or else the one that Claude Code made up. `null` when there is neither, or when the reader held it back |
+| `title` | The title that the user gave, or else the one that Claude Code made up. `null` when there is neither |
 | `project` | The folder of [the project](0009-session-store.md#projects). `null` while no folder of the main conversation was read, such as when only the transcript of an agent was |
 | `startedAt` | The earliest start of the main conversation or an agent. `null` while none was read, also when `lastActiveAt` is known: a request does not say when its conversation started, and neither does a call of [the unknown agent](0009-session-store.md#whose-a-row-is) |
 | `lastActiveAt` | When the main conversation or an agent [last did something](0009-session-store.md#where-an-agent-started), or its start while it has done nothing. `null` when nothing with a time was read, and then `startedAt` is `null` too |
@@ -113,7 +113,7 @@ The figures of the pages can only be as good as the reading. `GET /api/reading` 
 
 **A failure** consists of the class and the code of its error and its time. Its `message` is `null` unless the class stands on [the one list](0012-http-server.md#what-is-logged-of-an-error) of those that quote nothing.
 
-**No path is shown**, neither for a problem nor for a transcript that was set aside, because a path names the folder of a project. The `kind` says what is wrong without it. The type `FollowingProblemKind` in `packages/contract` explains each. On a platform other than macOS, `notWatched` without a code always stands among the problems. It is no fault, and says that changes are found within 30 seconds and not at once.
+**No path is shown**, neither for a problem nor for a transcript that was set aside, because a path names the folder of a project. The `kind` says what is wrong without it. The type `FollowingProblemKind` in `packages/contract` explains each. On a platform other than macOS, `notWatched` without a code always stands among the problems. It is no fault, and says that changes are found a little later, by the [regular sweep](0008-following-transcripts.md), and not at once.
 
 **A long list is cut.** Each of the three lists holds at most 100 `items`, and `total` says how many there are. The transcripts and the problems begin with the newest, and what is wrong in the small files with what most files have. Entries that are equal in this stand in the order of the text of all that is shown of them. Two requests therefore show the same ones, as long as nothing has changed.
 

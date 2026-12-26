@@ -1,9 +1,9 @@
 import { isListening, PortAnswer, PortConnection } from "./port-connection";
 import { ServerHealth } from "@claude-lens/contract";
-import { readServerFile, ServerFile } from "@claude-lens/server";
+import { OPENING_LOCK_WAIT_IN_MILLISECONDS, readServerFile, ServerFile } from "@claude-lens/server";
 
-// Twice the longest time that a server is known to say nothing, which is its wait for a locked database at the start.
-const LONGEST_ANSWER_IN_MILLISECONDS = 10_000;
+// A server says nothing while a step of its start waits for a locked database.
+const LONGEST_ANSWER_IN_MILLISECONDS: number = 2 * OPENING_LOCK_WAIT_IN_MILLISECONDS;
 
 /** What tells a server from every other one. */
 type ServerIdentity = Pick<ServerFile, "processId" | "startedAt">;
