@@ -1,4 +1,4 @@
-# The settings of the two tools that check the Python scripts. The scripts are no package, and running one needs nothing
+# The settings of the three tools that check the Python scripts. The scripts are no package, and running one needs nothing
 # from here. docs/design/0004-workspace-and-checks.md explains the choices.
 
 [tool.ruff]
@@ -29,6 +29,7 @@ select = [
   "SIM", # code that can be simpler
   "SLF", # private names of another part
   "T20", # printing around the one place that cleans what comes from outside
+  "TID251", # the names that are banned below
   "TRY", # how errors are raised and caught
   "UP",  # old ways of writing something
   "W",   # layout
@@ -41,11 +42,20 @@ ignore = [
 [tool.ruff.lint.pydocstyle]
 convention = "pep257"
 
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"typing.no_type_check".msg = "It turns the type check off for a function."
+
 [tool.ruff.lint.per-file-ignores]
 # The name of a test says what it holds.
 "**/test_*.py" = ["D"]
 # The checks print only their own words.
 "**/checks/*.py" = ["T20"]
+
+[tool.mypy]
+# The oldest Python that mypy can check for. A script also has to run on Python 3.9, so what only 3.10 has gets past mypy.
+python_version = "3.10"
+strict = true
+cache_dir = "scripts/.venv/mypy-cache"
 
 [tool.coverage.run]
 source = ["scripts"]

@@ -9,7 +9,7 @@ from checks.install_tools import NoSuitablePythonError, RunProgram, find_python,
 
 class FindPythonTest(unittest.TestCase):
     def test_the_first_python_that_is_new_enough_is_taken(self) -> None:
-        cases = {
+        cases: dict[str, tuple[dict[str, str | None], str]] = {
             "the only one": ({"python3": "3.12"}, "python3"),
             "the oldest that is enough": ({"python3": "3.11"}, "python3"),
             "a later major version": ({"python3": "4.0"}, "python3"),
@@ -24,7 +24,8 @@ class FindPythonTest(unittest.TestCase):
                 self.assertEqual(python, expected)
 
     def test_a_machine_without_a_python_that_is_new_enough_is_refused(self) -> None:
-        for versions in ({}, {"python3": "3.9"}, {"python3": "3.10"}, {"python3": None}):
+        machines: list[dict[str, str | None]] = [{}, {"python3": "3.9"}, {"python3": "3.10"}, {"python3": None}]
+        for versions in machines:
             with self.subTest(versions), self.assertRaisesRegex(NoSuitablePythonError, "3.11"):
                 find_python(_machine_with(versions))
 

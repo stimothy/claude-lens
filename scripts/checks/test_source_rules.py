@@ -31,6 +31,9 @@ class SourceRulesTest(unittest.TestCase):
             "# pragma: no cover",
             "# PRAGMA NO COVER",
             "# type: ignore",
+            "#type:ignore[assignment]",
+            "# mypy: ignore-errors",
+            "# mypy: disable-error-code=assignment",
             "# A reason first  # fmt: skip",
         ]
         for comment in comments:
@@ -40,7 +43,7 @@ class SourceRulesTest(unittest.TestCase):
                 self.assertEqual(found, [f"line 2: {comment}"])
 
     def test_other_comments_and_texts_are_left_alone(self) -> None:
-        text = 'text = "# noqa"  # The format: ruff and isort type it.\n'
+        text = 'text = "# noqa"  # The format: ruff, isort and mypy type it.\n'
 
         found: list[str] = comments_that_turn_a_check_off(text)
 

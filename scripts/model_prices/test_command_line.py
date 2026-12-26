@@ -148,7 +148,7 @@ Nothing was written.
         self.assertIn("claude-sonata-6-3", [model.id for model in self._catalog().models])
 
     def test_nothing_changes_when_something_is_wrong(self) -> None:
-        cases = {
+        cases: dict[str, tuple[PageSource, str]] = {
             "no page": (NoPages(), "made up: no"),
             "another page": (FakePages(pricing_page="# Refused"), "Model pricing"),
         }
@@ -175,7 +175,7 @@ Nothing was written.
         old_model = replace(catalog.models[0], id="claude-ode-1", name=f"Ode{steering} 1")
         self.catalog.write_text(catalog_text(replace(catalog, models=(*catalog.models, old_model))), encoding="utf-8")
         footnote: str = changed(PRICING_PAGE, "1 A made-up", f"1 A {steering}")
-        cases = {
+        cases: dict[str, tuple[PageSource, str]] = {
             "a footnote": (FakePages(footnote), f"\n  - 1 A {shown} remark about Sonata 7.1.\n"),
             "a name in the catalog": (FakePages(), f"\n  - Ode{shown} 1 is no longer on the pages."),
             "a page": (FakePages(footnote.replace("| $6 /", f"| {steering} /")), "This is not an amount"),

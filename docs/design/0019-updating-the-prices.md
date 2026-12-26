@@ -3,7 +3,7 @@ id: "0019"
 title: Updating the prices
 description: "How the script that compares the catalog of models and prices with Claude's documentation is used, how it reads the two pages, what it writes, and what it leaves to a person."
 createdAt: 2026-12-24T18:03:15Z
-updatedAt: 2026-12-26T08:18:12Z
+updatedAt: 2026-12-26T08:25:36Z
 ---
 
 # Updating the prices
@@ -133,4 +133,6 @@ The new file is written beside the old one and then takes its place in one step,
 
 ## The parts of the script
 
-The code is in `scripts/model_prices/`. Its folder `pages` gets the two pages and turns them into models with prices. Beside it, `catalog.py` reads and writes the file, `comparison.py` decides what changes, and `command_line.py` ties the two sides together. What starts curl, the source of the pages and the day of today are handed in by the start-up code, so the tests use none of the real ones. Their pages are made up. [The Python scripts](0004-workspace-and-checks.md#the-python-scripts) explains how the code is checked.
+The code is in `scripts/model_prices/`. Its folder `pages` gets the two pages and turns them into models with prices. Beside it, `catalog.py` reads and writes the file, `comparison.py` decides what changes, and `command_line.py` ties the two sides together. What starts curl, the source of the pages and the day of today are handed in by the start-up code, so the tests use none of the real ones. Their pages are made up.
+
+Running the script needs no installed package, but the tools that check it do: `npm run scripts:install` puts them into `scripts/.venv`, each with a pinned version and hash. They are a linter, which is also the formatter, a type check in strict mode and a count of the lines that the tests run. [The Python scripts](0004-workspace-and-checks.md#the-python-scripts) explains them and the Python that they use.

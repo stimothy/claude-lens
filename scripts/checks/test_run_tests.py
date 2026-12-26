@@ -15,16 +15,16 @@ PASSES = "self.assertTrue(True)"
 
 class RunTestsTest(unittest.TestCase):
     def test_only_a_run_in_which_every_test_ran_and_passed_succeeds(self) -> None:
-        cases = {
-            "passes": (PASSES, 0, "OK"),
-            "fails": ("self.fail('made up')", 1, "made up"),
-            "is left out": ("self.skipTest('made up')", 1, "Every test has to run"),
+        cases: dict[str, tuple[str, int, str, str]] = {
+            "passes": (PASSES, 0, "OK", ""),
+            "fails": ("self.fail('made up')", 1, "made up", ""),
+            "is left out": ("self.skipTest('made up')", 1, "Every test has to run", ""),
             "is expected to fail": ("self.fail('made up')", 1, "Every test has to run", "@unittest.expectedFailure"),
             "is expected to fail and passes": (PASSES, 1, "FAILED", "@unittest.expectedFailure"),
         }
-        for name, (body, exit_code, message, *decorator) in cases.items():
+        for name, (body, exit_code, message, decorator) in cases.items():
             with self.subTest(name):
-                result: subprocess.CompletedProcess[str] = _run_a_made_up_test(body, *decorator)
+                result: subprocess.CompletedProcess[str] = _run_a_made_up_test(body, decorator)
 
                 self.assertEqual(result.returncode, exit_code, result.stderr)
                 self.assertIn(message, result.stderr)

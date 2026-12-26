@@ -1,4 +1,4 @@
-"""The rules for the Python scripts that no setting of ruff or coverage can hold."""
+"""The rules for the Python scripts that no setting of ruff, mypy or coverage can hold."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ import re
 import tokenize
 from pathlib import Path
 
-_TURNS_A_CHECK_OFF = re.compile(r"\bnoqa\b|\b(ruff|fmt|yapf|isort)\s*:|\bpragma\b|\btype:\s*ignore", re.I)
+_TURNS_A_CHECK_OFF = re.compile(r"\bnoqa\b|\b(ruff|fmt|yapf|isort|mypy)\s*:|\bpragma\b|\btype:\s*ignore", re.I)
 
 
 def source_files(scripts: Path) -> list[Path]:

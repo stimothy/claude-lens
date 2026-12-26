@@ -142,29 +142,29 @@ class CatalogTest(unittest.TestCase):
 
     def test_a_catalog_that_the_script_does_not_understand_in_full_is_refused(self) -> None:
         first_model = "models[0]"
-        cases: dict[str, tuple[Callable[[dict], object], str]] = {
+        cases: dict[str, tuple[Callable[[dict[str, object]], object], str]] = {
             "a property is missing": (lambda content: content.pop("source"), "source"),
             "an unknown property": (lambda content: content.update(extra=1), "extra"),
-            "an unknown property of a model": (lambda content: content["models"][0].update(extra=1), "extra"),
-            "an unknown multiplier": (lambda content: _price(content, 1)["multipliers"].update(slow=1), "slow"),
-            "a missing ratio": (lambda content: _price(content, 1)["ratios"].pop("output"), "output"),
+            "an unknown property of a model": (lambda content: _model(content).update(extra=1), "extra"),
+            "an unknown multiplier": (lambda content: _multipliers(content).update(slow=1), "slow"),
+            "a missing ratio": (lambda content: _ratios(content).pop("output"), "output"),
             "no object": (lambda content: _price(content, 1).update(ratios=[]), "ratios"),
             "no list": (lambda content: content.update(models={}), "models"),
-            "no text": (lambda content: content["models"][0].update(name=5), f"{first_model}.name"),
-            "no number": (lambda content: _price(content, 1)["ratios"].update(output="5"), "output"),
-            "a truth value as a number": (lambda content: _price(content, 1)["ratios"].update(output=True), "output"),
-            "no whole number": (lambda content: content["models"][0].update(contextWindowInTokens=1.5), "Tokens"),
+            "no text": (lambda content: _model(content).update(name=5), f"{first_model}.name"),
+            "no number": (lambda content: _ratios(content).update(output="5"), "output"),
+            "a truth value as a number": (lambda content: _ratios(content).update(output=True), "output"),
+            "no whole number": (lambda content: _model(content).update(contextWindowInTokens=1.5), "Tokens"),
             "no date": (lambda content: content.update(readOn="2030-02-30"), "readOn"),
             "a date in another form": (lambda content: content.update(readOn="20300131"), "readOn"),
-            "a model without a price": (lambda content: content["models"][0].update(prices=[]), first_model),
+            "a model without a price": (lambda content: _model(content).update(prices=[]), first_model),
             "a first price with a date": (lambda content: _price(content, 0).update(appliesFrom="2029-01-01"), "order"),
             "a later price without a date": (lambda content: _price(content, 1).update(appliesFrom=None), "order"),
-            "an ID that stands twice": (lambda content: content["models"][0].update(id="claude-ode-1"), "ode-1"),
-            "a name that stands twice": (lambda content: content["models"][0].update(name="Ode 1"), "Ode 1"),
+            "an ID that stands twice": (lambda content: _model(content).update(id="claude-ode-1"), "ode-1"),
+            "a name that stands twice": (lambda content: _model(content).update(name="Ode 1"), "Ode 1"),
         }
         for name, (break_it, message) in cases.items():
             with self.subTest(name):
-                content = json.loads(CATALOG_TEXT)
+                content: dict[str, object] = json.loads(CATALOG_TEXT)
                 break_it(content)
 
                 with self.assertRaisesRegex(InvalidCatalogError, message.replace("[", r"\[")):
@@ -173,9 +173,9 @@ class CatalogTest(unittest.TestCase):
     def test_prices_out_of_order_are_refused(self) -> None:
         for later in ("2030-01-05", "2030-01-04"):
             with self.subTest(later):
-                content = json.loads(CATALOG_TEXT)
-                prices = content["models"][0]["prices"]
-                prices.append({**prices[1], "appliesFrom": later})
+                content: dict[str, object] = json.loads(CATALOG_TEXT)
+                prices: list[dict[str, object]] = _objects(_model(content)["prices"])
+                _model(content).update(prices=[*prices, {**prices[1], "appliesFrom": later}])
 
                 with self.assertRaisesRegex(InvalidCatalogError, "order"):
                     read_catalog(json.dumps(content, indent=2) + "\n")
@@ -215,5 +215,31 @@ class CatalogTest(unittest.TestCase):
         )
 
 
-def _price(content: dict, index: int) -> dict:
-    return content["models"][0]["prices"][index]
+def _model(content: dict[str, object]) -> dict[str, object]:
+    return _objects(content["models"])[0]
+
+
+def _price(content: dict[str, object], index: int) -> dict[str, object]:
+    return _objects(_model(content)["prices"])[index]
+
+
+def _ratios(content: dict[str, object]) -> dict[str, object]:
+    return _object(_price(content, 1)["ratios"])
+
+
+def _multipliers(content: dict[str, object]) -> dict[str, object]:
+    return _object(_price(content, 1)["multipliers"])
+
+
+def _objects(value: object) -> list[dict[str, object]]:
+    if not isinstance(value, list):
+        raise TypeError(f"{value!r} is not a list.")
+
+    return [_object(item) for item in value]
+
+
+def _object(value: object) -> dict[str, object]:
+    if not isinstance(value, dict):
+        raise TypeError(f"{value!r} is not an object.")
+
+    return value

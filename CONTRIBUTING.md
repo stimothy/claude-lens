@@ -43,7 +43,7 @@ The scripts in `scripts/` run without any setup. The tools that check them need 
 npm run scripts:install
 ```
 
-The command looks for a Python that is new enough among those on your computer and installs none.
+The command looks for a Python that is new enough among those on your computer and installs none. Run it again when `scripts/requirements.txt` has changed.
 
 To run your build, link the command once with `npm link` and use it as the [README](README.md#using-it) describes. It reads your real sessions and saves its history in your home folder. To try a change without touching that, name another home folder and let the system choose a port:
 
@@ -79,6 +79,7 @@ Then open `http://localhost:6006` in your browser. Only your own computer can re
 | `npm run test:scripts` | The scripts in `scripts/`, and that the tests ran at least 80% of the lines of the Python ones; needs bash, [jq](https://jqlang.org/) and `npm run scripts:install` | |
 | `npm run lint:scripts` | The Python scripts against the project's conventions; needs `npm run scripts:install` | `npm run lint:scripts:fix` |
 | `npm run format:scripts` | The layout of the Python scripts; needs `npm run scripts:install` | `npm run format:scripts:fix` |
+| `npm run typecheck:scripts` | The types of the Python scripts and their tests; needs `npm run scripts:install` | |
 
 While you work on one test, `npx vitest run <file>` runs only that file and leaves the mark of 80% out. For a component test, it is `npx vitest run --config vitest.component.config.mjs <file>`, and for a test of the whole flow `npx playwright test <file>`.
 
