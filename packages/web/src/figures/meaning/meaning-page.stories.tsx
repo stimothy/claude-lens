@@ -13,14 +13,26 @@ async function expectEveryMeaning({ canvas }: StoryContext<unknown>): Promise<vo
   await expect(document.title).toBe("What BITE and Cost mean - claude-lens");
 
   for (const [name, text] of [
-    ["BITE", /^BITE stands for Base Input Token Equivalent\. It counts every token by its price relative to a token/],
+    [
+      "BITE",
+      "BITE stands for Base Input Token Equivalent. It counts every token by its price relative to a token of uncached input, so sessions can be compared whatever their model.",
+    ],
     [
       "Cost",
-      /prices of the API, without the charge for web searches\. With a subscription it is an estimate and not what/,
+      "Cost is what the tokens cost at the prices of the API, without the charge for web searches. With a subscription it is an estimate and not what you paid.",
     ],
-    ["Which calls count", /branched in Claude Code shows only the calls that were made in it\./],
-    ["Which calls count", /the calls of the turns that were rewound away still count/],
-    ["The sign ≥", /^A figure with ≥ before it is at least that much\./],
+    [
+      "Which calls count",
+      "A session that was branched in Claude Code shows only the calls that were made in it. The calls from before count for the session that it was branched from.",
+    ],
+    [
+      "Which calls count",
+      "After a rewind, the calls of the turns that were rewound away still count, because their tokens were used all the same.",
+    ],
+    [
+      "The sign ≥",
+      "A figure with ≥ before it is at least that much. It can be higher, and the page of the session says why.",
+    ],
   ] as const) {
     await expect(within(canvas.getByRole("region", { name })).getByText(text)).toBeVisible();
   }

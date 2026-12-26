@@ -79,9 +79,9 @@ export function hasUnsurePrice({ callsWithoutPrice, callsInDoubt }: PriceDoubts)
  *
  * @param session - The session as the server told of it.
  * @param formats - Writes the numbers.
- * @param missingPrices - Why calls have no price, where that is known.
+ * @param missingPrices - Why calls have no price, or nothing when all of them have one.
  */
-export function doubtsOf(session: SessionSummary, formats: Formats, missingPrices: MissingPrice[] = []): string[] {
+export function doubtsOf(session: SessionSummary, formats: Formats, missingPrices: MissingPrice[]): string[] {
   const { callsWithoutPrice, callsInDoubt, webSearches }: SessionSummary["usage"] = session.usage;
   const doubts: string[] = [];
 

@@ -10,6 +10,7 @@ import { RunningState, SessionSummary } from "@claude-lens/contract";
 // The least room in which the sessions stand in columns.
 const LEAST_ROOM_FOR_COLUMNS = "60rem";
 const ROOM_IN_NARROW_WINDOW = "17rem";
+const LONG_NAME: string = "A model with a long name ".repeat(40);
 const LONG_TITLE: string = "Why is the search slow on large catalogs? ".repeat(6);
 
 /**
@@ -20,26 +21,21 @@ const LONG_TITLE: string = "Why is the search slow on large catalogs? ".repeat(6
  */
 export const BothForms: StoryObj<typeof TableOfSessions> = { play: expectFormToFollowRoom };
 
+/** Names of models that are far longer than the title. They leave the title enough room to be read. */
+export const LongModels: StoryObj<typeof TableOfSessions> = { play: expectRoomForTheTitle };
+
 export default { component: TableOfSessions } satisfies Meta<typeof TableOfSessions>;
 
 async function expectFormToFollowRoom({ canvas, mount }: StoryContext<TableOfSessionsProps>): Promise<void> {
   await mount(
-    <MemoryRouter>
-      <div data-testid="place">
-        <TableOfSessions
-          sessions={[
-            aSession({
-              id: "a",
-              title: LONG_TITLE,
-              usage: anotherUsage({ costInDollars: 2148.93, bite: 432_770_106 }),
-            }),
-            aSession({ id: "b", title: "Short", isIncomplete: true }),
-          ]}
-          runningNow={({ running }: SessionSummary): RunningState => running}
-          formats={new Formats("en-US", "UTC")}
-        />
-      </div>
-    </MemoryRouter>,
+    tableOf([
+      aSession({
+        id: "a",
+        title: LONG_TITLE,
+        usage: anotherUsage({ costInDollars: 2148.93, bite: 432_770_106 }),
+      }),
+      aSession({ id: "b", title: "Short", isIncomplete: true }),
+    ]),
   );
   const place: HTMLElement = canvas.getByTestId("place");
   const cells: HTMLElement[] = canvas.getAllByRole("cell");
@@ -59,6 +55,8 @@ async function expectFormToFollowRoom({ canvas, mount }: StoryContext<TableOfSes
   ]);
   await expect(rightOf(cost)).toBeCloseTo(rightOf(heads[2]));
   await expect(rightOf(costBelow)).toBeCloseTo(rightOf(cost));
+  // Beside a long figure, the browser would squeeze a column whose text breaks anywhere to a few letters.
+  await expect(widthOf(cells[0])).toBeGreaterThan(widthOf(cost));
   await expect(cells.filter((cell: HTMLElement): boolean => nameBefore(cell) !== "none")).toEqual([]);
 
   for (const room of [`calc(${LEAST_ROOM_FOR_COLUMNS} - 1px)`, ROOM_IN_NARROW_WINDOW]) {
@@ -71,9 +69,35 @@ async function expectFormToFollowRoom({ canvas, mount }: StoryContext<TableOfSes
       '"Started"',
       '"Last active"',
     ]);
+    await expect(topOf(bite), room).toBe(topOf(cost));
     await expect(topOf(costBelow), room).toBeGreaterThan(topOf(lastActive));
   }
   await expect(place.querySelectorAll(":is(table, thead, tbody, tr, th, td):not([role])")).toHaveLength(0);
+}
+
+async function expectRoomForTheTitle({ canvas, mount }: StoryContext<TableOfSessionsProps>): Promise<void> {
+  await mount(tableOf([aSession({ models: [{ id: "claude-made-up", name: LONG_NAME }] })]));
+
+  const { style }: HTMLElement = canvas.getByTestId("place");
+  style.width = LEAST_ROOM_FOR_COLUMNS;
+  await expect(widthOf(canvas.getByRole("rowheader"))).toBeGreaterThan(widthOf(canvas.getAllByRole("cell")[3]));
+
+  // The check that follows would find this place too wide for the narrow window.
+  style.width = "";
+}
+
+function tableOf(sessions: SessionSummary[]): React.ReactElement {
+  return (
+    <MemoryRouter>
+      <div data-testid="place">
+        <TableOfSessions
+          sessions={sessions}
+          runningNow={({ running }: SessionSummary): RunningState => running}
+          formats={new Formats("en-US", "UTC")}
+        />
+      </div>
+    </MemoryRouter>
+  );
 }
 
 function nameBefore(cell: HTMLElement | undefined): string {
@@ -82,6 +106,10 @@ function nameBefore(cell: HTMLElement | undefined): string {
 
 function topOf(element: HTMLElement | undefined): number {
   return element?.getBoundingClientRect().top ?? NaN;
+}
+
+function widthOf(element: HTMLElement | undefined): number {
+  return element?.getBoundingClientRect().width ?? NaN;
 }
 
 function rightOf(element: HTMLElement | undefined): number {

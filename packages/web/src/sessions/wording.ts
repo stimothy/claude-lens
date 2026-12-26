@@ -21,6 +21,7 @@ export const WORDING = {
   bite: "BITE",
   models: "Models",
   noneYet: "None yet",
+  noModelYet: "No model yet",
   started: "Started",
   lastActive: "Last active",
   atLeast: (figure: string): string => `at least ${figure}`,

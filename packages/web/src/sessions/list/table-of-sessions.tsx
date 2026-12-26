@@ -77,8 +77,9 @@ function RowOfSession({ session, running, formats }: RowOfSessionProps): React.R
           <div className={styles.project}>{projectOf(session)}</div>
         </div>
       </th>
+      {/* The narrow form shows no name before the models, so the text has to say by itself what there is none of. */}
       <td role="cell" className={styles.models}>
-        <div>{modelsOf(session)}</div>
+        <div>{session.models.length === 0 ? WORDING.noModelYet : modelsOf(session)}</div>
       </td>
       {/* The narrow form shows the name before the figure, where the heads of the columns are gone. */}
       <td role="cell" data-name={WORDING.cost} className={styles.figure}>

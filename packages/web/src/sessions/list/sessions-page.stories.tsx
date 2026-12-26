@@ -127,7 +127,7 @@ async function expectEveryMark({ canvas, mount }: StoryContext<SessionsPageProps
     "Fix the flaky login test /home/ada/work/shop Opus 5.6 ≥ $0.004 ≥ 2,500,000 Dec 24, 2026, 10:05 AM Dec 24, 2026, 12:05 PM",
     "Fix the flaky login test /home/ada/work/shop Opus 5.6 ≥ $0.001 ≥ 2,500,000 Dec 24, 2026, 10:05 AM Dec 24, 2026, 12:05 PM",
     "Untitled session f/012345 Not known whether it runs Unknown project Opus 5.6 $12.48 2,500,000 Unknown Dec 24, 2026, 12:05 PM",
-    "Untitled session g Unknown project None yet $12.48 2,500,000 Unknown Unknown",
+    "Untitled session g Unknown project No model yet $12.48 2,500,000 Unknown Unknown",
     "Fix the flaky login test /home/ada/work/shop Opus 5.6 $0.00 0 Dec 24, 2026, 10:05 AM Dec 24, 2026, 12:05 PM",
     "Fix the flaky login test /home/ada/work/shop Opus 5.6 < $0.01 2,500,000 Dec 24, 2026, 10:05 AM Dec 24, 2026, 12:05 PM",
     "Fix the flaky login test /home/ada/work/shop Opus 5.6 ≥ $0.40 2,500,000 Dec 24, 2026, 10:05 AM Dec 24, 2026, 12:05 PM",
