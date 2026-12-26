@@ -3,7 +3,7 @@ id: "0004"
 title: Workspace and checks
 description: "How the monorepo is laid out and built, how its imports resolve, and how the type check, the linter, the formatter, the tests and the coverage mark hold the code to its conventions, the Python scripts included."
 createdAt: 2026-12-24T06:52:18Z
-updatedAt: 2026-12-26T08:25:57Z
+updatedAt: 2026-12-26T08:46:53Z
 ---
 
 # Workspace and checks
@@ -289,11 +289,11 @@ Three tools check them: [ruff](https://docs.astral.sh/ruff/) is their linter and
 | `npm run format:scripts` | Checks the layout. |
 | `npm run typecheck:scripts` | Checks the types of the scripts and of their tests, in the strict mode of mypy. |
 
-The settings of the three tools are in [pyproject.toml](../../scripts/pyproject.toml). ruff sees whether a parameter and a return value have a written type, and mypy checks that the types are right, with no file and no rule left out. It takes the code as Python 3.10, the oldest version that it knows. What Python 3.10 has and 3.9 lacks therefore gets past it, such as a new function of the standard library. ruff finds newer syntax, but nothing finds such a function until the script runs on Python 3.9.
+The settings of the three tools are in [pyproject.toml](../../scripts/pyproject.toml). ruff sees whether a parameter and a return value have a written type, and mypy checks that the types are right, with no file and no rule left out. It takes the code as Python 3.10, the oldest version that it knows. What Python 3.10 has and 3.9 lacks therefore gets past it, such as a new function of the standard library. ruff finds newer syntax, but nothing finds such a function until the script runs on Python 3.9. mypy also passes over a branch that only an older version runs, such as one below `if sys.version_info < (3, 10):`.
 
 The tests use Python's own `unittest`. They sit beside the code in `test_<file>.py`, and [run_tests.py](../../scripts/checks/run_tests.py) runs them. It fails when a test is skipped or expected to fail, and when it finds none. `unittest` sets no time limit, so the runner sets one of two minutes for all tests together, which normally take a few seconds. Past it, the run ends and shows the line at which it hung. No test reaches the internet, and a test that starts a program gives it a timeout.
 
-As in the TypeScript code, no comment turns off a check. ruff is told to ignore such comments, and the settings of coverage leave it no comment to react to. The formatter and mypy cannot be told, so a test refuses a comment for any of these tools, such as `# type: ignore`. The same test finds a file that uses `unittest` where the runner would not look for it. It also refuses a folder with Python files that has no `__init__.py`, because coverage would leave out a file there that never ran. [source_rules.py](../../scripts/checks/source_rules.py) holds these rules. The decorator `no_type_check` turns the type check off for a function without a comment, and ruff refuses it.
+As in the TypeScript code, no comment turns off a check. ruff is told to ignore such comments, and the settings of coverage leave it no comment to react to. The formatter and mypy cannot be told, so a test refuses a comment for any of these tools, such as `# type: ignore`. The same test finds a file that uses `unittest` where the runner would not look for it. It also refuses a folder with Python files that has no `__init__.py`, because coverage would leave out a file there that never ran. [source_rules.py](../../scripts/checks/source_rules.py) holds these rules. The decorator `no_type_check` turns the type check off for a function without a comment, and `Any` and `cast` do so for a value. ruff refuses these three names, and the package `typing_extensions`, which has them too. A test holds ruff to this. A value can still be `Any` without the name, such as one from `json.loads` that has no written type.
 
 ## The checks in CI
 

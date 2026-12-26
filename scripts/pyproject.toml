@@ -43,7 +43,10 @@ ignore = [
 convention = "pep257"
 
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
+"typing.Any".msg = "It turns the type check off for a value."
+"typing.cast".msg = "It turns the type check off for a value."
 "typing.no_type_check".msg = "It turns the type check off for a function."
+"typing_extensions".msg = "It is not part of Python, and its names get past the other bans."
 
 [tool.ruff.lint.per-file-ignores]
 # The name of a test says what it holds.

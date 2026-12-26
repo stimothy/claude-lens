@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -13,6 +14,8 @@ from checks.source_rules import (
 
 SCRIPTS = Path(__file__).resolve().parent.parent
 SOURCE_FILES = source_files(SCRIPTS)
+# Far longer than the linter takes for one line, so only one that hangs reaches it.
+TIMEOUT_IN_SECONDS = 60
 
 
 class SourceRulesTest(unittest.TestCase):
@@ -80,6 +83,25 @@ class SourceRulesTest(unittest.TestCase):
         self.assertEqual(found, ["bare", "over"])
 
 
+class LinterSettingsTest(unittest.TestCase):
+    def test_a_name_that_turns_the_type_check_off_is_refused(self) -> None:
+        uses = [
+            "from typing import Any",
+            "import typing as t\n\nvalue: t.Any = 1",
+            "import typing\n\nvalue: 'typing.Any' = 1",
+            "from typing import cast",
+            "import typing as t\n\nvalue = t.cast(int, 1)",
+            "from typing import no_type_check",
+            "from typing_extensions import Any",
+            "import typing_extensions as t",
+        ]
+        for use in uses:
+            with self.subTest(use):
+                found: str = _what_the_linter_finds(use)
+
+                self.assertIn("TID251", found)
+
+
 class ScriptsTest(unittest.TestCase):
     def test_coverage_counts_every_folder(self) -> None:
         self.assertEqual(folders_that_coverage_leaves_out(SCRIPTS), [])
@@ -96,6 +118,21 @@ class ScriptsTest(unittest.TestCase):
         never_run = [str(path) for path in users if path != runner and not _is_looked_for(path)]
 
         self.assertEqual(never_run, [])
+
+
+def _what_the_linter_finds(text: str) -> str:
+    """Hand a text to ruff as a file of its own, with the settings that npm run lint:scripts uses."""
+    ruff = str(SCRIPTS / ".venv" / "bin" / "ruff")
+    result: subprocess.CompletedProcess[str] = subprocess.run(
+        [ruff, "check", "--config", str(SCRIPTS / "pyproject.toml"), "--output-format", "concise", "-"],
+        capture_output=True,
+        check=False,
+        input=text,
+        text=True,
+        timeout=TIMEOUT_IN_SECONDS,
+    )
+
+    return result.stdout
 
 
 def _is_looked_for(path: Path) -> bool:
