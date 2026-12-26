@@ -3,7 +3,7 @@ id: "0010"
 title: Web app
 description: "How the web app is laid out and built, what its frame gives every page, how it asks the server, how it fits a narrow screen, how its theme works and which font it brings, how it draws charts, and how it is kept from loading anything from outside."
 createdAt: 2026-12-24T11:24:00Z
-updatedAt: 2026-12-26T10:47:02Z
+updatedAt: 2026-12-26T11:15:34Z
 ---
 
 # Web app
@@ -180,7 +180,7 @@ How plain elements look, such as a heading, a link and the outline of the focus,
 
 The distances, the corners and the font sizes have names like the colors. They stand in [sizes.css](../../packages/web/src/theme/sizes.css) beside the colors. Five distances make a scale for the space around and between things, from `--distance-tiny` to `--distance-huge`. A distance beside the scale is named after the one place that it is for, such as `--distance-list-indent`.
 
-The text is 15 pixels large at the usual size of text, and the names of figures are 13, with the name `--font-size-tiny`. Every font size is one pixel larger than in the picked draft, so that the text is easier to read. As drawn, the list and the page of a session still fit into a window of 1200 by 900 pixels with it. A few of the names wait for the parts of the look that are still to be built, as some of the colors do.
+The text is 15 pixels large at the usual size of text, and so are the names of facts, such as "Cost" above an amount. Small labels, so far only the heads of table columns, are 13, with the name `--font-size-tiny`. Every font size is one pixel larger than in the picked draft, so that the text is easier to read. With this text, the list of the draft, with its seven sessions, still fits into a window of 1200 by 900 pixels, and so does its page of a session, which has one chart. With the two charts that the app gets instead, each 200 pixels high as they are today, that page is 33 pixels too high. The change that builds the page of a session therefore makes the charts low enough for the page to fit. A few of the names wait for the parts of the look that are still to be built, as some of the colors do.
 
 No other style sheet writes such a size as a figure. The test [named-sizes.test.mjs](../../named-sizes.test.mjs) looks at each `font-size`, `font`, `border-radius`, `margin`, `padding` and `gap`, with their longhands. It allows a name in `var(...)` without a value to fall back on, `0`, `auto`, `inherit`, a percentage, and a `calc(...)` over these. A length in any unit is a figure, also one that follows the text, such as `0.5lh`. The amounts of a chart need just that one, so it has the name `--distance-half-line`.
 

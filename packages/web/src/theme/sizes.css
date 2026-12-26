@@ -21,7 +21,7 @@
   --corner: 0.1875rem;
   --corner-large: 0.25rem;
 
-  /* The names of figures. */
+  /* Small labels, such as the head of a column of a table. */
   --font-size-tiny: 0.8125rem;
   --font-size-small: 0.875rem;
   --font-size-body: 0.9375rem;
