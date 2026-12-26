@@ -3,7 +3,7 @@ id: "S0002"
 title: Look, themes and settings
 description: "How the second milestone brings the visual design, the logo, the final colors in eight sets and a page for the settings, starting with drafts from which the Commander picks."
 createdAt: 2026-12-26T06:38:54Z
-updatedAt: 2026-12-26T06:38:54Z
+updatedAt: 2026-12-26T06:50:38Z
 ---
 
 # Look, themes and settings
@@ -156,7 +156,7 @@ Two flaws of the browser are small. A tab that is open already does not follow a
 
 **Comes along,** because the same files change: G0043 (tables and buttons), G0032 (the design document of the web app, past 300 lines), G0008 (colors), G0029 (the header at a large text size) and G0031 (a least cost below a cent). The table rules of G0043 were meant for the third milestone. They are joined now, because the look of both tables changes now.
 
-**Stays out:** G0016 (a moved folder of Claude Code) and G0028 (work of the server at each event) change the server for other reasons. G0025 and G0049 are about the time limits of stories. G0049 stands first in [Progress](../PROGRESS.md) and should land before the many stories of this milestone change. G0044 (folders with too many files) would move files that these changes touch. G0030 needs another answer of the server and belongs with the third milestone.
+**Stays out:** G0016 (a moved folder of Claude Code) and G0028 (work of the server at each event) change the server for other reasons. G0025 is about the time limits of stories. G0044 (folders with too many files) would move files that these changes touch. G0030 needs another answer of the server and belongs with the third milestone.
 
 ## Changes
 
@@ -200,6 +200,8 @@ flowchart TD
 ## Questions
 
 The Commander's come first, in the order in which they are needed. The first six can be answered in one line, such as "1A, 2A, 3A, 4A, 5A, 6A", and 7 and 8 once the pictures are there. The priorities take the start of this milestone as the current work.
+
+All of them are logged. Questions 1 to 3 are [Q0015](../questions/Q0015-drafts-of-the-look-and-what-they-may-use.md), and question 6 is [Q0016](../questions/Q0016-what-is-read-of-the-settings-of-claude-code.md). Questions 4 and 5 answer points of [Q0012](../questions/Q0012-look-of-the-list-of-sessions.md) and [Q0013](../questions/Q0013-look-of-the-page-of-a-session.md), and add no question of their own. Questions 7 and 8 are [Q0017](../questions/Q0017-which-draft-and-which-logo.md). Questions 9 to 12 are [Q0018](../questions/Q0018-where-a-choice-on-the-settings-page-is-kept.md), [Q0019](../questions/Q0019-default-auto-compact-window-in-the-catalog.md), [Q0020](../questions/Q0020-check-that-colors-can-be-told-apart.md) and [Q0021](../questions/Q0021-whether-the-drafts-of-the-look-are-merged.md). Question 13 is small to undo, so the Forgemaster of change 7 decides it and reports it.
 
 ### Before the drafts, for the Commander
 
