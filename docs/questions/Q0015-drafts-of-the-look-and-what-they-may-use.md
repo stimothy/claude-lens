@@ -16,7 +16,7 @@ The second milestone opens with two or three drafts of the look, from which the 
 
 ## Details
 
-Three points, which can be answered in one line such as "1A, 2A, 3A". The change that draws the drafts waits for them. Nothing else does.
+Three points, which can be answered in one line such as "1A, 2A, 3A". The change that draws the drafts waits for them. Nothing else does. Every draft has to pass the checks before it is shown. One of them limits the choice of colors: within the lines of a chart, and within the colors for success, warning, error and links, two colors of a set have to be at least 15 apart for the color vision that the set is for, as [D0119](../decisions/2026-12-26.md#d0119-a-test-holds-that-the-colors-of-a-set-can-be-told-apart) says. That figure is the Commander's to change.
 
 ## Options
 

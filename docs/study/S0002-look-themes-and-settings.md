@@ -3,7 +3,7 @@ id: "S0002"
 title: Look, themes and settings
 description: "How the second milestone brings the visual design, the logo, the final colors in eight sets and a page for the settings, starting with drafts from which the Commander picks."
 createdAt: 2026-12-26T06:38:54Z
-updatedAt: 2026-12-26T07:03:42Z
+updatedAt: 2026-12-26T07:09:48Z
 ---
 
 # Look, themes and settings
@@ -99,14 +99,14 @@ Where a draft shows an option that needs more than style, such as a table for th
 
 ### The colors
 
-**Chosen by eye, held by calculation.** A script cannot say whether a color is beautiful, but it can say whether two of them look alike to somebody. The check simulates each kind of color vision and measures how far apart two colors then are, on a scale on which black and white are 100 apart. Such a calculation with today's provisional colors, made for this study, gave the following:
+**Chosen by eye, held by calculation.** A script cannot say whether a color is beautiful, but it can say whether two of them look alike to somebody. The check simulates each kind of color vision and measures how far apart two colors then are: the plain distance in the color space Oklab, times 100, so that black and white are 100 apart. Such a calculation with today's provisional colors, made for this study, gave the following:
 
 - **The lines of the charts are far enough apart.** The closest two of the four in any set for color blindness are 19 apart.
 - **"Running" looks like a link.** In four of the six sets for color blindness, the color for success is only 3 to 6 from that for links and buttons. Nothing checks this today.
 - **The default set is no help for those who have not chosen.** With deutan vision, its success and error are 1 apart in the light theme. A color must therefore never be the only sign.
 - **There is room for more lines.** Five colors that keep the needed contrast can be at least 24 apart in every set, and six at least 21.
 
-**The rules that follow.** The sets grow from four colors for lines to five, because the third milestone draws [five kinds of token](../design/0016-session-pages.md#the-page-of-a-session). Within each of two groups, any two colors are at least 15 apart for the vision that the set is for: the five lines, and the four colors for success, warning, error and links. Contrast stays as it is checked now. Every state has a word or a shape beside its color, as "Running" and the dashed line have today. A line in a chart has its name beside it and not only in a legend.
+**The rules that follow.** The sets grow from four colors for lines to five, because the third milestone draws [five kinds of token](../design/0016-session-pages.md#the-page-of-a-session). Within each of two groups, any two colors are at least 15 apart for the vision that the set is for: the five lines, and the four colors for success, warning, error and links. [D0119](../decisions/2026-12-26.md#d0119-a-test-holds-that-the-colors-of-a-set-can-be-told-apart) settles how this is held: a set for tritan vision holds under two models of that vision, each set for color blindness also holds without a simulation, and every color of the theme is in a group or on a named list with its reason. Contrast stays as it is checked now. Every state has a word or a shape beside its color, as "Running" and the dashed line have today. A line in a chart has its name beside it and not only in a legend.
 
 **G0008 closes with this.** The test on colors also reads `.tsx` files, colors inside a block such as `@media`, and names written with an escape. The distances get a test of their own. What stays open is whether real people with each kind of vision agree with the calculation.
 
@@ -186,7 +186,7 @@ flowchart TD
 | 2. `refactor:` Shared pieces and sizes | Adds the topic `look` and the named sizes. No page looks different, which pictures before and after show. Closes G0043 | `look/`, `theme/sizes.css`, all style sheets of the web app, `eslint.boundaries.mjs` | 1 |
 | 3. `test:` Check of the colors | Adds the simulation and the distances, and widens the test on colors. The distance to the color of links is held from change 6 on, because today's colors fail it. Closes G0008 but for that | `theme/` tests, `theme-colors.test.mjs` | 1, question 11 |
 | 4. `feat:` Route for the settings | Adds `GET /api/settings`, its type, and the default window to the catalog if question 10 says so | `contract`, `server` | 1, questions 6 and 10 |
-| 5. Drafts | Draws the three drafts and the logos, runs the checks, takes the pictures | A branch of its own | 2 and 3, questions 1, 2, 3 and 12 |
+| 5. Drafts | Draws the three drafts and the logos, runs the checks, takes the pictures. Its branch holds the link color to the distance too | A branch of its own | 2 and 3, questions 1, 2, 3 and 12 |
 | 6. `feat:` Final colors and type | Puts the eight sets, the fifth line color, the type and the sizes into the theme | `theme/`, `look/` | The pick |
 | 7. `feat:` Frame, logo and notices | Final header and footer, logo, icon of the tab, the look of the notices, a story at a text size of 24 pixels. Closes G0029 | `frame/`, `connection/`, `reading/`, `index.html`, `app.stories.tsx`, `end-to-end/` | 6, question 13 |
 | 8. `feat:` List of sessions | The list as picked, and what both pages share. A least cost below a cent gets the digits it needs. Closes G0031 and Q0012 | `sessions/list/`, the files beside it, `figures/` | 6, question 4 |
@@ -201,7 +201,7 @@ flowchart TD
 
 The Commander's come first, in the order in which they are needed. The first six can be answered in one line, such as "1A, 2A, 3A, 4A, 5A, 6A", and 7 and 8 once the pictures are there. The priorities take the start of this milestone as the current work.
 
-All of them are logged. Questions 1 to 3 are [Q0015](../questions/Q0015-drafts-of-the-look-and-what-they-may-use.md), and question 6 is [Q0016](../questions/Q0016-what-is-read-of-the-settings-of-claude-code.md). Questions 4 and 5 answer points of [Q0012](../questions/Q0012-look-of-the-list-of-sessions.md) and [Q0013](../questions/Q0013-look-of-the-page-of-a-session.md), and add no question of their own. Questions 7 and 8 are [Q0017](../questions/Q0017-which-draft-and-which-logo.md). Questions 9 to 12 are [Q0018](../questions/Q0018-where-a-choice-on-the-settings-page-is-kept.md), [Q0019](../questions/Q0019-default-auto-compact-window-in-the-catalog.md), [Q0020](../questions/Q0020-check-that-colors-can-be-told-apart.md) and [Q0021](../questions/Q0021-whether-the-drafts-of-the-look-are-merged.md). Question 13 is small to undo, so the Forgemaster of change 7 decides it and reports it.
+All of them are logged. Questions 1 to 3 are [Q0015](../questions/Q0015-drafts-of-the-look-and-what-they-may-use.md), and question 6 is [Q0016](../questions/Q0016-what-is-read-of-the-settings-of-claude-code.md). Questions 4 and 5 answer points of [Q0012](../questions/Q0012-look-of-the-list-of-sessions.md) and [Q0013](../questions/Q0013-look-of-the-page-of-a-session.md), and add no question of their own. Questions 7 and 8 are [Q0017](../questions/Q0017-which-draft-and-which-logo.md). Questions 9, 10 and 12 are [Q0018](../questions/Q0018-where-a-choice-on-the-settings-page-is-kept.md), [Q0019](../questions/Q0019-default-auto-compact-window-in-the-catalog.md) and [Q0021](../questions/Q0021-whether-the-drafts-of-the-look-are-merged.md), and question 11 is settled. Question 13 is small to undo, so the Forgemaster of change 7 decides it and reports it.
 
 ### Before the drafts, for the Commander
 
@@ -273,7 +273,7 @@ The Quartermaster adds its recommendation when they exist.
 
 **10. Does the tool know the window that Claude Code uses when nothing is set?** R3, P3. Change 4 needs it. The notes of the first study say 400,000 tokens for current models with a context window of 1 million. **A.** The catalog holds this figure for each model for which Claude's documentation gives one, and the page says "Claude Code's default" with the day it was read. It can be out of date after an update of Claude Code. **B.** The page says only that nothing is set. That is never wrong, and tells most users nothing. Recommendation: A, because the third milestone draws this window as a line in a chart. A model without a figure says that the default is not known. The script that updates the prices, which waits as a draft, must keep the new field.
 
-**11. How is it checked that colors can be told apart?** R3, P3. Change 3 needs it. **A.** A test simulates each vision and asks for a distance of at least 15, as [The colors](#the-colors) describes. **B.** The same with a report and no failure. **C.** The review looks at pictures, as today. Recommendation: A. It only adds to an existing check, today's line colors pass, and the best that is possible for five colors is about 24, which leaves room for taste.
+**11. How is it checked that colors can be told apart?** Settled by [D0119](../decisions/2026-12-26.md#d0119-a-test-holds-that-the-colors-of-a-set-can-be-told-apart): a test fails below a distance of 15, as [The colors](#the-colors) describes.
 
 **12. Are the drafts merged?** R3, P2. Change 5 needs it. **A.** They stay on a branch that is deleted after the pick. The Commander then looks at them in a folder that the Quartermaster prepares. **B.** They are merged as stories and removed later. The Commander finds them in the normal checkout, for three times the review and an exception in the test on colors, which only the Commander could allow. Recommendation: A.
 
@@ -285,7 +285,7 @@ The Quartermaster adds its recommendation when they exist.
 
 - **The third milestone asks more of the look than this one shows.** It brings a chart of five kinds of token, the auto-compact window as a line, marks for compactions and errors, a value under the pointer, a rail that moves the window, and a long table of calls. Each draft therefore has one picture of these with made-up figures. It is a look ahead and builds nothing. The fifth milestone shows hundreds of agents, and no set of colors can tell those apart.
 - **What no test can say.** Whether the look is sleek, whether the logo is good, how the icon looks in a real tab, whether real people with each kind of color vision see what the calculation says, and how other browsers than Chromium draw a page. The first is the Commander's pick, and the rest needs a person who looks.
-- **The calculation has limits.** It simulates the full form of each kind of color blindness and not the milder ones. Its matrices are those of Machado and others from 2009, written down from memory for this study, because it used no internet. Change 3 compares them with the published ones. The model is known to be less sure for tritan vision, so change 3 compares that set with a second model as well.
+- **The calculation has limits.** It simulates the full form of each kind of color blindness and not the milder ones. The figures of this study were calculated with the matrices of Machado and others from 2009, written down from memory, because it used no internet. Change 3 takes the published ones. The model is known to be less sure for tritan vision, so a set for tritan vision is held under a second model as well, that of Brettel and others from 1997.
 - **The page can show a window that does not hold.** Claude Code's settings and defaults change with its versions, and an override can be invisible. The words "by your settings" and the day beside a default carry this, and the page of one session makes no such claim yet.
 - **Storybook's interface may not start.** The pictures are then enough for the pick.
 - **Many stories change at once.** A look that touches every page changes the texts and orders that stories expect. Such an expectation changes only where the page is meant to differ, and the pull request says so.
