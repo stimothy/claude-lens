@@ -16,6 +16,7 @@ import { heldAnswers } from "../../api/server-answers.test-helper";
 import { aList, aSession, anotherUsage } from "../../api/session-list.test-helper";
 import { Formats } from "../../figures";
 import { LiveUpdatesInMemory } from "../../live/live-updates-in-memory.test-helper";
+import { enlargeText } from "../../theme/large-text.test-helper";
 import { SessionsPage, SessionsPageProps } from "./sessions-page";
 import { SessionList, SessionSummary } from "@claude-lens/contract";
 
@@ -26,6 +27,18 @@ export const EveryMark: StoryObj<typeof SessionsPage> = { play: expectEveryMark 
 
 /** The longest texts and figures. Whether they fit is left to the check that follows every story. */
 export const LongTextsAndFigures: StoryObj<typeof SessionsPage> = { play: showLongTexts };
+
+/** The same for a user with a large text. */
+export const LongTextsInLargeText: StoryObj<typeof SessionsPage> = {
+  beforeEach: enlargeText("24px"),
+  play: showLongTexts,
+};
+
+/**
+ * A session of which rows are missing. A word beside its title says so, and the keyboard or a press opens the explanation,
+ * which closes when the focus moves on. It ends open, so that the checks that follow see it.
+ */
+export const MissingRows: StoryObj<typeof SessionsPage> = { play: explainMissingRows };
 
 /** A history without sessions, which is no longer said to be empty after a failure, and a place behind the last one. */
 export const NoSessions: StoryObj<typeof SessionsPage> = { play: expectNoSessions };
@@ -69,7 +82,7 @@ async function expectEveryMark({ canvas, mount }: StoryContext<SessionsPageProps
   const api = new ApiInMemory();
   await mount(<RouterProvider router={routerAt("/", api)} />);
   await expect(stateOfList(canvas)).toHaveTextContent("Loading the sessions...");
-  await expect(canvas.queryByRole("list")).toBeNull();
+  await expect(canvas.queryByRole("table")).toBeNull();
 
   api.answer(
     aList([
@@ -83,7 +96,7 @@ async function expectEveryMark({ canvas, mount }: StoryContext<SessionsPageProps
       }),
       aSession({ id: "b", usage: anotherUsage({ costInDollars: 4.219, bite: 1_239_000, callsWithoutPrice: 3 }) }),
       aSession({ id: "c", calls: 1, usage: anotherUsage({ costInDollars: 0, bite: 0, callsWithoutPrice: 1 }) }),
-      aSession({ id: "d", usage: anotherUsage({ costInDollars: 0.001, callsWithoutPrice: 1, callsInDoubt: 2 }) }),
+      aSession({ id: "d", usage: anotherUsage({ costInDollars: 0.0049, callsWithoutPrice: 1, callsInDoubt: 2 }) }),
       aSession({ id: "e", usage: anotherUsage({ costInDollars: 0.001, callsInDoubt: 1 }) }),
       aSession({ id: "f/0123456789", title: null, project: null, startedAt: null, running: "unknown" }),
       aSession({ id: "g", title: " ", project: "", calls: 0, startedAt: null, lastActiveAt: null, models: [] }),
@@ -105,28 +118,29 @@ async function expectEveryMark({ canvas, mount }: StoryContext<SessionsPageProps
   );
 
   await waitFor((): Promise<void> => expect(stateOfList(canvas)).toBeEmptyDOMElement());
-  await expect(canvas.getByText("What BITE and Cost mean")).toBeVisible();
-  await expect(canvas.getAllByRole("listitem").map(textOf)).toEqual([
-    "Fix the flaky login test ● Running /home/ada/work/shop Cost $12.48 BITE 2.5M Models Opus 5.6, claude-made-up Started Dec 24, 2026, 10:05 AM Last active Dec 24, 2026, 12:05 PM",
-    "Fix the flaky login test /home/ada/work/shop Cost at least $4.21 BITE at least 1.23M Models Opus 5.6 Started Dec 24, 2026, 10:05 AM Last active Dec 24, 2026, 12:05 PM 3 calls have no known price, so the cost and the BITE are higher than shown.",
-    "Fix the flaky login test /home/ada/work/shop Cost Unknown BITE Unknown Models Opus 5.6 Started Dec 24, 2026, 10:05 AM Last active Dec 24, 2026, 12:05 PM 1 call has no known price.",
-    "Fix the flaky login test /home/ada/work/shop Cost at least $0.00 BITE at least 2.5M Models Opus 5.6 Started Dec 24, 2026, 10:05 AM Last active Dec 24, 2026, 12:05 PM 1 call has no known price, so the cost and the BITE are higher than shown. The usage of 2 calls is not fully understood.",
-    "Fix the flaky login test /home/ada/work/shop Cost at least $0.00 BITE at least 2.5M Models Opus 5.6 Started Dec 24, 2026, 10:05 AM Last active Dec 24, 2026, 12:05 PM The usage of 1 call is not fully understood.",
-    "Untitled session f/012345 Not known whether it runs Unknown project Cost $12.48 BITE 2.5M Models Opus 5.6 Started Unknown Last active Dec 24, 2026, 12:05 PM",
-    "Untitled session g Unknown project Cost $12.48 BITE 2.5M Models None yet Started Unknown Last active Unknown",
-    "Fix the flaky login test /home/ada/work/shop Cost $0.00 BITE 0 Models Opus 5.6 Started Dec 24, 2026, 10:05 AM Last active Dec 24, 2026, 12:05 PM",
-    "Fix the flaky login test /home/ada/work/shop Cost < $0.01 BITE 2.5M Models Opus 5.6 Started Dec 24, 2026, 10:05 AM Last active Dec 24, 2026, 12:05 PM",
-    "Fix the flaky login test /home/ada/work/shop Cost at least $0.40 BITE 2.5M Models Opus 5.6 Started Dec 24, 2026, 10:05 AM Last active Dec 24, 2026, 12:05 PM The charge for 200 web searches is not in the cost.",
-    "Fix the flaky login test /home/ada/work/shop Cost at least $12.48 BITE 2.5M Models Opus 5.6 Started Dec 24, 2026, 10:05 AM Last active Dec 24, 2026, 12:05 PM The charge for 1 web search is not in the cost.",
-    "Fix the flaky login test /home/ada/work/shop Cost Unknown BITE Unknown Models Opus 5.6 Started Dec 24, 2026, 10:05 AM Last active Dec 24, 2026, 12:05 PM 1 call has no known price. The usage of 1 call is not fully understood. The charge for 5 web searches is not in the cost.",
-    "Fix the flaky login test /home/ada/work/shop Cost $12.48 BITE 2.5M Models Haiku 4.5, Opus 5.6 Started Dec 24, 2026, 10:05 AM Last active Dec 24, 2026, 12:05 PM",
-    "Fix the flaky login test /home/ada/work/shop Cost at least $4.21 BITE at least 1.23M Models Opus 5.6 Started Dec 24, 2026, 10:05 AM Last active Dec 24, 2026, 12:05 PM Incomplete: a part of this session could not be read or saved, so its figures can be too low.",
+  await expect(canvas.getByRole("link", { name: "What BITE and Cost mean" })).toHaveAttribute("href", "/figures");
+  await expect(canvas.getByRole("table", { name: "Sessions" })).toBeVisible();
+  await expect(rowsOf(canvas).map(textOf)).toEqual([
+    "Fix the flaky login test Running /home/ada/work/shop Opus 5.6, claude-made-up $12.48 2,500,000 Dec 24, 2026, 10:05 AM Dec 24, 2026, 12:05 PM",
+    "Fix the flaky login test /home/ada/work/shop Opus 5.6 ≥ $4.21 ≥ 1,239,000 Dec 24, 2026, 10:05 AM Dec 24, 2026, 12:05 PM",
+    "Fix the flaky login test /home/ada/work/shop Opus 5.6 Unknown Unknown Dec 24, 2026, 10:05 AM Dec 24, 2026, 12:05 PM",
+    "Fix the flaky login test /home/ada/work/shop Opus 5.6 ≥ $0.004 ≥ 2,500,000 Dec 24, 2026, 10:05 AM Dec 24, 2026, 12:05 PM",
+    "Fix the flaky login test /home/ada/work/shop Opus 5.6 ≥ $0.001 ≥ 2,500,000 Dec 24, 2026, 10:05 AM Dec 24, 2026, 12:05 PM",
+    "Untitled session f/012345 Not known whether it runs Unknown project Opus 5.6 $12.48 2,500,000 Unknown Dec 24, 2026, 12:05 PM",
+    "Untitled session g Unknown project No model yet $12.48 2,500,000 Unknown Unknown",
+    "Fix the flaky login test /home/ada/work/shop Opus 5.6 $0.00 0 Dec 24, 2026, 10:05 AM Dec 24, 2026, 12:05 PM",
+    "Fix the flaky login test /home/ada/work/shop Opus 5.6 < $0.01 2,500,000 Dec 24, 2026, 10:05 AM Dec 24, 2026, 12:05 PM",
+    "Fix the flaky login test /home/ada/work/shop Opus 5.6 ≥ $0.40 2,500,000 Dec 24, 2026, 10:05 AM Dec 24, 2026, 12:05 PM",
+    "Fix the flaky login test /home/ada/work/shop Opus 5.6 ≥ $12.48 2,500,000 Dec 24, 2026, 10:05 AM Dec 24, 2026, 12:05 PM",
+    "Fix the flaky login test /home/ada/work/shop Opus 5.6 Unknown Unknown Dec 24, 2026, 10:05 AM Dec 24, 2026, 12:05 PM",
+    "Fix the flaky login test /home/ada/work/shop Haiku 4.5, Opus 5.6 $12.48 2,500,000 Dec 24, 2026, 10:05 AM Dec 24, 2026, 12:05 PM",
+    "Fix the flaky login test Incomplete /home/ada/work/shop Opus 5.6 ≥ $4.21 ≥ 1,239,000 Dec 24, 2026, 10:05 AM Dec 24, 2026, 12:05 PM",
   ]);
   await expect(canvas.getByRole("link", { name: "Untitled session f/012345" })).toHaveAttribute(
     "href",
     "/sessions/f%2F0123456789",
   );
-  await expect(canvas.getByText("●")).toHaveAttribute("aria-hidden", "true");
+  await expect(canvas.getAllByRole("img", { name: "at least" })[0]).toHaveTextContent("≥");
   await expect(canvas.getAllByText("Dec 24, 2026, 10:05 AM")[0]).toHaveAttribute(
     "datetime",
     "2026-12-24T10:05:00.000Z",
@@ -145,6 +159,7 @@ async function showLongTexts({ canvas, mount }: StoryContext<SessionsPageProps>)
         title: LONG_WORD,
         project: `/home/ada/${LONG_WORD}`,
         running: "unknown",
+        isIncomplete: true,
         models: [{ id: LONG_WORD, name: null }],
         startedAt: "2026-12-24T22:38:00.000Z",
         calls: 1_234_567,
@@ -159,14 +174,38 @@ async function showLongTexts({ canvas, mount }: StoryContext<SessionsPageProps>)
     ]),
   );
 
-  const cost: HTMLElement = await canvas.findByText("at least $1,234,567.89");
-  await expect(canvas.getByText("at least 1.23T")).toBeVisible();
-  await expect(canvas.getByText(/^1,234,566 calls have no known price/)).toBeVisible();
-  await expect(canvas.getByText(/ 1,234,564 calls /)).toBeVisible();
-  await expect(canvas.getByText(/ 1,234,565 web searches /)).toBeVisible();
+  const cost: HTMLElement = await canvas.findByText("$1,234,567.89");
+  const bite: HTMLElement = canvas.getByText("1,234,567,890,123");
   await expect(canvas.getByRole("link", { name: LONG_WORD })).toBeVisible();
   // A number that lacks the room has to fail the check that follows instead of being cut in two.
-  await expect(getComputedStyle(cost).overflowWrap).not.toBe("anywhere");
+  for (const figure of [cost, bite]) {
+    await expect(getComputedStyle(figure).overflowWrap).not.toBe("anywhere");
+    await expect(getComputedStyle(figure).whiteSpace).toBe("nowrap");
+  }
+}
+
+async function explainMissingRows({ canvas, mount }: StoryContext<SessionsPageProps>): Promise<void> {
+  const api = new ApiInMemory();
+  await mount(<RouterProvider router={routerAt("/", api)} />);
+  api.answer(
+    aList([aSession({ id: "a", title: "First", isIncomplete: true }), aSession({ id: "b", title: "Second" })]),
+  );
+  const mark: HTMLElement = await canvas.findByRole("button", { name: "Incomplete" });
+  const explanation: HTMLElement = canvas.getByText(/^Incomplete: a part of this session could not be read or saved/);
+  await expect(canvas.getByRole("rowheader", { name: /^First/ })).toContainElement(mark);
+  await expect(explanation).not.toBeVisible();
+
+  canvas.getByRole("link", { name: "First" }).focus();
+  await userEvent.tab();
+  await expect(mark).toHaveFocus();
+  await userEvent.keyboard("{Enter}");
+  await expect(explanation).toBeVisible();
+  await userEvent.tab();
+  await expect(canvas.getByRole("link", { name: "Second" })).toHaveFocus();
+  await expect(explanation).not.toBeVisible();
+
+  await userEvent.click(mark);
+  await expect(explanation).toBeVisible();
 }
 
 async function expectNoSessions({ canvas, mount }: StoryContext<SessionsPageProps>): Promise<void> {
@@ -176,7 +215,7 @@ async function expectNoSessions({ canvas, mount }: StoryContext<SessionsPageProp
   await mount(<RouterProvider router={router} />);
   api.answer(aList([]));
   await waitFor((): Promise<void> => expect(stateOfList(canvas)).toHaveTextContent("They appear here by themselves"));
-  await expect(canvas.queryByRole("list")).toBeNull();
+  await expect(canvas.queryByRole("table")).toBeNull();
   await expect(canvas.queryByText("What BITE and Cost mean")).toBeNull();
   await expect(canvas.queryByRole("navigation")).toBeNull();
 
@@ -206,7 +245,7 @@ async function expectFocusToStay({ canvas, mount }: StoryContext<SessionsPagePro
   server.gate.askForNews(SESSION_LISTS);
   api.answer(aList([second, first]));
 
-  await waitFor((): Promise<void> => expect(canvas.getAllByRole("link")[0]).toHaveTextContent("Second"));
+  await waitFor((): Promise<void> => expect(rowsOf(canvas)[0]).toHaveTextContent("Second"));
   await expect(link).toHaveFocus();
   await expect(link).toHaveTextContent("Second");
 }
@@ -226,14 +265,14 @@ async function expectNoticeUntilAnswer({ canvas, mount }: StoryContext<SessionsP
   await expect(stateOfList(canvas)).toBeEmptyDOMElement();
   api.answer(aList([aSession({ running: "running" })]));
 
-  await expect(await canvas.findByRole("listitem")).toBeVisible();
+  await expect(await canvas.findByRole("rowheader")).toBeVisible();
   await expect(canvas.queryByRole("alert")).toBeNull();
 
   server.gate.askAgain(SESSION_LISTS);
   api.fail(new HistoryUnavailableError());
 
   await expect(await canvas.findByRole("alert")).toBeVisible();
-  await expect(canvas.getByRole("listitem")).toHaveTextContent("Not known whether it runs");
+  await expect(canvas.getByRole("rowheader")).toHaveTextContent("Not known whether it runs");
 }
 
 async function tryAgainAfterFailure({ canvas, mount }: StoryContext<SessionsPageProps>): Promise<void> {
@@ -241,11 +280,11 @@ async function tryAgainAfterFailure({ canvas, mount }: StoryContext<SessionsPage
   const server: SessionsPageProps["server"] = heldAnswers(api);
   await mount(<RouterProvider router={routerAt("/", api, server)} />);
   api.answer(aList([aSession({ running: "running" })]));
-  await canvas.findByRole("listitem");
+  await canvas.findByRole("rowheader");
   server.gate.askForNews(SESSION_LISTS);
   api.fail(new ServerFailureError());
   await expect(await canvas.findByRole("alert")).toHaveTextContent("claude-lens has written the error to its output.");
-  await expect(canvas.getByRole("listitem")).toHaveTextContent("Not known whether it runs");
+  await expect(canvas.getByRole("rowheader")).toHaveTextContent("Not known whether it runs");
 
   await userEvent.click(canvas.getByRole("button", { name: "Try again" }));
   await expect(api.asked).toHaveLength(3);
@@ -353,11 +392,21 @@ function stateOfList(canvas: StoryContext["canvas"]): HTMLElement {
   return canvas.getAllByRole("status").slice(-1)[0] ?? document.body;
 }
 
+// Without the row that holds the heads of the columns, which only the wide form shows.
+function rowsOf(canvas: StoryContext["canvas"]): HTMLElement[] {
+  return canvas
+    .getAllByRole("rowheader")
+    .map((header: HTMLElement): HTMLElement => header.closest("tr") ?? document.body);
+}
+
+// Without what a popover holds, which shows only once it is opened.
 function textOf(element: HTMLElement): string {
   const pieces: string[] = [];
   const walker: TreeWalker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
   while (walker.nextNode() !== null) {
-    pieces.push(walker.currentNode.textContent ?? "");
+    if (walker.currentNode.parentElement?.closest("[popover]") === null) {
+      pieces.push(walker.currentNode.textContent ?? "");
+    }
   }
 
   return pieces.join(" ").replace(/\s+/g, " ").trim();

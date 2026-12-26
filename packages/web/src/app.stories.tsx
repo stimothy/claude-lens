@@ -21,6 +21,7 @@ import { Formats } from "./figures";
 import { framedRoutes, Page } from "./frame";
 import { askAtNews } from "./live/ask-at-news";
 import { LiveUpdatesInMemory } from "./live/live-updates-in-memory.test-helper";
+import { pressOnRealKeyboard, pressWithRealMouse } from "./look/real-input.test-helper";
 import { appRoutes } from "./routes";
 import { ThemeChoices } from "./theme";
 import { ThemeChoicesInMemory } from "./theme/theme-choices.test-helper";
@@ -40,6 +41,15 @@ export const WayThroughTheList: StoryObj<typeof App> = { play: walkThroughTheLis
 
 /** From the list to a session and back. The list is asked for again, also when the server told of a change meanwhile. */
 export const WayToASession: StoryObj<typeof App> = { play: goToASessionAndBack };
+
+/** The way from the list to what its two main figures mean, and back. That page shows no session and asks for none. */
+export const WayToTheMeaning: StoryObj<typeof App> = { play: goToTheMeaningAndBack };
+
+/**
+ * The explanation of a session of which something is missing, in the real frame and with the real mouse and keyboard. It
+ * stays while the user is at it, and closes with Escape and as soon as the focus is elsewhere, wherever it was before.
+ */
+export const ExplanationInTheFrame: StoryObj<typeof App> = { play: openAndCloseTheExplanation };
 
 /** "Back" while the first request is still in flight. The list waits for it and asks once more only after a change. */
 export const BackDuringARequest: StoryObj<typeof App> = { play: comeBackDuringARequest };
@@ -101,11 +111,10 @@ async function walkThroughByKeyboard({ canvas, mount }: StoryContext<AppProps>):
   );
   await expect(getComputedStyle(skip).clipPath).not.toBe("none");
 
-  const links: HTMLElement[] = ["claude-lens", "First", "Second", "Older sessions"].map((name: string): HTMLElement =>
-    canvas.getByRole("link", { name }),
+  const links: HTMLElement[] = ["claude-lens", "What BITE and Cost mean", "First", "Second", "Older sessions"].map(
+    (name: string): HTMLElement => canvas.getByRole("link", { name }),
   );
-  const meaning: HTMLElement = canvas.getByText("What BITE and Cost mean");
-  for (const next of [skip, ...links.slice(0, 1), menu, stop, meaning, ...links.slice(1)]) {
+  for (const next of [skip, ...links.slice(0, 1), menu, stop, ...links.slice(1)]) {
     await userEvent.tab();
     await expect(next).toHaveFocus();
     await expect(getComputedStyle(next)).toMatchObject({ clipPath: "none", outlineStyle: "solid" });
@@ -197,6 +206,57 @@ async function goToASessionAndBack({ canvas, mount }: StoryContext<AppProps>): P
 
   await expect(await canvas.findByRole("link", { name: "Newer" })).toBeVisible();
   await expect(api.asked).toHaveLength(2);
+}
+
+async function goToTheMeaningAndBack({ canvas, mount }: StoryContext<AppProps>): Promise<void> {
+  const api = new ApiInMemory();
+  const router: DataRouter = routerAt("/", routesTo(api));
+  await mount(<App router={router} />);
+  api.answer(aList([aSession({ title: "Newest" })]));
+  const panel: HTMLElement = await canvas.findByRole("region", { name: "Last active first" });
+  const link: HTMLElement = within(panel).getByRole("link", { name: "What BITE and Cost mean" });
+  // The head of the panel, and not the names of the figures.
+  await expect(within(panel).getByRole("heading").parentElement).toContainElement(link);
+
+  await userEvent.click(link);
+  await expect(await canvas.findByRole("heading", { level: 1, name: "What BITE and Cost mean" })).toBeVisible();
+  await expect(router.state.location.pathname).toBe("/figures");
+  await expect(canvas.getByRole("main")).toHaveFocus();
+  await expect(api.asked).toHaveLength(1);
+  await expect(api.details.asked).toEqual([]);
+  await router.navigate(-1);
+
+  await expect(await canvas.findByRole("link", { name: "Newest" })).toBeVisible();
+  await waitFor((): Promise<void> => expect(api.asked).toHaveLength(2));
+}
+
+async function openAndCloseTheExplanation({ canvas, mount }: StoryContext<AppProps>): Promise<void> {
+  const api = new ApiInMemory();
+  await mount(<App router={routerAt("/", routesTo(api))} />);
+  api.answer(aList([aSession({ title: "First", isIncomplete: true })]));
+  const mark: HTMLElement = await canvas.findByRole("button", { name: "Incomplete" });
+  const explanation: HTMLElement = canvas.getByText(/^Incomplete: a part of this session/);
+
+  await pressWithRealMouse(mark);
+  await expect(explanation).toBeVisible();
+  // Only the window loses the focus, so nothing else gets it.
+  mark.blur();
+  await expect(explanation).toBeVisible();
+  // The browser gives the focus to the part of the page that holds the text.
+  await pressWithRealMouse(explanation);
+  await expect(canvas.getByRole("main")).toHaveFocus();
+  await expect(explanation).toBeVisible();
+  mark.focus();
+  await expect(explanation).toBeVisible();
+  await pressOnRealKeyboard("{Escape}");
+  await expect(explanation).not.toBeVisible();
+
+  // A browser may leave the focus where it is when a button is pressed with the mouse.
+  mark.blur();
+  mark.click();
+  await expect(explanation).toBeVisible();
+  canvas.getByRole("link", { name: "First" }).focus();
+  await expect(explanation).not.toBeVisible();
 }
 
 async function comeBackDuringARequest({ canvas, mount }: StoryContext<AppProps>): Promise<void> {
@@ -339,7 +399,7 @@ async function stopTheServer({ canvas, mount }: StoryContext<AppProps>): Promise
   const live = new LiveUpdatesInMemory();
   await mount(<App router={routerAt("/", routesTo(api, new ThemeChoicesInMemory(), heldAnswers(api), live))} />);
   api.answer(aList([aSession()]));
-  await canvas.findByRole("listitem");
+  await canvas.findByRole("rowheader");
 
   await userEvent.click(canvas.getByRole("button", { name: "Stop claude-lens" }));
   await userEvent.click(canvas.getByRole("button", { name: "Stop" }));
@@ -349,7 +409,7 @@ async function stopTheServer({ canvas, mount }: StoryContext<AppProps>): Promise
     /^claude-lens has stopped\. Start it again with claude-lens start\.$/,
   );
   await expect(canvas.queryByRole("dialog")).toBeNull();
-  await expect(canvas.getByRole("listitem")).toHaveTextContent("Not known whether it runs");
+  await expect(canvas.getByRole("rowheader")).toHaveTextContent("Not known whether it runs");
   await expect(live.connection).toBe("stopped");
 }
 
@@ -357,7 +417,7 @@ async function expectPlaceToBeKept({ canvas, mount }: StoryContext<AppProps>): P
   const api = new ApiInMemory();
   const router: DataRouter = routerAt("/", routesTo(api));
   // Enough to be longer than the window, and no more: a long list is slow to draw while the waits below look at it.
-  const sessions: SessionSummary[] = Array.from({ length: 10 }, (_: unknown, index: number): SessionSummary =>
+  const sessions: SessionSummary[] = Array.from({ length: 20 }, (_: unknown, index: number): SessionSummary =>
     aSession({ id: `made-up-${index}`, title: `Session ${index}` }),
   );
   await mount(<App router={router} />);
@@ -380,6 +440,8 @@ async function expectPlaceToBeKept({ canvas, mount }: StoryContext<AppProps>): P
   await canvas.findByRole("link", { name: "Older sessions" });
   await waitFor((): Promise<void> => expect(canvas.getByRole("main")).toHaveFocus());
   await expect(window.scrollY).toBe(leftPlace);
+  // The accessibility check that follows counts a link that is half behind a bar as too small to press.
+  window.scrollTo(0, 0);
 }
 
 // Whether they fit is left to the check that follows every story.

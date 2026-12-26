@@ -1,6 +1,7 @@
 import { RouteObject } from "react-router";
 
 import { ConnectionNotice, StopButton } from "./connection";
+import { ADDRESS_OF_MEANING, MeaningPage } from "./figures";
 import { framedRoutes } from "./frame";
 import { ReadingLine } from "./reading";
 import { SessionPage, SessionsPage, SessionsPageProps } from "./sessions";
@@ -18,6 +19,7 @@ export function appRoutes({ themeChoices, server, live, formats }: AppRoutesProp
     [
       { index: true, element: <SessionsPage server={server} live={live} formats={formats} /> },
       { path: "sessions/:id", element: <SessionPage server={server} live={live} formats={formats} /> },
+      { path: ADDRESS_OF_MEANING, element: <MeaningPage /> },
     ],
     {
       themeChoices,

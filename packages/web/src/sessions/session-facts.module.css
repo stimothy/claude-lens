@@ -23,23 +23,7 @@
   overflow-wrap: anywhere;
 }
 
-.running {
-  color: var(--color-success);
-}
-
-.perhapsRunning {
-  color: var(--color-text-muted);
-}
-
 .doubt {
   margin: var(--distance-tiny) 0 0;
   color: var(--color-warning);
-}
-
-.meaning {
-  margin: var(--distance-large) 0;
-}
-
-.meaning p {
-  margin: var(--distance-small) 0 0;
 }

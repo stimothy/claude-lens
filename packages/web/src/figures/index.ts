@@ -1,2 +1,4 @@
 export type { KnownTotal } from "./distinct-dollars";
 export { Formats } from "./formats";
+export { ADDRESS_OF_MEANING, MeaningLink } from "./meaning/meaning-link";
+export { MeaningPage } from "./meaning/meaning-page";

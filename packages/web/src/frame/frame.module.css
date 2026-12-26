@@ -77,6 +77,11 @@
   padding: var(--distance-between-parts) var(--distance-page);
 }
 
+/* The heading of a page. */
+.content h1 {
+  margin: 0 0 var(--distance-small);
+}
+
 .footer {
   bottom: 0;
   display: flex;

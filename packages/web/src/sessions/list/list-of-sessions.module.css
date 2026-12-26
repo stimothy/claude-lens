@@ -1,40 +1,5 @@
-.list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.entry {
-  padding: var(--distance-medium) 0;
-  border-top: 1px solid var(--color-border);
-}
-
-.head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0 var(--distance-large);
-}
-
-.title {
-  min-width: 0;
-  font-weight: bold;
-}
-
-.title,
-.project {
-  overflow-wrap: anywhere;
-}
-
-.project {
-  margin: 0;
-  color: var(--color-text-muted);
-}
-
 .parts {
   display: flex;
   flex-wrap: wrap;
   gap: var(--distance-small) var(--distance-large);
-  padding: var(--distance-medium) 0;
-  border-top: 1px solid var(--color-border);
 }

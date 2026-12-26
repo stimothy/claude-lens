@@ -3,7 +3,7 @@ id: "0018"
 title: Stories and component tests
 description: "What a story of the web app has to pass as a component test, at which widths and in which font it is drawn, which packages and which browser these tests need, and what Storybook sends and loads."
 createdAt: 2026-12-26T06:55:51Z
-updatedAt: 2026-12-26T11:56:57Z
+updatedAt: 2026-12-26T13:40:33Z
 ---
 
 # Stories and component tests
@@ -32,7 +32,7 @@ Every story runs twice on one page, and both runs have to pass. State that is ma
 
 In the first run of a story the window is 1200 pixels wide, and in the second one 320. The whole story runs at both widths, with its `play` function and the accessibility check, so **a `play` function has to work at both.** The message of a failure names the width of the window. An error that both runs share is printed once, with the width of the first, and is marked `(initial run, 1st repeat)`. A failure in the second run alone comes either from the narrow window or from something that the first run left behind.
 
-**A large text** is a state like any other. The story `LargeText` in [bars.stories.tsx](../../packages/web/src/bars.stories.tsx) gives the root element a font size of 24 pixels, as a user can in the settings of the browser, and draws the [frame](0023-frame-of-the-web-app.md) at both widths. It differs from the real setting in one point: a `rem` in a media query keeps its 16 pixels.
+**A large text** is a state like any other. A story takes `enlargeText` of [large-text.test-helper.ts](../../packages/web/src/theme/large-text.test-helper.ts) as its `beforeEach`, which gives the root element another font size, as a user can in the settings of the browser. `LargeText` in [bars.stories.tsx](../../packages/web/src/bars.stories.tsx) draws the [frame](0023-frame-of-the-web-app.md) with a text of 24 pixels, and `LongTextsInLargeText` in [sessions-page.stories.tsx](../../packages/web/src/sessions/list/sessions-page.stories.tsx) the list. This differs from the real setting in one point: a `rem` in a media query keeps its 16 pixels.
 
 At the end of each run, the check first makes sure that the window has the width of that run. Then it looks at every element of the page and refuses three things:
 

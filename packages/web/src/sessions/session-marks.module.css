@@ -1,0 +1,68 @@
+.mark {
+  display: inline-block;
+  padding: 0 var(--distance-small);
+  border: 1px solid;
+  border-radius: var(--corner);
+  font-size: var(--font-size-tiny);
+  line-height: 1.35;
+}
+
+.running {
+  color: var(--color-success);
+}
+
+/* Drawn and not written, so that a screen reader reads out only the word. */
+.running::before {
+  display: inline-block;
+  width: 0.375rem;
+  height: 0.375rem;
+  margin-inline-end: var(--distance-tiny);
+  border-radius: 50%;
+  background: currentColor;
+  content: "";
+  vertical-align: 0.1em;
+}
+
+.perhapsRunning {
+  color: var(--color-text-muted);
+}
+
+.incomplete {
+  color: var(--color-warning);
+}
+
+/* High enough to be hit with a finger, while the mark in it is as high as every other one. */
+.explained {
+  display: flex;
+  align-items: center;
+  min-height: 1.5rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: help;
+}
+
+.explanation {
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: min(24rem, 100vw - 2 * var(--distance-page));
+  padding: var(--distance-medium);
+  border: 1px solid var(--color-border);
+  border-radius: var(--corner);
+  background: var(--color-page);
+  color: var(--color-text);
+  font-size: var(--font-size-small);
+  font-weight: normal;
+}
+
+/* Below the mark, or above it where the window ends. A browser that does not know this shows it in the middle of the window. */
+@supports (position-area: block-end span-all) {
+  .explanation {
+    position: fixed;
+    inset: auto;
+    margin: var(--distance-tiny) var(--distance-page);
+    position-area: block-end span-all;
+    position-try-fallbacks: flip-block;
+  }
+}

@@ -5,10 +5,19 @@
   background: var(--color-surface);
 }
 
-.panel h2 {
-  margin: 0;
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--distance-tiny) var(--distance-large);
   padding: var(--distance-small) var(--distance-medium);
   border-bottom: 1px solid var(--color-line);
+  font-size: var(--font-size-tiny);
+}
+
+.head h2 {
+  margin: 0;
 }
 
 .body {

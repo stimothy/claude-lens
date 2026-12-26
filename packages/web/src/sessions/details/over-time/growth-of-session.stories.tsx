@@ -45,6 +45,9 @@ export const EveryDoubt: StoryObj<typeof GrowthOfSession> = { play: expectEveryR
 /** Web searches alone. Their charge is missing in the cost, and the BITE is sure. */
 export const WebSearches: StoryObj<typeof GrowthOfSession> = { play: expectDoubtInCostAlone };
 
+/** A least cost below a cent. Its caption says how much it is, because "at least $0.00" would say nothing. */
+export const LeastCostBelowACent: StoryObj<typeof GrowthOfSession> = { play: expectLeastCostToSaySomething };
+
 /** Only a call without a sure price. The totals before it are sure. */
 export const DoubtFromACallOn: StoryObj<typeof GrowthOfSession> = { play: expectSureStart };
 
@@ -170,6 +173,18 @@ async function expectDoubtInCostAlone({
     ["10:06 AM", "1", "20K", "at least $0.10"],
     ["10:07 AM", "1", "30K", "at least $0.15"],
   ]);
+}
+
+async function expectLeastCostToSaySomething({
+  canvasElement,
+  mount,
+}: StoryContext<GrowthOfSessionProps>): Promise<void> {
+  const { api }: ShownGrowth = await showGrowth(mount, { session: EVERY_DOUBT });
+
+  api.seriesRequests.answer(aSeries([{ bite: 309 }, { bite: 591 }]));
+
+  await waitForLines(canvasElement, 2);
+  await expect(captionsAndNotes(canvasElement)).toContain("Cost so far: at least $0.004");
 }
 
 async function expectSureStart({ canvas, canvasElement, mount }: StoryContext<GrowthOfSessionProps>): Promise<void> {

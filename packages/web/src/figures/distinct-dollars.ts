@@ -30,11 +30,14 @@ export class DistinctDollars {
     this.withMostDigits = writerWith(MOST_DIGITS, locale);
   }
 
-  /** Writes one amount to the cent, and says of one between nothing and a cent that it is less than that. */
-  inCents(total: KnownTotal): string {
-    return isBelowCent(total) && !total.isLeast
-      ? `< ${this.toTheCent(LEAST_DOLLARS_SHOWN, false)}`
-      : this.toTheCent(total.amount, total.isLeast);
+  /**
+   * Writes one amount as a column of its own: to the cent, with "less than a cent" for a sure one between nothing and a cent,
+   * and with the digits that tell a least one from nothing.
+   */
+  alone(total: KnownTotal): string {
+    const [text = ""]: string[] = this.inColumn([total]);
+
+    return text;
   }
 
   /**
@@ -65,7 +68,7 @@ export class DistinctDollars {
       );
 
       // The one that is said to be less than a cent has no reading.
-      return fewestDigits?.get(total.amount) ?? this.inCents(total);
+      return fewestDigits?.get(total.amount) ?? `< ${this.toTheCent(LEAST_DOLLARS_SHOWN, false)}`;
     });
   }
 }

@@ -10,6 +10,7 @@ import { Formats } from "./figures";
 import { LiveUpdatesInMemory } from "./live/live-updates-in-memory.test-helper";
 import { appRoutes } from "./routes";
 import { contrastOf } from "./theme/contrast.test-helper";
+import { enlargeText } from "./theme/large-text.test-helper";
 import { ThemeChoice } from "./theme/theme-choice";
 import { ThemeChoicesInMemory } from "./theme/theme-choices.test-helper";
 import { inEverySet } from "./theme/theme-colors.test-helper";
@@ -22,6 +23,8 @@ const PIXELS_BELOW_THE_HEADER = 10;
 const PIXELS_ABOVE_THE_FOOTER = 10;
 const PIXELS_OUT_OF_VIEW = 300;
 const PIXELS_SCROLLED = 500;
+// Enough sessions to be longer than what the bars leave of a wide window, and no more, because a long list is slow to draw.
+const LONGER_THAN_THE_VIEW = 20;
 // Far more than a window is high, so that the page can be scrolled in both directions.
 const LONGER_THAN_A_WINDOW = 40;
 
@@ -92,6 +95,7 @@ async function walkDownAndUp({ canvas, mount }: StoryContext<AppProps>): Promise
   await expect(canvas.getByRole("main").getBoundingClientRect().bottom).toBeLessThanOrEqual(
     footerStart(canvas) + UNSEEN_PIXELS,
   );
+  scrollBack();
 }
 
 async function growTheBars({ canvas, mount }: StoryContext<AppProps>): Promise<void> {
@@ -123,8 +127,7 @@ async function growTheBars({ canvas, mount }: StoryContext<AppProps>): Promise<v
   await twoFrames();
   await expect(link).toHaveFocus();
   await expect(link.getBoundingClientRect().bottom).toBeLessThan(0);
-  // The accessibility check that follows counts a link that is half behind a bar as too small to press.
-  window.scrollTo(0, 0);
+  scrollBack();
 }
 
 async function pushThePageDown({ canvas, mount }: StoryContext<AppProps>): Promise<void> {
@@ -208,17 +211,6 @@ async function expectOutlinesToBeSeen({ canvas, mount }: StoryContext<AppProps>)
   });
 }
 
-function enlargeText(size: string): () => () => void {
-  return (): (() => void) => {
-    const { style }: HTMLElement = document.documentElement;
-    style.fontSize = size;
-
-    return (): void => {
-      style.fontSize = "";
-    };
-  };
-}
-
 async function openTheMenu({ canvas, mount }: StoryContext<AppProps>): Promise<void> {
   const live: LiveUpdatesInMemory = await showLongList(canvas, mount);
   live.become("lost");
@@ -263,7 +255,11 @@ async function leaveTheMenu({ canvas, mount }: StoryContext<AppProps>): Promise<
   await expect(theme).not.toBeVisible();
 }
 
-async function showLongList(canvas: Canvas, mount: Mount, length: number = 10): Promise<LiveUpdatesInMemory> {
+async function showLongList(
+  canvas: Canvas,
+  mount: Mount,
+  length: number = LONGER_THAN_THE_VIEW,
+): Promise<LiveUpdatesInMemory> {
   const api = new ApiInMemory();
   const live = new LiveUpdatesInMemory();
   const sessions: SessionSummary[] = Array.from({ length }, (_: unknown, index: number): SessionSummary =>
@@ -308,6 +304,11 @@ async function expectFocusBetweenTheBars(canvas: Canvas): Promise<void> {
   await expect(Math.abs(footer.bottom - window.innerHeight)).toBeLessThan(UNSEEN_PIXELS);
   await expect(top).toBeGreaterThanOrEqual(header.bottom);
   await expect(bottom).toBeLessThanOrEqual(footer.top);
+}
+
+// The accessibility check that follows a story counts a link that is half behind a bar as too small to press.
+function scrollBack(): void {
+  window.scrollTo(0, 0);
 }
 
 function headerEnd(canvas: Canvas): number {
