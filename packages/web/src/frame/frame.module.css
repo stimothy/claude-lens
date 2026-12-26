@@ -39,6 +39,8 @@
 }
 
 .home {
+  /* A line of text alone is too low for a finger to hit. */
+  padding-block: var(--distance-tiny);
   color: var(--color-text);
   font-weight: bold;
 }

@@ -1,6 +1,7 @@
 /*
- * Draws the stories in a wide font when they run as tests, so that what fits here also fits on a computer with another
- * font. Only names of fonts that a computer may have, never a file that is loaded. docs/design/0018-stories-and-component-tests.md explains it.
+ * Draws the stories in a wide font when they run as tests, so that what fits here also fits where a text is not in the font of
+ * the app, such as one with letters that this lacks. Only names of fonts that a computer may have, never a file that is loaded.
+ * docs/design/0018-stories-and-component-tests.md explains it.
  */
 :root body {
   font-family: Verdana, "DejaVu Sans", sans-serif;

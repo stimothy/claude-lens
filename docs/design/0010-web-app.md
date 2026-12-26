@@ -1,16 +1,16 @@
 ---
 id: "0010"
 title: Web app
-description: "How the web app is laid out and built, what its frame gives every page, how it asks the server, how it fits a narrow screen, how its theme works, how it draws charts, and how it is kept from loading anything from outside."
+description: "How the web app is laid out and built, what its frame gives every page, how it asks the server, how it fits a narrow screen, how its theme works and which font it brings, how it draws charts, and how it is kept from loading anything from outside."
 createdAt: 2026-12-24T11:24:00Z
-updatedAt: 2026-12-26T09:38:47Z
+updatedAt: 2026-12-26T10:47:02Z
 ---
 
 # Web app
 
 The package `packages/web` holds the pages in which a user sees their sessions. So far these are a frame, with a header, a footer and a theme that can be switched, and in it two [pages](0016-session-pages.md): the list of the sessions, and what is known of a single one. Both [update by themselves](0015-live-updates.md). The app is written in React and built with Vite into files that the [local server](0012-http-server.md) serves.
 
-Its look is deliberately plain. The design, the logo and the final colors are chosen later.
+Its colors, its type and its sizes are those of the look that the Commander has picked, the draft called Instrument ([D0141](../decisions/2026-12-26.md#d0141-the-tool-gets-the-look-of-the-draft-instrument-with-its-logo-and-two-charts)). The frame and the pages still have the plain layout from before the pick, and there is no logo yet.
 
 ## How the code is laid out
 
@@ -19,7 +19,7 @@ Each folder in `src/` is a topic, as in the server, and other topics reach it on
 | Place | What it holds |
 | --- | --- |
 | `src/look/` | The [pieces that the pages share](#the-shared-pieces), such as the button |
-| `src/theme/` | The colors, the [named sizes](#the-named-sizes), the choice of the user and the switch for it |
+| `src/theme/` | The colors, [the font](#the-font), the [named sizes](#the-named-sizes), the choice of the user and the switch for it |
 | `src/frame/` | What stands around every page, and the pages for an unknown address and for a failure |
 | `src/figures/` | How amounts, counts and times are written |
 | `src/charts/` | How totals over time are [drawn](#charts) |
@@ -56,7 +56,7 @@ The styles are written for the narrow window first. What stands side by side mov
 
 The frame breaks a word or an address in a running text when it is longer than its line. A table cell, an item of a flex or grid row, an item that is centered in a flex column, an `inline-block`, a `fieldset` and a button are different: they never get narrower than their longest word, so that a number in a table is not cut in two. Where such an element holds a long address, the check fails until its own style lets the address break. An item of a row needs `min-width: 0`, and each of the others needs `overflow-wrap: anywhere`.
 
-The app names no font of its own but asks for `system-ui`, the font of the user's system, so the same text is wider on one computer than on another. What fits has to fit in each of them.
+The app brings [a font of its own](#the-font), so a text is about as wide on one computer as on another. A letter that this font lacks, such as a Japanese one in the title of a session, comes from a font of the user's system, and so does a command that the user is to type. What fits must therefore have room to spare.
 
 Every story is held to this, as [Both widths](0018-stories-and-component-tests.md#both-widths) and [A wide font](0018-stories-and-component-tests.md#a-wide-font) explain, so a new page needs no test of its own for it. It needs a story that shows it.
 
@@ -102,7 +102,19 @@ The linter refuses `fetch`, `EventSource`, `WebSocket`, `BroadcastChannel`, work
 
 ## The theme
 
-All colors stand in [theme.css](../../packages/web/src/theme/theme.css) as CSS custom properties, such as `--color-text`. There are colors for the page and its text, for actions and the focus, for success, warning and error, and for four series of a chart. **All values are provisional** until the look is chosen.
+All colors stand in [theme.css](../../packages/web/src/theme/theme.css) as CSS custom properties, such as `--color-text`. They are those of the picked look:
+
+| Colors | What they stand for |
+| --- | --- |
+| `page`, `surface`, `tint` | The ground of a page, a panel on it, and what stands out from the panel, such as the row under the pointer |
+| `text`, `text-muted` | A text, and one that matters less, such as the name of a figure |
+| `border`, `line` | The edge of a thing, and a line that only guides the eye, such as the one between two rows |
+| `bar`, `bar-text`, `bar-mark` | The bar at the top, which is dark in the light theme too, a text on it, and what is marked there |
+| `action`, `action-text`, `focus` | A link or a button, the text on a filled button, and the outline of what has the focus |
+| `success`, `warning`, `error` | A state, such as that of a running session, which a word always says as well |
+| `series-1` to `series-5` | The lines of the charts |
+
+The colors `tint`, `line`, `bar`, `bar-text`, `bar-mark` and `series-3` to `series-5` are not used by any page yet. They wait for the parts of the picked look that are still to be built, and for the charts of the third milestone. An error is red by default and for tritan vision. For protan and deutan vision it is brown, because no red could be told apart there.
 
 There are eight sets of colors. Each is a theme, light or dark, combined with the default colors or with those for one of three types of color blindness: protan, deutan or tritan. Two attributes on the root element of the page choose the set:
 
@@ -133,8 +145,8 @@ The function `light-dark()` needs Chrome 123, Firefox 120 or Safari 17.5. These 
 
 Some colors have to be told from each other, such as those of two lines in a chart. The test [theme-told-apart.test.mjs](../../theme-told-apart.test.mjs) works out how far apart they look to the people a set is for, and fails when two of a group are closer than 15. There are two groups:
 
-- the colors of the lines of the charts;
-- the colors for success, warning and error. The color of links and buttons belongs here too, and joins when the final colors are chosen. The provisional ones for success and for links are too close in all six sets for color blindness.
+- the five colors of the lines of the charts;
+- the colors for success, warning and error, with the color of links and buttons.
 
 A color can be in more than one group. Every other color stands on a list with the reason why it is in no group. The groups and the list are plain data in [color-groups.test-helper.ts](../../packages/web/src/theme/told-apart/color-groups.test-helper.ts). A color of the theme that is in neither fails the test, so each new one is decided on.
 
@@ -152,11 +164,23 @@ A set for color blindness also has to hold as it is, for those who have a milder
 
 **A state is not held apart from plain text.** The word stays readable when "Running" looks like the text around it, and only emphasis is lost. A color of a state that is drawn into a chart one day joins the first group.
 
-The calculation has limits. It cannot say whether real people with each type of color vision see what it says, and it looks at no form between the full one and none. It compares two colors as large areas, and thin lines are harder to tell apart. The default colors are not held to any type of color blindness: with deutan vision, their success and error look the same in the light theme. No color may therefore be the only sign of anything.
+The calculation has limits. It cannot say whether real people with each type of color vision see what it says, and it looks at no form between the full one and none. It compares two colors as large areas, and thin lines are harder to tell apart. The default colors are not held to any type of color blindness: with deutan vision, their success, warning and error look nearly the same in the light theme. No color may therefore be the only sign of anything.
+
+### The font
+
+The app is written in IBM Plex Sans, on every computer. The font is a file of the project, [ibm-plex-sans-variable.woff2](../../packages/web/src/theme/font/ibm-plex-sans-variable.woff2), and [font.css](../../packages/web/src/theme/font.css) beside it tells the browser of it. The one file of 230 KB holds every weight from 100 to 700 and every width from 85% to 100%. The build copies it into `assets/`, so it comes from the address of the page itself, as [the policy](#nothing-from-outside) demands. A test of the whole flow holds that the browser loads it.
+
+The font is under the SIL Open Font License 1.1 and not under the license of the project. The [text of its license](../../packages/web/src/theme/font/license.txt) stands beside the file, and has to stay with it wherever the font goes. The file also names its maker and its license inside itself, so the copy in the built app says both too.
+
+When the file cannot be loaded, the text appears in the font of the system.
+
+How plain elements look, such as a heading, a link and the outline of the focus, stands below the colors in `theme.css`.
 
 ### The named sizes
 
-The distances, the corners and the font sizes have names like the colors. They stand in [sizes.css](../../packages/web/src/theme/sizes.css) beside the colors. Four distances make a scale for the space around and between things, from `--distance-tiny` to `--distance-large`. A distance beside the scale is named after the one place that it is for, such as `--distance-list-indent`. These values are provisional as well.
+The distances, the corners and the font sizes have names like the colors. They stand in [sizes.css](../../packages/web/src/theme/sizes.css) beside the colors. Five distances make a scale for the space around and between things, from `--distance-tiny` to `--distance-huge`. A distance beside the scale is named after the one place that it is for, such as `--distance-list-indent`.
+
+The text is 15 pixels large at the usual size of text, and the names of figures are 13, with the name `--font-size-tiny`. Every font size is one pixel larger than in the picked draft, so that the text is easier to read. As drawn, the list and the page of a session still fit into a window of 1200 by 900 pixels with it. A few of the names wait for the parts of the look that are still to be built, as some of the colors do.
 
 No other style sheet writes such a size as a figure. The test [named-sizes.test.mjs](../../named-sizes.test.mjs) looks at each `font-size`, `font`, `border-radius`, `margin`, `padding` and `gap`, with their longhands. It allows a name in `var(...)` without a value to fall back on, `0`, `auto`, `inherit`, a percentage, and a `calc(...)` over these. A length in any unit is a figure, also one that follows the text, such as `0.5lh`. The amounts of a chart need just that one, so it has the name `--distance-half-line`.
 
@@ -218,7 +242,7 @@ A story draws both kinds of line in all eight sets of the theme. It fails when t
 
 ## Nothing from outside
 
-The app loads nothing from another address: no font, script, style or image. Three things hold it to this.
+The app loads nothing from another address: no font, script, style or image. The font that it needs [is its own](#the-font). Three things hold it to this.
 
 - **The page forbids it.** The build writes a content security policy into the head of `index.html`, above everything that the page loads. It allows only files from the address of the page itself.
 - **The build leaves nothing written into the code.** Vite would turn a small image into text inside a style or a script, which the policy refuses. `assetsInlineLimit` turns this off.
@@ -266,7 +290,7 @@ Everything in the frame that is pressed is at least 24 by 24 CSS pixels large, w
 
 The switch is made of two native `select` elements with labels, so the browser makes them work with the keyboard. A story checks that the Tab key reaches the first button, the link, both fields and the button that stops the server in this order, and then the line that explains the figures and the links of the list. The question before a stop is a native `dialog`, so the browser keeps the focus inside it and closes it with Escape. How a native field answers the other keys is the browser's to test, and the simulated keys of a story do not reach it. Where a story has to show that a key works on what the browser itself unfolds, it presses a key of the test browser with [real-keyboard.test-helper.ts](../../packages/web/src/sessions/real-keyboard.test-helper.ts). Storybook's interface has no such keyboard, so there such a story fails when it presses the key.
 
-A story shows every color of the theme in all eight sets and measures the contrast from what the browser shows. It fails when `theme.css` holds a color that it does not know, and when a choice does not show the light or the dark half that it should. Text needs 4.5 to 1, and the border, the outline of the focus and the series of a chart need 3 to 1, each on both backgrounds. The story also fails when two sets are the same. It does not look inside a block such as `@media`. It does not have to, because another test [refuses a color of the theme there](#the-theme).
+A story shows every color of the theme in all eight sets and measures the contrast from what the browser shows. It fails when `theme.css` holds a color that it does not know, and when a choice does not show the light or the dark half that it should. Text needs 4.5 to 1 on the page, on a panel and on its tint. The border, the outline of the focus and the series of a chart need 3 to 1 on the page and on a panel. What stands on the bar at the top or on a filled button needs 4.5 to 1 there. Only `line` is held to no contrast, because nothing is lost when it is not seen. The story also fails when two sets are the same. It does not look inside a block such as `@media`. It does not have to, because another test [refuses a color of the theme there](#the-theme).
 
 A screen reader is told of a notice when it appears and not again with every attempt that fails. It is not told when the list changes. The mark of a running session is a word beside its dot, so it does not depend on the color. After "Try again" has worked, the button is gone and the browser decides where the focus goes. No test uses a screen reader, or a browser other than Chromium.
 

@@ -3,7 +3,7 @@ id: "0018"
 title: Stories and component tests
 description: "What a story of the web app has to pass as a component test, at which widths and in which font it is drawn, which packages and which browser these tests need, and what Storybook sends and loads."
 createdAt: 2026-12-26T06:55:51Z
-updatedAt: 2026-12-26T06:55:51Z
+updatedAt: 2026-12-26T10:47:02Z
 ---
 
 # Stories and component tests
@@ -57,14 +57,14 @@ The check does not notice these, which are left to the review:
 
 ## A wide font
 
-The component tests draw every story in a wide font and not in the font of the app. A table of numbers once fitted into the narrow window on a Mac and was 10 pixels too wide on the Linux runner of the code workflow, because it had been measured only in the font of one computer. A size therefore has to hold in a font that is wider than the one of the computer on which it is built. In a wide font, a story that is too tight for the runner mostly fails on that computer already.
+The component tests draw every story in a wide font and not in [the font of the app](0010-web-app.md#the-font). When the app still used the font of the system, a table of numbers fitted into the narrow window on a Mac and was 10 pixels too wide on the Linux runner of the code workflow. The app now brings its font, but some of its text can still appear in another one: letters that the font lacks, and everything when its file cannot be loaded. A size therefore has to hold in a font that is wider than that of the app.
 
 [wide-font.css](../../packages/web/.storybook/wide-font.css) names the fonts, and `both-widths.ts` loads it. It holds only names of fonts that a computer may already have, so nothing is loaded from anywhere, and it ends in `sans-serif`, so that a computer without them still draws something:
 
 - **On macOS** it is Verdana, which comes with the system. It is one of the widest fonts in common use.
 - **On the Linux runner** it is most likely DejaVu Sans, whose digits are as wide as those of Verdana. This is not known for sure: it follows from the width of the table that did not fit, and no log names the font.
 
-This has a cost: the component tests no longer draw the font that the app has on the computer at hand. Storybook's interface still does. No story therefore shows a fault that only a narrower font has, such as a line that breaks at another place.
+This has a cost: the component tests do not draw the font of the app. Storybook's interface and the [tests of the whole flow](0004-workspace-and-checks.md#the-tests-of-the-whole-flow) do. No story therefore shows a fault that only a narrower font has, such as a line that breaks at another place.
 
 Whoever writes a story does nothing for this, but has to know two things. A width or a place that a `play` function compares comes from the wide font, and differs a little from one computer to another. It is therefore compared with another element, never with a number of pixels. And a text that fits by a few pixels in one font is no proof for the next, so what holds many digits needs a layout that gives way.
 

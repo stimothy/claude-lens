@@ -6,7 +6,7 @@ const SHOWN_THEMES: Theme[] = ["light", "dark"];
 export const TEXT_COLORS: string[] = ["text", "text-muted", "action", "success", "warning", "error"];
 
 /** The colors of the theme in which a line or a shape can be seen on the page, but in which no text may stand. */
-export const SHAPE_COLORS: string[] = ["border", "focus", "series-1", "series-2", "series-3", "series-4"];
+export const SHAPE_COLORS: string[] = ["border", "focus", "series-1", "series-2", "series-3", "series-4", "series-5"];
 
 /** Reads what the browser shows for colors of the theme at the moment, in the form in which it tells computed colors. */
 export function shownColors(names: string[]): string[] {
