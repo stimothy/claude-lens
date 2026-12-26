@@ -19,7 +19,7 @@ Somebody who has never used Claude Code on the computer sees two problems on the
 
 **What happens:** the page says "2 problems with following the transcripts." Unfolded, it lists two sentences, both with the code `ENOENT`:
 
-- "The system does not tell of changes, so they are found within 30 seconds." On macOS this is untrue, because the system does tell of changes. Only the folder to watch is missing.
+- "The system does not tell of changes, so they are found a little later." On macOS this is untrue, because the system does tell of changes. Only the folder to watch is missing.
 - "A folder cannot be listed, so nothing in it is read." It does not say which folder.
 
 **What is expected:** no problem. [D0108](../decisions/2026-12-25.md#d0108-the-list-says-how-far-its-figures-can-be-trusted) has nothing show when all is well. With an empty `.claude/projects`, the page says only "No sessions yet".
@@ -30,6 +30,6 @@ In the trial, the first session took 29.5 seconds to appear, and 1.3 seconds whe
 
 ## Proposed fix
 
-Report one kind of its own while the folder is missing, in place of the two. Word it as a state and not as a problem, such as "There is no folder .claude/projects in your home folder yet. claude-lens goes on looking for it." This is true for a moved folder as well, and names no number, which [G0040](G0040-page-names-a-pause-of-the-server.md) is about. The words are fixed, so no path of the user is shown, as [D0099](../decisions/2026-12-25.md#d0099-the-server-tells-how-the-reading-goes-and-marks-a-session-whose-rows-are-known-to-be-missing) demands.
+Report one kind of its own while the folder is missing, in place of the two. Word it as a state and not as a problem, such as "There is no folder .claude/projects in your home folder yet. claude-lens goes on looking for it." This is true for a moved folder as well, and names no value of the server. The words are fixed, so no path of the user is shown, as [D0099](../decisions/2026-12-25.md#d0099-the-server-tells-how-the-reading-goes-and-marks-a-session-whose-rows-are-known-to-be-missing) demands.
 
 This changes `packages/contract/src/reading-state.ts`, its schema in the web app, the follower, `packages/web/src/reading/wording.ts`, [Following transcripts](../design/0008-following-transcripts.md) and [Live updates](../design/0015-live-updates.md#the-state-of-the-reading). It is best a change of its own.

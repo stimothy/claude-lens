@@ -16,7 +16,6 @@ An item's priority reflects how important it is and how much it affects the proj
 
 | ID | Area | Defect | Priority | Found By | Created At |
 | --- | --- | --- | --- | --- | --- |
-| [B0002](backlog/B0002-document-names-a-held-back-title.md) | Tooling | The design document of the session API says that a title can be missing because the reader held it back, but no reader holds a title back. | C4 | Raider | 2026-12-25T23:39:52Z |
 | [B0003](backlog/B0003-missing-folder-of-transcripts-shows-as-two-problems.md) | Product | While Claude Code has not made its folder for transcripts yet, the first screen reports two problems on macOS, of which one is untrue, and one problem elsewhere, and none of them names the folder. | C4 | Recruit | 2026-12-25T23:39:52Z |
 
 ## Gaps
@@ -52,8 +51,6 @@ An item's priority reflects how important it is and how much it affects the proj
 | [G0035](backlog/G0035-no-page-explains-bite.md) | Product | Every session shows a figure called BITE, and no page says what it stands for or what it counts. | C3 | Recruit | 2026-12-25T23:39:52Z |
 | [G0036](backlog/G0036-cost-does-not-say-what-it-is.md) | Product | The pages show a cost without saying that it is worked out from the prices of the API, so somebody with a subscription can take it for money that was charged. | C3 | Recruit | 2026-12-25T23:39:52Z |
 | [G0037](backlog/G0037-readme-does-not-say-how-to-remove-the-command.md) | Product | The README does not say how to remove the command that npm link has added for the whole computer. | C4 | Recruit | 2026-12-25T23:39:52Z |
-| [G0039](backlog/G0039-time-limits-that-depend-on-each-other.md) | Architecture | Two time limits work only because they are longer than two others, and no test or code holds that, so a change of one of the shorter ones can break a stop or a start unnoticed. | C4 | Assayer | 2026-12-25T23:39:52Z |
-| [G0040](backlog/G0040-page-names-a-pause-of-the-server.md) | Architecture | The page says by itself that changes are found within 30 seconds, which is a value of the server, so a change of that value leaves a wrong sentence unnoticed. | C4 | Assayer | 2026-12-25T23:39:52Z |
 | [G0041](backlog/G0041-kind-of-an-sqlite-failure-is-read-twice.md) | Architecture | Two topics of the server read the kind of an SQLite failure from an error with code of their own, so a change of what Node.js puts into the error has to be made twice. | C4 | Assayer | 2026-12-25T23:39:52Z |
 | [G0042](backlog/G0042-copied-helpers-of-tests.md) | Checks | Three groups of tests hold the same helper functions as copies, so a change of one has to be made in each. | C4 | Assayer | 2026-12-25T23:39:52Z |
 | [G0043](backlog/G0043-look-of-tables-and-buttons-stands-twice.md) | Product | The look of the tables and that of the buttons stand in two style sheets each, so a change of the look has to be made twice. | C4 | Assayer | 2026-12-25T23:39:52Z |
