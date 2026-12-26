@@ -16,7 +16,9 @@ npm run build
 npm link
 ```
 
-`npm link` puts the command where npm keeps those that are installed for your whole computer.
+The build prints warnings about `"use client"` and about the size of a file, which are harmless. It has failed if any line begins with `npm error`, even when the last one begins with `✓ built`.
+
+`npm link` puts the command where npm keeps those that are installed for your whole computer. If you do not want that, leave it out and run `node_modules/.bin/claude-lens` in the checkout in place of `claude-lens`.
 
 ## Using it
 
@@ -25,11 +27,19 @@ claude-lens start --detached
 claude-lens open
 ```
 
-The first command starts the server in the background, where it goes on when you close the terminal. The second one opens its page in your browser, usually at `http://127.0.0.1:25367`. The server reads the sessions that Claude Code keeps in `.claude` in your home folder, without changing them, and saves its history in `.claude-lens` beside it. What is saved stays there when the server stops. It adds to the history only while it runs: the next start also reads what Claude Code has written meanwhile, unless Claude Code has deleted it by then.
+The first command starts the server in the background, where it goes on when you close the terminal. The second one opens its page in your browser, usually at `http://127.0.0.1:25367`. The server reads the sessions that Claude Code keeps in `.claude` in your home folder, without changing them, and saves its history in `.claude-lens` beside it. What is saved stays there when the server stops. It adds to the history only while it runs: the next start also reads what Claude Code has written meanwhile, unless Claude Code has deleted it by then. The server looks for sessions only in `.claude` in your home folder, so it finds none that Claude Code keeps in another folder because `CLAUDE_CONFIG_DIR` is set.
 
-`claude-lens status` tells whether the server runs and where, and `claude-lens stop` stops it. The server also ends when you restart your computer, and then has to be started again. What a server in the background has to say goes to the file `server.log` in `.claude-lens`. To see it in your terminal instead, run the server there with `claude-lens start`, and stop it with Ctrl and C. Both ways to start it take `--port 4000`, which uses another port for this one time.
+The page shows two main figures for each session. **BITE** stands for Base Input Token Equivalent: it weights each token by its price relative to a token of uncached input, so a session with a BITE of 3,600 costs as much as 3,600 tokens of uncached input would. This makes sessions comparable whatever their model. **Cost** is what the tokens cost at the prices of the API, without the charge for web searches. If you have a subscription, it is an estimate and not what you paid.
+
+`claude-lens status` tells whether the server runs and where, and `claude-lens stop` stops it. The server also ends when you restart your computer, and then has to be started again. What a server in the background has to say goes to the file `server.log` in `.claude-lens`. To see it in your terminal instead, run the server there with `claude-lens start`, and stop it with Ctrl and C. Both ways to start it take `--port 4000`, which uses another port for this one time. To use another port at every start, write a file `settings.json` that holds, for example, `{"port": 4000}` into the folder `.claude-lens` in your home folder.
 
 To update, stop the server first, because no command works while the tool is being built. Then pull, and install and build again as above. The link stays as it is. [Command line](docs/design/0014-command-line.md) explains the commands and the update.
+
+## What it keeps, and how to remove it
+
+Besides figures, names and paths, the history keeps four kinds of text from your sessions: the first prompt of each session, its titles, its recaps and the descriptions of its agents. They stay there after Claude Code has deleted its own transcript of the session. On macOS and Linux, claude-lens closes the folder `.claude-lens` to every other user of the computer.
+
+To remove the history, stop the server with `claude-lens stop` first, and then delete the folder `.claude-lens` in your home folder. This also deletes your settings and the log. If you start claude-lens again, it reads the sessions that Claude Code still has, but those whose transcripts Claude Code has deleted are lost for good.
 
 ## Developing
 

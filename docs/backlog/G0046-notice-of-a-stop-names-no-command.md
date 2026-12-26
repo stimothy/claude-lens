@@ -24,4 +24,4 @@ The words of these notices are the Commander's to change, as [Q0012](../question
 
 ## Proposed fix
 
-Name the command in both: "Start it again with claude-lens start --detached to go on." and "If claude-lens was stopped, start it again with claude-lens start --detached." The stories that quote the sentences, in `packages/web/src/app.stories.tsx` and `packages/web/src/connection/connection-notice.stories.tsx`, change with them. This can go into one change with the lines that [G0035](G0035-bite-is-explained-nowhere-a-user-looks.md) and [G0036](G0036-cost-does-not-say-what-it-is.md) add to the web app.
+Name the command in both: "Start it again with claude-lens start --detached to go on." and "If claude-lens was stopped, start it again with claude-lens start --detached." The stories that quote the sentences, in `packages/web/src/app.stories.tsx` and `packages/web/src/connection/connection-notice.stories.tsx`, change with them. This can go into one change with the lines that [G0035](G0035-no-page-explains-bite.md) and [G0036](G0036-cost-does-not-say-what-it-is.md) add to the web app.
