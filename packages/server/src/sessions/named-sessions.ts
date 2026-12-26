@@ -15,17 +15,24 @@ export function sessionsNamedIn(section: TranscriptSection): string[] {
  * it names one, the unknown agent is among them, because a call of that one can go over to the one that is named.
  */
 export function changesNamedIn(section: TranscriptSection): SessionChange[] {
-  const owners: FactOwner[] = factsOf(section).flatMap((fact: Fact): FactOwner[] =>
-    "owner" in fact ? [fact.owner] : [],
+  const changes = new Map<string, Set<string | null>>(
+    sessionsNamedIn(section).map((sessionId: string): [string, Set<string | null>] => [sessionId, new Set()]),
   );
+  for (const fact of factsOf(section)) {
+    if ("owner" in fact) {
+      const { sessionId, agentId }: FactOwner = fact.owner;
+      // The database keeps no half of a surrogate pair, so the ledger knows the agent by the ID without one.
+      changes
+        .get(sessionId)
+        ?.add(agentId?.toWellFormed() ?? null)
+        .add(UNKNOWN_AGENT_ID);
+    }
+  }
 
-  return sessionsNamedIn(section).map((sessionId: string): SessionChange => {
-    const named: (string | null)[] = owners
-      .filter((owner: FactOwner): boolean => owner.sessionId === sessionId)
-      .map(({ agentId }: FactOwner): string | null => agentId);
-
-    return { sessionId, agentIds: new Set(named.length === 0 ? [] : [...named, UNKNOWN_AGENT_ID]) };
-  });
+  return [...changes].map(([sessionId, agentIds]: [string, Set<string | null>]): SessionChange => ({
+    sessionId,
+    agentIds,
+  }));
 }
 
 function factsOf(section: TranscriptSection): Fact[] {

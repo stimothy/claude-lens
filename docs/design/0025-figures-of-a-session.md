@@ -3,7 +3,7 @@ id: "0025"
 title: Figures of a session
 description: "How the server works out what the calls of a session have used: the ledger that holds each call with its price, how the sums and the series come from it, what is remembered and what a saving makes out of date, and what it costs."
 createdAt: 2026-12-26T19:45:00Z
-updatedAt: 2026-12-26T19:50:27Z
+updatedAt: 2026-12-26T20:23:19Z
 ---
 
 # Figures of a session
@@ -56,7 +56,7 @@ A ledger is never changed once it is made, so several answers can use the same o
 
 ## What is remembered
 
-Two things are remembered: the sums of the 500 sessions that were asked for last, and the ledgers that were asked for last, as many as hold 500,000 calls together. The sums are small, so the list stays quick also when it shows more sessions than there is room for ledgers. A series is worked out from the ledger each time and not remembered.
+Two things are remembered: the sums of the 500 sessions that were asked for last, and the ledgers that were asked for last, as many as hold 500,000 calls together. A ledger without calls takes the room of one call, so that these do not pile up without end. The sums are small, so the list stays quick also when it shows more sessions than there is room for ledgers. A series is worked out from the ledger each time and not remembered.
 
 A session with more than 500,000 calls gets a ledger that is used once and let go. It pushes no other one out. Its sums are remembered like any others, but each series of it reads all of its calls.
 
@@ -68,9 +68,11 @@ Each session has a **counter**, which `SessionChanges` keeps. It is the only thi
 - **What is worked out gets the count from its start.** It is given to those who ask later only while the counter still shows that count. Something that is saved between two slices could be half in it.
 - **Whoever asks at the same time shares one computation**, but only while the counter shows the count that it began with. Later askers wait for a second one, which starts after the first. A session never has more than one that runs and one that waits.
 
-A ledger that no longer holds is where the next one begins. The counter also keeps the count of the last change of each conversation. The next ledger takes over every conversation that has not changed since the last one was begun, and reads the others again as a whole. A saving that names no conversation, such as one of a title, lets it take over all of them. So does a saving that fails, because it changes nothing and raises no counter.
+A ledger that no longer holds is where the next one begins. The counter also keeps the count of the last change of each conversation. The next ledger takes over every conversation that has not changed since the last one was begun, and reads the others again. For now it reads each of them as a whole. A saving that names no conversation, such as one of a title, lets it take over all of them. So does a saving that fails, because it changes nothing and raises no counter.
 
 **With each conversation that a section names, the unknown agent of the session counts as changed too.** A call of the unknown agent [goes over](0009-session-store.md#whose-a-row-is) to its real agent when a later row names it. Such a saving changes two conversations, and the section names only one. Most sessions have no call of the unknown agent, and then reading it again costs nothing.
+
+**What is taken over is right only as long as every change is reported.** Whatever changes or moves a call has to name its conversation in the change that it reports, and for a move also the conversation that the call leaves. Whatever empties or replaces the history while the server runs has to drop all ledgers and sums. Nothing does so today. A mistake in this shows wrong figures until the ledger is pushed out or the server starts again.
 
 The following diagram shows a saving that comes while a ledger is being made.
 
@@ -107,14 +109,17 @@ This follows from it:
 
 - **A watched session costs what its changed conversation costs.** Each [event](0013-session-api.md#the-events) that names a session makes a page ask for the session and for its series. The first of the two reads the calls of the conversations that changed, and the second reads none. A second page that shows the same session adds no reading.
 - **A long main conversation is still read as a whole** at each saving that names it.
-- **A session above the limit is as slow as without a ledger.** One with 2 million calls takes about 20 seconds for each answer that is not remembered. A series that ends early is even slower than without one, because the whole session is read for it and not only the calls up to its end: in one trial it took 16 seconds instead of 8. While its ledger is made, the server takes up to 600 MB, against 260 MB without one.
-- **A call takes about 200 bytes in a ledger.** The ledger of 50,000 calls takes 10 MB, and all remembered ones together at most about 100 MB.
+- **A session above the limit is as slow as without a ledger.** One with 2 million calls takes about 20 seconds for each answer that is not remembered. A series that ends early is even slower than without one, because the whole session is read for it and not only the calls up to its end: in one trial it took 16 seconds instead of 8.
+- **Above the limit, the memory grows with the session.** While the ledger of 2 million calls was made, the server took up to 600 MB, against 260 MB without a ledger. One of 11 million calls took about 2.1 GB of heap. With around 10 million calls in one session the server can run out of memory, and sooner where the limit of the heap is lower. Should sessions of millions of calls appear, a ledger can hold its entries in columns of numbers. In a trial these took 49 bytes a call. They are not built.
+- **A series that ends early is slower when it is the first thing asked of a session**, also below the limit, because the whole ledger is made for it. For 50,000 calls it took 0.63 s, against 0.09 s without a ledger. No page asks for such a series.
+- **A call takes 185 to 195 bytes in a ledger whose conversations have 50 calls or more.** With five calls in each conversation it takes 255 bytes, and with a single one 570. All remembered ledgers together therefore take about 100 MB at the limit, and 220 to 285 MB if every agent has made only one call. The list of sessions alone can fill the limit, so this is the usual state with a large history. A ledger that is being made comes on top.
+- **The counters are never let go.** `SessionChanges` keeps a number for each conversation that was saved since the start of the server, which takes about 100 bytes.
 - **The first answer after a start reads everything.** Nothing of a ledger is stored.
 
 ## How it is tested
 
-One integration test holds the exact bytes of the answers about a made-up session and its branch. The session has agents, a rewind, calls that were read from copies, calls in doubt, calls without a price, web searches and calls of the unknown agent. The test fails when the calls are added up in another order.
+One integration test holds the exact bytes of the answers about a made-up session and its branch. The session has agents, a rewind, calls that were read from copies, calls in doubt, calls without a price, web searches and calls of the unknown agent. The test fails when the calls of a ledger that was made from the start are added up in another order. A second test over the same history saves three more times: an old call with other values, a new call of an agent, and a call that goes over from the unknown agent. After each saving it compares the bytes of the sums and of a series with those of a service that remembers nothing. It fails when conversations that were taken over stand in another place, or when the unknown agent is not read again.
 
 Other integration tests save through the `SessionService` and count which calls are read again: after a saving in one conversation, after one between two slices, after one in which a call goes over from the unknown agent, and after one that names no conversation. They also hold that a session above the limit is answered rightly and pushes nothing out, and that the ledger that nobody asked for the longest goes first. A test reads SQLite's plan for the calls of a conversation.
 
-The counter, the order of saving and asking, and the counting have unit tests without a database. No test measures time, and none fills the limit of 500,000 calls: the tests set a smaller one.
+The counter, the order of saving and asking, and the counting have unit tests without a database. One of them fills the limit of 500,000 calls with made-up ones, and the others set a smaller limit. No test measures time.

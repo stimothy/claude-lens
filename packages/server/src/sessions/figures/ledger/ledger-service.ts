@@ -48,7 +48,6 @@ export class LedgerService {
     signal: AbortSignal,
     last: DatedFigures<CallLedger> | undefined,
   ): Promise<CallLedger> {
-    signal.throwIfAborted();
     const known: Map<number, LedgerConversation> = this.unchangedOf(sessionId, last);
     const conversations: Conversation[] = this.sources.calls.conversationsOf(sessionId);
     const unread: number[] = conversations

@@ -148,6 +148,31 @@ test("the sums of 500 sessions are remembered", async (): Promise<void> => {
   expect([readsBefore, calls.sliceOf.mock.calls.length]).toEqual([501, 502]);
 });
 
+test("ledgers of 500,000 calls together are remembered", async (): Promise<void> => {
+  const calls = new MadeUpCalls(Array<RecordedCall>(10_000).fill(aRecordedCall()), Infinity);
+  const service: FiguresService = serviceFor(calls);
+  for (let index = 1; index <= 51; index += 1) {
+    await service.seriesOf(`session-${index}`, WHOLE_SESSION, NEVER);
+  }
+
+  await service.seriesOf("session-2", WHOLE_SESSION, NEVER);
+  const readsBefore: number = calls.sliceOf.mock.calls.length;
+  await service.seriesOf("session-1", WHOLE_SESSION, NEVER);
+
+  expect([readsBefore, calls.sliceOf.mock.calls.length]).toEqual([51, 52]);
+});
+
+test("a ledger without calls takes the room of one call", async (): Promise<void> => {
+  const calls = new MadeUpCalls([]);
+  const service: FiguresService = serviceFor(calls, undefined, 1);
+
+  for (const sessionId of ["session-1", "session-2", "session-1"]) {
+    await service.seriesOf(sessionId, WHOLE_SESSION, NEVER);
+  }
+
+  expect(calls.sliceOf).toHaveBeenCalledTimes(3);
+});
+
 test("everything else gets its turn while very many calls are counted, and a page that leaves ends that", async (): Promise<void> => {
   const calls = new MadeUpCalls(Array<RecordedCall>(100_001).fill(aRecordedCall()), Infinity);
   const page = new AbortController();

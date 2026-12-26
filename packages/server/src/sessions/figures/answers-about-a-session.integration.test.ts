@@ -1,3 +1,4 @@
+import { DatabaseSync } from "node:sqlite";
 import { expect, test } from "vitest";
 
 import { ModelCatalog } from "../../pricing";
@@ -26,6 +27,7 @@ import {
 } from "../transcript-section.test-helper";
 import { FiguresService } from "./figures-service";
 import { DatabaseCallRepository } from "./ledger/database-call-repository";
+import { SessionFigures } from "./usage-counter";
 import { SessionDetails, SessionList, SessionSeries, SessionSummary } from "@claude-lens/contract";
 
 const BRANCH: FactOwner = mainOf("session-2");
@@ -192,12 +194,32 @@ test.each<[string, SessionDetails | SessionList | SessionSeries]>([
   expect(second).toBe(first);
 });
 
+// What is taken over from the last ledger has to stand where a new one has it, or the last digits differ.
+test("after each saving, the answers have the same bytes as those of a server that remembers nothing", async (): Promise<void> => {
+  const { database, repository }: Store = emptyStore();
+  const figures: FiguresService = figuresOver(database);
+  const service = new SessionService(repository, figures);
+  saveEverything(service);
+  const answers: string[] = [await sumsAndSeriesOf(figures)];
+  const expected: string[] = [await sumsAndSeriesOf(figuresOver(database))];
+
+  for (const call of [
+    callOf(MAIN, "main-2", 2500, 70, { webSearches: 2 }),
+    callOf(AGENT, "baker-4", 6800, 11),
+    callOf(agentOf("session-1", "agent-2"), "of-nobody", 4000, 8, { unknownUsageParts: ["usage.new"] }),
+  ]) {
+    service.save(aSection({ calls: [call] }));
+    answers.push(await sumsAndSeriesOf(figures));
+    expected.push(await sumsAndSeriesOf(figuresOver(database)));
+  }
+
+  expect(answers).toEqual(expected);
+});
+
 /** The routes over a history with a session and its branch, whose calls have everything that a figure can depend on. */
 function routesOfAFullHistory(): Routes {
   const { database, repository }: Store = emptyStore();
-  // A slice then ends inside a conversation, between two of them and between two calls of the same time.
-  const calls = new DatabaseCallRepository(database, 3);
-  const figures = new FiguresService(calls, CATALOG, (): Promise<void> => Promise.resolve());
+  const figures: FiguresService = figuresOver(database);
   saveEverything(new SessionService(repository, figures));
   const overview = new OverviewService({
     history: new DatabaseOverviewRepository(database),
@@ -212,6 +234,21 @@ function routesOfAFullHistory(): Routes {
   return new OverviewController(overview, (error: unknown): void => {
     throw error;
   }).routes();
+}
+
+function figuresOver(database: DatabaseSync): FiguresService {
+  // A slice then ends inside a conversation, between two of them and between two calls of the same time.
+  const calls = new DatabaseCallRepository(database, 3);
+
+  return new FiguresService(calls, CATALOG, (): Promise<void> => Promise.resolve());
+}
+
+async function sumsAndSeriesOf(figures: FiguresService): Promise<string> {
+  const { signal }: AbortController = new AbortController();
+  const sums: SessionFigures = await figures.sumsOf("session-1", signal);
+  const series: SessionSeries = await figures.seriesOf("session-1", { from: null, to: null, points: 2 }, signal);
+
+  return JSON.stringify([sums, series]);
 }
 
 function saveEverything(service: SessionService): void {

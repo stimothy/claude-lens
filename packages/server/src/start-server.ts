@@ -175,8 +175,8 @@ function hasKeptCopy(file: string): string {
 }
 
 /**
- * Connects the topics that share the history. The figures are remembered in one place, because each saving has to drop those
- * of its sessions.
+ * Connects the topics that share the history. All of them have the same service for the figures, because that one remembers
+ * them and each saving has to tell it what has changed.
  */
 function connectHistory(
   database: DatabaseSync,

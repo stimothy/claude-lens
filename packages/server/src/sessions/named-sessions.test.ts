@@ -71,3 +71,11 @@ test("a saving can change the conversations that a row names, and the unknown on
     { sessionId: "session-3", agentIds: new Set() },
   ]);
 });
+
+test("a conversation is named as the database gives its ID back, which holds no half of a surrogate pair", (): void => {
+  const section: TranscriptSection = aSection({ calls: [aCall({ owner: agentOf("session-1", "\ud800x") })] });
+
+  const changes: SessionChange[] = changesNamedIn(section);
+
+  expect(changes).toEqual([{ sessionId: "session-1", agentIds: new Set(["\ufffdx", "<unknown>"]) }]);
+});
