@@ -22,6 +22,7 @@ test("a page is told what the file sets, what follows for each model, and how la
       CLAUDE_CODE_MAX_CONTEXT_TOKENS: "300000",
       DISABLE_COMPACT: "1",
       DISABLE_AUTO_COMPACT: "maybe",
+      CLAUDE_CODE_AUTO_COMPACT_WINDOW: "large",
     },
   };
 
@@ -30,7 +31,7 @@ test("a page is told what the file sets, what follows for each model, and how la
   expect(history).toEqual(HISTORY);
   expect(autoCompact).toEqual({
     file: "read",
-    valuesNotUnderstood: 1,
+    valuesNotUnderstood: 2,
     unknownModels: 1,
     turnedOffBy: ["DISABLE_COMPACT"],
     isExtendedContextOff: true,
@@ -49,11 +50,23 @@ test("a page is told what the file sets, what follows for each model, and how la
   } satisfies ModelAutoCompact);
 });
 
+test("switches that are set to off are told like switches that are not set", async (): Promise<void> => {
+  const settings: unknown = {
+    autoCompactEnabled: true,
+    env: { DISABLE_AUTO_COMPACT: "0", DISABLE_COMPACT: "0", CLAUDE_CODE_DISABLE_1M_CONTEXT: "0" },
+  };
+
+  const switchedOff: SettingsOverview = await overviewOf(textFile(JSON.stringify(settings)));
+
+  expect(switchedOff).toEqual(await overviewOf(textFile("{}")));
+});
+
 test.each<[SettingsOverview["autoCompact"]["file"], SettingsFileReading, Partial<ModelAutoCompact>]>([
   ["missing", { state: "missing" }, { windowInTokens: 400_000, source: "default" }],
   ["notJson", textFile("{"), { windowInTokens: 400_000, source: "default" }],
   ["otherShape", textFile("[]"), { windowInTokens: 400_000, source: "default" }],
   ["unreadable", { state: "unreadable" }, { windowInTokens: null, source: "notKnown" }],
+  ["doubtful", textFile('{"autoCompactWindow":50000}'), { windowInTokens: null, source: "notKnown" }],
 ])(
   "a file that is %s says so, and the figures of the catalog and of the history stand",
   async (file: string, reading: SettingsFileReading, model: Partial<ModelAutoCompact>): Promise<void> => {
@@ -72,6 +85,10 @@ test.each<[string, string]>([
   [
     "in the entry of a model",
     JSON.stringify({ modelSettings: { [LARGE_MODEL]: { [SECRET]: SECRET, effortLevel: SECRET } } }),
+  ],
+  [
+    "as the text of a variable that is known",
+    JSON.stringify({ env: { CLAUDE_CODE_AUTO_COMPACT_WINDOW: SECRET, DISABLE_COMPACT: SECRET } }),
   ],
   [
     "under the names that are known",

@@ -34,7 +34,7 @@ export function modelWindows(catalog: ModelCatalog, fields: AutoCompactFields): 
     .map((model: RunningModel): ModelAutoCompact => ({ ...model, ...appliedWindow(model, fields) }));
 }
 
-/** The same list for a file that nobody could read, of which only the default of each model can be told. */
+/** The same list for a file of which nobody can say what it sets. Only the default of each model can be told then. */
 export function modelWindowsWithoutSettings(models: ModelAutoCompact[]): ModelAutoCompact[] {
   return models.map((model: ModelAutoCompact): ModelAutoCompact => ({
     ...model,
@@ -48,11 +48,16 @@ function waysToRun(model: CatalogModel, { variables }: AutoCompactFields): Runni
   const largest: number = variables.isExtendedContextDisabled
     ? CONTEXT_WINDOW_WITHOUT_EXTENDED_CONTEXT_IN_TOKENS
     : Infinity;
+  // Only when nothing is compacted, this variable also holds for the models that Claude Code knows.
+  const assumed: number | null = variables.isCompactDisabled ? variables.contextWindow : null;
   const withoutSuffix: RunningModel = {
     id,
     name,
     hasSuffix: false,
-    contextWindowInTokens: Math.min(claudeCode?.contextWindowWithoutSuffixInTokens ?? contextWindowInTokens, largest),
+    contextWindowInTokens: Math.min(
+      assumed ?? claudeCode?.contextWindowWithoutSuffixInTokens ?? contextWindowInTokens,
+      largest,
+    ),
     defaultWindow: claudeCode ? defaultOf(claudeCode, claudeCode.defaultAutoCompactWindowInTokens) : null,
   };
   if (claudeCode?.contextWindowWithoutSuffixInTokens === undefined || variables.isExtendedContextDisabled) {
@@ -65,7 +70,7 @@ function waysToRun(model: CatalogModel, { variables }: AutoCompactFields): Runni
     {
       ...withoutSuffix,
       hasSuffix: true,
-      contextWindowInTokens,
+      contextWindowInTokens: assumed ?? contextWindowInTokens,
       defaultWindow: defaultOf(claudeCode, contextWindowInTokens),
     },
   ];

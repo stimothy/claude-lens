@@ -134,6 +134,32 @@ test.each<[string, Case]>([
     },
   ],
   [
+    "a percentage makes the whole context window the default of a model that is set to auto too",
+    {
+      settings: { modelWindows: new Map([[LARGE_MODEL, "auto"]]) },
+      variables: { percentage: 50 },
+      windows: [
+        [1_000_000, "modelSetting"],
+        [200_000, "default"],
+        [1_000_000, "default"],
+        [200_000, "default"],
+        [null, "notKnown"],
+      ],
+    },
+  ],
+  [
+    "a percentage makes no window larger than 200,000 tokens without extended context",
+    {
+      variables: { percentage: 50, isExtendedContextDisabled: true },
+      windows: [
+        [200_000, "default"],
+        [200_000, "default"],
+        [200_000, "default"],
+        [null, "notKnown"],
+      ],
+    },
+  ],
+  [
     "the context window of other models changes nothing about these",
     {
       variables: { contextWindow: 150_000 },
@@ -167,16 +193,33 @@ test.each<[string, Case]>([
   expect(models.map((model: ModelAutoCompact): ShortWindow => [model.windowInTokens, model.source])).toEqual(windows);
 });
 
-test("without extended context, the context window of each model is the smaller one", (): void => {
-  const models: ModelAutoCompact[] = modelWindows(madeUpCatalog(), {
-    ...NOTHING_SET,
-    variables: { ...NOTHING_SET.variables, isExtendedContextDisabled: true },
-  });
-
-  expect(models.map((model: ModelAutoCompact): number => model.contextWindowInTokens)).toEqual(
+test.each<[string, Partial<AutoCompactVariables>, number[]]>([
+  ["is the smaller one without extended context", { isExtendedContextDisabled: true }, Array<number>(4).fill(200_000)],
+  [
+    "is the one that a variable names when every compaction is off",
+    { isCompactDisabled: true, contextWindow: 1_500_000 },
+    Array<number>(5).fill(1_500_000),
+  ],
+  [
+    "is at most the smaller one without extended context, also when a variable names a larger one",
+    { isCompactDisabled: true, contextWindow: 1_500_000, isExtendedContextDisabled: true },
     Array<number>(4).fill(200_000),
-  );
-});
+  ],
+  [
+    "is its own when only auto-compact is off",
+    { isAutoCompactDisabled: true, contextWindow: 300_000 },
+    [1_000_000, 200_000, 1_000_000, 200_000, 1_000_000],
+  ],
+])(
+  "the context window of each model %s",
+  (_rule: string, variables: Partial<AutoCompactVariables>, contextWindows: number[]): void => {
+    const fields: AutoCompactFields = { ...NOTHING_SET, variables: { ...NOTHING_SET.variables, ...variables } };
+
+    const models: ModelAutoCompact[] = modelWindows(madeUpCatalog(), fields);
+
+    expect(models.map((model: ModelAutoCompact): number => model.contextWindowInTokens)).toEqual(contextWindows);
+  },
+);
 
 function allOff(): ShortWindow[] {
   return Array<ShortWindow>(5).fill([null, "off"]);

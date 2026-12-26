@@ -18,13 +18,13 @@ export class DiskHistoryFiles implements HistoryFiles {
 
   /** Asks the file system, which knows the sizes without a look into the files. */
   async size(): Promise<HistorySize> {
-    const [databaseInBytes, logInBytes]: (number | null)[] = await Promise.all([
+    const [databaseInBytes, logInBytes]: [number | null, number | null] = await Promise.all([
       sizeOf(this.databaseFile, { withoutFile: null }),
       // SQLite removes the log when nobody uses the database.
       sizeOf(`${this.databaseFile}${LOG_ENDING}`, { withoutFile: 0 }),
     ]);
 
-    return { databaseInBytes: databaseInBytes ?? null, logInBytes: logInBytes ?? null };
+    return { databaseInBytes, logInBytes };
   }
 }
 

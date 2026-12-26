@@ -79,8 +79,8 @@ test.each([
   ["says nothing of the day on which a figure of Claude Code was read", contentWithClaudeCode({ readOn: undefined })],
   ["misspells a figure of Claude Code", contentWithClaudeCode({ defaultWindowInTokens: 150_000 })],
   [
-    "lets Claude Code compact beyond the context window",
-    contentWithClaudeCode({ defaultAutoCompactWindowInTokens: 200_001 }),
+    "lets Claude Code compact beyond what it uses of the context window",
+    contentWithClaudeCode({ defaultAutoCompactWindowInTokens: 180_001 }),
   ],
   [
     "gives a model a larger context window in Claude Code than it has",

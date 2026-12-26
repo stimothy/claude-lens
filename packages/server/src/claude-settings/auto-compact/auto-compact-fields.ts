@@ -22,6 +22,8 @@ export const NOTHING_SET: AutoCompactFields = {
 
 /** The smallest window that a setting can name. Only the variable can name less, and Claude Code then takes this one. */
 export const SMALLEST_WINDOW_IN_TOKENS = 100_000;
+// Some editors begin a file with it.
+const BYTE_ORDER_MARK = "\uFEFF";
 const TOKENS_PER_SUFFIX: Record<string, number> = { k: 1000, M: 1_000_000 };
 const WORDS_FOR_ON: string[] = ["1", "true", "yes", "on"];
 const WORDS_FOR_OFF: string[] = ["0", "false", "no", "off"];
@@ -54,13 +56,20 @@ const VARIABLES: z.ZodType<KnownVariables> = z.object({
 
 const WINDOW: z.ZodType<number> = z.int().min(SMALLEST_WINDOW_IN_TOKENS);
 const MODEL_WINDOW: z.ZodType<number | "auto"> = z.union([WINDOW, z.literal("auto")]);
-const TOKEN_COUNT: z.ZodType<number> = z.string().regex(/^\d+$/).transform(Number).pipe(z.int().positive());
-const TOKEN_COUNT_WITH_SUFFIX: z.ZodType<number> = z
+// Digits, digits with a single separator between them, or digits with an exponent, such as 200000, 200_000 and 2e5.
+const NUMBER_AS_TEXT: z.ZodType<number> = z
   .string()
-  .regex(/^\d+[kM]?$/)
-  .transform((text: string): number => parseInt(text, 10) * (TOKENS_PER_SUFFIX[text.slice(-1)] ?? 1))
+  .regex(/^(\d+(_\d+)*|\d+(\.\d+)?e\+?\d+)$/i)
+  .transform((text: string): number => Number(text.replaceAll("_", "")));
+const NUMBER_WITH_SUFFIX: z.ZodType<number> = z
+  .string()
+  .regex(/^\d+[kM]$/)
+  .transform((text: string): number => parseInt(text, 10) * (TOKENS_PER_SUFFIX[text.slice(-1)] ?? 1));
+const TOKEN_COUNT: z.ZodType<number> = NUMBER_AS_TEXT.pipe(z.int().positive());
+const TOKEN_COUNT_WITH_SUFFIX: z.ZodType<number> = z
+  .union([NUMBER_AS_TEXT, NUMBER_WITH_SUFFIX])
   .pipe(z.int().positive());
-const PERCENTAGE: z.ZodType<number> = z.string().regex(/^\d+$/).transform(Number).pipe(z.int().min(1).max(100));
+const PERCENTAGE: z.ZodType<number> = NUMBER_AS_TEXT.pipe(z.int().min(1).max(100));
 const SWITCH: z.ZodType<boolean> = z
   .string()
   .toLowerCase()
@@ -122,9 +131,9 @@ export interface AutoCompactFields {
 
 /** What the text of a settings file came to. */
 export interface FieldsReading {
-  /** Whether the text is an object with settings. */
-  file: Extract<SettingsFileState, "notJson" | "otherShape" | "read">;
-  /** What was taken. It is nothing when the text is no such object. */
+  /** Whether the text is an object with settings, and whether Claude Code surely takes it for one. */
+  file: Extract<SettingsFileState, "doubtful" | "notJson" | "otherShape" | "read">;
+  /** What was taken. Unless the file is `read`, it is nothing but the count of what was not understood. */
   fields: AutoCompactFields;
 }
 
@@ -132,12 +141,33 @@ export interface FieldsReading {
 class ValueReader {
   /** How many values had another form. */
   notUnderstood = 0;
+  /** Whether one of them was a setting, because of which Claude Code can refuse the whole file. */
+  hasWrongSetting = false;
 
-  /** Gives the value if it has the form, and `null` if it is not there or has another one. No part of it is told then. */
-  read<Value>(form: z.ZodType<Value>, value: unknown): Value | null {
+  /** Gives a setting if it has the form, and `null` if it is not there or has another one. No part of it is told then. */
+  readSetting<Value>(form: z.ZodType<Value>, value: unknown): Value | null {
     if (value === undefined) {
       return null;
     }
+    const setting: Value | null = this.read(form, value);
+    this.hasWrongSetting ||= setting === null;
+
+    return setting;
+  }
+
+  /**
+   * Does the same for a variable. Claude Code passes over a text that it cannot use, and an empty one is how a user cancels
+   * a variable of the terminal. Anything but a text breaks the form of the setting `env`.
+   */
+  readVariable<Value>(form: z.ZodType<Value>, value: unknown): Value | null {
+    if (typeof value !== "string") {
+      return this.readSetting(form, value);
+    }
+
+    return value === "" ? null : this.read(form, value);
+  }
+
+  private read<Value>(form: z.ZodType<Value>, value: unknown): Value | null {
     const result: z.ZodSafeParseResult<Value> = form.safeParse(value);
     if (!result.success) {
       this.notUnderstood += 1;
@@ -155,9 +185,10 @@ class ValueReader {
  * even in an error.
  */
 export function readAutoCompactFields(text: string, catalog: ModelCatalog): FieldsReading {
+  const hasByteOrderMark: boolean = text.startsWith(BYTE_ORDER_MARK);
   let content: unknown;
   try {
-    content = JSON.parse(text);
+    content = JSON.parse(hasByteOrderMark ? text.slice(BYTE_ORDER_MARK.length) : text);
   } catch {
     // The error quotes the text.
     return { file: "notJson", fields: NOTHING_SET };
@@ -170,11 +201,14 @@ export function readAutoCompactFields(text: string, catalog: ModelCatalog): Fiel
   const values = new ValueReader();
   const { autoCompactEnabled, autoCompactWindow, modelSettings, env }: KnownSettings = settings.data;
   const fields: Omit<AutoCompactFields, "valuesNotUnderstood"> = {
-    isEnabled: values.read(z.boolean(), autoCompactEnabled),
-    window: values.read(WINDOW, autoCompactWindow),
+    isEnabled: values.readSetting(z.boolean(), autoCompactEnabled),
+    window: values.readSetting(WINDOW, autoCompactWindow),
     ...readModelSettings(values, modelSettings, catalog),
     variables: readVariables(values, env),
   };
+  if (hasByteOrderMark || values.hasWrongSetting) {
+    return { file: "doubtful", fields: { ...NOTHING_SET, valuesNotUnderstood: values.notUnderstood } };
+  }
 
   return { file: "read", fields: { ...fields, valuesNotUnderstood: values.notUnderstood } };
 }
@@ -186,20 +220,18 @@ function readModelSettings(
 ): Pick<AutoCompactFields, "modelWindows" | "unknownModels"> {
   const modelWindows = new Map<string, number | "auto">();
   let unknownModels = 0;
-  const entries: Record<string, unknown> = values.read(z.record(z.string(), z.unknown()), modelSettings) ?? {};
+  const entries: Record<string, unknown> = values.readSetting(z.record(z.string(), z.unknown()), modelSettings) ?? {};
   for (const [name, entry] of Object.entries(entries)) {
-    const value: unknown = values.read(MODEL_ENTRY, entry)?.autoCompactWindow;
-    if (value === undefined) {
+    const value: unknown = values.readSetting(MODEL_ENTRY, entry)?.autoCompactWindow;
+    const window: number | "auto" | null = values.readSetting(MODEL_WINDOW, value);
+    if (window === null) {
       continue;
     }
     const modelId: string | undefined = catalogIdOf(name, catalog);
     if (modelId === undefined) {
       unknownModels += 1;
-      continue;
-    }
-    const window: number | "auto" | null = values.read(MODEL_WINDOW, value);
-    // Claude Code writes an entry under the model's own name, so that one counts when there are several.
-    if (window !== null && (name === modelId || !modelWindows.has(modelId))) {
+    } else if (name === modelId || !modelWindows.has(modelId)) {
+      // Claude Code writes an entry under the model's own name, so that one counts when there are several.
       modelWindows.set(modelId, window);
     }
   }
@@ -208,15 +240,15 @@ function readModelSettings(
 }
 
 function readVariables(values: ValueReader, env: unknown): AutoCompactVariables {
-  const variables: KnownVariables = values.read(VARIABLES, env) ?? {};
+  const variables: KnownVariables = values.readSetting(VARIABLES, env) ?? {};
 
   return {
-    window: values.read(TOKEN_COUNT_WITH_SUFFIX, variables.CLAUDE_CODE_AUTO_COMPACT_WINDOW),
-    percentage: values.read(PERCENTAGE, variables.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE),
-    isAutoCompactDisabled: values.read(SWITCH, variables.DISABLE_AUTO_COMPACT),
-    isCompactDisabled: values.read(SWITCH, variables.DISABLE_COMPACT),
-    isExtendedContextDisabled: values.read(SWITCH, variables.CLAUDE_CODE_DISABLE_1M_CONTEXT),
-    contextWindow: values.read(TOKEN_COUNT, variables.CLAUDE_CODE_MAX_CONTEXT_TOKENS),
+    window: values.readVariable(TOKEN_COUNT_WITH_SUFFIX, variables.CLAUDE_CODE_AUTO_COMPACT_WINDOW),
+    percentage: values.readVariable(PERCENTAGE, variables.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE),
+    isAutoCompactDisabled: values.readVariable(SWITCH, variables.DISABLE_AUTO_COMPACT),
+    isCompactDisabled: values.readVariable(SWITCH, variables.DISABLE_COMPACT),
+    isExtendedContextDisabled: values.readVariable(SWITCH, variables.CLAUDE_CODE_DISABLE_1M_CONTEXT),
+    contextWindow: values.readVariable(TOKEN_COUNT, variables.CLAUDE_CODE_MAX_CONTEXT_TOKENS),
   };
 }
 

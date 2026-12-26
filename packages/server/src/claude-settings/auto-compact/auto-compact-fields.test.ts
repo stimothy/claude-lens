@@ -69,6 +69,10 @@ test.each<[string, number]>([
   ["200k", 200_000],
   ["1M", 1_000_000],
   ["200", 200],
+  ["200_000", 200_000],
+  ["1_000_000", 1_000_000],
+  ["2e5", 200_000],
+  ["2.5E5", 250_000],
 ])("the variable for the window reads %s as %i tokens", (value: string, tokens: number): void => {
   expect(readVariable("CLAUDE_CODE_AUTO_COMPACT_WINDOW", value).variables.window).toBe(tokens);
 });
@@ -86,33 +90,95 @@ test.each<[string, boolean]>([
   expect(readVariable("DISABLE_COMPACT", value).variables.isCompactDisabled).toBe(isOn);
 });
 
-test.each<[string, unknown]>([
-  ["the settings", { autoCompactEnabled: "false" }],
-  ["the settings", { autoCompactWindow: "200000" }],
-  ["the settings", { autoCompactWindow: "auto" }],
-  ["the settings", { autoCompactWindow: 99_999 }],
-  ["the settings", { autoCompactWindow: 200_000.5 }],
-  ["the settings", { autoCompactWindow: null }],
-  ["the settings", { modelSettings: [{ autoCompactWindow: 200_000 }] }],
-  ["the settings", { modelSettings: { [LARGE_MODEL]: 200_000 } }],
-  ["the settings", { modelSettings: { [LARGE_MODEL]: { autoCompactWindow: "200k" } } }],
-  ["the settings", { modelSettings: { [LARGE_MODEL]: { autoCompactWindow: 99_999 } } }],
-  ["the settings", { env: "DISABLE_COMPACT=1" }],
-  ["the variables", { env: { CLAUDE_CODE_AUTO_COMPACT_WINDOW: 200_000 } }],
-  ["the variables", { env: { CLAUDE_CODE_AUTO_COMPACT_WINDOW: "auto" } }],
-  ["the variables", { env: { CLAUDE_CODE_AUTO_COMPACT_WINDOW: "0" } }],
-  ["the variables", { env: { CLAUDE_CODE_AUTO_COMPACT_WINDOW: "-200000" } }],
-  ["the variables", { env: { CLAUDE_CODE_AUTO_COMPACT_WINDOW: "200 k" } }],
-  ["the variables", { env: { CLAUDE_CODE_AUTO_COMPACT_WINDOW: "9".repeat(400) } }],
-  ["the variables", { env: { CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: "0" } }],
-  ["the variables", { env: { CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: "101" } }],
-  ["the variables", { env: { CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: "50%" } }],
-  ["the variables", { env: { DISABLE_AUTO_COMPACT: "" } }],
-  ["the variables", { env: { DISABLE_COMPACT: true } }],
-  ["the variables", { env: { CLAUDE_CODE_DISABLE_1M_CONTEXT: "please" } }],
-  ["the variables", { env: { CLAUDE_CODE_MAX_CONTEXT_TOKENS: "300k" } }],
-])("a value of a wrong form in %s is counted and left out: %j", (_place: string, settings: unknown): void => {
-  expect(read(settings).fields).toEqual({ ...NOTHING_SET, valuesNotUnderstood: 1 });
+test.each<[string, number]>([
+  ["5_0", 50],
+  ["5e1", 50],
+  ["1E+2", 100],
+])("the percentage reads %s as %i", (value: string, percentage: number): void => {
+  expect(readVariable("CLAUDE_AUTOCOMPACT_PCT_OVERRIDE", value).variables.percentage).toBe(percentage);
+});
+
+test.each<[string, number]>([
+  ["300_000", 300_000],
+  ["3e5", 300_000],
+])("the variable for the context window reads %s as %i tokens", (value: string, tokens: number): void => {
+  expect(readVariable("CLAUDE_CODE_MAX_CONTEXT_TOKENS", value).variables.contextWindow).toBe(tokens);
+});
+
+test("a variable that is set to an empty text, which cancels one of the terminal, sets nothing", (): void => {
+  const reading: FieldsReading = read({
+    env: {
+      CLAUDE_CODE_AUTO_COMPACT_WINDOW: "",
+      CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: "",
+      DISABLE_AUTO_COMPACT: "",
+      DISABLE_COMPACT: "",
+      CLAUDE_CODE_DISABLE_1M_CONTEXT: "",
+      CLAUDE_CODE_MAX_CONTEXT_TOKENS: "",
+    },
+  });
+
+  expect(reading).toEqual({ file: "read", fields: NOTHING_SET });
+});
+
+test.each<[string, string]>([
+  ["CLAUDE_CODE_AUTO_COMPACT_WINDOW", "auto"],
+  ["CLAUDE_CODE_AUTO_COMPACT_WINDOW", "0"],
+  ["CLAUDE_CODE_AUTO_COMPACT_WINDOW", "-200000"],
+  ["CLAUDE_CODE_AUTO_COMPACT_WINDOW", "+200000"],
+  ["CLAUDE_CODE_AUTO_COMPACT_WINDOW", "200 k"],
+  ["CLAUDE_CODE_AUTO_COMPACT_WINDOW", "200K"],
+  ["CLAUDE_CODE_AUTO_COMPACT_WINDOW", "1m"],
+  ["CLAUDE_CODE_AUTO_COMPACT_WINDOW", "2_00k"],
+  ["CLAUDE_CODE_AUTO_COMPACT_WINDOW", "2e2k"],
+  ["CLAUDE_CODE_AUTO_COMPACT_WINDOW", "2_0e4"],
+  ["CLAUDE_CODE_AUTO_COMPACT_WINDOW", "200__000"],
+  ["CLAUDE_CODE_AUTO_COMPACT_WINDOW", "_200000"],
+  ["CLAUDE_CODE_AUTO_COMPACT_WINDOW", "200000_"],
+  ["CLAUDE_CODE_AUTO_COMPACT_WINDOW", "200000.5"],
+  ["CLAUDE_CODE_AUTO_COMPACT_WINDOW", "2.000005e5"],
+  ["CLAUDE_CODE_AUTO_COMPACT_WINDOW", "2e400"],
+  ["CLAUDE_CODE_AUTO_COMPACT_WINDOW", " "],
+  ["CLAUDE_AUTOCOMPACT_PCT_OVERRIDE", "0"],
+  ["CLAUDE_AUTOCOMPACT_PCT_OVERRIDE", "101"],
+  ["CLAUDE_AUTOCOMPACT_PCT_OVERRIDE", "50%"],
+  ["DISABLE_AUTO_COMPACT", "2"],
+  ["CLAUDE_CODE_DISABLE_1M_CONTEXT", "please"],
+  ["CLAUDE_CODE_MAX_CONTEXT_TOKENS", "300k"],
+])("the variable %s with the wrong text %j is counted and passed over", (name: string, value: string): void => {
+  const reading: FieldsReading = read({ autoCompactWindow: 300_000, env: { [name]: value } });
+
+  expect(reading).toEqual({ file: "read", fields: { ...NOTHING_SET, window: 300_000, valuesNotUnderstood: 1 } });
+});
+
+test.each<[unknown]>([
+  [{ autoCompactEnabled: "false" }],
+  [{ autoCompactWindow: "200000" }],
+  [{ autoCompactWindow: "auto" }],
+  [{ autoCompactWindow: 99_999 }],
+  [{ autoCompactWindow: 200_000.5 }],
+  [{ autoCompactWindow: null }],
+  [{ modelSettings: [{ autoCompactWindow: 200_000 }] }],
+  [{ modelSettings: { [LARGE_MODEL]: 200_000 } }],
+  [{ modelSettings: { [LARGE_MODEL]: { autoCompactWindow: "200k" } } }],
+  [{ modelSettings: { [LARGE_MODEL]: { autoCompactWindow: 99_999 } } }],
+  [{ modelSettings: { "my-gateway-opus": { autoCompactWindow: "200k" } } }],
+  [{ env: "DISABLE_COMPACT=1" }],
+  [{ env: { CLAUDE_CODE_AUTO_COMPACT_WINDOW: 200_000 } }],
+  [{ env: { DISABLE_COMPACT: true } }],
+])("a file with the setting %j is doubtful, and nothing of it is taken", (wrong: unknown): void => {
+  const sound: unknown = { env: { DISABLE_AUTO_COMPACT: "1" }, autoCompactEnabled: false };
+
+  const reading: FieldsReading = read({ ...Object(sound), ...Object(wrong) } as unknown);
+
+  expect(reading).toEqual({ file: "doubtful", fields: { ...NOTHING_SET, valuesNotUnderstood: 1 } });
+});
+
+test.each([
+  ['{"autoCompactWindow":300000}', "doubtful"],
+  ["[]", "otherShape"],
+  ["{", "notJson"],
+])("behind a byte order mark, %s is %s, and nothing of it is taken", (text: string, file: string): void => {
+  expect(readAutoCompactFields(`\uFEFF${text}`, madeUpCatalog())).toEqual({ file, fields: NOTHING_SET });
 });
 
 test.each([
@@ -134,7 +200,7 @@ test("an entry for a model that is not known is only counted, and only when it s
   const { fields }: FieldsReading = read({
     modelSettings: {
       "my-gateway-opus": { autoCompactWindow: 500_000 },
-      constructor: { autoCompactWindow: "of a wrong form" },
+      constructor: { autoCompactWindow: "auto" },
       "another-model": { effortLevel: "high" },
     },
   });

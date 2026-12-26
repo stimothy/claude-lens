@@ -50,7 +50,7 @@ export class SettingsService {
       isExtendedContextOff: fields.variables.isExtendedContextDisabled === true,
       percentageOfWindow: fields.variables.percentage,
       assumedContextWindowInTokens: fields.variables.contextWindow,
-      models: file === "unreadable" ? modelWindowsWithoutSettings(models) : models,
+      models: file === "unreadable" || file === "doubtful" ? modelWindowsWithoutSettings(models) : models,
     };
   }
 }

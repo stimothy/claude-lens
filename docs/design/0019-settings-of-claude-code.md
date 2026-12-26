@@ -3,7 +3,7 @@ id: "0019"
 title: Settings of Claude Code
 description: "What the server reads of the user's settings file of Claude Code and what it never reads, how it works out the auto-compact window of each model from that, what the route for the settings answers, and what it cannot know."
 createdAt: 2026-12-26T08:26:06Z
-updatedAt: 2026-12-26T08:26:06Z
+updatedAt: 2026-12-26T08:52:06Z
 ---
 
 # Settings of Claude Code
@@ -21,24 +21,45 @@ The settings file can hold secrets, such as an API key among its environment var
 | `autoCompactEnabled` | Whether Claude Code compacts by itself | `true` or `false` |
 | `autoCompactWindow` | The window for all models | A whole number from 100,000 up |
 | `autoCompactWindow` of a model in `modelSettings` | The window for that model | A whole number from 100,000 up, or `"auto"` for the default |
-| `CLAUDE_CODE_AUTO_COMPACT_WINDOW` in `env` | The window for all models | A whole number above zero as text, also with `k` or `M` at its end |
-| `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` in `env` | At which percentage of the window to compact | A whole number from 1 to 100 as text |
+| `CLAUDE_CODE_AUTO_COMPACT_WINDOW` in `env` | The window for all models | [A number as text](#numbers-in-a-variable) above zero, also plain digits with `k` or `M` at their end |
+| `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` in `env` | At which percentage of the window to compact | A number as text from 1 to 100 |
 | `DISABLE_AUTO_COMPACT` in `env` | Turns auto-compact off | `1`, `true`, `yes` or `on`, and `0`, `false`, `no` or `off` for the opposite, in any casing |
 | `DISABLE_COMPACT` in `env` | Turns every compaction off | The same |
 | `CLAUDE_CODE_DISABLE_1M_CONTEXT` in `env` | Keeps every model to 200,000 tokens of context | The same |
-| `CLAUDE_CODE_MAX_CONTEXT_TOKENS` in `env` | The context window of a model that Claude Code does not know | A whole number above zero as text |
+| `CLAUDE_CODE_MAX_CONTEXT_TOKENS` in `env` | The context window of a model that Claude Code does not know | A number as text above zero |
 
-A value of any other form counts as not understood. It is left out as if it were not there, and only counted.
+A value of any other form counts as not understood. It is counted and never told. What else follows depends on where it stands:
+
+- **A wrong text in a variable** is passed over, and what comes next counts. The documentation says of `CLAUDE_CODE_AUTO_COMPACT_WINDOW` that Claude Code ignores a value that "isn't a usable size".
+- **A wrong value in a setting** makes the whole file [doubtful](#a-doubtful-file). A variable that is no text belongs here too, because `env` has to map names to texts.
+
+An empty text in a variable sets nothing and is not counted. It is how a user cancels a variable of the terminal: "To cancel a shell export, set the variable to `""`."
 
 The file is `settings.json` in the folder `.claude` of the user's home folder, which the start-up code hands on. The server never reads a settings file of a project or of an administrator, and never looks at its own environment. It only reads the file and never changes it. It reads it anew at each request and remembers nothing of it.
 
 `readAutoCompactFields` in [auto-compact-fields.ts](../../packages/server/src/claude-settings/auto-compact/auto-compact-fields.ts) is the one place that sees the text of the file. It hands on numbers, yes or no, and the IDs that the [catalog of models](0005-pricing.md#the-catalog) has. No error leaves it, because the error of the JSON parser quotes the text.
 
+### Numbers in a variable
+
+The documentation says that numeric variables "accept scientific notation and digit-separator spellings, except where a variable's row notes it takes plain digits only". None of the three rows notes that. It gives two examples, `2e3` and `64_000`, and no full rule, so the server accepts exactly these forms:
+
+- plain digits, such as `200000`;
+- digits with a single `_` between two of them, such as `200_000`;
+- digits with an exponent, also with a decimal part before it, such as `2e5` and `2.5e5`.
+
+The result has to be a whole number. A mix, such as `2_00k`, is not understood, and neither is a suffix in another casing than `k` and `M`.
+
+### A doubtful file
+
+Claude Code can refuse a whole settings file because of one value. The documentation says of "a value the schema rejects" that Claude Code shows a "Settings Error", and of a file with a value of the wrong type: "These settings did not load, so nothing in them is in effect". But it also says that "a rejected value makes Claude Code skip the file or the entry", and it does not say on which side a window below 100,000 or a wrong entry of `modelSettings` falls.
+
+So nobody knows whether such a file is in effect. The server then answers `doubtful`, tells nothing that the file sets, and gives every window the source `notKnown`. It does the same for a file that begins with a byte order mark, which some editors write. The documentation calls the files "strict JSON" and says nothing of such a mark.
+
 ### The entry of a model
 
 Claude Code writes an entry of `modelSettings` under the model's own name, such as `claude-opus-5-5`. The reader also finds the model when the name ends in a date or in `[1m]`, and when it is an alias such as `opus`. It takes an alias for the model that it stands for with the API of Claude. An alias can stand for another model with another provider, or after an update of Claude Code, so the short list of aliases in the code has to follow the documentation. When several entries belong to one model, the one under its own name counts, and otherwise the first one. The documentation does not say what Claude Code does then.
 
-An entry that belongs to no model of the catalog is only counted, and only when it sets a window. Its name is never told, because it can be anything. The name that a cloud provider has for a model counts as unknown too.
+An entry that belongs to no model of the catalog is only counted, and only when it sets a window of the right form. Its name is never told, because it can be anything. The name that a cloud provider has for a model counts as unknown too.
 
 ### The file on the disk
 
@@ -68,11 +89,12 @@ flowchart TD
 ```
 
 - **Off** is stronger than everything else. Each of `autoCompactEnabled`, `DISABLE_AUTO_COMPACT` and `DISABLE_COMPACT` turns auto-compact off, and none of them turns it on again when another has turned it off.
-- **Below 100,000 tokens.** Claude Code takes 100,000 when the variable names less. For the two settings, the documentation only says that they have to be at least that, so a smaller number there counts as not understood.
+- **Below 100,000 tokens.** Claude Code takes 100,000 when the variable names less. For the two settings, the documentation only says that they have to be at least that, so a smaller number there makes the file [doubtful](#a-doubtful-file).
 - **The default** is the one of the catalog. A model for which it has none gets the source `notKnown`. This also holds for `"auto"`.
 - **With a percentage,** the default is the whole context window. The documentation says so for the models that Claude Code runs with a million tokens of context by itself. For the others, the default is their context window anyway.
-- **The context window** is the one of the catalog, with two exceptions. `CLAUDE_CODE_DISABLE_1M_CONTEXT` makes it 200,000 at most. And Claude Code uses only 200,000 tokens of Opus 4.6 and Sonnet 4.6, unless the ID of the model ends in `[1m]`. The file does not say how the user runs them, so the answer tells such a model twice, once for each ID. With extended context turned off, it tells it once.
-- **`CLAUDE_CODE_MAX_CONTEXT_TOKENS`** changes nothing about the models of the catalog. For a model that Claude Code knows, it counts only together with `DISABLE_COMPACT`, and then nothing is compacted at all.
+- **The context window** is the one of the catalog, with three exceptions. `CLAUDE_CODE_DISABLE_1M_CONTEXT` makes it 200,000 at most. And Claude Code uses only 200,000 tokens of Opus 4.6 and Sonnet 4.6, unless the ID of the model ends in `[1m]`. The file does not say how the user runs them, so the answer tells such a model twice, once for each ID. With extended context turned off, it tells it once. The third exception is the next point.
+- **`CLAUDE_CODE_MAX_CONTEXT_TOKENS`** counts for a model that Claude Code knows only together with `DISABLE_COMPACT`. Its value is then the context window of every model of the catalog, and no window is told, because nothing is compacted. The documentation does not say what holds when extended context is turned off as well. 200,000 stays the most then, because sessions without auto-compact "stop at the 200K boundary".
+- **The Mythos models** are not named in the documentation. Their context window here is that of the catalog, so it is the model's own, and nothing says that Claude Code uses all of it. A window above 200,000 is therefore not certain for them. The answer shows these models by a default that is `null`.
 
 ## What the route answers
 
@@ -84,7 +106,7 @@ The part `autoCompact` has these fields:
 
 | Field | What it says |
 | --- | --- |
-| `file` | `read`, `missing`, `unreadable`, `notJson`, or `otherShape` when it is JSON but no object |
+| `file` | `read`, `missing`, `unreadable`, `notJson`, `otherShape` when it is JSON but no object, or [`doubtful`](#a-doubtful-file) |
 | `valuesNotUnderstood` | How many of the known names have a value that is not understood |
 | `unknownModels` | For how many models that are not in the catalog the file sets a window |
 | `turnedOffBy` | Which of the three switches turn auto-compact off. It is empty while auto-compact is on |
@@ -93,9 +115,23 @@ The part `autoCompact` has these fields:
 | `assumedContextWindowInTokens` | The context window for models that Claude Code does not know, or `null` |
 | `models` | For each model its `id`, its `name`, whether it is told for the ID with the suffix `[1m]` (`hasSuffix`), its context window, the window that applies with its `source`, and the default with the day it was read |
 
-The default of a model is told beside the window that applies, whatever the file says. When the file is missing, is no JSON or has another shape, Claude Code uses nothing of it, so the defaults apply. When it is unreadable, nobody knows what it sets, so the source of every window is `notKnown`.
+The default of a model is told beside the window that applies, whatever the file says. When the file is missing, is no JSON or has another shape, Claude Code uses nothing of it, so the defaults apply. When it is unreadable or doubtful, nobody knows what holds, so the source of every window is `notKnown`. Of a doubtful file, `valuesNotUnderstood` is told too, and everything else is as if nothing were set.
 
 The part `history` holds the size of the [database](0006-database-and-configuration.md#the-data-folder) and of the log beside it in bytes. The server asks the file system for them, through the port `HistoryFiles`, and opens neither the database nor `server.lock`. A log that is not there has the size 0. A size that cannot be read is `null`.
+
+### When the percentage applies
+
+The percentage "applies only in sessions that compact before the model's context limit". The answer tells it once and does not say for which models it applies. By what the documentation says of the defaults, it is as follows:
+
+| Model | Does the percentage apply |
+| --- | --- |
+| One for which a window below its context window is set | Yes |
+| Opus 4.6 or Sonnet 4.6 without `[1m]` | Yes |
+| One that has a million tokens of context by itself, with extended context turned off | Yes |
+| One that has a million tokens of context by itself, on its default | Not known. The percentage "makes the default window 1M", which is the context limit, and nothing says whether it then applies |
+| Any other on its default, such as Haiku 4.5, or Opus 4.6 with `[1m]` | No |
+
+A page must therefore not work out a moment from the percentage and the window alone.
 
 ## What the route cannot know
 
@@ -103,12 +139,12 @@ A page that shows the answer has to say that it holds by the user's own settings
 
 - **Other settings files.** Those of a project and of an administrator come before the user's own.
 - **A flag.** `--autocompact` comes before the settings, but not before the variable. `--settings` hands Claude Code a file of its own.
-- **The environment of a terminal.** A variable there comes before a setting. When `env` in the file sets the same variable, the one of the file counts.
+- **The environment of a terminal.** A variable there comes before a setting. When `env` in the file sets the same variable, the one of the file counts in most sessions. When the Claude Desktop app or the runner of a self-hosted environment starts the session, "the launch environment it builds takes precedence instead".
 - **A moved folder.** With `CLAUDE_CONFIG_DIR`, Claude Code reads another file.
-- **A mistake elsewhere in the file.** Claude Code can use nothing of a file in which it refuses one value. The server does not look at the other values, so it does not notice. When `valuesNotUnderstood` is above 0, the same can be true.
+- **A mistake elsewhere in the file.** Claude Code can use nothing of a file in which it refuses one value. The server looks only at the values that it takes, so it notices no mistake in another one.
 - **The version of Claude Code.** The defaults are those of the day beside them. Before version 2.1.334, for example, the default was 1,000,000 where it is 400,000 now, and older versions do not know every setting.
 - **The session.** Some sessions compact later, such as one that is resumed with more than 400,000 tokens or that sends very long instructions. Cloud sessions can compact sooner, a subagent can have a smaller window, and a conversation that is left idle can be compacted below it.
-- **The moment within the window.** Claude Code compacts somewhat before the window is full, at about 367,000 tokens for 400,000. The documentation gives no rule for this, and it leaves open how a percentage counts when the window is the whole context window. The answer therefore tells the percentage and works out no moment from it.
+- **The moment within the window.** Claude Code compacts somewhat before the window is full, at about 367,000 tokens for 400,000. The documentation gives no rule for this. The answer therefore tells [the percentage](#when-the-percentage-applies) and works out no moment from it.
 
 ## How it is tested
 
