@@ -39,7 +39,7 @@ To update, stop the server first, because no command works while the tool is bei
 
 Besides figures, names and paths, the history keeps four kinds of text from your sessions: the first prompt of each session, its titles, its recaps and the descriptions of its agents. They stay there after Claude Code has deleted its own transcript of the session. On macOS and Linux, claude-lens closes the folder `.claude-lens` to every other user of the computer.
 
-After an update, claude-lens sometimes has to change how its history is stored. It copies the history before that into the folder `backups` in `.claude-lens`, says where the copy is, and keeps the newest two copies. Each is about as large as the history itself, and still holds the four kinds of text as they were on its day, also those that the history has replaced or erased since. The first start after such an update can take half a minute or longer when the history is large. You can delete the copies, or the whole folder `backups`, whenever you like.
+After an update, claude-lens sometimes has to change how its history is stored. It copies the history before that into the folder `backups` in `.claude-lens`, says where the copy is, and keeps the newest two copies. If claude-lens is killed meanwhile, a third one can stay until the next start that goes well, with a name that ends in `.unconfirmed`. Each is about as large as the history itself, and still holds the four kinds of text as they were on its day, also those that the history has replaced or erased since. The first start after such an update can take half a minute or longer when the history is large. You can delete the copies, or the whole folder `backups`, whenever you like.
 
 ### Going back to a copy
 
@@ -47,7 +47,7 @@ If the history turns out to be damaged after an update, you can go back to a cop
 
 1. Stop the server with `claude-lens stop`.
 2. Move `history.db` into a new folder inside `.claude-lens`, together with the files `history.db-wal`, `history.db-shm` and `history.db-journal`, whichever are there. Delete none of them, because `history.db-wal` can hold what was saved last. Leave none of them behind either, because SQLite would mix it into the copy and could damage it. Outside of `.claude-lens`, other users of the computer could read them.
-3. Copy the file from `backups` to `.claude-lens` and name it `history.db`:
+3. Copy the file from `backups` to `.claude-lens` and name it `history.db`. A copy whose name ends in `.unconfirmed` is as good as any other, but take none that ends in `.unfinished`. Copy it rather than move it, so that it stays in `backups`:
 
    ```sh
    cd ~/.claude-lens

@@ -31,8 +31,8 @@ export interface OpeningOptions {
 /**
  * Opens the database of the history and brings its tables up to date, after a copy of it when it is in use already.
  * Creates the file if it is missing, but not the folder it lies in. The opening waits for the lock of another program for
- * up to five seconds. Also removes what a copy that was never finished has left. Only the server that holds the lock on
- * the data folder may call this with a plan for the copy.
+ * up to five seconds. Also puts in order what a killed server has left of its copies. Only the server that holds the lock
+ * on the data folder may call this with a plan for the copy.
  *
  * @throws `BackupError` if the database cannot be copied. Its tables, its rows and its version then stay as they were.
  * @throws {@link DatabaseNewerThanCodeError} if a newer version of the tool has changed the database. The database file
@@ -48,15 +48,12 @@ export function openDatabase(
 ): DatabaseSync {
   refuseNewerDatabase(databaseFile);
 
-  const backup: DatabaseBackup | undefined = plan && new DatabaseBackup(databaseFile, plan);
-  // Comes before a new copy, which may need the room.
-  backup?.removeUnfinished();
   const database = new DatabaseSync(databaseFile, { timeout: OPENING_LOCK_WAIT_IN_MILLISECONDS });
   try {
     // Overwrites what is removed, such as a text that was replaced, instead of leaving it in the file. It stands before
     // the migrations, which can remove something too. It holds for this connection and changes nothing in the file.
     database.exec("PRAGMA secure_delete = ON");
-    migrate(database, MIGRATIONS, backup);
+    migrate(database, MIGRATIONS, plan && new DatabaseBackup(databaseFile, plan));
     // Lets another program read the history while the server writes. The setting changes the file and stays in it, so it
     // waits until the version is known to fit.
     turnOnWriteAheadLogging(database);

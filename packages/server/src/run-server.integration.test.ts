@@ -245,7 +245,7 @@ test("copies of the history that cannot be removed are reported, and the server 
   await run;
 
   expect(answer.status).toBe(200);
-  expect(program.reported).toEqual([expect.objectContaining({ name: "BackupNotRemovedError" })]);
+  expect(program.reported).toEqual([expect.objectContaining({ name: "BackupFolderError" })]);
   expect(program.warned).toEqual([]);
   expect(program.exits).toEqual([0]);
 });

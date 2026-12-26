@@ -6,8 +6,16 @@ import { createDataFolder } from "../../configuration";
 import { ErrorReport } from "../../disclosure";
 import { versionOf } from "../database-version";
 import { BackupError } from "./backup-error";
-import { nameOfBackup, olderBackupsAmong, unfinishedBackupsAmong, unfinishedNameOf } from "./backup-name";
-import { BackupNotRemovedError } from "./backup-not-removed-error";
+import { BackupFolderError } from "./backup-folder-error";
+import {
+  confirmableBackupsAmong,
+  nameOfBackup,
+  olderBackupsAmong,
+  otherUnconfirmedBackupsAmong,
+  unconfirmedNameOf,
+  unfinishedBackupsAmong,
+  unfinishedNameOf,
+} from "./backup-name";
 
 /** Where the database is copied to before a migration, and who hears of it. */
 export interface BackupPlan {
@@ -17,15 +25,17 @@ export interface BackupPlan {
   time: Date;
   /** Is called with the path of the copy once the migrations after it have succeeded. */
   onKept: (file: string) => void;
-  /** Hears of a copy that cannot be removed, which stops nothing. */
+  /** Hears of a copy that cannot be removed or renamed, which stops nothing. */
   report: ErrorReport;
 }
 
 /**
  * The copy of a database from before its migrations, which one opening makes at most once.
  *
- * A copy holds texts that the history may replace or erase later, so only the newest two are kept. It removes nothing but
- * files of its own form of name.
+ * A copy holds texts that the history may replace or erase later, so only the newest two are kept. A copy counts as one of
+ * them only once the migrations after it have succeeded, which its name tells: until then it is unconfirmed. Otherwise
+ * starts that are killed on the way would fill both places with the same state. It removes nothing but files of its own
+ * forms of name.
  */
 export class DatabaseBackup {
   private readonly databaseFile: string;
@@ -38,15 +48,23 @@ export class DatabaseBackup {
     this.plan = plan;
   }
 
-  /** Removes what is left of a copy that was cut off, such as by the end of its process. */
-  removeUnfinished(): void {
-    this.removeAll(unfinishedBackupsAmong);
+  /**
+   * Puts in order what a server has left that was killed. Confirms the copies whose migrations had succeeded, and then
+   * removes what was never finished. Comes before a new copy, which may need the room and removes unconfirmed ones.
+   *
+   * @param version - The version that the database has, under the lock that nobody else can change it with.
+   */
+  tidy(version: number): void {
+    const names: string[] = this.fileNames();
+    confirmableBackupsAmong(names, version).forEach((name: string): unknown => this.confirm(name));
+    this.removeAll(unfinishedBackupsAmong(names));
   }
 
   /**
-   * Copies the database and checks the copy, which has a name that marks it as unfinished until then. The connection that
-   * is going to migrate holds the write lock meanwhile, so that the copy is what the migrations begin with. That connection
-   * cannot make the copy itself, because SQLite allows it in no transaction.
+   * Copies the database and checks the copy, which has a name that marks it as unfinished until then and as unconfirmed
+   * afterwards. It takes the place of any other unconfirmed copy, because the migrations after that one were undone. The
+   * connection that is going to migrate holds the write lock meanwhile, so that the copy is what the migrations begin with.
+   * That connection cannot make the copy itself, because SQLite allows it in no transaction.
    *
    * @param version - The version that the database has under that lock.
    * @throws {@link BackupError} if there is no copy that has passed its check. What was made of it is removed.
@@ -56,13 +74,13 @@ export class DatabaseBackup {
     const unfinishedName: string = unfinishedNameOf(name);
     try {
       createDataFolder(this.plan.folder);
-      this.refuseTakenNames(name, unfinishedName);
+      this.refuseTakenNames(name, unfinishedName, unconfirmedNameOf(name));
       try {
         this.copyTo(unfinishedName);
         this.check(unfinishedName, version);
-        renameSync(this.pathOf(unfinishedName), this.pathOf(name));
+        renameSync(this.pathOf(unfinishedName), this.pathOf(unconfirmedNameOf(name)));
       } catch (error: unknown) {
-        this.removeUnfinished();
+        this.removeAll(unfinishedBackupsAmong(this.fileNames()));
 
         throw error;
       }
@@ -70,22 +88,42 @@ export class DatabaseBackup {
       throw BackupError.from(error);
     }
     this.name = name;
+    this.removeAll(otherUnconfirmedBackupsAmong(this.fileNames(), name));
   }
 
   /** Removes the copy again, if one was made, because the migrations were undone and the database is what it was. */
   withdraw(): void {
     if (this.name !== null) {
-      this.remove(this.name);
+      this.remove(unconfirmedNameOf(this.name));
     }
   }
 
-  /** Tells of the copy, if one was made, and removes all others but the newest one before it. */
+  /** Confirms the copy, if one was made, because the migrations have succeeded, and tells where it is. */
   keep(): void {
-    const { name }: DatabaseBackup = this;
-    if (name !== null) {
-      this.plan.onKept(this.pathOf(name));
-      this.removeAll((names: string[]): string[] => olderBackupsAmong(names, name));
+    if (this.name !== null) {
+      this.plan.onKept(this.pathOf(this.confirm(this.name)));
     }
+  }
+
+  /**
+   * Gives an unconfirmed copy its final name, and then removes all other confirmed ones but the newest before it. When it
+   * cannot be renamed, it does not count yet, so no other one goes for it.
+   *
+   * @returns the name that the copy has now.
+   */
+  private confirm(name: string): string {
+    const unconfirmedName: string = unconfirmedNameOf(name);
+    try {
+      this.refuseTakenNames(name);
+      renameSync(this.pathOf(unconfirmedName), this.pathOf(name));
+    } catch (error: unknown) {
+      this.plan.report(new BackupFolderError("rename", unconfirmedName, error));
+
+      return unconfirmedName;
+    }
+    this.removeAll(olderBackupsAmong(this.fileNames(), name));
+
+    return name;
   }
 
   /**
@@ -127,27 +165,30 @@ export class DatabaseBackup {
     }
   }
 
-  private removeAll(chosenAmong: (names: string[]) => string[]): void {
-    let names: string[];
-    try {
-      names = this.fileNames();
-    } catch (error: unknown) {
-      this.plan.report(new BackupNotRemovedError("What is no longer needed", error));
-
-      return;
-    }
-    chosenAmong(names).forEach((name: string): void => this.remove(name));
+  private removeAll(names: string[]): void {
+    names.forEach((name: string): void => this.remove(name));
   }
 
   private remove(name: string): void {
     try {
       rmSync(this.pathOf(name), { force: true });
     } catch (error: unknown) {
-      this.plan.report(new BackupNotRemovedError(name, error));
+      this.plan.report(new BackupFolderError("remove", name, error));
     }
   }
 
+  /** Lists the files in the folder. One that cannot be looked at is reported and counts as empty. */
   private fileNames(): string[] {
+    try {
+      return this.readFileNames();
+    } catch (error: unknown) {
+      this.plan.report(new BackupFolderError("remove", "What is no longer needed", error));
+
+      return [];
+    }
+  }
+
+  private readFileNames(): string[] {
     // No copy was ever made as long as there is no folder. Something else in its place holds none either.
     if (statSync(this.plan.folder, { throwIfNoEntry: false })?.isDirectory() !== true) {
       return [];

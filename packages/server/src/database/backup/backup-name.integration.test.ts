@@ -1,6 +1,14 @@
 import { expect, test } from "vitest";
 
-import { nameOfBackup, olderBackupsAmong, unfinishedBackupsAmong, unfinishedNameOf } from "./backup-name";
+import {
+  confirmableBackupsAmong,
+  nameOfBackup,
+  olderBackupsAmong,
+  otherUnconfirmedBackupsAmong,
+  unconfirmedNameOf,
+  unfinishedBackupsAmong,
+  unfinishedNameOf,
+} from "./backup-name";
 
 const OLDEST = "history-at-version-9-2026-12-01T08-00-00Z.db";
 const MIDDLE = "history-at-version-10-2026-12-02T08-00-00Z.db";
@@ -48,7 +56,10 @@ test.each([
   "history-at-version-7-2026-12-26T09-40-00Z.db\n",
 ])("a file with another form of name is neither an older copy nor an unfinished one: %j", (name: string): void => {
   expect(olderBackupsAmong([name, NEWEST, MIDDLE], NEWEST)).toEqual([]);
-  expect(unfinishedBackupsAmong([name, `${name}.unfinished.txt`])).toEqual([]);
+  expect(unfinishedBackupsAmong([name, `${name}.unfinished`, `${NEWEST}.unfinished.txt`])).toEqual([]);
+  const marked: string[] = [name, `${name}.unconfirmed`, `${NEWEST}.unconfirmed.txt`];
+  expect(otherUnconfirmedBackupsAmong(marked, NEWEST)).toEqual([]);
+  expect(confirmableBackupsAmong(marked, 100)).toEqual([]);
 });
 
 test("an unfinished copy and the journal beside it are told from the finished ones", (): void => {
@@ -60,4 +71,19 @@ test("an unfinished copy and the journal beside it are told from the finished on
     `${unfinished}-journal`,
   ]);
   expect(olderBackupsAmong([unfinished, MIDDLE, NEWEST], NEWEST)).toEqual([]);
+});
+
+test("an unconfirmed copy counts among no others, and a new one makes all others like it superfluous", (): void => {
+  const [oldest, newest]: [string, string] = [unconfirmedNameOf(OLDEST), unconfirmedNameOf(NEWEST)];
+
+  expect(oldest).toBe(`${OLDEST}.unconfirmed`);
+  expect(olderBackupsAmong([oldest, MIDDLE, newest], NEWEST)).toEqual([]);
+  expect(otherUnconfirmedBackupsAmong([oldest, MIDDLE, newest, unfinishedNameOf(MIDDLE)], NEWEST)).toEqual([oldest]);
+});
+
+test("the unconfirmed copies of versions that the database has left behind can be confirmed, the oldest first", (): void => {
+  const names: string[] = [NEWEST, MIDDLE, OLDEST].map(unconfirmedNameOf);
+
+  expect(confirmableBackupsAmong(names, 11)).toEqual([OLDEST, MIDDLE]);
+  expect(confirmableBackupsAmong([OLDEST, MIDDLE, NEWEST], 12)).toEqual([]);
 });

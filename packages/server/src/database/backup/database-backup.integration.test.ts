@@ -1,5 +1,6 @@
 import {
   chmodSync,
+  copyFileSync,
   existsSync,
   mkdirSync,
   readdirSync,
@@ -26,12 +27,14 @@ const CREATE_PARCELS: Migration = {
   description: "create the parcels",
   sql: "CREATE TABLE parcel (label TEXT) STRICT;",
 };
+const CREATE_LABELS: Migration = { description: "create the labels", sql: "CREATE TABLE label (id INTEGER) STRICT;" };
 const LOSE_PARCELS: Migration = { description: "lose the parcels by mistake", sql: "DELETE FROM parcel;" };
 const FAIL: Migration = { description: "fail", sql: "DELETE FROM parcel; INSERT INTO missing VALUES (1);" };
 
 const NAME = "history-at-version-1-2026-12-26T09-40-00Z.db";
 const OLDEST = "history-at-version-1-2026-12-01T08-00-00Z.db";
 const OLDER = "history-at-version-1-2026-12-02T08-00-00Z.db";
+const UNCONFIRMED = `${NAME}.unconfirmed`;
 // The usual size of a page in SQLite.
 const PAGE_IN_BYTES = 4096;
 
@@ -96,7 +99,7 @@ test("a database that is in use is not migrated when nobody says where to copy i
   expect(versionIn(databaseFile)).toBe(1);
 });
 
-test("a copy is marked as unfinished until it is checked, and nothing can write until the migration has begun", (): void => {
+test("a copy is unfinished until it is checked and unconfirmed until it is migrated, and nothing can write meanwhile", (): void => {
   const shelf: Shelf = shelfWith();
   const seen: [string, string[]][] = [];
   const writeOfAnother = (): void => writeThroughAnotherConnection(shelf.databaseFile);
@@ -114,8 +117,9 @@ test("a copy is marked as unfinished until it is checked, and nothing can write 
 
   expect(seen).toEqual([
     ["is checked", [`${NAME}.unfinished`]],
-    ["migrates", [NAME]],
+    ["migrates", [UNCONFIRMED]],
   ]);
+  expect(readdirSync(shelf.plan.folder)).toEqual([NAME]);
 });
 
 test.each<[string, (file: string) => void]>([
@@ -166,15 +170,15 @@ test("a folder that cannot be made stops everything: no migration runs", (): voi
   expect(readFileSync(shelf.plan.folder, "utf8")).toBe("a file of the user");
 });
 
-test.each([NAME, `${NAME}.unfinished`])(
+test.each([NAME, UNCONFIRMED, `${NAME}.unfinished`])(
   "an empty file that is there under the name %s is not written into or replaced",
   (name: string): void => {
     const shelf: Shelf = shelfWith();
     leaveCopies(shelf.plan.folder, name);
 
-    expect((): void => migrateShelf(shelf, LOSE_PARCELS)).toThrow(backupError("is there already"));
+    // A start removes an unfinished copy before this step, so only a file that comes in between can have that name.
+    expect((): void => backupAt(shelf, shelf.plan.time).make(1)).toThrow(backupError("is there already"));
 
-    expect(contentsOf(shelf.databaseFile)).toEqual({ version: 1, labels: ["a clock"] });
     expect(readdirSync(shelf.plan.folder)).toEqual([name]);
     expect(statSync(join(shelf.plan.folder, name)).size).toBe(0);
   },
@@ -206,15 +210,24 @@ test.each<[string, Migration, (database: DatabaseSync) => void]>([
 
 test("the third copy removes the first one, and nothing that is not a copy of the tool's own", (): void => {
   const shelf: Shelf = shelfWith();
-  const others: string[] = leaveCopies(shelf.plan.folder, "history.db", `${OLDEST}.gz`, `my-${OLDEST}`);
+  const others: string[] = leaveCopies(
+    shelf.plan.folder,
+    "history.db",
+    `${OLDEST}.gz`,
+    `my-${OLDEST}`,
+    `my-${OLDEST}.unconfirmed`,
+    `${OLDEST}.unconfirmed.txt`,
+  );
   // A folder is no copy, whatever its name is.
   const folder = "history-at-version-1-2026-11-01T08-00-00Z.db";
+  others.push(folder, `${folder}.unconfirmed`);
   mkdirSync(join(shelf.plan.folder, folder));
+  mkdirSync(join(shelf.plan.folder, `${folder}.unconfirmed`));
   leaveCopies(shelf.plan.folder, OLDEST, OLDER);
 
   migrateShelf(shelf, LOSE_PARCELS);
 
-  expect(readdirSync(shelf.plan.folder).sort()).toEqual([...others, folder, OLDER, NAME].sort());
+  expect(readdirSync(shelf.plan.folder).sort()).toEqual([...others, OLDER, NAME].sort());
 });
 
 test("what a copy that was cut off has left is removed at the next opening, also when nothing is migrated", (): void => {
@@ -228,16 +241,118 @@ test("what a copy that was cut off has left is removed at the next opening, also
   expect(readdirSync(plan.folder)).toEqual([OLDER, "notes.unfinished"]);
 });
 
-test("copies that cannot be removed are reported and do not stop the migration", (): void => {
+test("a copy that cannot be renamed is reported, stops no migration and costs no older copy", (): void => {
   const report: Mock<ErrorReport> = vi.fn();
-  const folder: string = join(temporaryFolder(), "backups");
-  const shelf: Shelf = shelfWith({ folder, report, onKept: (): void => closeUntilTheTestEnds(folder) });
-  leaveCopies(folder, OLDEST, OLDER);
+  const kept: string[] = [];
+  const shelf: Shelf = shelfWith({ report, onKept: (file: string): unknown => kept.push(file) });
+  const older: string[] = leaveCopies(shelf.plan.folder, OLDEST, OLDER);
+  interceptStatement(shelf.database, LOSE_PARCELS.sql, (runStatement: () => void): void => {
+    closeUntilTheTestEnds(shelf.plan.folder);
+    runStatement();
+  });
 
   migrateShelf(shelf, LOSE_PARCELS);
 
   expect(contentsOf(shelf.databaseFile).version).toBe(2);
-  expect(report.mock.calls).toEqual([[notRemoved(OLDEST, "EACCES")]]);
+  expect(report.mock.calls).toEqual([
+    [notDone(`${UNCONFIRMED} in the folder backups of .claude-lens cannot be renamed. The next start tries again.`)],
+  ]);
+  // The person has to find the copy, so its name is the one that it has.
+  expect(kept).toEqual([join(shelf.plan.folder, UNCONFIRMED)]);
+  expect(readdirSync(shelf.plan.folder)).toEqual([...older, UNCONFIRMED]);
+});
+
+test("starts that are killed while they migrate leave one unconfirmed copy and every confirmed one", (): void => {
+  const shelf: Shelf = shelfWith();
+  const confirmed: string[] = leaveCopies(shelf.plan.folder, OLDEST, OLDER);
+  // Such a copy of another version is no use either, because the database has not left that version behind.
+  leaveCopies(shelf.plan.folder, "history-at-version-5-2026-12-03T08-00-00Z.db.unconfirmed");
+  const atTheCheck: number[] = [];
+  beforeTheCheck((): unknown => atTheCheck.push(readdirSync(shelf.plan.folder).length));
+
+  for (const second of [1, 2, 3]) {
+    killWhileItMigrates(shelf, timeOf(second));
+  }
+
+  expect(readdirSync(shelf.plan.folder)).toEqual([...confirmed, `${nameAt(1, 3)}.unconfirmed`]);
+  expect(atTheCheck).toEqual([4, 4, 4]);
+
+  migrateShelf(shelf, LOSE_PARCELS, timeOf(4));
+
+  expect(readdirSync(shelf.plan.folder)).toEqual([OLDER, nameAt(1, 4)]);
+});
+
+test("a copy that does not pass its check costs no unconfirmed copy from before it", (): void => {
+  const shelf: Shelf = shelfWith();
+  killWhileItMigrates(shelf, timeOf(1));
+  beforeTheCheck(emptyTheLastPage);
+
+  expect((): void => migrateShelf(shelf, LOSE_PARCELS, timeOf(2))).toThrow(backupError("did not pass its check"));
+
+  expect(readdirSync(shelf.plan.folder)).toEqual([`${nameAt(1, 1)}.unconfirmed`]);
+});
+
+test.each<[string, Migration[], string[]]>([
+  ["nothing more is to migrate", [LOSE_PARCELS], [OLDER, nameAt(1, 1)]],
+  ["another migration is to run", [LOSE_PARCELS, CREATE_LABELS], [nameAt(1, 1), nameAt(2, 2)]],
+])(
+  "a copy whose migrations have succeeded just before a kill is confirmed by the next start, when %s",
+  (_case: string, migrations: Migration[], expected: string[]): void => {
+    const shelf: Shelf = shelfWith();
+    leaveCopies(shelf.plan.folder, OLDEST, OLDER);
+    killAfterItHasMigrated(shelf, timeOf(1));
+    expect(readdirSync(shelf.plan.folder)).toEqual([OLDEST, OLDER, `${nameAt(1, 1)}.unconfirmed`]);
+
+    migrate(shelf.database, [CREATE_PARCELS, ...migrations], backupAt(shelf, timeOf(2)));
+
+    expect(readdirSync(shelf.plan.folder)).toEqual(expected);
+    expect(contentsOf(join(shelf.plan.folder, nameAt(1, 1)))).toEqual({ version: 1, labels: ["a clock"] });
+  },
+);
+
+test("an unconfirmed copy never replaces a file that has its final name already", (): void => {
+  const report: Mock<ErrorReport> = vi.fn();
+  const shelf: Shelf = shelfWith({ report });
+  leaveCopies(shelf.plan.folder, NAME);
+  writeFileSync(join(shelf.plan.folder, UNCONFIRMED), "a copy");
+
+  backupAt(shelf, timeOf(1)).tidy(2);
+
+  expect(readdirSync(shelf.plan.folder)).toEqual([NAME, UNCONFIRMED]);
+  expect(statSync(join(shelf.plan.folder, NAME)).size).toBe(0);
+  expect(report).toHaveBeenCalledTimes(1);
+});
+
+test("a start that has nothing to migrate leaves an unconfirmed copy of the same version as it is", (): void => {
+  const shelf: Shelf = shelfWith();
+  killWhileItMigrates(shelf, timeOf(1));
+
+  migrate(shelf.database, [CREATE_PARCELS], backupAt(shelf, timeOf(2)));
+
+  expect(readdirSync(shelf.plan.folder)).toEqual([`${nameAt(1, 1)}.unconfirmed`]);
+});
+
+test("a new history that an older tool begins at the same version costs no copy of the old one", (): void => {
+  const shelf: Shelf = shelfWith();
+  migrateShelf(shelf, LOSE_PARCELS, timeOf(1));
+  const newShelf: Shelf = { ...shelfWith(), plan: shelf.plan };
+
+  migrateShelf(newShelf, CREATE_LABELS, timeOf(2));
+
+  expect(readdirSync(shelf.plan.folder)).toEqual([nameAt(1, 1), nameAt(1, 2)]);
+  expect(contentsOf(join(shelf.plan.folder, nameAt(1, 1))).labels).toEqual(["a clock"]);
+});
+
+test("a migration that fails after a copy was put back costs not that copy", (): void => {
+  const shelf: Shelf = shelfWith();
+  migrateShelf(shelf, LOSE_PARCELS, timeOf(1));
+  const putBack: string = join(temporaryFolder(), "history.db");
+  copyFileSync(join(shelf.plan.folder, nameAt(1, 1)), putBack);
+  const restored: Shelf = { ...shelf, databaseFile: putBack, database: connectUntilTheTestEnds(putBack) };
+
+  expect((): void => migrateShelf(restored, FAIL, timeOf(2))).toThrow("Migration 2 (fail) failed.");
+
+  expect(readdirSync(shelf.plan.folder)).toEqual([nameAt(1, 1)]);
 });
 
 test("a copy that cannot be removed after a failed migration hides nothing of why that failed", (): void => {
@@ -250,7 +365,9 @@ test("a copy that cannot be removed after a failed migration hides nothing of wh
 
   expect((): void => migrateShelf(shelf, FAIL)).toThrow("Migration 2 (fail) failed.");
 
-  expect(report.mock.calls).toEqual([[notRemoved(NAME, "EACCES")]]);
+  expect(report.mock.calls).toEqual([
+    [notDone(`${UNCONFIRMED} in the folder backups of .claude-lens cannot be removed. Remove it yourself.`)],
+  ]);
 });
 
 test("a folder of copies that cannot be looked at is reported and stops no start that needs no copy", (): void => {
@@ -261,13 +378,14 @@ test("a folder of copies that cannot be looked at is reported and stops no start
 
   openDatabase(join(temporaryFolder(), "history.db"), { backup: plan }).close();
 
-  expect(report.mock.calls).toEqual([[notRemoved("What is no longer needed", "EACCES")]]);
+  expect(report.mock.calls).toEqual([
+    [notDone("What is no longer needed in the folder backups of .claude-lens cannot be removed. Remove it yourself.")],
+  ]);
 });
 
 function shelfWith(changes: Partial<BackupPlan> = {}, journalMode: string = "WAL"): Shelf {
   const databaseFile: string = join(temporaryFolder(), "history.db");
-  const database = new DatabaseSync(databaseFile);
-  onTestFinished((): void => database.close());
+  const database: DatabaseSync = connectUntilTheTestEnds(databaseFile);
   database.exec(`PRAGMA journal_mode = ${journalMode}`);
   migrate(database, [CREATE_PARCELS]);
   database.exec("INSERT INTO parcel VALUES ('a clock')");
@@ -275,8 +393,41 @@ function shelfWith(changes: Partial<BackupPlan> = {}, journalMode: string = "WAL
   return { database, databaseFile, plan: aBackupPlan(changes) };
 }
 
-function migrateShelf({ database, databaseFile, plan }: Shelf, migration: Migration): void {
-  migrate(database, [CREATE_PARCELS, migration], new DatabaseBackup(databaseFile, plan));
+function connectUntilTheTestEnds(databaseFile: string): DatabaseSync {
+  const database = new DatabaseSync(databaseFile);
+  onTestFinished((): void => database.close());
+
+  return database;
+}
+
+function migrateShelf(shelf: Shelf, migration: Migration, time: Date = shelf.plan.time): void {
+  migrate(shelf.database, [CREATE_PARCELS, migration], backupAt(shelf, time));
+}
+
+function backupAt({ databaseFile, plan }: Shelf, time: Date): DatabaseBackup {
+  return new DatabaseBackup(databaseFile, { ...plan, time });
+}
+
+/** Does what a start has done when it is killed before its migrations have succeeded, which SQLite then undoes. */
+function killWhileItMigrates(shelf: Shelf, time: Date): void {
+  const backup: DatabaseBackup = backupAt(shelf, time);
+  backup.tidy(1);
+  backup.make(1);
+}
+
+/** Does what a start has done when it is killed right after its migrations have succeeded. */
+function killAfterItHasMigrated(shelf: Shelf, time: Date): void {
+  const backup: DatabaseBackup = backupAt(shelf, time);
+  vi.spyOn(backup, "keep").mockImplementation((): void => undefined);
+  migrate(shelf.database, [CREATE_PARCELS, LOSE_PARCELS], backup);
+}
+
+function timeOf(second: number): Date {
+  return new Date(Date.UTC(2026, 11, 26, 9, 40, second));
+}
+
+function nameAt(version: number, second: number): string {
+  return `history-at-version-${version}-2026-12-26T09-40-0${second}Z.db`;
 }
 
 function leaveDatabaseOfTheFirstVersion(databaseFile: string): void {
@@ -381,10 +532,10 @@ function backupError(reason: string): unknown {
   return expect.objectContaining({ name: "BackupError", message: expect.stringContaining(reason) as unknown });
 }
 
-function notRemoved(what: string, code: string): unknown {
+function notDone(message: string): unknown {
   return expect.objectContaining({
-    name: "BackupNotRemovedError",
-    message: `${what} in the folder backups of .claude-lens cannot be removed. Remove it yourself.`,
-    cause: expect.objectContaining({ code }) as unknown,
+    name: "BackupFolderError",
+    message,
+    cause: expect.objectContaining({ code: "EACCES" }) as unknown,
   });
 }

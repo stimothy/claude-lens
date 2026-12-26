@@ -11,8 +11,9 @@ import { inWriteTransaction } from "./write-transaction";
  * Runs the migrations that a database has not been through yet, all of them or none.
  *
  * Copies the database first when it has been through some already, because a migration that is wrong and yet succeeds
- * cannot be undone in any other way. The copy goes again when the migrations are undone. Without a `backup`, only a new
- * database can be migrated, and any other one is refused.
+ * cannot be undone in any other way. The copy goes again when the migrations are undone. What a killed server has left of
+ * earlier copies is put in order also when there is nothing to migrate. Without a `backup`, only a new database can be
+ * migrated, and any other one is refused.
  *
  * Turns foreign keys off meanwhile and on afterwards. With them on, a step that replaces a table would silently delete
  * every row that refers to it.
@@ -55,6 +56,7 @@ export function knownVersionOf(database: DatabaseSync, migrations: readonly Migr
 function runMissingMigrations(database: DatabaseSync, migrations: readonly Migration[], backup?: DatabaseBackup): void {
   // Read under the lock, because another connection may have changed the database while this one waited.
   const version: number = knownVersionOf(database, migrations);
+  backup?.tidy(version);
   if (version === migrations.length) {
     return;
   }

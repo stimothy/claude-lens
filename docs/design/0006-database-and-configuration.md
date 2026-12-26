@@ -3,7 +3,7 @@ id: "0006"
 title: Database and configuration
 description: "Where the tool keeps its files and who may read them, what the user can set, how only one server at a time uses the history, how the server opens its SQLite database, how migrations bring the tables up to date, and how a copy from before a migration is made, kept and put back."
 createdAt: 2026-12-24T08:04:10Z
-updatedAt: 2026-12-26T11:30:58Z
+updatedAt: 2026-12-26T11:52:42Z
 ---
 
 # Database and configuration
@@ -61,18 +61,20 @@ SQLite puts a file `server.lock-journal` beside the lock while it is held. A cop
 flowchart TD
     look["openDatabase reads the version through a connection that cannot write"] --> first{"openDatabase compares the versions"}
     first -->|"database is newer"| refuseFirst["openDatabase refuses, and changes neither the database file nor its log"]
-    first -->|"database is not newer, or could not be read"| leftovers["openDatabase removes what an unfinished copy has left"]
-    leftovers --> open["openDatabase opens or creates the file for writing, and turns overwriting on"]
+    first -->|"database is not newer, or could not be read"| open["openDatabase opens or creates the file for writing, and turns overwriting on"]
     open --> lock["migrate turns foreign keys off, starts a transaction and reads the version again"]
     lock --> compare{"migrate compares the versions"}
     compare -->|"database is newer after all"| refuse["migrate refuses, and openDatabase closes the file"]
-    compare -->|"database is new"| run
-    compare -->|"database is older"| copy{"DatabaseBackup copies the database and checks the copy"}
+    compare -->|"database is not newer"| leftovers["DatabaseBackup confirms or removes the copies that a killed server has left"]
+    leftovers --> pending{"migrate looks for missing migrations"}
+    pending -->|"all, the database is new"| run
+    pending -->|"some, the database is older"| copy{"DatabaseBackup copies the database and checks the copy"}
     copy -->|"there is no checked copy"| refuse
     copy -->|"the copy is whole"| run["migrate runs the missing migrations and checks the references"]
-    compare -->|"same version"| commit["migrate ends the transaction and turns foreign keys on"]
+    pending -->|"none"| commit["migrate ends the transaction and turns foreign keys on"]
     run --> commit
-    commit --> journal["openDatabase turns write-ahead logging on"]
+    commit --> confirm["DatabaseBackup confirms the new copy, if there is one, and removes older ones"]
+    confirm --> journal["openDatabase turns write-ahead logging on"]
 ```
 
 - **Waiting for a lock.** When another program holds a lock on the database, SQLite waits before it reports an error. While `openDatabase` runs, it waits up to 5 seconds, because nothing else needs the server yet and the other program may be about to end. Each step waits for itself, so a start that meets several locks can take longer. The command line works out from these 5 seconds [how long it waits for an answer](0014-command-line.md#finding-the-running-server), as twice as long. The connection that `openDatabase` returns waits up to 250 milliseconds, because [the whole server stands still](0011-ingestion.md#the-thread-and-the-write-lock) meanwhile. Whatever writes has to repeat its transaction later when it does not get the lock. A caller can name another wait.
@@ -137,19 +139,39 @@ A migration that succeeds and is wrong cannot be undone by its transaction, and 
 
 **How it is made.** SQLite's `VACUUM INTO` writes a new file with everything that the database holds, also what is still only in the log. The path is handed over as a value and never becomes a part of the SQL text. The name of a copy tells the version that the database had and the time in UTC, such as `history-at-version-7-2026-12-26T09-40-00Z.db`.
 
-**A copy counts only once it is checked.** Until then its name ends in `.unfinished`. It gets its final name after it has passed SQLite's `quick_check` and has the same version as the database. When the server is killed on the way, the unfinished file and its journal stay, and the next start removes both before it opens the database for writing. SQLite would write into an empty file that already has the name, so `DatabaseBackup` looks for one first and refuses it. The quick check finds a broken page and an index with too many or too few entries, but not a wrong value in an index, which only the full check of SQLite finds. `VACUUM INTO` takes the entries of an index over as they are, so a copy has such a value only when the history had it before, and is then as good as the history was. The full check would refuse to migrate a history for such an old fault, and takes six times as long.
+**The name also tells how far a copy has come.** There are three forms:
+
+| Ending of the name | What it says | How long it has it |
+| --- | --- | --- |
+| `.db.unfinished` | The copy is being written or checked, and nobody should use it | Until it has passed its check |
+| `.db.unconfirmed` | The copy is whole and checked, but the migrations after it are not known to have succeeded | Until they have succeeded |
+| `.db` | The migrations after it have succeeded, so the copy is confirmed | As long as it is [kept](#which-copies-are-kept) |
+
+SQLite would write into an empty file that already has the name, and a renamed file replaces any other. `DatabaseBackup` therefore looks first whether one of the three names is taken, and then makes no copy.
+
+**A copy passes its check** when SQLite's `quick_check` finds nothing and the copy has the same version as the database. The quick check finds a broken page and an index with too many or too few entries, but not a wrong value in an index, which only the full check of SQLite finds. `VACUUM INTO` takes the entries of an index over as they are, so a copy has such a value only when the history had it before, and is then as good as the history was. The full check would refuse to migrate a history for such an old fault, and takes six times as long.
 
 **Without a checked copy, no migration runs.** The start then ends with a `BackupError`, and the tables, the rows and the version stay as they were. Its message says in fixed words why there is no copy and what to do: the database is damaged, the copy did not pass its check although the database does, its name is taken, the disk is full or the folder cannot be written to. SQLite copies many kinds of damage without an error, so when a copy does not pass, `DatabaseBackup` also checks the database itself, still under the lock, to tell the two apart. It does not do so before the copy, because a slightly damaged database can still give a sound copy. Any other failure is named by the number and the words of SQLite or the code of the system. The message of SQLite itself is never shown, because it quotes the path.
 
 **How long it takes.** On a made-up database of 692 MB, the copy took 13 seconds and the quick check 4. On one of 540 MB, on a machine whose memory still held much of the file, they took 3 to 7 seconds and 1.5. A year is [expected to bring](0009-session-store.md#size-and-time) about 957 MB, for which the two would take about 25 seconds. The server says nothing and answers nothing meanwhile, as during a migration, and [a start in the background](0014-command-line.md#in-the-background) may report that it still starts. Beside the copy, the disk needs room for the migration itself.
 
-**What the user hears.** Once the migrations have succeeded, the server [writes one line](0012-http-server.md#what-the-server-writes) that says where the copy is.
+**What the user hears.** Once the migrations have succeeded, the server [writes one line](0012-http-server.md#what-the-server-writes) that says where the copy is, with its final name.
 
 #### Which copies are kept
 
-The newest two copies are kept. Once the migrations after a new copy have succeeded, `DatabaseBackup` removes every older one but the newest before it, so for a moment there are three, each about as large as the database. When the migrations fail and are undone, it removes the copy that it has just made, because the database is what it was, and the older copies stay. Otherwise each new try would leave a copy.
+The newest two confirmed copies are kept. Once the migrations after a new copy have succeeded, `DatabaseBackup` gives it its final name and removes every older confirmed one but the newest before it. While the migrations run there are therefore three copies, each about as large as the database. When the migrations fail and are undone, it removes the copy that it has just made, because the database is what it was, and the confirmed copies stay. Otherwise each new try would leave a copy.
 
-It removes only files in `backups` whose whole name has the form above, and nothing else that lies there. A copy that cannot be removed is written to the terminal or the log, and the start goes on.
+**A server that is killed can leave an unfinished or an unconfirmed copy.** The next start puts this in order as soon as it knows the version of the database, also when there is nothing to migrate:
+
+1. It confirms every unconfirmed copy whose version is below that of the database. The migrations after such a copy have succeeded, and only the renaming was cut off. The older confirmed copies then go as after any other migration.
+2. It removes what is unfinished, with the journal that SQLite leaves beside it.
+3. If there is something to migrate, it makes a new copy. Once that has passed its check, it removes every other unconfirmed copy, whatever its version.
+
+An unconfirmed copy at the version of the database stays until the third step, because the migrations after it were undone and the new copy holds at least the same. So three copies stay after a killed start, two confirmed and one unconfirmed, however many starts are killed in a row. The next start has four for a moment, until the new one is checked, and two in the end. A kill between the renaming and the removal leaves three confirmed copies, until the next copy is confirmed.
+
+**Unconfirmed copies do not count among the two**, because starts that are killed would otherwise fill both places with the same state and push out the copies from before earlier migrations. No confirmed copy is removed for having the same version as a new one either. It can hold another history: after [the way back](#the-way-back), or when an older version of the tool has begun a new history, the database reaches the same version again.
+
+`DatabaseBackup` renames and removes only files in `backups` whose whole name has one of the three forms, and nothing else that lies there. A copy that cannot be removed or renamed is written to the terminal or the log, and the start goes on. One that cannot be renamed stays unconfirmed, no older one goes for it, and the line about the copy gives the name that it has. The next start tries again.
 
 The copies can be deleted by hand at any time, one by one or with the folder `backups`. The history does not need them.
 
@@ -159,7 +181,7 @@ A person puts a copy back, because no command does. It takes these steps:
 
 1. Stop the server with `claude-lens stop`.
 2. Move `history.db` into a new folder inside the data folder, together with `history.db-wal`, `history.db-shm` and `history.db-journal`, whichever are there. **They belong together.** If one of them stayed, SQLite would replay it into the copy. That can bring the wrong migration back without an error, or leave a database that cannot be read. If one were deleted, the rows that a killed server saved last could be lost, because they stand only in the log. The new folder lies inside the data folder because that alone [keeps other users out](#who-may-read-it).
-3. Copy the file from `backups` into the data folder and name it `history.db`. Copy it rather than move it, so that the copy stays.
+3. Copy the file from `backups` into the data folder and name it `history.db`. A copy whose name ends in `.unconfirmed` is as good for this as any other, and one that ends in `.unfinished` is not. Copy the file rather than move it, so that it stays in `backups`.
 4. Go back to the version of claude-lens that was used before the update, install and build it, and start it. The version that made the copy would migrate the database in the same wrong way again. The [README](../../README.md#going-back-to-a-copy) has the commands for this, and for the return to the newest version once it is corrected.
 
 The folder with the old files holds the same kinds of text as the history. It can be deleted when nobody needs it any more.
@@ -179,13 +201,13 @@ SQLite can change a table only in a few ways. For any other change, a migration 
 - **Two migrations with the same number.** The version is only a count. When two unmerged branches each add a different migration at the same place, and the real history is opened with one and then the other, the second sees nothing to do. Its tables are then missing, and only a later query fails.
 - **A change of the version while a connection is open.** The version is checked only when the database is opened. What keeps a newer server from migrating the database under an older one is [the lock on the folder](#one-server-at-a-time) alone, so a program that opens the database for writing without it can do harm.
 - **A migration that is wrong but does not fail.** The transaction protects against a failure and not against a mistake in the SQL. The tool does not notice the mistake. A person does, and has [the way back](#the-way-back) as long as the copy is kept.
-- **A server that is killed during a migration.** The copy is finished by then and stays, and the next start makes another one of the same database. Nothing limits how many copies such starts leave. The next start whose migrations succeed leaves the newest two of all, and after a killed start these two hold the same state, so that the copies from earlier versions are gone.
+- **A way back right after a kill between the migrations and the renaming.** When the server is killed exactly then, the copy is still unconfirmed although its migrations have succeeded. The next start of the same version of the tool confirms it. If a person goes [back](#the-way-back) to a copy of that version before any such start, the database is at the version of the unconfirmed copy again, so nothing tells that its migrations had succeeded. The copy then stays unconfirmed, and the next new copy removes it.
 - **A full disk and Windows.** Neither was tried with a copy. A disk that is full should end the start like any other failed copy.
 
 ## How it is tested
 
 The tests of both topics use real files and real databases, so nearly all of them are integration tests. A file lies in a temporary folder that a test creates for itself and removes at its end. No test touches the user's home folder.
 
-The [copy before a migration](#the-copy-before-a-migration) is tested with made-up migrations and with a database of the first version, and each damage to a copy is done to the real file between its writing and its check.
+The [copy before a migration](#the-copy-before-a-migration) is tested with made-up migrations and with a database of the first version, and each damage to a copy is done to the real file between its writing and its check. A killed start is tested by leaving out the steps that it no longer reaches.
 
 What happens when two connections open the database at the same time is tested without a second process and without depending on timing. [statement-interception.test-helper.ts](../../packages/server/src/database/statement-interception.test-helper.ts) lets a test stop at a chosen statement and act as the other connection at exactly that moment, through a second connection. The database of a killed server is made by copying its files while its connection is still open.

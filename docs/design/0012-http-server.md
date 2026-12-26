@@ -3,7 +3,7 @@ id: "0012"
 title: HTTP server
 description: "How the local server starts and stops, which requests it answers and which it refuses, what it writes to the terminal, how it serves the web app, and where the later parts of the tool plug in."
 createdAt: 2026-12-24T19:31:29Z
-updatedAt: 2026-12-26T11:30:58Z
+updatedAt: 2026-12-26T11:52:42Z
 ---
 
 # HTTP server
@@ -123,7 +123,7 @@ The terminal can be read by others, and its output is easily copied into a repor
 | The tables of the history have changed | `claude-lens has brought its history up to date, and keeps a copy from before in` and the path of [the copy](0006-database-and-configuration.md#the-copy-before-a-migration) | Standard output |
 | The server answers | `claude-lens listens on http://127.0.0.1:25367` | Standard output |
 | The web app is not built, or the settings hold one that is unknown | One line that says so | Standard error |
-| A copy of the history that is no longer needed cannot be removed | The error in its closed form, with the name of the file | Standard error |
+| A copy of the history that is no longer needed cannot be removed, or one cannot get its final name | The error in its closed form, with the name of the file | Standard error |
 | The server cannot start | `claude-lens cannot start.` and the reason | Standard error |
 | The stop fails, the reading ends by an error, or nothing catches an error | `claude-lens ends because something went wrong.` and the reason | Standard error |
 | A stop takes [longer than 10 seconds](#health-and-stop) | `claude-lens did not stop in time and was ended.` | Standard error |

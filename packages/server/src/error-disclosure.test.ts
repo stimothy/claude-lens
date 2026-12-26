@@ -12,7 +12,7 @@ test("exactly these errors are known to quote nothing of a session", (): void =>
 
   expect(names).toEqual([
     "BackupError",
-    "BackupNotRemovedError",
+    "BackupFolderError",
     "ConfigurationError",
     "DatabaseNewerThanCodeError",
     "HistoryRefusalError",

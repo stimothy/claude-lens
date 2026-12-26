@@ -1,7 +1,7 @@
 import { ConfigurationError } from "./configuration";
 import {
   BackupError,
-  BackupNotRemovedError,
+  BackupFolderError,
   DatabaseNewerThanCodeError,
   LockFileReadOnlyError,
   MigrationError,
@@ -20,7 +20,7 @@ import { HistoryRefusalError, HistoryUnavailableError } from "./sessions";
  */
 export const QUIET_ERRORS: readonly QuietError[] = [
   { errorClass: BackupError, needsCauses: true },
-  { errorClass: BackupNotRemovedError, needsCauses: false },
+  { errorClass: BackupFolderError, needsCauses: false },
   { errorClass: ConfigurationError, needsCauses: false },
   { errorClass: DatabaseNewerThanCodeError, needsCauses: false },
   { errorClass: HistoryRefusalError, needsCauses: false },
