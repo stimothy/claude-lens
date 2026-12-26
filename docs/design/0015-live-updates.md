@@ -3,7 +3,7 @@ id: "0015"
 title: Live updates
 description: "How the pages of a browser share one stream of events, what each event makes a page ask for, what a page says when it has lost the server or has stopped it, and how it shows the state of the reading."
 createdAt: 2026-12-25T03:39:37Z
-updatedAt: 2026-12-26T15:52:15Z
+updatedAt: 2026-12-26T20:43:38Z
 ---
 
 # Live updates
@@ -77,11 +77,13 @@ The start-up code connects the news with the [gate](0010-web-app.md#when-a-page-
 
 | What the page hears | What it asks for, if it shows it |
 | --- | --- |
-| `sessions` with IDs | The list, because any change can move a session to another place, and the session on a page of its own, with its calls over time, if it is among them |
+| `sessions` with IDs | The list, because any change can move a session to another place, and the session on a page of its own, whichever sessions the event names. Its calls over time only if it is among them |
 | `sessions` without IDs | The list, and the session on a page of its own, with its calls over time, also one that the server did not know before |
 | `running` | The list, and the session on a page of its own, but not its calls over time, which say nothing of whether it runs |
 | `reading` | The state of the reading |
 | The stream has opened, or something cannot be understood or can have been missed | Everything |
+
+**The page of a session asks again also when only other sessions have changed.** A [branch](0016-session-pages.md#a-branch) names the session that it was branched from, and that one can be saved later than the branch or get another title. The page could look into its last answer for the name of the original, but the news can come while the first answer is still on its way, and would then be missed. The list asks as often, and an answer about a session that has not changed [takes a few milliseconds](0013-session-api.md#what-it-costs).
 
 A page that nobody sees asks for nothing, and asks for everything once it is seen. The data of an event is checked with a schema of the contract's type, as every answer is. No event concerns the [settings](0024-page-for-the-settings.md#when-it-asks), so only "everything" has them asked for again.
 

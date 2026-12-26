@@ -1,5 +1,5 @@
 import { aSession } from "./session-list.test-helper";
-import { SessionDetails } from "@claude-lens/contract";
+import { OriginalSession, SessionDetails } from "@claude-lens/contract";
 
 /** A made-up session as its own page gets it, about which nothing is in doubt. A test names only what it is about. */
 export function aDetailedSession(differences: Partial<SessionDetails> = {}): SessionDetails {
@@ -14,6 +14,17 @@ export function aDetailedSession(differences: Partial<SessionDetails> = {}): Ses
     },
     missingPrices: [],
     rowsNotUnderstood: 0,
+    branchedFrom: null,
+    ...differences,
+  };
+}
+
+/** The made-up session that another one was branched from, which the history has. A test names only what it is about. */
+export function anOriginal(differences: Partial<OriginalSession> = {}): OriginalSession {
+  return {
+    id: "7b1d4e90-0000-4000-8000-000000000002",
+    title: "Find the flaky login test",
+    isInHistory: true,
     ...differences,
   };
 }

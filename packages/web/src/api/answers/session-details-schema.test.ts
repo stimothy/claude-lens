@@ -1,11 +1,15 @@
 import { expect, test } from "vitest";
 
-import { aDetailedSession } from "../session-details.test-helper";
+import { aDetailedSession, anOriginal } from "../session-details.test-helper";
 import { pathsIn, withValueAt } from "./broken-answers.test-helper";
 import { SESSION_DETAILS } from "./session-details-schema";
 import { SessionDetails } from "@claude-lens/contract";
 
-const DETAILS: SessionDetails = aDetailedSession({ missingPrices: [{ unknown: "model", calls: 1 }] });
+const DETAILS: SessionDetails = aDetailedSession({
+  missingPrices: [{ unknown: "model", calls: 1 }],
+  branchedFrom: anOriginal(),
+});
+const FLAGS: string[] = ["isIncomplete", "branchedFrom.isInHistory"];
 
 test("a session passes as it is, with everything that can be unknown", (): void => {
   const details: SessionDetails = aDetailedSession({
@@ -22,6 +26,7 @@ test("a session passes as it is, with everything that can be unknown", (): void 
       { unknown: "serviceTier", calls: 2 },
       { unknown: "processingPlace", calls: 1 },
     ],
+    branchedFrom: anOriginal({ title: null, isInHistory: false }),
   });
 
   const checked: SessionDetails = SESSION_DETAILS.parse(details);
@@ -31,7 +36,7 @@ test("a session passes as it is, with everything that can be unknown", (): void 
 
 test.each(pathsIn(DETAILS))("a session without the right value at %s is refused", (path: string): void => {
   const missing: unknown = withValueAt(DETAILS, path, undefined);
-  const wrong: unknown = withValueAt(DETAILS, path, path === "isIncomplete" ? 1 : true);
+  const wrong: unknown = withValueAt(DETAILS, path, FLAGS.includes(path) ? 1 : true);
 
   expect(SESSION_DETAILS.safeParse(missing).success).toBe(false);
   expect(SESSION_DETAILS.safeParse(wrong).success).toBe(false);

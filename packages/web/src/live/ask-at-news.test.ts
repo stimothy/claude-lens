@@ -2,7 +2,6 @@ import { expect, test } from "vitest";
 
 import {
   DETAILS_OF_SESSIONS,
-  detailsOfSession,
   EVERYTHING,
   READING_STATE_KEY,
   SERIES_OF_SESSIONS,
@@ -19,9 +18,8 @@ test.each<[News, boolean, unknown[]]>([
     false,
     [
       ["news", SESSION_LISTS],
-      ["news", detailsOfSession("a")],
+      ["news", DETAILS_OF_SESSIONS],
       ["news", seriesOfSession("a")],
-      ["news", detailsOfSession("b")],
       ["news", seriesOfSession("b")],
     ],
   ],

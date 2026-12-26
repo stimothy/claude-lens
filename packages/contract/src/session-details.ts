@@ -27,6 +27,16 @@ export interface SessionContext {
   tokens: TokenUsage;
 }
 
+/** The session that another one was branched from, as the page of the branch names it. */
+export interface OriginalSession {
+  /** The ID that Claude Code gave the session. */
+  id: string;
+  /** Its title by the rule of the list. It is `null` without one, and also when the history does not have the session. */
+  title: string | null;
+  /** Whether the history has the session, so that it has a page of its own. */
+  isInHistory: boolean;
+}
+
 /** Everything that the server tells about one session as a whole. */
 export interface SessionDetails extends SessionSummary {
   /** How many agents the session has started, without its main conversation. */
@@ -37,4 +47,9 @@ export interface SessionDetails extends SessionSummary {
   missingPrices: MissingPrice[];
   /** How many rows of the transcripts the server could not read or did not know. What they said is missing here. */
   rowsNotUnderstood: number;
+  /**
+   * The session that this one was branched from, whose calls do not count here. For a branch of a branch it is the one
+   * between. It is `null` when the server knows of none.
+   */
+  branchedFrom: OriginalSession | null;
 }

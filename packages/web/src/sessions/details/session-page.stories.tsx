@@ -15,7 +15,7 @@ import {
 import { ApiInMemory } from "../../api/api-in-memory.test-helper";
 import { aFailure, anExcerpt, aReading } from "../../api/reading-state.test-helper";
 import { heldAnswers } from "../../api/server-answers.test-helper";
-import { aDetailedSession } from "../../api/session-details.test-helper";
+import { aDetailedSession, anOriginal } from "../../api/session-details.test-helper";
 import { anotherUsage } from "../../api/session-list.test-helper";
 import { anEmptySeries, aSeries, MadeUpBucket } from "../../api/session-series.test-helper";
 import { Corner, cornersOf, DASHED_LINE, LINE } from "../../charts/drawing.test-helper";
@@ -33,6 +33,8 @@ const UNSEEN_PIXELS = 1;
 const NOT_CHECKED = "Dashed: at least this much, because the newest calls are not yet checked for web searches.";
 const LONG_WORD: string = "a".repeat(200);
 const ANOTHER_MODEL: SessionModel = { id: "claude-haiku-5-5", name: "Haiku 5.5" };
+// The longest ID that the server reads from a row about origins.
+const LONG_ID: string = "b".repeat(64);
 const YEAR_IN_MILLISECONDS: number = 365 * 24 * 3_600_000;
 const SHARE_OF_A_CHEAPER_MODEL = 0.2;
 // The least room in which the facts stand at the side.
@@ -67,6 +69,12 @@ export const NoPrice: StoryObj<typeof SessionPage> = { play: expectNoFigures };
 
 /** A session of which the server knows next to nothing, such as one that has only just begun. */
 export const NothingKnown: StoryObj<typeof SessionPage> = { play: expectUnknownFacts };
+
+/**
+ * A session that was branched from another one. It names that one as the list does and leads to it, and says that only its
+ * own calls count. One that the history does not have is named by its ID and has no page to lead to.
+ */
+export const Branch: StoryObj<typeof SessionPage> = { play: expectOriginalToBeNamed };
 
 /** The longest texts and figures. Whether they fit is left to the check that follows every story. */
 export const LongTextsAndFigures: StoryObj<typeof SessionPage> = { play: showLongTexts };
@@ -369,6 +377,45 @@ async function expectUnknownFacts({ canvas, mount }: StoryContext<SessionPagePro
   await expect(factsOf(canvas)).toContain("Context at the last call: 1 token");
 }
 
+async function expectOriginalToBeNamed({ canvas, mount }: StoryContext<SessionPageProps>): Promise<void> {
+  const page: ShownPage = await showPage(mount);
+  const links = (): [string, string | null][] =>
+    within(canvas.getByRole("region", { name: "Facts" }))
+      .getAllByRole("link")
+      .map((link: HTMLElement): [string, string | null] => [link.textContent, link.getAttribute("href")]);
+
+  page.api.details.answer(aDetailedSession({ branchedFrom: anOriginal() }));
+  await waitFor((): Promise<void> => expect(factsOf(canvas)).toContain("Branched from: Find the flaky login test"));
+  await expect(canvas.getByText(/^Only the calls that were made in this session count here\./)).toBeVisible();
+  await expect(links()).toEqual([
+    ["What BITE and Cost mean", "/figures"],
+    ["Find the flaky login test", `/sessions/${anOriginal().id}`],
+    ["Which calls count", "/figures"],
+  ]);
+  await expect(document.title).toBe("3f9c2a71 - claude-lens");
+
+  await answerWith(page, aDetailedSession({ branchedFrom: anOriginal({ title: " " }) }));
+  await waitFor((): Promise<void> => expect(factsOf(canvas)).toContain("Branched from: Untitled session 7b1d4e90"));
+  await expect(links()).toContainEqual(["Untitled session 7b1d4e90", `/sessions/${anOriginal().id}`]);
+
+  await answerWith(page, aDetailedSession());
+  await waitFor((): Promise<void> => expect(factsOf(canvas).join()).not.toContain("Branched from"));
+  await expect(canvas.queryByText(/^Only the calls/)).toBeNull();
+
+  // The check that follows sees whether an ID without a link breaks in a narrow window.
+  await answerWith(
+    page,
+    aDetailedSession({ branchedFrom: anOriginal({ id: LONG_ID, title: null, isInHistory: false }) }),
+  );
+
+  await waitFor((): Promise<void> => expect(factsOf(canvas)).toContain(`Branched from: ${LONG_ID}`));
+  await expect(canvas.getByText(/^Only the calls that were made in this session count here\./)).toBeVisible();
+  await expect(links()).toEqual([
+    ["What BITE and Cost mean", "/figures"],
+    ["Which calls count", "/figures"],
+  ]);
+}
+
 async function showLongTexts({
   canvas,
   canvasElement,
@@ -415,6 +462,7 @@ async function showLongTexts({
       },
       missingPrices: [{ unknown: "processingPlace", calls: 1_234_566 }],
       rowsNotUnderstood: 1_234_567_890,
+      branchedFrom: anOriginal({ id: LONG_ID, title: LONG_WORD }),
     }),
   );
 

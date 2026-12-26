@@ -1,8 +1,11 @@
-import { Formats } from "../../figures";
+import { Link } from "react-router";
+
+import { CountedCallsLink, Formats } from "../../figures";
+import { addressOfSession } from "../places";
 import { Doubts, Fact, Facts, Figure, Moment, TextFact } from "../session-facts";
-import { biteOf, costOf, doubtsOf, modelsOf, projectOf } from "../session-figures";
+import { biteOf, costOf, doubtsOf, modelsOf, projectOf, titleOf } from "../session-figures";
 import { WORDING } from "../wording";
-import { SessionDetails } from "@claude-lens/contract";
+import { OriginalSession, SessionDetails } from "@claude-lens/contract";
 
 /** What the facts need from the page. */
 export interface FactsOfSessionProps {
@@ -10,6 +13,10 @@ export interface FactsOfSessionProps {
   session: SessionDetails;
   /** Writes the figures and the times. */
   formats: Formats;
+}
+
+interface OriginalOfBranchProps {
+  original: OriginalSession;
 }
 
 /** What is known of a session. This is the one place that decides on what its page shows of it and in which order. */
@@ -36,9 +43,29 @@ export function FactsOfSession({ session, formats }: FactsOfSessionProps): React
         <TextFact name={WORDING.models}>{modelsOf(session)}</TextFact>
         <TextFact name={WORDING.project}>{projectOf(session)}</TextFact>
         <TextFact name={WORDING.sessionId}>{session.id}</TextFact>
+        {session.branchedFrom !== null && <OriginalOfBranch original={session.branchedFrom} />}
       </Facts>
       <Doubts doubts={[...doubtsOf(session, formats, session.missingPrices), ...missingRowsOf(session, formats)]} />
     </>
+  );
+}
+
+/**
+ * The session that this one was branched from. Whoever does not know of the branch would miss the calls that it copied, so
+ * a sentence says that they do not count here.
+ */
+function OriginalOfBranch({ original }: OriginalOfBranchProps): React.ReactElement {
+  return (
+    <TextFact
+      name={WORDING.branchedFrom}
+      note={
+        <>
+          {WORDING.onlyOwnCalls} <CountedCallsLink />
+        </>
+      }
+    >
+      {original.isInHistory ? <Link to={addressOfSession(original.id)}>{titleOf(original)}</Link> : original.id}
+    </TextFact>
   );
 }
 

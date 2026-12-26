@@ -3,7 +3,7 @@ id: "0013"
 title: Session API
 description: "Which routes tell the pages about sessions and the reading, which events say that something changed, what each answer holds and may leave open, how the figures are worked out, how a running session is recognized, and what a page has to keep to."
 createdAt: 2026-12-24T22:16:05Z
-updatedAt: 2026-12-26T09:32:49Z
+updatedAt: 2026-12-26T20:43:38Z
 ---
 
 # Session API
@@ -50,7 +50,7 @@ Every answer carries [the headers of the server](0012-http-server.md#the-answers
 
 ## What an answer shows of a session
 
-The list and the answer about one session show the session's title and the folder of its project, and so may anything that can reach the server. Of the other [texts of the history](0009-session-store.md#texts) no route shows any: not the initial prompt, a recap or the description of an agent. Neither the branch nor the path of a transcript is shown. The series holds only times and figures.
+The list and the answer about one session show the session's title and the folder of its project, and so may anything that can reach the server. The answer about a branch also shows the title of its original. Of the other [texts of the history](0009-session-store.md#texts) no route shows any: not the initial prompt, a recap or the description of an agent. Neither the branch nor the path of a transcript is shown. The series holds only times and figures.
 
 ### In the list
 
@@ -75,7 +75,7 @@ The `usage` holds the BITE, the cost, the tokens by kind and the web searches. T
 
 ### On its own
 
-A session on its own has all fields of the list and four more:
+A session on its own has all fields of the list and five more:
 
 | Field | What it says |
 | --- | --- |
@@ -83,8 +83,11 @@ A session on its own has all fields of the list and four more:
 | `context` | How full the context was at the last call of the main conversation. `null` while that has made no call |
 | `missingPrices` | For how many calls no price is known, by the property that the catalog lacks |
 | `rowsNotUnderstood` | How many rows of the transcripts were of an unknown kind or could not be read. A row of which only a part was unknown is not among them |
+| `branchedFrom` | [The session that this one was branched from](0021-copies-of-a-transcript.md#what-a-branch-says-of-itself), whose calls do not count here. `null` when no such session is known |
 
 **The context** is the prompt of the call: its uncached input, what it wrote to the cache and what it read from there. This is the same count as Claude Code's own status line shows, whose [documentation](https://code.claude.com/docs/en/statusline) says that `context_window.total_input_tokens` "is the sum of input_tokens, cache_creation_input_tokens, and cache_read_input_tokens". The tokens that the model wrote are not in it. They stand beside it in `tokens`, together with the parts. How large a share of the window this is, the answer leaves out.
+
+**The original of a branch** is told with three fields. `id` is its ID, and `isInHistory` says whether the history has it, so that the page of the branch can lead to it. `title` follows the same rule as in the list. It is `null` for a session without a title and for one that the history does not have. One look-up by the key of the branch finds all three, and it goes through no agent and no call.
 
 ### Over time
 
@@ -212,6 +215,7 @@ The [live updates](0015-live-updates.md) of the web app keep to the rules on the
 - **It asks for everything that it shows each time its stream opens**, also when it opens again by itself. The `EventSource` of a browser says so with its event `open`. It asks after that and not before, so nothing can change unseen between the answer and the stream.
 - **It opens a new stream itself after a refusal.** An `EventSource` connects again by itself when a stream ends, but gives up when the answer is an error such as the status 503.
 - **All pages of a browser share one stream.** A browser keeps at most six connections to one address open, and a stream holds one for as long as it lasts. With a stream for each page, the sixth open page would leave no connection for any request, not even for the one that stops the server.
+- **It takes news of any session as news of the one that it shows as a whole**, because the answer about a branch names another session, which can be saved later or get another title.
 - **It takes the status 404 for a session from an event as nothing to show**, and not as an error. The event can name a session that the history does not have, or not yet, such as one whose only transcript cannot be opened.
 - **It has at most one request in flight for a session as a whole, and one for its series.** When it learns meanwhile that the session has changed, it asks once more after the answer. It never cancels a request because of a change: while a session is being saved to again and again, no request would ever end.
 - **It loads everything of the list that it shows again when it learns of a change**, and shows each ID once. A page that shows one part at a time asks for this part again, and one that joins several parts asks for them again from the start. Adding only the next part to what was loaded before can [leave a session out or show it twice](#in-the-list).
@@ -236,12 +240,12 @@ Four limits follow from the way the figures are worked out:
 
 - **A session that is being saved to gains nothing from what is remembered.** Its sums are worked out anew after each saving.
 - **Every request for a series goes through all calls from the start of the session**, also for a short part at its end, because the running totals begin there.
-- **A session that is watched while it runs is gone through again and again.** Each event that names it starts one pass over all its calls for the session as a whole and one for its series. A second page that shows the same session adds a pass for its own series. An event comes at most [once a second](#the-events), and a page asks once more only after an answer, so a large session is read as fast as the server can answer, and not faster.
+- **A session that is watched while it runs is gone through again and again.** Each event that names it starts one pass over all its calls for the session as a whole and one for its series. A second page that shows the same session adds a pass for its own series. An event comes at most [once a second](#the-events), and a page asks once more only after an answer, so a large session is read as fast as the server can answer, and not faster. An event about other sessions makes the page ask for the session as a whole [too](0015-live-updates.md#what-a-page-asks-for). Nothing was saved for it then, so its sums are still remembered and its calls are not gone through again.
 - **The list looks at every agent of the history** to find the latest activity, because no index knows it.
 
 ## How it is tested
 
-The counters, the order of saving and asking, and the controller have unit tests without a database. The queries are tested against a real one, and a test reads SQLite's plan for the calls of a session and for the last one of a conversation. Integration tests save between two slices, read made-up markers in a temporary folder, and ask a running server for all routes. Some of these fail when a text shows in an answer that must not be there, when the server answers nobody else while it works, and when it works on after the page has left. The unit tests of the events and their second move a made-up clock on, one step at a time. Tests with a running server add a row to a made-up transcript, make the missing folder of the transcripts, forbid the reading of a transcript and allow it again, and start a made-up session, and wait each time for the event. Such a server reads real files, so it can set the timer that holds an event back only after a step of the clock. After a single step, the event would then never come. The clock of these tests, `ServerClock`, therefore goes on step by step until the event has come, and [the linter](0004-workspace-and-checks.md#import-boundaries) refuses to import the clock with single steps in an integration test. No test measures time.
+The counters, the order of saving and asking, and the controller have unit tests without a database. The queries are tested against a real one, and tests read SQLite's plan for the calls of a session, for the last one of a conversation and for the original of a branch. Integration tests save between two slices, read made-up markers in a temporary folder, and ask a running server for all routes. Others have a running server read the made-up transcripts of a session, of its branch and of a branch of that one. Some of these fail when a text shows in an answer that must not be there, when the server answers nobody else while it works, and when it works on after the page has left. The unit tests of the events and their second move a made-up clock on, one step at a time. Tests with a running server add a row to a made-up transcript, make the missing folder of the transcripts, forbid the reading of a transcript and allow it again, and start a made-up session, and wait each time for the event. Such a server reads real files, so it can set the timer that holds an event back only after a step of the clock. After a single step, the event would then never come. The clock of these tests, `ServerClock`, therefore goes on step by step until the event has come, and [the linter](0004-workspace-and-checks.md#import-boundaries) refuses to import the clock with single steps in an integration test. No test measures time.
 
 The checks in CI run all of these tests on Linux. They also run the [tests of the whole flow](0004-workspace-and-checks.md#the-tests-of-the-whole-flow) there, in which pages ask the built server and listen to its events. The markers and transcripts of all these tests are made up, so those that a real Claude Code writes on Linux are untried.
 

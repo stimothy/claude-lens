@@ -31,6 +31,13 @@
   text-align: end;
 }
 
+.facts .note {
+  flex-basis: 100%;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+  text-align: start;
+}
+
 /* The place of the facts is the nearest container around them. A large text in a narrow window leaves no room for more. */
 @container (width >= 14rem) {
   .facts .main dd {

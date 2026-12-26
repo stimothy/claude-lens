@@ -58,6 +58,8 @@ export const WORDING = {
   facts: "Facts",
   project: "Project",
   sessionId: "Session ID",
+  branchedFrom: "Branched from",
+  onlyOwnCalls: "Only the calls that were made in this session count here.",
   contextAtLastCall: "Context at the last call",
   tokensInContext: (tokens: string, isOne: boolean): string => `${tokens} ${isOne ? "token" : "tokens"}`,
   startToLastActivity: "From start to last activity",

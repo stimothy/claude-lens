@@ -4,7 +4,7 @@ import { CallSlice } from "../figures/call-repository";
 import { FiguresService } from "../figures/figures-service";
 import { RecordedCall } from "../figures/recorded-call";
 import { aRecordedCall, CATALOG } from "../figures/recorded-call.test-helper";
-import { SessionExtent, SessionFacts } from "./overview-repository";
+import { OriginalFacts, SessionExtent, SessionFacts } from "./overview-repository";
 import { OverviewService } from "./overview-service";
 import { RunningSessionsReading } from "./running-sessions";
 import { SessionDetails, SessionList, SessionSummary } from "@claude-lens/contract";
@@ -148,6 +148,30 @@ test("a session on its own is told with its agents, its context and what is miss
   });
 });
 
+test.each<[string, OriginalFacts | null, SessionDetails["branchedFrom"]]>([
+  ["the title that the user gave it", original(), { id: "session-0", title: "Rolls", isInHistory: true }],
+  [
+    "the generated title without one of the user",
+    original({ customTitle: null }),
+    { id: "session-0", title: "Baking rolls", isInHistory: true },
+  ],
+  [
+    "its ID alone when the history does not have it",
+    original({ isInHistory: false, customTitle: null, generatedTitle: null }),
+    { id: "session-0", title: null, isInHistory: false },
+  ],
+  ["nothing when the session is no branch", null, null],
+])(
+  "the original of a session is told with %s",
+  async (_case: string, found: OriginalFacts | null, branchedFrom: SessionDetails["branchedFrom"]): Promise<void> => {
+    const parts: MadeUpParts = { sessions: [facts()], extent: { original: found } };
+
+    const details: SessionDetails | null = await serviceFor(parts).details("session-1", NEVER);
+
+    expect(details?.branchedFrom).toEqual(branchedFrom);
+  },
+);
+
 test("a session whose main conversation made no call has no context", async (): Promise<void> => {
   const details: SessionDetails | null = await serviceFor({ sessions: [facts()] }).details("session-1", NEVER);
 
@@ -178,7 +202,13 @@ function serviceFor({
       listAfter: (_position: unknown, limit: number): SessionFacts[] => sessions.slice(0, limit),
       find: (id: string): SessionFacts | null =>
         sessions.find(({ sessionId }: SessionFacts): boolean => sessionId === id) ?? null,
-      extentOf: (): SessionExtent => ({ agents: 0, lastMainCall: null, rowsNotUnderstood: 0, ...extent }),
+      extentOf: (): SessionExtent => ({
+        agents: 0,
+        lastMainCall: null,
+        rowsNotUnderstood: 0,
+        original: null,
+        ...extent,
+      }),
     },
     figures: new FiguresService(
       {
@@ -192,6 +222,16 @@ function serviceFor({
     catalog: CATALOG,
     incompleteSessions: (): ReadonlySet<string> => new Set(incomplete),
   });
+}
+
+function original(changes: Partial<OriginalFacts> = {}): OriginalFacts {
+  return {
+    sessionId: "session-0",
+    isInHistory: true,
+    customTitle: "Rolls",
+    generatedTitle: "Baking rolls",
+    ...changes,
+  };
 }
 
 function facts(changes: Partial<SessionFacts> = {}): SessionFacts {
