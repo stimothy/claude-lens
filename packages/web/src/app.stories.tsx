@@ -13,7 +13,7 @@ import {
 import { ApiInMemory } from "./api/api-in-memory.test-helper";
 import { aFailure, anExcerpt, aReading } from "./api/reading-state.test-helper";
 import { heldAnswers } from "./api/server-answers.test-helper";
-import { aDetailedSession } from "./api/session-details.test-helper";
+import { aDetailedSession, anOriginal } from "./api/session-details.test-helper";
 import { aList, anotherUsage, aSession } from "./api/session-list.test-helper";
 import { aSeries } from "./api/session-series.test-helper";
 import { someSettings } from "./api/settings-overview.test-helper";
@@ -28,7 +28,7 @@ import { appRoutes } from "./routes";
 import { ThemeChoices } from "./theme";
 import { followSavedChoice } from "./theme/theme-choice";
 import { ThemeChoicesInMemory } from "./theme/theme-choices.test-helper";
-import { SessionSummary } from "@claude-lens/contract";
+import { OriginalSession, SessionDetails, SessionSummary } from "@claude-lens/contract";
 
 // In CSS pixels. The accessibility check asks for the same, but not of a field that stands inside its label.
 const LEAST_SIZE_FOR_TOUCH = 24;
@@ -48,7 +48,7 @@ export const WayThroughTheList: StoryObj<typeof App> = { play: walkThroughTheLis
 export const WayToASession: StoryObj<typeof App> = { play: goToASessionAndBack };
 
 /**
- * The page of a session as most sessions have it, in its whole frame and with a line for a doubt below each chart. In a wide
+ * The page of a session in its whole frame, with a line for a doubt below each chart and the one of a branch. In a wide
  * window, the facts stand at the side and all of it fits into 900 pixels, both charts among it. In a narrow one the facts
  * stand above the rest.
  */
@@ -82,11 +82,17 @@ export const BackDuringARequest: StoryObj<typeof App> = { play: comeBackDuringAR
 export const WayBetweenSessions: StoryObj<typeof App> = { play: goBetweenSessions };
 
 /**
- * What the server says of a change reaches the page of the session that it is about, and the list is not asked for
- * meanwhile. A session that the server does not know yet appears by itself, and then its charts, which only news of its calls
- * asks for again.
+ * What the server says of a change reaches the page of a session, also when it is about another one, and the list is
+ * not asked for meanwhile. The calls over time are asked for only when the change is about this session. A session that
+ * the server does not know yet appears by itself, and then its charts, which only news of its calls asks for again.
  */
 export const LiveSession: StoryObj<typeof App> = { play: followOneSession };
+
+/**
+ * A branch whose original is read later. The link to it appears by itself, also when the news comes while the page does not
+ * know yet that the session is a branch, and leads to the page of the original.
+ */
+export const LiveBranch: StoryObj<typeof App> = { play: followToTheOriginal };
 
 /**
  * What the server says of a change reaches the list, also when it comes during a request. When the stream is lost, a notice
@@ -256,6 +262,7 @@ async function expectSessionInView({ canvas, canvasElement, mount }: StoryContex
       calls: 4,
       usage: anotherUsage({ callsWithoutPrice: 1 }),
       missingPrices: [{ unknown: "model", calls: 1 }],
+      branchedFrom: anOriginal(),
     }),
   );
   await waitFor((): Promise<void> => expect(api.seriesRequests.inFlight).toBe(1));
@@ -449,8 +456,6 @@ async function followOneSession({ canvas, mount }: StoryContext<AppProps>): Prom
   api.details.answer(null);
   await canvas.findByText(/^claude-lens does not know this session/);
 
-  live.send({ kind: "sessions", sessionIds: ["another"] });
-  await expect(api.details.asked).toHaveLength(1);
   live.send({ kind: "sessions", sessionIds: null });
   await waitFor((): Promise<void> => expect(api.details.asked).toHaveLength(2));
   api.details.answer(null);
@@ -473,8 +478,10 @@ async function followOneSession({ canvas, mount }: StoryContext<AppProps>): Prom
   await canvas.findAllByRole("img");
   live.send({ kind: "running" });
   live.send({ kind: "sessions", sessionIds: ["another"] });
-  await waitFor((): Promise<void> => expect(api.details.asked).toHaveLength(5));
-  api.details.answer(aDetailedSession({ id: "shown", title: "Just begun", running: "running" }));
+  for (const requests of [5, 6]) {
+    await waitFor((): Promise<void> => expect(api.details.asked).toHaveLength(requests));
+    api.details.answer(aDetailedSession({ id: "shown", title: "Just begun", running: "running" }));
+  }
   await waitFor((): Promise<void> => expect(server.client.isFetching({ queryKey: DETAILS_OF_SESSIONS })).toBe(0));
   await expect(api.seriesRequests.asked).toHaveLength(1);
   live.send({ kind: "sessions", sessionIds: ["shown"] });
@@ -492,6 +499,34 @@ async function followOneSession({ canvas, mount }: StoryContext<AppProps>): Prom
   await canvas.findByRole("heading", { level: 1, name: "Back again" });
   await waitFor((): Promise<void> => expect(api.seriesRequests.asked).toHaveLength(3));
   await expect(api.asked).toEqual([]);
+}
+
+async function followToTheOriginal({ canvas, mount }: StoryContext<AppProps>): Promise<void> {
+  const api = new ApiInMemory();
+  const live = new LiveUpdatesInMemory();
+  const server: ServerAnswers = heldAnswers(api);
+  askAtNews(live, server.gate, { hidden: false });
+  await mount(<App router={routerAt("/sessions/branch", routesTo(api, new ThemeChoicesInMemory(), server, live))} />);
+  const branch = (original: Partial<OriginalSession>): SessionDetails =>
+    aDetailedSession({ id: "branch", title: "Branch", branchedFrom: anOriginal({ id: "original", ...original }) });
+
+  // The history got to know the original after it had worked out this answer.
+  live.send({ kind: "sessions", sessionIds: ["original"] });
+  api.details.answer(branch({ title: null, isInHistory: false }));
+  await expect(await canvas.findByText("original")).toBeVisible();
+  await expect(canvas.queryByRole("link", { name: "original" })).toBeNull();
+  await waitFor((): Promise<void> => expect(api.details.asked).toHaveLength(2));
+  api.details.answer(branch({ title: null }));
+  await canvas.findByRole("link", { name: "Untitled session original" });
+  live.send({ kind: "sessions", sessionIds: ["original"] });
+  await waitFor((): Promise<void> => expect(api.details.asked).toHaveLength(3));
+  api.details.answer(branch({ title: "Original" }));
+  await userEvent.click(await canvas.findByRole("link", { name: "Original" }));
+
+  await waitFor((): Promise<void> => expect(api.details.asked).toEqual(["branch", "branch", "branch", "original"]));
+  api.details.answer(aDetailedSession({ id: "original", title: "Original" }));
+  await expect(await canvas.findByRole("heading", { level: 1, name: "Original" })).toBeVisible();
+  await expect(canvas.queryByText("Branched from")).toBeNull();
 }
 
 async function followTheServer({ canvas, mount }: StoryContext<AppProps>): Promise<void> {

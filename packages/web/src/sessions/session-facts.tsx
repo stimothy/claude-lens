@@ -17,6 +17,8 @@ export interface FactProps {
   children: React.ReactNode;
   /** Whether it is one of the few figures that matter most. */
   isMain?: boolean;
+  /** Says below the fact what follows from it. */
+  note?: React.ReactNode;
 }
 
 /** What a figure needs. */
@@ -45,19 +47,20 @@ export function Facts({ children }: FactsProps): React.ReactElement {
 }
 
 /** One fact at the end of the line on which its name stands, or below the name when both do not fit on it. */
-export function Fact({ name, children, isMain = false }: FactProps): React.ReactElement {
+export function Fact({ name, children, isMain = false, note }: FactProps): React.ReactElement {
   return (
     <div className={isMain ? styles.main : undefined}>
       <dt>{name}</dt>
       <dd>{children}</dd>
+      {note !== undefined && <dd className={styles.note}>{note}</dd>}
     </div>
   );
 }
 
 /** A fact whose text can be longer than its column and then breaks anywhere. No figure may do so. */
-export function TextFact({ name, children }: FactProps): React.ReactElement {
+export function TextFact({ name, children, note }: FactProps): React.ReactElement {
   return (
-    <Fact name={name}>
+    <Fact name={name} note={note}>
       <span className={styles.text}>{children}</span>
     </Fact>
   );

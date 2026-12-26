@@ -9,3 +9,8 @@ export const ADDRESS_OF_MEANING = "/figures";
 export function MeaningLink(): React.ReactElement {
   return <Link to={ADDRESS_OF_MEANING}>{WORDING.title}</Link>;
 }
+
+/** Leads to the same page, for whoever sees fewer calls than expected. It names the part that says which calls count. */
+export function CountedCallsLink(): React.ReactElement {
+  return <Link to={ADDRESS_OF_MEANING}>{WORDING.calls}</Link>;
+}

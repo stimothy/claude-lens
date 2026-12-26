@@ -7,11 +7,12 @@ import { reachHistory } from "../history-access";
 import { FIND_SESSION } from "../session/agent-statements";
 import { STORED_TIME } from "../stored-time";
 import { ListPosition } from "./list-position";
-import { OverviewRepository, SessionExtent, SessionFacts } from "./overview-repository";
+import { OriginalFacts, OverviewRepository, SessionExtent, SessionFacts } from "./overview-repository";
 import {
   COUNT_AGENTS,
   COUNT_PROBLEM_ROWS,
   FIND_LAST_MAIN_CALL,
+  FIND_ORIGINAL,
   FIND_SESSION_FACTS,
   LIST_SESSION_KEYS,
 } from "./overview-statements";
@@ -35,6 +36,13 @@ const FACTS_ROW: z.ZodType<SessionFacts> = z.object({
   lastActiveAt: STORED_TIME,
 });
 
+const ORIGINAL_ROW: z.ZodType<OriginalFacts> = z.object({
+  sessionId: z.string(),
+  isInHistory: z.int().transform((flag: number): boolean => flag !== 0),
+  customTitle: TEXT,
+  generatedTitle: TEXT,
+});
+
 /** Finds sessions in the SQLite database. */
 export class DatabaseOverviewRepository implements OverviewRepository {
   private readonly listKeys: StatementSync;
@@ -43,6 +51,7 @@ export class DatabaseOverviewRepository implements OverviewRepository {
   private readonly countAgents: StatementSync;
   private readonly findLastMainCall: StatementSync;
   private readonly countProblemRows: StatementSync;
+  private readonly findOriginal: StatementSync;
 
   /** Takes a connection to a database whose tables are up to date. */
   constructor(database: DatabaseSync) {
@@ -52,6 +61,7 @@ export class DatabaseOverviewRepository implements OverviewRepository {
     this.countAgents = database.prepare(COUNT_AGENTS);
     this.findLastMainCall = database.prepare(FIND_LAST_MAIN_CALL);
     this.countProblemRows = database.prepare(COUNT_PROBLEM_ROWS);
+    this.findOriginal = database.prepare(FIND_ORIGINAL);
   }
 
   /** @inheritDoc */
@@ -81,6 +91,7 @@ export class DatabaseOverviewRepository implements OverviewRepository {
       agents: COUNT_ROW.parse(this.countAgents.get({ sessionKey })).count,
       lastMainCall: this.lastMainCallOf(sessionKey),
       rowsNotUnderstood: COUNT_ROW.parse(this.countProblemRows.get({ sessionKey })).count,
+      original: this.originalOf(sessionKey),
     }));
   }
 
@@ -92,5 +103,11 @@ export class DatabaseOverviewRepository implements OverviewRepository {
     const row: unknown = this.findLastMainCall.get({ sessionKey });
 
     return row === undefined ? null : RECORDED_CALL_ROW.parse(row).call;
+  }
+
+  private originalOf(sessionKey: number): OriginalFacts | null {
+    const row: unknown = this.findOriginal.get({ sessionKey });
+
+    return row === undefined ? null : ORIGINAL_ROW.parse(row);
   }
 }

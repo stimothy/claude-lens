@@ -3,10 +3,11 @@ import { FiguresService, SeriesRequest } from "../figures/figures-service";
 import { RecordedCall } from "../figures/recorded-call";
 import { modelOf, SessionFigures } from "../figures/usage-counter";
 import { cursorOf, ListPosition } from "./list-position";
-import { OverviewRepository, SessionExtent, SessionFacts } from "./overview-repository";
+import { OriginalFacts, OverviewRepository, SessionExtent, SessionFacts, SessionTitles } from "./overview-repository";
 import { projectFolder } from "./project-folder";
 import { RunningSessions, RunningSessionsReading } from "./running-sessions";
 import {
+  OriginalSession,
   RunningState,
   SessionContext,
   SessionDetails,
@@ -76,7 +77,7 @@ export class OverviewService {
     }
     const now: CurrentState = await this.currentState();
     const figures: SessionFigures = await this.sources.figures.sumsOf(sessionId, signal);
-    const { agents, lastMainCall, rowsNotUnderstood }: SessionExtent = this.sources.history.extentOf(
+    const { agents, lastMainCall, rowsNotUnderstood, original }: SessionExtent = this.sources.history.extentOf(
       session.sessionKey,
     );
 
@@ -86,6 +87,7 @@ export class OverviewService {
       context: lastMainCall === null ? null : this.contextAt(lastMainCall),
       missingPrices: figures.missingPrices,
       rowsNotUnderstood,
+      branchedFrom: original === null ? null : originalSessionOf(original),
     };
   }
 
@@ -122,7 +124,7 @@ function summaryOf(
 ): SessionSummary {
   return {
     id: session.sessionId,
-    title: session.customTitle ?? session.generatedTitle,
+    title: titleIn(session),
     project: projectFolder(session.folderBeforeWorktree, session.startFolder),
     startedAt: session.startedAt?.toISOString() ?? null,
     lastActiveAt: session.lastActiveAt?.toISOString() ?? null,
@@ -132,6 +134,14 @@ function summaryOf(
     usage,
     isIncomplete: incomplete.has(session.sessionId),
   };
+}
+
+function originalSessionOf(original: OriginalFacts): OriginalSession {
+  return { id: original.sessionId, title: titleIn(original), isInHistory: original.isInHistory };
+}
+
+function titleIn({ customTitle, generatedTitle }: SessionTitles): string | null {
+  return customTitle ?? generatedTitle;
 }
 
 function runningStateOf(sessionId: string, { sessionIds, isComplete }: RunningSessionsReading): RunningState {

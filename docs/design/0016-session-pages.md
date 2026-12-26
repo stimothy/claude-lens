@@ -3,7 +3,7 @@ id: "0016"
 title: Session pages
 description: "What the pages of the web app show of the sessions, what they say of what is not known, and what they do when the server gives no answer."
 createdAt: 2026-12-25T05:44:33Z
-updatedAt: 2026-12-26T16:07:35Z
+updatedAt: 2026-12-26T22:04:56Z
 ---
 
 # Session pages
@@ -19,7 +19,7 @@ BITE is a word that nobody knows from elsewhere, and somebody with a subscriptio
 - which calls count: a session that was branched in Claude Code shows only the calls that were made in it, and after a rewind the calls of the turns that were rewound away still count;
 - what the sign ≥ before a figure says.
 
-Every page that shows the two figures links to it and holds none of these texts itself. The link stands in the head of a panel, that of the list and that of the facts of a session. It is not on the names of the figures, because in a table such a link would look like one that sorts the column.
+Every page that shows the two figures links to it and holds none of these texts itself. Only the page of a [branch](#a-branch) says in one sentence of its own which calls count. The link stands in the head of a panel, that of the list and that of the facts of a session. It is not on the names of the figures, because in a table such a link would look like one that sorts the column.
 
 The page asks the server for nothing. It belongs to the topic `figures` and not to `sessions`, because the figures mean the same wherever they are shown, also on a later page that is about no single session. Its code stands in `figures/meaning/`.
 
@@ -77,7 +77,8 @@ These are the facts, from the top:
 - the number of API calls and the number of agents that the session has started;
 - the start, the last activity and **the time between the two**. Pauses are in it, and it is not the time that the session worked. While a session runs it does not tick, but follows the last activity. It is written with its largest unit and the next smaller one, such as "2 hr 53 min", and rounded down;
 - the models;
-- the folder of the project and the whole session ID.
+- the folder of the project and the whole session ID;
+- for a branch, [the session that it was branched from](#a-branch).
 
 One sentence each gives the reasons to doubt the figures. Calls without a known price and calls whose usage is not fully understood each have a sentence with their number, and one call can count in both. The one on web searches says how many are not in the cost.
 
@@ -86,13 +87,15 @@ One sentence each gives the reasons to doubt the figures. Calls without a known 
 - **Calls without a price.** The sentence about them names what [the price list](0005-pricing.md#what-is-reported) does not know, such as the model or the speed, each with the number of its calls.
 - **Rows that were not understood.** A sentence says how many rows of the transcripts these are, and that a figure can be too low if a call is among them. The figures do not become least ones because of it. The list does not learn of these rows, so the two pages would otherwise differ, and nobody knows how many of the rows are calls.
 
-**The page updates by itself**, as [Live updates](0015-live-updates.md#what-a-page-asks-for) explains. It asks for the session when it is shown, when an event names the session or names none, and when an event says that other sessions run than before. The first two reasons also make it ask for its calls over time. The list is not asked for meanwhile, but on the way back. Above the panels, the page says [what the reading does and whether a change was not told](0015-live-updates.md#the-state-of-the-reading). It leaves out what is wrong with files, which is about all sessions.
+**The page updates by itself**, as [Live updates](0015-live-updates.md#what-a-page-asks-for) explains. It asks for the session when it is shown, when an event says that something of any session changed, and when one says that other sessions run than before. It asks for its calls over time when it is shown and when an event names the session or names none. The list is not asked for meanwhile, but on the way back. Above the panels, the page says [what the reading does and whether a change was not told](0015-live-updates.md#the-state-of-the-reading). It leaves out what is wrong with files, which is about all sessions.
 
 When a request brings no session, the page mostly does the same as the list. It says why, keeps what it showed except whether the session runs and [what the charts say of now](#older-charts), and asks again in the same cases. One case is different: **a session that the server does not know**, status 404. The page then says so and shows nothing of an older answer, because that would no longer be true. This is no failure. An event can name a session before the history has it, and a session that was only just begun appears by itself, because the page asks again at the next event that can be about it. When a later request fails, the page says only why, because nobody knows then whether the server still does not know the session.
 
 **The tab of the browser is named by the first 8 characters of the session ID** and never by the title, also while the page waits. A browser keeps the names of tabs in its history, and may copy that to the servers of its maker when the user has it synchronize. A title says what a session was about.
 
 The router reads the characters `%2F` in an ID as a slash. A session whose own ID holds them therefore has no page: its link leads to the session that has a slash in their place, or to none. The IDs of Claude Code hold no such characters.
+
+A session whose ID is `.` or `..` has no page either, because these mean a place in an address and no name there. A link to it would lead to the list or to the first page, and encoding the dots does not help, because a browser reads `%2E` as a dot before it resolves the address. The list and the line "Branched from" therefore show the name of such a session without a link. Only a transcript that was made by hand can have such an ID.
 
 A title, a folder, an ID and the names of the models can be longer than a narrow window, and break anywhere. A number never does, because it would look like two. A fact that does not fit beside its name stands on the lines below it, still at the end. Where a large text in a narrow window leaves the page less than 14rem, the cost and the BITE are no larger than the other facts, so that a BITE of 13 digits still fits.
 
@@ -101,6 +104,12 @@ The table of the tokens therefore has two forms. Where it has at least 22rem of 
 What fits into the narrow form depends neither on the font nor on a count of digits. A half includes the small gap before its number. A number that is longer than its half shares its line with no other, however short that one is. The number for all calls then stands on the first line at the left, and ends a little past its head. The number for the last call stands on the line below and still ends below its own head. Nothing passes the edge as long as the longest number fits onto a line alone. In a window 320 pixels wide, two numbers of 11 digits still share a line in the [wide font of the component tests](0018-stories-and-component-tests.md#a-wide-font).
 
 The form on one line has no such rule, because it needs room for a word and two numbers. With exactly 22rem of room and in the wide font, two numbers of 11 digits stay inside the window but take more than two thirds of the table's room. Longer ones could pass the edge there.
+
+### A branch
+
+A session that was branched from another one shows [only the calls that were made in it](0021-copies-of-a-transcript.md#what-a-branch-says-of-itself). Somebody who does not know that it is a branch sees fewer calls than the conversation had that they remember, and could take that for a fault. The last of the facts therefore reads "Branched from". It names the original as the list does, by its title or by the first 8 characters of its ID, and leads to its page, unless its ID [is a dot or two](#the-page-of-a-session). When the history [does not have the original](0021-copies-of-a-transcript.md#what-a-branch-says-of-itself), its whole ID stands there without a link. Once the original is saved, the link appears [by itself](0015-live-updates.md#what-a-page-asks-for), and so does a new title of it.
+
+Below it stands "Only the calls that were made in this session count here." with the link "Which calls count" to the [page of meanings](#what-the-two-figures-mean), which says where the other calls count. The sentence is no reason to doubt the figures, so it has the color of a text that matters less and not that of a warning. A session that is no branch shows nothing of this, and the list does not mark a branch.
 
 ### How a session grew
 
@@ -158,4 +167,4 @@ While a newer answer for the charts is only on its way, the amount above a chart
 
 ## Where the look stands
 
-All three pages have the layout of the picked draft, Instrument ([D0141](../decisions/2026-12-26.md#d0141-the-tool-gets-the-look-of-the-draft-instrument-with-its-logo-and-two-charts)), with one difference: the draft shows the BITE and the cost in one chart with two axes, and the page has the two charts that the Commander asked for. Each part stands in one place: the box of a failed request and the panel in the topic `look`, a row of the list and its two forms in `list/table-of-sessions.tsx` and the style sheet beside it, the marks beside a title in `session-marks.tsx`, the page of meanings in `figures/meaning/`, the place of the three panels of a session in `details/details-of-session.tsx` and the style sheet beside it, its facts in `details/facts-of-session.tsx`, its tokens in `details/table-of-tokens.tsx`, its growth in `details/over-time/`, what the tables have in common and the button "Try again" in the [topic `look`](0010-web-app.md#the-shared-pieces), the charts in `charts/totals-over-time.tsx`, the facts and the sign ≥ in `session-facts.tsx`, every text in `wording.ts`, the size of a part of the list in `list/list-of-sessions.tsx`, and the formats in `figures/formats.ts`. Amounts and times follow the language and the time zone of the browser. The texts of the app are English.
+All three pages have the layout of the picked draft, Instrument ([D0141](../decisions/2026-12-26.md#d0141-the-tool-gets-the-look-of-the-draft-instrument-with-its-logo-and-two-charts)), with one difference: the draft shows the BITE and the cost in one chart with two axes, and the page has the two charts that the Commander asked for. Each part stands in one place: the box of a failed request and the panel in the topic `look`, a row of the list and its two forms in `list/table-of-sessions.tsx` and the style sheet beside it, the marks beside a title in `session-marks.tsx`, the page of meanings in `figures/meaning/`, the place of the three panels of a session in `details/details-of-session.tsx` and the style sheet beside it, its facts with the line of a branch in `details/facts-of-session.tsx`, its tokens in `details/table-of-tokens.tsx`, its growth in `details/over-time/`, what the tables have in common and the button "Try again" in the [topic `look`](0010-web-app.md#the-shared-pieces), the charts in `charts/totals-over-time.tsx`, the facts and the sign ≥ in `session-facts.tsx`, every text in `wording.ts`, the size of a part of the list in `list/list-of-sessions.tsx`, and the formats in `figures/formats.ts`. Amounts and times follow the language and the time zone of the browser. The texts of the app are English.

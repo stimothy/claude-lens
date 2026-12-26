@@ -5,12 +5,14 @@ import { HistoryUnavailableError } from "../history-unavailable-error";
 import { emptyStore, Store } from "../history.test-helper";
 import { ReadingProblem } from "../reading-progress";
 import { AgentStart } from "../session/agent-start";
+import { SessionOrigin, SessionTitle } from "../session/session-facts";
 import { TranscriptSection } from "../transcript-section";
 import {
   aCall,
   AGENT,
   agentOf,
   anAgentFile,
+  anOrigin,
   aProgress,
   aRequest,
   aSection,
@@ -22,8 +24,8 @@ import {
 } from "../transcript-section.test-helper";
 import { DatabaseOverviewRepository } from "./database-overview-repository";
 import { ListPosition } from "./list-position";
-import { SessionExtent, SessionFacts } from "./overview-repository";
-import { FIND_LAST_MAIN_CALL } from "./overview-statements";
+import { OriginalFacts, SessionExtent, SessionFacts } from "./overview-repository";
+import { FIND_LAST_MAIN_CALL, FIND_ORIGINAL } from "./overview-statements";
 
 test("a session comes back with its titles, its folders and its times", (): void => {
   const store: Store = emptyStore();
@@ -221,6 +223,63 @@ test("the rows that were not understood are added up over the files of a session
   expect(extentOf(store.database).rowsNotUnderstood).toBe(10);
 });
 
+test("the original of a branch comes back with its titles", (): void => {
+  const store: Store = emptyStore();
+  store.repository.save(aSection({ origins: [aBranchOf("session-0")] }));
+  saveOriginal(store, { titles: ["custom", "generated"] });
+
+  const { original }: SessionExtent = extentOf(store.database);
+
+  expect(original).toEqual({
+    sessionId: "session-0",
+    isInHistory: true,
+    customTitle: "custom title",
+    generatedTitle: "generated title",
+  });
+});
+
+test("an original that the history does not have comes back with its ID alone", (): void => {
+  const store: Store = emptyStore();
+  store.repository.save(aSection({ origins: [aBranchOf("session-0")] }));
+
+  const { original }: SessionExtent = extentOf(store.database);
+
+  expect(original).toEqual({ sessionId: "session-0", isInHistory: false, customTitle: null, generatedTitle: null });
+});
+
+test.each<[string, SessionOrigin[], string | null]>([
+  ["no origin", [], null],
+  ["itself as its origin", [anOrigin({ originSessionId: "session-1", via: "compact" })], null],
+  ["itself as its origin, in the words of a branch", [aBranchOf("session-1")], null],
+  ["an origin of an unknown kind", [anOrigin({ via: "something-new" })], null],
+  ["an origin of no kind", [anOrigin({ via: null })], null],
+  ["an origin by the other word for a branch", [anOrigin({ via: "fork" })], "session-0"],
+  [
+    "an origin and then itself",
+    [aBranchOf("session-0", 8), anOrigin({ originSessionId: "session-1", position: 9 })],
+    "session-0",
+  ],
+  ["two origins, the later one first", [aBranchOf("later", 9), aBranchOf("a-earlier", 8)], "later"],
+  ["two origins in one row", [aBranchOf("b", 8), aBranchOf("a", 8)], "a"],
+])(
+  "a session that names %s has the right original",
+  (_case: string, origins: SessionOrigin[], sessionId: string | null): void => {
+    const store: Store = emptyStore();
+    store.repository.save(aSection({ origins }));
+    store.repository.save(
+      aSection({
+        sessionId: "session-2",
+        origins: [{ ...aBranchOf("of-another-session"), sessionId: "session-2" }],
+        progress: aProgress({ fileId: "2", path: "/made-up/2.jsonl" }),
+      }),
+    );
+
+    const original: OriginalFacts | null = extentOf(store.database).original;
+
+    expect(original?.sessionId ?? null).toBe(sessionId);
+  },
+);
+
 test("a history that cannot be reached is told as such", (): void => {
   const { database }: Store = emptyStore();
   const repository = new DatabaseOverviewRepository(database);
@@ -233,14 +292,17 @@ test("a history that cannot be reached is told as such", (): void => {
 });
 
 test("the last call of a conversation is found without a scan and without a sort", (): void => {
-  const plan: string = emptyStore()
-    .database.prepare(`EXPLAIN QUERY PLAN ${FIND_LAST_MAIN_CALL}`)
-    .all({})
-    .map(({ detail }: Record<string, unknown>): string => String(detail))
-    .join("\n");
+  const plan: string = planOf(FIND_LAST_MAIN_CALL);
 
   expect(plan).toContain("api_call_by_agent_and_time");
   expect(plan).not.toMatch(/SCAN|TEMP B-TREE/);
+});
+
+test("the original of a branch is found by its keys, without a scan and without a look at an agent or a call", (): void => {
+  const plan: string = planOf(FIND_ORIGINAL);
+
+  expect(plan).toContain("SEARCH");
+  expect(plan).not.toMatch(/SCAN|agent|call/);
 });
 
 /** Seven sessions, saved in another order than they stand in the list. */
@@ -278,6 +340,33 @@ function start({ repository }: Store, sessionId: string, time: number): void {
 
 function idsAfter(repository: DatabaseOverviewRepository, position: ListPosition | null): string[] {
   return repository.listAfter(position, 100).map(({ sessionId }: SessionFacts): string => sessionId);
+}
+
+/** Says that `session-1` was branched from another session. */
+function aBranchOf(originSessionId: string, position: number = 8): SessionOrigin {
+  return anOrigin({ originSessionId, via: "branch", position });
+}
+
+/** Saves `session-0` with the given titles. */
+function saveOriginal({ repository }: Store, { titles }: { titles: SessionTitle["source"][] }): void {
+  repository.save(
+    aSection({
+      sessionId: "session-0",
+      titles: titles.map((source: SessionTitle["source"]): SessionTitle =>
+        aTitle({ sessionId: "session-0", source, title: `${source} title` }),
+      ),
+      progress: aProgress({ fileId: "0", path: "/made-up/0.jsonl" }),
+    }),
+  );
+}
+
+/** How SQLite would run a query, one step on each line. */
+function planOf(query: string): string {
+  return emptyStore()
+    .database.prepare(`EXPLAIN QUERY PLAN ${query}`)
+    .all({})
+    .map(({ detail }: Record<string, unknown>): string => String(detail))
+    .join("\n");
 }
 
 /** The session that was saved first has the key 1. */

@@ -15,3 +15,13 @@ export function addressOfOlderSessions(next: string): string {
 export function addressOfSession(id: string): string {
   return `/sessions/${encodeURIComponent(id)}`;
 }
+
+/**
+ * Tells whether a session has an address of its own. A name of a session is a link only where it has one.
+ *
+ * `.` and `..` mean a place in an address and no name there, so the links of such sessions would lead to the list or to the
+ * first page. Encoding the dots does not help, because a browser reads `%2E` as a dot before it resolves the address.
+ */
+export function hasOwnAddress(id: string): boolean {
+  return id !== "." && id !== "..";
+}

@@ -16,5 +16,6 @@ export const SESSION_DETAILS: z.ZodType<SessionDetails> = schemaOf<SessionDetail
       z.object({ unknown: z.enum(["model", "processingPlace", "serviceTier", "speed"]), calls: z.number() }),
     ),
     rowsNotUnderstood: z.number(),
+    branchedFrom: z.object({ id: z.string(), title: z.string().nullable(), isInHistory: z.boolean() }).nullable(),
   }),
 );

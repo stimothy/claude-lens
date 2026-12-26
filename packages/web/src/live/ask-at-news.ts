@@ -2,7 +2,6 @@ import { QueryKey } from "@tanstack/react-query";
 
 import {
   DETAILS_OF_SESSIONS,
-  detailsOfSession,
   EVERYTHING,
   READING_STATE_KEY,
   RequestGate,
@@ -33,7 +32,10 @@ export function askAtNews(
       case "sessions":
         // Any change can move a session to another place in the list, so its ID does not matter there.
         gate.askForNews(SESSION_LISTS);
-        changedSessions(news.sessionIds).forEach((questions: QueryKey): void => gate.askForNews(questions));
+        // A branch names the session that it was branched from, which can be any of these. The answer that says so can still
+        // be on its way, so the page cannot leave the others out.
+        gate.askForNews(DETAILS_OF_SESSIONS);
+        callsOf(news.sessionIds).forEach((questions: QueryKey): void => gate.askForNews(questions));
         break;
       case "running":
         // The calls of a session over time say nothing of whether it runs.
@@ -47,8 +49,6 @@ export function askAtNews(
   });
 }
 
-function changedSessions(sessionIds: string[] | null): QueryKey[] {
-  return sessionIds === null
-    ? [DETAILS_OF_SESSIONS, SERIES_OF_SESSIONS]
-    : sessionIds.flatMap((id: string): QueryKey[] => [detailsOfSession(id), seriesOfSession(id)]);
+function callsOf(sessionIds: string[] | null): QueryKey[] {
+  return sessionIds === null ? [SERIES_OF_SESSIONS] : sessionIds.map(seriesOfSession);
 }

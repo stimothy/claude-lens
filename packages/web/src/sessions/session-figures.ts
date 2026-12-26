@@ -17,7 +17,7 @@ export interface WrittenFigure {
  * The title of a session, or a name that is made from its ID. Neither Claude Code nor the server holds a title of nothing
  * but spaces back, and a link needs a text.
  */
-export function titleOf({ id, title }: SessionSummary): string {
+export function titleOf({ id, title }: Pick<SessionSummary, "id" | "title">): string {
   return title === null || title.trim() === "" ? WORDING.untitled(id) : title;
 }
 
