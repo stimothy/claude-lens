@@ -10,6 +10,7 @@ export type {
   ReadingActivity,
   ReadingFailure,
   ReadingState,
+  TranscriptsFolder,
 } from "./reading-state";
 export type { ServerHealth } from "./server-health";
 export type { MissingPrice, PriceProperty, SessionContext, SessionDetails } from "./session-details";

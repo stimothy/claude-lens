@@ -28,6 +28,9 @@ export const PagesNotTold: StoryObj<typeof ReadingNotices> = { play: expectLastF
 /** A system that never tells of changes. That is no fault, so nothing shows. */
 export const SystemWithoutEvents: StoryObj<typeof ReadingNotices> = { play: expectNothing };
 
+/** Claude Code has not made its folder for transcripts yet. That is a state and no problem. */
+export const MissingFolder: StoryObj<typeof ReadingNotices> = { play: expectMissingFolder };
+
 /** The state is not known: the page is cut off, or the server gives no answer or fails. */
 export const NotKnown: StoryObj<typeof ReadingNotices> = { play: expectNoOldState };
 
@@ -168,6 +171,26 @@ async function expectNothing({ canvas, mount }: StoryContext<ReadingNoticesProps
 
   await expect(canvas.queryByRole("group")).toBeNull();
   await expect(canvas.getByRole("status")).toBeEmptyDOMElement();
+}
+
+async function expectMissingFolder({ canvas, mount }: StoryContext<ReadingNoticesProps>): Promise<void> {
+  const { answerWith }: Reading = await showReading(mount);
+  const state: HTMLElement = canvas.getByRole("status");
+  const sentence = "There is no folder .claude/projects in your home folder yet. claude-lens goes on looking for it.";
+
+  await answerWith(aReading({ activity: "stopped", transcriptsFolder: "missing" }));
+  await waitFor((): Promise<void> => expect(state).toHaveTextContent(/^The transcripts are not being read[^.]*\.$/));
+  await answerWith(aReading({ activity: "reading", transcriptsFolder: "missing" }));
+  await waitFor((): Promise<void> => expect(state.textContent).toBe(sentence));
+  await answerWith(aReading({ activity: "paused", pausedBy: aFailure({ code: null }), transcriptsFolder: "missing" }));
+  await waitFor((): Promise<void> => expect(state).toHaveTextContent(/^Reading is paused, .* MadeUpError$/));
+  await answerWith(aReading({ transcriptsFolder: "missing", problems: anExcerpt([aProblem({ kind: "notWatched" })]) }));
+  await waitFor((): Promise<void> => expect(state.textContent).toBe(sentence));
+  await expect(canvas.queryByRole("group")).toBeNull();
+  await expect(canvas.queryByText(/problems? with/)).toBeNull();
+
+  await answerWith(aReading());
+  await waitFor((): Promise<void> => expect(state).toBeEmptyDOMElement());
 }
 
 async function expectNoOldState({ canvas, mount }: StoryContext<ReadingNoticesProps>): Promise<void> {

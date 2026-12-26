@@ -14,6 +14,10 @@ import {
 } from "@claude-lens/contract";
 
 const MOST_ITEMS = 100;
+// How the path of a problem names the folder of all projects.
+const ALL_PROJECTS = ".";
+// What the system answers when nothing is there under a path.
+const NOT_THERE = "ENOENT";
 
 interface Ranked<Item> {
   item: Item;
@@ -23,7 +27,7 @@ interface Ranked<Item> {
 
 /**
  * Makes of the status what a page is shown. A path stays here, because it can name a folder of the user, and so does what
- * is no name.
+ * is no name. A missing folder of the transcripts becomes a state, because Claude Code makes it when it is first used.
  */
 export function readingStateOf({
   activity,
@@ -32,14 +36,28 @@ export function readingStateOf({
   smallFileProblems,
   listenerFailure,
 }: IngestionStatus): ReadingState {
+  const isFolderMissing: boolean = followingProblems.some(tellsOfMissingFolder);
+  const problems: LastingProblem[] = isFolderMissing ? withoutMissingFolder(followingProblems) : followingProblems;
+
   return {
     activity: activity.name,
     pausedBy: activity.name === "paused" ? failureOf(activity.failure) : null,
+    transcriptsFolder: isFolderMissing ? "missing" : "present",
     filesSetAside: excerptOf(filesSetAside.map(fileOf), timeOfFailure),
-    problems: excerptOf(followingProblems.map(problemOf), timeOfProblem),
+    problems: excerptOf(problems.map(problemOf), timeOfProblem),
     agentFileProblems: excerptOf(smallFileProblems.map(agentFileProblemOf), filesWithProblem),
     noticeFailure: listenerFailure === null ? null : noticeFailureOf(listenerFailure),
   };
+}
+
+/** Only the list can tell that the folder is missing: a watch can have been refused a moment before the folder was made. */
+function tellsOfMissingFolder({ path, reason, code }: LastingProblem): boolean {
+  return path === ALL_PROJECTS && reason === "unreadableFolder" && code === NOT_THERE;
+}
+
+/** Leaves out that the missing folder can be neither listed nor watched. Nothing below it was listed, so no other path is met. */
+function withoutMissingFolder(problems: LastingProblem[]): LastingProblem[] {
+  return problems.filter(({ code }: LastingProblem): boolean => code !== NOT_THERE);
 }
 
 function failureOf({ errorClass, code, message, time }: IngestionFailure): ReadingFailure {

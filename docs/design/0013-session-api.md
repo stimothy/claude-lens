@@ -3,7 +3,7 @@ id: "0013"
 title: Session API
 description: "Which routes tell the pages about sessions and the reading, which events say that something changed, what each answer holds and may leave open, how the figures are worked out, how a running session is recognized, and what a page has to keep to."
 createdAt: 2026-12-24T22:16:05Z
-updatedAt: 2026-12-26T01:44:44Z
+updatedAt: 2026-12-26T03:49:48Z
 ---
 
 # Session API
@@ -106,6 +106,7 @@ The figures of the pages can only be as good as the reading. `GET /api/reading` 
 | --- | --- |
 | `activity` | `reading` while there is something of the start, or of the time after a pause, that was not read yet. Sums can still grow. `following` when the reading has caught up. `paused` when it could not go on and tries again by itself. `stopped` before it has begun, and at the end of the server |
 | `pausedBy` | The failure behind a pause, and otherwise `null` |
+| `transcriptsFolder` | `missing` while the folder `projects`, in which Claude Code keeps its transcripts, is not there. `present` otherwise, also until the server has looked and when the folder cannot be read |
 | `filesSetAside` | The transcripts of which a part could not be saved, each with its session, its agent, or `null` for the main conversation, and the failure |
 | `problems` | What [cannot be followed](0008-following-transcripts.md#problems) now: the `kind`, the `code` of the operating system or `null`, the session or `null` when the place does not tell it, and the time since when. A problem that is over is no longer among them |
 | `agentFileProblems` | What was not understood in the small files about agents or kept one from being saved, each with the number of files that have it |
@@ -114,6 +115,8 @@ The figures of the pages can only be as good as the reading. `GET /api/reading` 
 **A failure** consists of the class and the code of its error and its time. Its `message` is `null` unless the class stands on [the one list](0012-http-server.md#what-is-logged-of-an-error) of those that quote nothing.
 
 **No path is shown**, neither for a problem nor for a transcript that was set aside, because a path names the folder of a project. The `kind` says what is wrong without it. The type `FollowingProblemKind` in `packages/contract` explains each. On a platform other than macOS, `notWatched` without a code always stands among the problems. It is no fault, and says that changes are found a little later, by the [regular sweep](0008-following-transcripts.md), and not at once.
+
+**A missing folder is a state.** Claude Code makes `projects` when it is first used on a computer, so nothing is wrong while it is not there. The follower [tells it as a problem](0008-following-transcripts.md#problems), an `unreadableFolder` of `projects` itself with the code `ENOENT`. The answer turns that into `transcriptsFolder`, and leaves out both this problem and a `notWatched` with the same code. Every other problem stays. A link that leads nowhere, such as to a disk that is not attached, gives the same code and counts as missing too. Something is wrong then, but the state says which folder is not there, and a problem would not.
 
 **A long list is cut.** Each of the three lists holds at most 100 `items`, and `total` says how many there are. The transcripts and the problems begin with the newest, and what is wrong in the small files with what most files have. Entries that are equal in this stand in the order of the text of all that is shown of them. Two requests therefore show the same ones, as long as nothing has changed.
 
@@ -238,7 +241,7 @@ Four limits follow from the way the figures are worked out:
 
 ## How it is tested
 
-The counters, the order of saving and asking, and the controller have unit tests without a database. The queries are tested against a real one, and a test reads SQLite's plan for the calls of a session and for the last one of a conversation. Integration tests save between two slices, read made-up markers in a temporary folder, and ask a running server for all routes. Some of these fail when a text shows in an answer that must not be there, when the server answers nobody else while it works, and when it works on after the page has left. The unit tests of the events and their second move a made-up clock on, one step at a time. Tests with a running server add a row to a made-up transcript, forbid the reading of one and allow it again, and start a made-up session, and wait each time for the event. Such a server reads real files, so it can set the timer that holds an event back only after a step of the clock. After a single step, the event would then never come. The clock of these tests, `ServerClock`, therefore goes on step by step until the event has come, and [the linter](0004-workspace-and-checks.md#import-boundaries) refuses to import the clock with single steps in an integration test. No test measures time.
+The counters, the order of saving and asking, and the controller have unit tests without a database. The queries are tested against a real one, and a test reads SQLite's plan for the calls of a session and for the last one of a conversation. Integration tests save between two slices, read made-up markers in a temporary folder, and ask a running server for all routes. Some of these fail when a text shows in an answer that must not be there, when the server answers nobody else while it works, and when it works on after the page has left. The unit tests of the events and their second move a made-up clock on, one step at a time. Tests with a running server add a row to a made-up transcript, make the missing folder of the transcripts, forbid the reading of a transcript and allow it again, and start a made-up session, and wait each time for the event. Such a server reads real files, so it can set the timer that holds an event back only after a step of the clock. After a single step, the event would then never come. The clock of these tests, `ServerClock`, therefore goes on step by step until the event has come, and [the linter](0004-workspace-and-checks.md#import-boundaries) refuses to import the clock with single steps in an integration test. No test measures time.
 
 The checks in CI run all of these tests on Linux. They also run the [tests of the whole flow](0004-workspace-and-checks.md#the-tests-of-the-whole-flow) there, in which pages ask the built server and listen to its events. The markers and transcripts of all these tests are made up, so those that a real Claude Code writes on Linux are untried.
 

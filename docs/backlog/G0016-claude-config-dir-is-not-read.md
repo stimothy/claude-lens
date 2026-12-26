@@ -13,7 +13,7 @@ createdAt: 2026-12-24T23:03:09Z
 
 Claude Code keeps its transcripts and the marker files of its running sessions in `~/.claude`, unless the environment variable `CLAUDE_CONFIG_DIR` names another folder. claude-lens looks only in `~/.claude`. For a user who sets the variable later, the failure is silent: the sessions read before stay, no new session is ever kept, and every session shows as not running. Nothing on a page or in the terminal says why.
 
-A user who has moved the folder before the first start gets an empty list, which says "No sessions yet. They appear here by themselves once Claude Code has written one." although there are sessions. The only sign is the notice of problems with following the transcripts, two on macOS and one elsewhere, which does not name the folder ([B0003](B0003-missing-folder-of-transcripts-shows-as-two-problems.md)). `README.md` says that a moved folder is not found.
+A user who has moved the folder before the first start gets an empty list, which says "No sessions yet. They appear here by themselves once Claude Code has written one." although there are sessions. When no folder `.claude/projects` is left in the home folder, the only sign is the sentence that there is none yet, which does not say that the tool looks nowhere else ([D0117](../decisions/2026-12-26.md#d0117-a-folder-of-transcripts-that-is-not-there-yet-is-a-state-and-no-problem)). `README.md` says that a moved folder is not found.
 
 ## Details
 

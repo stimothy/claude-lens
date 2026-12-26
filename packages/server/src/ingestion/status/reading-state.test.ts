@@ -33,6 +33,7 @@ test("a page is shown all that went wrong, and no path", async (): Promise<void>
   expect(JSON.parse(text)).toEqual({
     activity: "paused",
     pausedBy: { errorClass: "TypeError", code: null, message: null, time: "1970-01-01T00:00:01.000Z" },
+    transcriptsFolder: "present",
     filesSetAside: {
       items: [
         {
@@ -62,11 +63,44 @@ test.each(["following", "reading", "stopped"] as const)(
     expect(readingStateOf({ ...NOTHING_WRONG, activity: { name } })).toEqual({
       activity: name,
       pausedBy: null,
+      transcriptsFolder: "present",
       filesSetAside: { items: [], total: 0 },
       problems: { items: [], total: 0 },
       agentFileProblems: { items: [], total: 0 },
       noticeFailure: null,
     });
+  },
+);
+
+test.each([null, "EMFILE"])(
+  "a missing folder of the transcripts is a state and no problem, and a notWatched with the code %s stays one",
+  (code: string | null): void => {
+    const state: ReadingState = readingStateOf({
+      ...NOTHING_WRONG,
+      followingProblems: [
+        aProblem({ path: ".", reason: "unreadableFolder", code: "ENOENT" }),
+        aProblem({ path: ".", reason: "notWatched", code: "ENOENT" }),
+        aProblem({ path: ".", reason: "notWatched", code }),
+      ],
+    });
+
+    expect(state.transcriptsFolder).toBe("missing");
+    expect(state.problems).toMatchObject({ items: [{ kind: "notWatched", code }], total: 1 });
+  },
+);
+
+test.each<Pick<LastingProblem, "path" | "reason" | "code">>([
+  { path: ".", reason: "unreadableFolder", code: "EACCES" },
+  { path: ".", reason: "unreadableFolder", code: "ENOTDIR" },
+  { path: ".", reason: "notWatched", code: "ENOENT" },
+  { path: "bakery", reason: "unreadableFolder", code: "ENOENT" },
+])(
+  "$reason of $path with $code is a problem, and no missing folder",
+  (problem: Pick<LastingProblem, "path" | "reason" | "code">): void => {
+    const state: ReadingState = readingStateOf({ ...NOTHING_WRONG, followingProblems: [aProblem(problem)] });
+
+    expect(state.transcriptsFolder).toBe("present");
+    expect(state.problems).toMatchObject({ items: [{ kind: problem.reason, code: problem.code }], total: 1 });
   },
 );
 

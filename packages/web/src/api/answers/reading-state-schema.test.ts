@@ -9,6 +9,7 @@ import {
   FollowingProblemKind,
   ReadingActivity,
   ReadingState,
+  TranscriptsFolder,
 } from "@claude-lens/contract";
 
 const READING: ReadingState = aReading({
@@ -44,6 +45,13 @@ test.each<ReadingActivity>(["following", "paused", "reading", "stopped"])(
   "the activity %s passes",
   (activity: ReadingActivity): void => {
     expect(READING_STATE.parse(aReading({ activity })).activity).toBe(activity);
+  },
+);
+
+test.each<TranscriptsFolder>(["missing", "present"])(
+  "a folder of the transcripts that is %s passes",
+  (transcriptsFolder: TranscriptsFolder): void => {
+    expect(READING_STATE.parse(aReading({ transcriptsFolder })).transcriptsFolder).toBe(transcriptsFolder);
   },
 );
 

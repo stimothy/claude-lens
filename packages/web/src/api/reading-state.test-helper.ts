@@ -5,6 +5,7 @@ export function aReading(differences: Partial<ReadingState> = {}): ReadingState 
   return {
     activity: "following",
     pausedBy: null,
+    transcriptsFolder: "present",
     filesSetAside: anExcerpt([]),
     problems: anExcerpt([]),
     agentFileProblems: anExcerpt([]),
