@@ -22,7 +22,7 @@ An item's priority reflects how important it is and how much it affects the proj
 | [B0009](backlog/B0009-the-page-for-the-settings-scrolls-sideways-with-a-very-large-text.md) | Product | In a window 320 pixels wide, the page for the settings scrolls sideways from a text of 30 pixels on. | C4 | Recruit | 2026-12-26T18:48:01Z |
 | [B0010](backlog/B0010-the-days-of-a-chart-stand-in-the-middle-of-the-day.md) | Product | On a chart over several days, the label of a day stands in the middle of the day, so calls of a day are drawn left of its label and days seem to be skipped. The figures of one axis have unequal digits. | C4 | Recruit | 2026-12-26T18:48:01Z |
 | [B0011](backlog/B0011-leftovers-of-the-second-milestone-that-nothing-uses.md) | Product | The second milestone left a color, a line of a style sheet, a property of the logo and a story that nothing uses. | C4 | Assayer | 2026-12-26T18:48:01Z |
-| [B0012](backlog/B0012-a-session-whose-id-is-a-dot-or-two-has-no-page-of-its-own.md) | Product | A session whose ID is `.` or `..` has no page of its own: its link in the list, and as the original of a branch, opens the list or the start page. | C4 | Proofmaster | 2026-12-26T21:17:20Z |
+| [B0012](backlog/B0012-a-session-whose-id-is-a-dot-or-two-has-no-page-of-its-own.md) | Product | A session whose ID is `.` or `..` has no page of its own: its address would open the list or the start page, so the list and the page of a branch name it without a link. | C4 | Proofmaster | 2026-12-26T21:17:20Z |
 
 ## Gaps
 
