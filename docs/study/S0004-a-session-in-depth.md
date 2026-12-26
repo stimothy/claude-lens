@@ -3,7 +3,7 @@ id: "S0004"
 title: A session in depth
 description: "How the third milestone shows one session call by call: charts that share one window over time, calls or turns, a table of the calls, the compactions with what each saved, the API errors, the background requests, the initial prompt and the recaps."
 createdAt: 2026-12-26T19:00:33Z
-updatedAt: 2026-12-26T19:05:04Z
+updatedAt: 2026-12-26T19:07:10Z
 ---
 
 # A session in depth
@@ -151,7 +151,7 @@ The page draws three charts below each other over one window. Questions 1 and 2 
 
 **The kinds are told apart by more than color.** The areas always lie in the same order, and the key beside the chart, or below it in a narrow window, lists them in this order. The dashed line for "at least" lies on the upper edge.
 
-**The labels of time stand at round moments:** midnights when the window covers days, and full hours or minutes below that. The labels of one axis have the same number of digits. This closes B0010 and changes the rule that labels stand at equal distances.
+**The labels of time stand at round moments:** midnights when the window covers days, and full hours or minutes below that. The labels of one axis have the same number of digits. This closes [B0010](../backlog/B0010-the-days-of-a-chart-stand-in-the-middle-of-the-day.md) and changes the rule that labels stand at equal distances.
 
 **The folded table "The same as a table" stays** and follows the window, because each chart is one image for a screen reader. It gains the columns that the charts gain.
 
@@ -309,7 +309,7 @@ flowchart TD
 | 13. `feat:` The initial prompt and the recaps | What the session was about | `details/texts/` (new) | 4, 5 |
 | 14. `feat:` The background requests | The line among the facts | `figures/`, `overview/`, `contract`, `details/facts-of-session.tsx` | 10 |
 | 15. `feat:` A branch names its original | A link to it. Closes G0065 | `overview/`, `contract`, `details/facts-of-session.tsx` | None |
-| 16. `docs:` What the new figures mean, and large sessions | The page of meanings explains the turn, the context, a saving and the background requests, and how BITE and cost belong together (G0066). Trial with 50,000 calls. Brings the roadmap up to date and removes this study | `figures/meaning/`, `README.md`, `end-to-end/`, `docs/` | None |
+| 16. `docs:` What the new figures mean, and large sessions | The page of meanings explains the turn, the context, a saving and the background requests, and how BITE and cost belong together ([G0066](../backlog/G0066-the-page-of-meanings-does-not-connect-bite-and-cost.md)). Trial with 50,000 calls. Brings the roadmap up to date and removes this study | `figures/meaning/`, `README.md`, `end-to-end/`, `docs/` | None |
 
 **Tests and documents.** Every change is built test-first. The table names what each needs beyond unit tests, and the documents that it changes. [Architecture](../design/0001-architecture.md) changes with every new route and folder. "Charts" and "Figures of a session" are two new documents, which are split off from [Web app](../design/0010-web-app.md) and [Session API](../design/0013-session-api.md).
 
@@ -337,104 +337,25 @@ Changes 3 to 6 each bring files of their own to `web/api/` and add a few lines t
 
 **One migration, on purpose.** The tool keeps [the newest two copies](../decisions/2026-12-26.md#d0142-the-tool-keeps-the-newest-two-copies-of-the-database-from-before-a-migration) of the database from before a migration. A series with three of them would push out every copy from before it. Every raise of `READER_VERSION` also reads all transcripts again.
 
-**If question 7 says so**, a seventeenth change shows the start of the initial prompt in the list. It needs change 6 and nothing else.
+**If the answer to question 7 says so**, a seventeenth change shows the start of the initial prompt in the list. It needs change 6 and nothing else.
 
 ## Questions
 
-The Commander's come first. The first seven can be answered in one line, such as "1A, 2A, 3A, 4A, 5A, 6A, 7B". The priorities take the start of this milestone as upcoming work. Change 2 needs no answer, so work can start at once.
+The work needs eleven decisions, and each is logged as a question with its options. The text above names them by the number in the first column. The Commander's come first, and the first seven can be answered in one line, such as "1A, 2A, 3A, 4A, 5A, 6A, 7B". Questions 8 to 10 wait for the Commander first and are then settled by the Quartermaster, and question 11 is the Quartermaster's. The priorities take the start of this milestone as upcoming work. Change 2 needs no answer, so work can start at once.
 
-### For the Commander
-
-**1. Which charts does the page of a session draw?** R1, P3. Change 9 needs it. It is taste, and more charts make the page longer.
-
-- **A. Three:** the context, the BITE as five kinds of token on top of each other, and the cost. One switch turns the last two from "So far" to "Each call". The upper edge of the kinds is the BITE, so nothing is missing.
-- **B. Four:** the context, the BITE, the cost and the kinds, with the same switch. Each figure of the request has a chart of its own, and the BITE is drawn twice.
-- **C. Every form at once,** without a switch, which is seven charts. Growth and peaks stand below each other, and no screen shows all of them.
-
-Recommendation: A. The BITE and the cost stay in charts of their own, as asked.
-
-**2. Do the kinds of token count in BITE or in tokens?** R1, P3. Change 9 needs it.
-
-- **A. In BITE,** as the picked draft draws them. The chart shows where the money went. The plain tokens stand in the readout and in the table.
-- **B. In tokens.** It is what the word says. Tokens read from the cache are by far the most, so the other four kinds lie flat on the ground. With this answer the kinds cannot be the chart of the BITE, so question 1 becomes B.
-- **C. A choice on the page.** It shows both, for one more switch.
-
-Recommendation: A.
-
-**3. How does a person zoom in a chart?** R1, P3. Change 7 needs it. The rail and the buttons work in every case.
-
-- **A. By dragging over a stretch.** The wheel scrolls the page as everywhere, and with the Ctrl or Command key held it zooms. A finger drags sideways to choose a stretch, and up or down to scroll.
-- **B. Also with the bare wheel.** It is quick, and a person who scrolls down the page gets caught in the charts.
-- **C. With the rail and the buttons alone.** It is the simplest, and a zoom "in one" chart is missing.
-
-Recommendation: A.
-
-**4. How is the page of a session laid out?** R1, P3. Changes 9 and 11 to 13 need it. Today the page fits a window of 1200 by 900 pixels, and with everything new it cannot.
-
-- **A. One page to scroll.** At the side stand the facts and below them the initial prompt and the recaps. Beside them stand the charts with the rail, then the compactions and errors, the calls and the tokens. The facts, the three charts and the rail fit the window of 1200 by 900 together, and a story holds that. In a narrow window everything stands below each other in this order: facts, charts, prompt and recaps, compactions, calls, tokens.
-- **B. The same, with tabs** for the charts, the calls and the texts. Each tab fits the window. A zoom and its calls are then never in view together.
-- **C. A picture first.** The Quartermaster has A drawn with made-up figures, and the Commander says what to change before it is built.
-
-Recommendation: A, and the first build of change 9 shown to the Commander before the others follow.
-
-**5. How much of the initial prompt does the server hand out?** R1, because it is security, and P3. Change 6 needs it. A prompt can hold a secret that somebody pasted. Every program on this computer can ask the server ([D0016](../decisions/2026-12-24.md#d0016-the-local-server-answers-only-its-own-pages)), as it can already read the transcripts of the same user. Another user of the computer cannot read those, but can ask the server.
-
-- **A. The whole prompt,** up to 50,000 characters, on the page of its session. It is what the request asks for.
-- **B. Only its first 500 characters.** Most prompts still tell what the session is about, and what was pasted further down stays inside.
-
-The recaps are given whole in both cases.
-
-Recommendation: A.
-
-**6. Can the Commander make one throwaway session that meets an API error?** R1, because it is work outside the project, and P3. Change 12 shows errors, and no real row of one has been seen.
-
-- **A. Yes.** For example, the Commander starts Claude Code in an empty folder, turns the network off, sends a prompt, waits for the error, turns the network on and goes on. An agent then reads the form of the rows.
-- **B. No.** The page is built on public reports with made-up rows, and says "None seen" until one comes. If the shape is another, the reader has to be mended then, and errors whose transcript is gone are lost.
-
-Recommendation: A. It takes minutes, and also shows whether Claude Code writes a row for each attempt that it repeats.
-
-**7. Does the list show the start of the initial prompt for a session without a title?** R1, because the list would show a text that a person typed, and P4, because no change waits for it. Today it says "Untitled session" with the start of the ID. The trial at the end of the second milestone could not tell two such sessions apart.
-
-- **A. Yes, the first 80 characters,** only while there is no title, and marked as the prompt. It tells sessions apart. The start of a prompt is then in view on the first page, for whoever looks at the screen.
-- **B. No.** The page of the session shows the prompt, one click away. Of 16 real sessions one had no title, and that one had no call.
-- **C. Yes, on every row.** The list says more and gets longer.
-
-Recommendation: B for now, because such sessions are rare here. A is one small change later.
-
-### For the Quartermaster
-
-Questions 8 to 10 wait for the Commander first, and question 11 does not.
-
-**8. How does the page show what a compaction saved, when its own request is in no transcript?** R4, P3. Changes 1, 5 and 12 need it. [D0133](../decisions/2026-12-26.md#d0133-what-a-compaction-saved-is-its-net-saving) forbids calling a saving net while its cost side is not known, and that is so for every compaction seen.
-
-- **A. An estimate that says so.** The page shows "about" with the net saving, and names the estimated part beside the known ones. The estimate takes the request as reading the conversation from the cache and writing a summary of the stored length. It makes D0133 more exact, so the Commander should see it.
-- **B. Two bounds.** "Between 900,000 and 1,300,000." It is always true and harder to read.
-- **C. Without the request.** "Saved before its own request", never called net. It claims nothing, and is always too high.
-
-Recommendation: A. The unknown part was about 5% of the saving in the middle case.
-
-**9. Does an old session get the line of the auto-compact window?** R4, P3. Change 10 needs it. The window is known only by today's settings, and nobody knows what they were then.
-
-- **A. Yes, named "by today's settings".** It is what a person compares with. The marks of the automatic compactions show where it really happened. It can be wrong for a session from before a change of the settings.
-- **B. Only while the session runs.** It is hardly ever wrong, and most sessions lack the line.
-- **C. The history remembers the window** that held when a session was read. It is right from then on, for one more table and a reading of the settings by the ingestion, which [D0123](../decisions/2026-12-26.md#d0123-the-server-reads-only-the-auto-compact-fields-of-the-users-own-settings-file-of-claude-code) allows for the page of the settings only.
-
-Recommendation: A.
-
-**10. Do the background requests count in the cost at the top of the page and in the list?** R4, P3. Change 14 needs it. D0029 makes them a line of their own and says that the sum on the page then matches Claude Code.
-
-- **A. No. The cost stays that of the listed calls,** as in the list and in the charts. Below it stand the background requests, and the sum of both as "By Claude Code's own count", with its moment. Every figure of the tool goes on meaning the same.
-- **B. Yes.** The first figure matches Claude Code. It then jumps when a session ends, differs from the end of the chart, and is higher for ended sessions than for running ones.
-
-Recommendation: A.
-
-**11. Where does a call of an agent stand on the axis of turns?** R3, P3. Change 3 needs it. D0057 left it to this study.
-
-- **A. In the turn that ran when it was answered.** The order of time holds on every axis, so one window serves all three and a running total only grows. A turn then also shows work that an earlier turn started.
-- **B. In the turn that started the agent.** It tells what a turn set in motion. More than half of the agents' calls would stand before calls that came earlier, a window on turns would be none on time, and the total at a turn would still change hours later.
-- **C. Not at all.** Turns show the main conversation alone, and most of the cost is missing.
-
-Recommendation: A. What a turn set in motion fits the fifth milestone, which shows the tree of the agents.
+| Number | Question | What it asks | Rank | Priority | Changes that need it | Suggested option |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | [Q0030](../questions/Q0030-which-charts-the-page-of-a-session-draws.md) | Which charts does the page of a session draw in the third milestone? | R1 | P3 | 9 | A |
+| 2 | [Q0031](../questions/Q0031-whether-the-kinds-of-token-count-in-bite-or-in-tokens.md) | Does the chart of the kinds of token count them in BITE or in plain tokens? | R1 | P3 | 9 | A |
+| 3 | [Q0032](../questions/Q0032-how-a-person-zooms-in-a-chart.md) | How does a person zoom in a chart of the page of a session: by dragging, with the bare wheel as well, or with the rail and the buttons alone? | R1 | P3 | 7 | A |
+| 4 | [Q0033](../questions/Q0033-how-the-page-of-a-session-is-laid-out.md) | How is the page of a session laid out once it holds three charts, the calls, the compactions, the errors, the initial prompt and the recaps? | R1 | P3 | 9, 11 to 13 | A |
+| 5 | [Q0034](../questions/Q0034-how-much-of-the-initial-prompt-the-server-hands-out.md) | How much of the initial prompt of a session does the server hand out to its page: the whole prompt, or only its start? | R1 | P3 | 6 | A |
+| 6 | [Q0035](../questions/Q0035-a-throwaway-session-that-meets-an-api-error.md) | Can the Commander make one throwaway session that meets an API error, so that the form of its rows can be read? | R1 | P3 | 12 | A |
+| 7 | [Q0036](../questions/Q0036-the-start-of-the-initial-prompt-in-the-list.md) | Does the list of sessions show the start of the initial prompt for a session without a title? | R1 | P4 | None | B |
+| 8 | [Q0037](../questions/Q0037-what-a-compaction-saved-when-its-own-request-is-not-known.md) | How does the page show what a compaction saved, when the request of the compaction itself is in no transcript? | R4 | P3 | 1, 5, 12 | A |
+| 9 | [Q0038](../questions/Q0038-the-line-of-the-auto-compact-window-for-an-old-session.md) | Does the chart of the context draw the line of the auto-compact window for an old session, though the window is known only by today's settings? | R4 | P3 | 10 | A |
+| 10 | [Q0039](../questions/Q0039-whether-the-background-requests-count-in-the-cost-of-a-session.md) | Do the background requests count in the cost at the top of the page of a session and in the list, or do they stand beside it? | R4 | P3 | 14 | A |
+| 11 | [Q0040](../questions/Q0040-where-a-call-of-an-agent-stands-on-the-axis-of-turns.md) | On the axis of turns, does a call of an agent stand in the turn that ran when it was answered, or in the turn that started the agent? | R3 | P3 | 3 | A |
 
 ### Already logged
 
@@ -463,7 +384,7 @@ Recommendation: A. What a turn set in motion fits the fifth milestone, which sho
 - **Tool and skill calls** and what they cost: the seventh.
 - **Figures over a project or over everything:** the sixth.
 - **The usage limits and the start beside Claude:** the fourth.
-- **A search, a filter or an order for the list:** question Q0029.
+- **A search, a filter or an order for the list:** question [Q0029](../questions/Q0029-a-search-a-filter-or-an-order-for-the-list-of-sessions.md).
 - **Requests without an answer,** as [above](#the-api-errors), and the charge for web searches in the tool's own cost (G0019).
 - **A picture or a file of the charts to keep,** and a window in the address that can be shared. Nobody has asked for them.
 - **A session that is known only from copies** (G0060) and calls that could not be read (G0023). Both stay as they are, and a branch can lead to such a session.
