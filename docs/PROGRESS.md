@@ -16,7 +16,7 @@ This section lists work being done now.
 This section lists work that needs a decision or input from the Commander.
 
 - Question [Q0009](questions/Q0009-python-for-the-checks-of-the-scripts.md) asks which Python the checks of the Python scripts use, and [Q0010](questions/Q0010-required-checks-for-the-python-scripts.md) whether their lint and their format check are required checks of their own. The script that updates the model prices waits for both.
-- Question [Q0012](questions/Q0012-look-of-the-list-of-sessions.md) asks how the list of sessions looks and behaves, in eighteen points with drafts. The first option of each is built meanwhile, and nothing waits for the answer.
+- Question [Q0012](questions/Q0012-look-of-the-list-of-sessions.md) asks how the list of sessions looks and behaves, in nineteen points with drafts. The first option of each is built meanwhile, and nothing waits for the answer.
 - Question [Q0013](questions/Q0013-look-of-the-page-of-a-session.md) asks how the page of a session looks and behaves, in nine points with drafts. Four of them are on its charts. One of the other five touches security: what the tab of the browser is called. The first option of each is built meanwhile, and nothing waits for the answer.
 - Question [Q0014](questions/Q0014-trace-of-a-failed-run-of-the-whole-flow.md) asks whether a failed run of the tests of the whole flow uploads its trace, which anybody could then download for a week. It uploads nothing meanwhile, and nothing waits for the answer.
 - The tests of the whole flow do not count toward the coverage mark, which departs from the words of the option that the Commander chose for the mark, "the mark counts all of them". [D0113](decisions/2026-12-25.md#d0113-the-whole-flow-is-tested-in-a-real-browser-against-the-built-command-outside-the-coverage-mark) has the reasons, and it is the Commander's to change.
@@ -32,8 +32,6 @@ This section lists work that needs a decision or input from the Commander.
 
 This section lists work that is ready to start, in the order it should be picked up.
 
-- A trial of whether a story reaches its wait of one second on a busy computer, and one limit for all waits of the stories if it does ([G0049](backlog/G0049-waits-of-the-stories-have-no-limit-of-their-own.md)).
-- One line each in the web app on what BITE and the cost are, and the command in the notice of a stopped server ([G0035](backlog/G0035-no-page-explains-bite.md), [G0036](backlog/G0036-cost-does-not-say-what-it-is.md), [G0046](backlog/G0046-notice-of-a-stop-names-no-command.md)). Their words are the Commander's to change, so each joins question [Q0013](questions/Q0013-look-of-the-page-of-a-session.md) or [Q0012](questions/Q0012-look-of-the-list-of-sessions.md) as a point when it is built.
 - The second milestone, with the look, the themes and the settings page, follows the first series and gets a study of its own.
 
 ## Blocked
