@@ -3,7 +3,7 @@ id: "0009"
 title: Session store
 description: "Which tables hold the history of the sessions and what each value means, how saving the same thing again changes nothing, and what the queries over the history have to watch for."
 createdAt: 2026-12-24T10:15:28Z
-updatedAt: 2026-12-26T09:32:49Z
+updatedAt: 2026-12-26T10:04:21Z
 ---
 
 # Session store
@@ -55,7 +55,7 @@ erDiagram
 - **`turn_end`**, **`compaction`** and **`recap`** hold what their names say. Only the main conversation says when a turn ended.
 - **`session_worktree`** holds each worktree that a session has worked in. That a session left one is not kept.
 - **`session_title`** holds the generated title of a session and the one that the user chose.
-- **`session_origin`** holds the sessions that Claude Code says a session derives from. Every one that was seen was the session itself.
+- **`session_origin`** holds the sessions that Claude Code says a session derives from. The ones that were seen were the session itself, after a compaction, and for a branch the session that it was made of.
 - **`cost_total`** and **`model_cost`** hold what a session has cost by Claude Code's own count, for a later comparison with the tool's own sum.
 - **`transcript_file`** holds whose transcript each file is and how far it was read.
 - **`reading_problem`** holds what the reader did not understand in a file: in how many rows it met each unknown kind of row, each kind that it could not read and each unknown part. [The progress of a file](#the-progress-of-a-file) says what they are compared with.
@@ -248,8 +248,8 @@ These limits are known:
 - **A branch of a branch can make the order count.** It is not known which session its copies name. When they name the first original, the order changes nothing. When they name the session between, a row that this one had copied itself is taken for a row of its own. The call then stays with whichever of the two sessions it was saved for first, and the start of the session between can move to the time of a copied row. The sum over all sessions stays right.
 - **The row at which a branch began is not stored.** It is the last copied row. The [origin](#the-tables) of the branch names only the session.
 - **A session that is known only from copies is incomplete.** When the original was deleted before it was read, the branch creates it with what was copied: without the calls of its rewound turns, and without any turn, request or title. No answer says so.
-- **What was not understood in the copied files of the agents counts for the branch too**, because these [problems](#the-progress-of-a-file) belong to a file, and the file stands in the folder of the branch.
-- **A branch has no initial prompt and no turn 1 of its own.** Its first prompt goes on with the numbers of the original.
+- **What was not understood in the copied files of the agents counts for the branch too**, because these [problems](#the-progress-of-a-file) belong to a file, and the file stands in the folder of the branch. For the same reason, an unknown row among the copies in the main transcript of a branch counts as not understood for both sessions.
+- **A branch has no initial prompt and no turn 1 of its own, unless the user rewinds it to its first prompt.** Its first prompt otherwise goes on with the numbers of the original. After such a rewind, the new prompt has the number 1 again and becomes turn 1 and the initial prompt of the branch. This is inferred from the rewind that was seen in an original. None was seen in a branch.
 
 A copied row that does not say so, or not in a form that can be read, counts as a row of the session that it names. When that is the branch, each row stays with the session that it was first saved for, and the branch gets turns and a start of its own from the copied rows.
 

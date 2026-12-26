@@ -62,7 +62,7 @@ test.each(
       .map((stopped: Transcript): Folder & { stopped: Transcript } => ({ ...folder, stopped })),
   ),
 )(
-  "a stop between any two rows of $stopped.file.path while the rest of $folder is read changes nothing",
+  "a stop between any two rows of $stopped.file.sessionId while the rest of $folder is read changes nothing",
   ({ files, stopped }: Folder & { stopped: Transcript }): void => {
     const others: Transcript[] = files.filter((file: Transcript): boolean => file !== stopped).toReversed();
     const expected: History = historyAfter((store: Store): void => readWhole(store, files));

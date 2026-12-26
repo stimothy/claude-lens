@@ -3,7 +3,7 @@ id: "0011"
 title: Ingestion
 description: "How the server reads the transcripts into its history: which row becomes what, how turns and problems are counted, what happens when something fails, what the status tells, and when a file is read again."
 createdAt: 2026-12-24T16:01:57Z
-updatedAt: 2026-12-26T09:32:49Z
+updatedAt: 2026-12-26T10:04:21Z
 ---
 
 # Ingestion
@@ -86,7 +86,7 @@ The history gives a fact the turn that was running where its row stands. The mai
 
 **In the transcript of an agent** there are no numbers, so the turns are counted. The first prompt of the agent starts turn 1, whoever sent it. Each later prompt starts the next turn when its origin is `coordinator`, which is what Claude Code calls the parent. A prompt with any other origin, such as one that the user sent to the agent, belongs to the running turn. So does the summary after a compaction.
 
-Copied rows are the only rows of somebody else that were seen in a transcript, and they [have no part in the turns](#what-each-row-becomes). For any other one, these rules hold:
+Two kinds of rows of somebody else were seen in a transcript. Copied rows [have no part in the turns](#what-each-row-becomes). The rows in the files of agents that were [copied into the folder of a branch](0009-session-store.md#copies-of-a-transcript) name the original without saying that they are copies. For these and for any other row of somebody else, these rules hold:
 
 - **A prompt of somebody else in the transcript of an agent** leaves the count of the agent alone. If it carries a number of its main conversation, it starts that turn there.
 - **A prompt of an agent in the transcript of a main conversation** starts no turn, because nobody can say which one it would be.
@@ -144,7 +144,7 @@ When the step begins at the start of the file, the progress from before it is th
 
 A change after which an agent has fewer turns than before needs more than a new number: the old turns would stay. [What comes again](0009-session-store.md#what-comes-again) describes this.
 
-**A new reading adds and corrects, but takes nothing away.** The version 3 brought the rule for copied rows. In a history that an earlier version had filled, a new reading clears the names that were not understood then, and nothing else that this version changes. Copied calls stay with a branch that had been read before its original, and every branch keeps the turns, the initial prompt, the early start and the type of agent that it got from its copies. The prompts that were handed down to agents stay as messages, and these agents keep their early starts. How many agents a session has started is right at once, because this is worked out [when it is asked for](0009-session-store.md#which-agents-a-session-has-started).
+**A new reading adds and corrects, but takes nothing away.** The version 3 brought the rule for copied rows. In a history that an earlier version had filled, a new reading clears the names that were not understood then. When the original of a branch was never read, it also adds the original, or its main conversation, with the start that the first copied row gives and without a call. It mends nothing else that this version changes. Copied calls stay with a branch that had been read before its original, and every branch keeps the turns, the initial prompt, the early start and the type of agent that it got from its copies. The prompts that were handed down to agents stay as messages, and these agents keep their early starts. How many agents a session has started is right at once, because this is worked out [when it is asked for](0009-session-store.md#which-agents-a-session-has-started).
 
 The number began at 2, because 1 stands for a reading from before the history kept the running turn and the number of rows.
 
