@@ -3,7 +3,7 @@ id: "0022"
 title: Turns of a conversation
 description: "How the ingestion finds the turns of a conversation and numbers them, in a main conversation with its rewinds and in an agent, and where a number can be wrong."
 createdAt: 2026-12-26T11:45:28Z
-updatedAt: 2026-12-26T12:09:33Z
+updatedAt: 2026-12-26T13:21:12Z
 ---
 
 # Turns of a conversation
@@ -33,6 +33,7 @@ After turns 1, 2 and 3, a rewind to the second prompt gives the prompt the own n
 - **What a rewind is compared with** is only the prompt that started the running turn, and not any earlier one. A second rewind to the same prompt is therefore one more turn, and so is a rewind of a turn that made no call.
 - **A row that stands twice** in the file is no rewind of itself, although it has the same number and follows the same row. When the prompt that started the running turn comes again, also after a stop, the turn goes on. Only this one prompt is known, so when the rows of several turns stand twice as a block, they are taken for a rewind: the turns are counted again, and the calls go over to the new ones. No such row was seen.
 - **Two prompts with the same number that follow different rows** share a turn. One such pair was seen among 1,349 numbered prompts in real transcripts. The second prompt arrived 2 milliseconds after the first, and no call was answered between them. The first one in the file starts the turn, and what follows is never compared with the second. When the user rewinds to such a second prompt while their turn is running, the rewind is missed: the new prompt has the same number and does not follow the row that the first one follows.
+- **A rewind of the last turn that a command follows** is missed. When the user rewinds the last turn and runs a command that Claude Code writes into the transcript, such as `/model`, before sending the new prompt, that prompt follows the output of the command and not the row that the rewound prompt follows. It therefore starts no turn, its calls count towards the rewound turn, and every later turn has a number that is one too low until [the count begins again](#where-the-count-begins-again). The calls and the cost of the session stay right. No such rewind was seen: this is inferred from how a command is written elsewhere. The defect [B0004](../backlog/B0004-a-rewind-that-a-command-follows-is-missed.md) holds the case.
 - **Only a rewind to the first prompt was seen** in a real transcript. The other kinds rest on the number being the depth in the conversation. A rewind that the rule misses leaves two turns in one, as before, and one that it sees wrongly adds a turn.
 
 ## In an agent
@@ -81,7 +82,7 @@ In each of these cases every later turn has a number that is too low.
 
 A reader that understands the row corrects all this when the [file is read again](0011-ingestion.md#when-a-file-is-read-again).
 
-**A number above 1,000,000** counts as one that cannot be read, and so does its prompt, which shows [among what was not understood](0011-ingestion.md#what-was-not-understood). No conversation has so many turns, but a transcript is a file that anything can write. The database keeps whole numbers up to 2^63, and Node.js reads them back only below 2^53. Without the limit, one absurd number and a rewind after it would give a turn a number that is lost on the way back, and the reading of every session would stop there. With it, a prompt adds at most a million to the number of the turn before it, so no file that a disk can hold gets near.
+**A number above 1,000,000** counts as one that cannot be read, and so does its prompt, which shows [among what was not understood](0011-ingestion.md#what-was-not-understood). No conversation has so many turns, but a transcript is a file that anything can write. The database keeps whole numbers up to 2^63, and Node.js reads them back only below 2^53. Without the limit, one absurd number and a rewind after it would give a turn a number that is lost on the way back. A progress that names this turn [counts as none](0011-ingestion.md#a-pause-of-the-run), so the file would be read from its start again and store the same number again. In a file that takes more than one step, the reading of every session could then pause there at each try. With it, a prompt adds at most a million to the number of the turn before it, so no file that a disk can hold gets near.
 
 ## How it is tested
 

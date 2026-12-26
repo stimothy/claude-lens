@@ -3,7 +3,7 @@ id: "0007"
 title: Transcripts
 description: "What the rows of Claude Code's transcripts look like, which typed facts the server reads from them, and what happens to a row or a field that it does not know or cannot read."
 createdAt: 2026-12-24T08:07:27Z
-updatedAt: 2026-12-26T11:45:28Z
+updatedAt: 2026-12-26T13:21:12Z
 ---
 
 # Transcripts
@@ -192,7 +192,12 @@ The row of an API error is an assumption. No such row was among those that were 
 
 ### Prompts and turns
 
-Claude Code numbers the turns of a main conversation itself, in the field `turnPosition` of a prompt. A prompt without that field belongs to the running turn. The number says [how deep the prompt stands in the conversation](#a-rewind), and not how many prompts there were. A number above 1,000,000 [makes the row unreadable](0022-turns-of-a-conversation.md#a-prompt-that-cannot-be-read), as a malformed one does. The summary that Claude Code writes after a compaction has the field too, but there it repeats the number of an earlier turn. The fact of a summary therefore has no turn position, so that no turn can start at it by mistake.
+Claude Code numbers the turns of a main conversation itself, in the field `turnPosition` of a prompt. A prompt without that field belongs to the running turn. The field is an object with two whole numbers:
+
+- **`turnIndex`** is the number of the turn. It says [how deep the turn stands in the conversation](#a-rewind), counted from 1, and not how many turns there were.
+- **`promptIndex`** says how many prompts of the user the conversation has up to and including this turn, without those that were rewound.
+
+The fact hands on both, and the history keeps both. The turns are counted from `turnIndex` alone, and wherever this document speaks of the number of a prompt or a turn, it means this one. When either of the two is missing or malformed, the row is unreadable. A `turnIndex` above 1,000,000 [makes the row unreadable](0022-turns-of-a-conversation.md#a-prompt-that-cannot-be-read) too. The summary that Claude Code writes after a compaction has the field too, but there it repeats the position of an earlier turn. The fact of a summary therefore has no turn position, so that no turn can start at it by mistake.
 
 The transcript of an agent has no turn positions. The fact and its context carry what the start of a turn can be worked out from: the origin of the prompt, what wrote the row and the row that it follows.
 
@@ -216,7 +221,7 @@ When the user rewinds a conversation, Claude Code removes nothing from the trans
 
 **A compaction does not lower the number,** so a smaller one tells a rewind. In 14 other real transcripts of main conversations, which held no rewind, with 841 prompts and 25 compactions, the number never went down and never came back after another turn.
 
-The rewind was read from one session of Claude Code 2.1.358, which was rewound to its first prompt. Not seen were a rewind to a later prompt or of the last turn alone, one that also restores the code, and one across a compaction.
+The rewind was read from one session of Claude Code 2.1.358, which was rewound to its first prompt. Not seen were a rewind to a later prompt or of the last turn alone, one that also restores the code, one across a compaction, and one after which the user ran a command before sending the new prompt. The new prompt then probably follows the output of the command, and [the rewind can be missed](0022-turns-of-a-conversation.md#in-a-main-conversation).
 
 ### Prompts handed down to an agent
 

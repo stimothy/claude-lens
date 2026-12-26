@@ -3,7 +3,7 @@ id: "0009"
 title: Session store
 description: "Which tables hold the history of the sessions and what each value means, how saving the same thing again changes nothing, and what the queries over the history have to watch for."
 createdAt: 2026-12-24T10:15:28Z
-updatedAt: 2026-12-26T12:47:32Z
+updatedAt: 2026-12-26T13:21:12Z
 ---
 
 # Session store
@@ -215,7 +215,7 @@ A later reading can thus correct or complete what an earlier one saved. It never
 
 This matters for the turns, which the reader counts. When a newer reader finds a prompt or a rewind that an older one had missed, every later number shifts, and each turn gets its right prompt, because that prompt is the earlier one. This holds as long as each prompt of the conversation is later than the one before it. With equal or falling times, one prompt of an agent can be lost and another can stand in two turns, and reading again does not repair it.
 
-In the main conversation, equal times do no harm. All prompts to which one count gives the same number have the same own number, so a stored prompt with another one is left from an earlier count, and the new prompt takes its place at whatever time. An earlier count is that of another reading, or the one before a [new beginning](0022-turns-of-a-conversation.md#where-the-count-begins-again) in the same one. After a new beginning there is one exception: when both prompts are saved in one section and the message of the stored one is not in the history yet, such as when the file is read whole for the first time, the number of the stored one is not known, and the prompt that was sent first keeps the turn. Apart from that, only a prompt with the same own number that was sent before the right one, although it stands further down in the file, keeps the turn. A reading that stops in this turn then compares the next prompt with the wrong one and can miss a rewind.
+In the main conversation, equal times do no harm. All prompts to which one count gives the same number have the same own number, so a stored prompt with another one is left from an earlier count, and the new prompt takes its place at whatever time. An earlier count is that of another reading, or the one before a [new beginning](0022-turns-of-a-conversation.md#where-the-count-begins-again) in the same one. After a new beginning there is one exception: when both prompts are saved in one section and the message of the stored one is not in the history yet, such as when the file is read whole for the first time, the number of the stored one is not known, and the prompt that was sent first keeps the turn. Apart from that, only a prompt with the same own number that was sent before the right one keeps the turn, wherever it stands in the file. It can stand further down, when the times fall, or further up, as [the copied prompts of some branches](0011-ingestion.md#when-a-file-is-read-again) do that a version of the reader before 3 stored as turns. A reading that stops in this turn then compares the next prompt with the wrong one and can miss a rewind.
 
 A turn whose number no prompt gets any more stays with its old prompt. This happens when a newer reader counts fewer turns, and when it moves a turn and gives the old number to no other. After fewer turns, calls can also stand in the wrong one, so a reader that counts fewer must first take away the turns of the conversation. No code does this yet.
 
