@@ -3,7 +3,7 @@ id: "0007"
 title: Transcripts
 description: "What the rows of Claude Code's transcripts look like, which typed facts the server reads from them, and what happens to a row or a field that it does not know or cannot read."
 createdAt: 2026-12-24T08:07:27Z
-updatedAt: 2026-12-24T21:55:16Z
+updatedAt: 2026-12-26T09:32:49Z
 ---
 
 # Transcripts
@@ -42,7 +42,7 @@ The checks use the package zod. The folder `rows/` holds what all readers share.
 
 ### Unknown fields
 
-A row that gives a fact can have a field that the reading does not know. The fact still holds, and the field is listed beside it in `unknownParts`. The names are compared at the top level of the row, in its `message` and everywhere in the `usage` of a call, because a new field there may change what a call costs. They are also compared in what a row says of a worktree, a compaction, a queued message, a session that it derives from or the total of a model. Inside the content of a message only the types of the blocks are compared, and nothing is compared inside the input or the result of a tool or the origin of a prompt.
+A row that gives a fact can have a field that the reading does not know. The fact still holds, and the field is listed beside it in `unknownParts`. The names are compared at the top level of the row, in its `message` and everywhere in the `usage` of a call, because a new field there may change what a call costs. They are also compared in what a row says of its original, a worktree, a compaction, a queued message, a session that it derives from or the total of a model. Inside the content of a message only the types of the blocks are compared, and nothing is compared inside the input or the result of a tool or the origin of a prompt.
 
 An unknown part is named by its path, such as `message.usage.iterations[].new_field`, and never by its value. The brackets stand for any place in a list. The same new field therefore has the same name in every row, and a caller that counts by name sees one new field and not thousands of problems.
 
@@ -81,6 +81,16 @@ A row of the conversation says where it belongs: its session, its agent, its tim
 The branch is what Claude Code writes, and that is often `HEAD`, which names no branch.
 
 This context is handed out beside the fact, and for a known row without a fact too. In the transcript of a main conversation, the first row with a folder is one without a fact, and the folder in which a session started is what its project is worked out from.
+
+### Copied rows
+
+When Claude Code branches a session, it [copies rows](0009-session-store.md#copies-of-a-transcript) into the transcript of the branch. A copy names the branch in `sessionId` and has one more field, `forkedFrom`, with the `sessionId` and the `messageUuid` of the row that it was copied from. The context of a copied row gives this session and this `uuid` as its own and is marked with `isCopy`, so whoever saves the fact needs no rule for the owner.
+
+In every copy that was seen, `messageUuid` was the `uuid` of the row itself. When the two differ, `forkedFrom.messageUuid` is reported. The `parentUuid` then names a row of the branch too, so the context has `null` there. A `forkedFrom` that lacks one of its two values or is malformed is reported, and the row counts as one of the session that `sessionId` names.
+
+The rows of calls also get the field `requestSessionId`, which names the original as well. It is known and not read.
+
+### Rows outside the conversation
 
 Requests and the rows about the session as a whole, such as those of titles and worktrees, are not part of the conversation. They have no context, and their facts name the session themselves. The types say so too: a `ConversationFactReading` always has a context, and a `StandaloneFactReading` has `null` in its place.
 
@@ -164,7 +174,7 @@ Whatever is wrong with its content, a call is never refused for it, because its 
 
 A tool call of the name `Agent` starts an agent, and its result names the agent in `toolUseResult.agentId`. The row of the result stands in the transcript of the parent. The link therefore reads like this: the context of the row names the parent, or no agent for the main conversation, `toolUseId` names the tool call, and `startedAgentId` names the agent that was started. `startedAgentId` can be trusted only when the tool call has the name `Agent`, because another tool could return a field of the same name. The [session store](0009-session-store.md#the-type-of-an-agent-and-its-parent) keeps both, so that whoever looks for the parent can check it. The field belongs to the row and not to a result, so it is dropped and reported when the row holds anything beside the one result, and also when it does not look like a short name. A block that is no result was never seen there. It could be a new way to answer a tool call, so it is reported as `message.content[].type`.
 
-No agent that was started by another agent was seen. That their link looks the same is an assumption.
+An agent can start agents itself. Their transcripts stand in the same folder as its own, and the link looks the same: the result stands in the transcript of the agent that started the other one. The small file described below names that agent a second time, in `parentAgentId`. This is known and not read, because the tool call already tells the parent.
 
 The result of an agent that runs in the foreground arrives only when the agent has finished, and perhaps never when it was interrupted. Claude Code also keeps a small file beside the transcript of each agent, named like it with the ending `.meta.json`. It was also seen beside agents that had not finished. The function `readAgentFile` is handed the text of this file, which [the follower finds and hands on](0008-following-transcripts.md#which-files-are-followed). The `AgentFileReading` that it returns holds the type of the agent, its description, the ID of the tool call that started it and its depth, where 1 means that the main conversation started it. The agent that made this tool call is the parent. The file names neither its own agent nor its session, so the caller takes these from the path, as the follower gives them with the text. A field that is missing or not known is reported, and a text that is no JSON object or has a malformed field makes the function throw `UnreadableAgentFileError`. Only a malformed description is reported like a missing one, because the rest of the file still tells who started the agent. All 441 files that were read had a description, of 17 to 52 characters, and each was the same as in the input of the tool call that started the agent.
 
@@ -188,7 +198,7 @@ The transcript of an agent has no turn positions. The fact and its context carry
 
 A prompt of turn 1 hands on its text only when its row says that it is not of an agent, with `isSidechain` set to `false` and no `agentId`. A row that leaves this open is read without the text, and what it lacks is reported. Every prompt of turn 1 that was seen says it. The text consists of the blocks of the type `text`, the only type that was seen in a prompt. Another type is reported as `message.content[].type`, and a block without its text as `message.content[].text`.
 
-A message that arrives while Claude is working often has no `user` row. It is an attachment of the type `queued_command`, and its fact is a **queued message** and not a prompt, so that nothing takes it for the start of a turn. It carries its origin, but not its text. A missing origin is `null`, and `attachment.origin` is reported.
+A message that arrives while Claude is working often has no `user` row. It is an attachment of the type `queued_command`, and unless it was [handed down](#prompts-handed-down-to-an-agent), its fact is a **queued message** and not a prompt, so that nothing takes it for the start of a turn. It carries its origin, but not its text. A missing origin is `null`, and `attachment.origin` is reported.
 
 The time in the context of such a row is when the message arrived. It lies before the time of the row above it in the file, because Claude is handed the message later. The attachment can hold a `timestamp` too. It was there in 1,005 rows and always equal to the time of the row, so it is not read. The 37 messages from the parent of an agent had none. Their rows were written within two seconds after a tool result, so their time is when the agent was handed the message, and when it arrived is not known.
 
@@ -203,6 +213,12 @@ Several prompts can have the same position. This was seen once, with two prompts
 - It knows a turn by its `turnIndex`, and never counts the facts that have a position.
 - It lets the earliest prompt of a turn start that turn, and of two with the same time the one that is saved first.
 - It keeps one `initialText` at a time for a session, that of the earliest prompt of turn 1 that was read so far. The fact carries this text for every prompt of turn 1 whose row says that it belongs to the main conversation. When a later one is read first, its text is stored until the earlier prompt replaces it. The bytes of the replaced text are then overwritten, as [Session store](0009-session-store.md#texts) explains.
+
+### Prompts handed down to an agent
+
+The transcript of an agent can begin with earlier prompts of the user, which Claude Code hands down to the agent, and the same prompts can come again further down. They are attachments of the type `queued_command` too, with the field `forwardedIntent`. Nobody sent them to the agent as a message, and their time is when the user wrote them, before the agent ran.
+
+Such a row is known and gives no fact. Its reading has no context either, so that nobody takes its time for the start of the agent. What the context would lack is still reported.
 
 ### Compactions and recaps
 
@@ -222,7 +238,7 @@ The main conversation can run as a type of agent, just as a subagent does. Claud
 
 ### Sessions that a session derives from
 
-The row `derived-from` lists sessions, each with an `id`, a `type` and a `via`. The fact hands on this list and interprets nothing. In every row that was seen, the list held one entry with the session's own ID and the `via` `compact`. No transcript that was a copy of another was among those that were read: every row named the session of its own file, and no `uuid` or message ID stood in two files. What any other value means, and whether a copy names its origin here, is therefore not known.
+The row `derived-from` lists sessions, each with an `id`, a `type` and a `via`. The fact hands on this list and interprets nothing. Two kinds were seen. After a compaction, the list holds one entry with the session's own ID and the `via` `compact`. A branched session names the one it was made of, first with the `via` `branch` and then in a second row with `branch` and with `fork`. What any other value means is not known.
 
 An entry whose `id` is missing or does not look like a short name is left out and reported as `sessions[].id`. A missing or withheld `type` or `via` is reported, and the entry stays.
 
@@ -235,6 +251,10 @@ A session can have a generated title and one that the user chose, and the fact s
 Claude Code keeps its own count of what a session has cost, for all models together and for each, with its agents and the requests that the transcript does not list as calls. The tool can compare its own figures with it. Each row holds the whole total again, so totals are never added up, and the last one in the order of the file is the newest. `countedSince` is the time at which Claude Code began to count. It stayed the same through every session that was seen, so another start would show that the count began anew.
 
 Like a call, a total is refused when a cost or a token count is missing, or when the cache writes of a model do not add up. The start, the thinking tokens, the web searches and the mark for a model without a known price are `null` and reported when they are missing. A model whose name does not pass the guard keeps its figures, with `null` in place of its name, and that is reported. Nobody can then take two such models for one by their name. A path in a total holds the name of the model through the same guard, as in `modelUsage.claude-example-1.costUSD`.
+
+## Rows without a fact
+
+Most of the known rows that give no fact hold nothing that the history needs, such as attachments and `system/local_command`, the row of a command that Claude Code carries out itself. Claude Code marks a rewind with `explicit` in a `last-prompt` row. This row has no context and its fields are not compared, so the mark is neither read nor reported.
 
 ## Rows that wait for a later change
 

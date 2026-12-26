@@ -104,6 +104,7 @@ export function aFullSection(): TranscriptSection {
 export function aStart(changes: Partial<AgentStart> = {}): AgentStart {
   return {
     owner: MAIN,
+    isFromCopy: false,
     time: new Date(1000),
     folder: "/made-up/bakery",
     branch: "main",

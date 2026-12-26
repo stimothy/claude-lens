@@ -56,6 +56,36 @@ test.each([
   },
 );
 
+test("a copied row tells how an agent started only while nothing else does", (): void => {
+  const { database, repository }: Store = emptyStore();
+  const startOfCopy: AgentStart = { ...anotherStart(2000), isFromCopy: true };
+  const earlierOfCopy: AgentStart = { ...anotherStart(500), isFromCopy: true };
+
+  const folders: unknown[] = [startOfCopy, earlierOfCopy, aStart(), earlierOfCopy].map((start: AgentStart): unknown => {
+    repository.save(aSection({ starts: [start] }));
+
+    return rowsOf(database, "agent").map(({ started_at: time, start_folder: folder }: Row): unknown => [time, folder]);
+  });
+
+  expect(folders).toEqual([
+    [[2000, "/made-up/kitchen"]],
+    [[2000, "/made-up/kitchen"]],
+    [[1000, "/made-up/bakery"]],
+    [[1000, "/made-up/bakery"]],
+  ]);
+});
+
+test("an agent of which only the small file was read is not drawn below the agent that started it", (): void => {
+  const store: Store = emptyStore();
+  startedBy(MAIN, "file")(store);
+
+  const parentBefore: Row | undefined = parentOf(store.database, "session-1", "agent-1");
+  store.repository.save(aSection({ agentId: "agent-1", starts: [aStart({ owner: AGENT })] }));
+
+  expect(parentBefore).toBeUndefined();
+  expect(parentOf(store.database, "session-1", "agent-1")).toEqual({ parent: null });
+});
+
 test("an agent that is read before the main conversation gives it neither its start nor its turns", (): void => {
   const { database, repository }: Store = emptyStore();
   const start: AgentStart = aStart({ owner: AGENT, folder: "/made-up/kitchen" });
@@ -198,7 +228,7 @@ test.each<[string, (store: Store) => void, Row | undefined]>([
   ],
   [
     "not known, when nothing names the tool call",
-    (store: Store): void => store.repository.save(aSection({ agentId: "agent-1" })),
+    (store: Store): void => store.repository.save(aSection({ agentId: "agent-1", starts: [aStart({ owner: AGENT })] })),
     undefined,
   ],
   ["not known, when the tool is another one", startedBy(MAIN, "result", { name: "Bash" }), undefined],
@@ -209,7 +239,7 @@ test.each<[string, (store: Store) => void, Row | undefined]>([
   "the parent of an agent is %s",
   (_case: string, saveFacts: (store: Store) => void, expected: Row | undefined): void => {
     const store: Store = emptyStore();
-    store.repository.save(aSection({ agentId: "agent-1" }));
+    store.repository.save(aSection({ agentId: "agent-1", starts: [aStart({ owner: AGENT })] }));
     saveFacts(store);
 
     const parent: Row | undefined = parentOf(store.database, "session-1", "agent-1");
@@ -227,7 +257,7 @@ test.each<[string, ToolCallOfTest[]]>([
   "when several results name an agent, its parent is told by %s",
   (_case: string, toolCalls: ToolCallOfTest[]): void => {
     const { database, repository }: Store = emptyStore();
-    repository.save(aSection({ agentId: "agent-1" }));
+    repository.save(aSection({ agentId: "agent-1", starts: [aStart({ owner: AGENT })] }));
     for (const { call, toolCall, toolResult } of toolCalls) {
       repository.save(aSection({ calls: [call], toolCalls: [toolCall], toolResults: [toolResult] }));
     }
@@ -241,6 +271,7 @@ test.each<[string, ToolCallOfTest[]]>([
 test("the tool call that the small file names tells the parent, whatever other results name the agent", (): void => {
   const { database, repository }: Store = emptyStore();
   const { call, toolCall, toolResult }: ToolCallOfTest = startingCall(2, 100, MAIN);
+  repository.save(aSection({ agentId: "agent-1", starts: [aStart({ owner: AGENT })] }));
   startedBy(AGENT_0, "file")({ database, repository });
   repository.save(aSection({ toolResults: [aToolResult({ owner: AGENT_0, time: new Date(4300) })] }));
 
@@ -251,8 +282,9 @@ test("the tool call that the small file names tells the parent, whatever other r
 
 test("agents of two sessions that have the same ID have parents of their own", (): void => {
   const store: Store = emptyStore();
-  store.repository.save(aSection({ agentId: "agent-1", sessionId: "session-2" }));
-  store.repository.save(aSection({ agentId: "agent-1" }));
+  store.repository.save(
+    aSection({ starts: [aStart({ owner: AGENT }), aStart({ owner: agentOf("session-2", "agent-1") })] }),
+  );
 
   startedBy(MAIN, "result")(store);
 
@@ -264,6 +296,7 @@ test("agents of two sessions that have the same ID have parents of their own", (
 function anotherStart(time: number): AgentStart {
   return {
     owner: MAIN,
+    isFromCopy: false,
     time: new Date(time),
     folder: "/made-up/kitchen",
     branch: null,

@@ -57,6 +57,7 @@ export const ASSISTANT_FIELDS: KnownFields = {
     "promptCacheRequested",
     "requestId",
     "requestRef",
+    "requestSessionId",
     "requestedModel",
     "serverClassifierRequest",
     "staysIfReplyIsCut",

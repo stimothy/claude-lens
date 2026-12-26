@@ -62,7 +62,9 @@ test("a file whose description is malformed is read without it, because the rest
 test("the fields that only some files have are known, and others are reported by their guarded names", (): void => {
   const content: string = agentFileContent({
     agentType: "SECRET type",
+    launchedWithDefaults: true,
     modelNotNamed: true,
+    parentAgentId: "a0000000000000002",
     revivedAt: 1,
     skillDenies: {},
     spawnMode: "made up",

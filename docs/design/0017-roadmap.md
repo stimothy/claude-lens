@@ -3,7 +3,7 @@ id: "0017"
 title: Roadmap
 description: "The milestones in which claude-lens is built, what the first one holds, what each later one brings and has to watch for, and what the tool is not going to do."
 createdAt: 2026-12-25T22:33:31Z
-updatedAt: 2026-12-26T09:38:47Z
+updatedAt: 2026-12-26T09:47:34Z
 ---
 
 # Roadmap
@@ -123,11 +123,11 @@ This milestone shows the tree of the agents of a session and of the agents that 
 
 The charts and lists have to stay quick with hundreds of agents. The assumed size is a session ten times as large as the largest that was seen. That one had several thousand calls and well over a hundred agents within one day, so the pages have to carry tens of thousands of calls and more than a thousand agents. The server was [measured](0013-session-api.md#what-it-costs) with sessions of that many calls and more, and the pages were not.
 
-Agents can start agents of their own, by default three layers deep. No agent below the first layer [was seen so far](0007-transcripts.md#agents-and-their-parents), so its link to its parent has to be checked with a real one.
+Agents can start agents of their own, by default three layers deep. An agent below the first layer was seen in one real session, and [its link to its parent](0007-transcripts.md#agents-and-their-parents) is like that of every other agent. The tree holds only the [agents of which a row was read](0009-session-store.md#which-agents-a-session-has-started).
 
 ### 6. Statistics
 
-This milestone shows figures and trends for one project, and over all projects and sessions. [Session store](0009-session-store.md) names what such sums have to watch for: the token sums of all sessions [take seconds](0009-session-store.md#querying) with a large history, a [project](0009-session-store.md#projects) is not stored but worked out, and a [copied transcript](0009-session-store.md#copies-of-a-transcript) can count turns and cost totals twice.
+This milestone shows figures and trends for one project, and over all projects and sessions. [Session store](0009-session-store.md) names what such sums have to watch for: the token sums of all sessions [take seconds](0009-session-store.md#querying) with a large history, and a [project](0009-session-store.md#projects) is not stored but worked out.
 
 ### 7. Tools and skills
 

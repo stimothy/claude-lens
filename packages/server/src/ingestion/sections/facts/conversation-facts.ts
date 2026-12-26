@@ -6,12 +6,12 @@ import { SectionFacts } from "./section-facts";
 export interface ConversationPlace {
   /** Whose the row is. */
   owner: FactOwner;
-  /** The turn that is running there, which is the one that the row starts if it starts one. */
+  /** The turn that is running there, which is the one that the row starts if it starts one. A copied row has none. */
   turn: RunningTurn | null;
   /** The turn that the row starts and that the history keeps, or `null` when there is none. */
   startedTurn: RunningTurn | null;
-  /** The byte at which the row begins in its file. */
-  position: number;
+  /** The byte at which the row begins in its file, or `null` for a copied row, whose place there means nothing. */
+  position: number | null;
 }
 
 /** Adds what a row of the conversation says to the lists of a section. */
@@ -94,7 +94,7 @@ function addCall(section: SectionFacts, call: CallFact, { owner, turn, position 
   for (const toolCall of toolCalls) {
     section.toolCalls.push({ ...toolCall, messageId });
   }
-  if (agentType !== null) {
+  if (agentType !== null && position !== null) {
     section.agentTypes.push({ owner, agentType, position });
   }
 }

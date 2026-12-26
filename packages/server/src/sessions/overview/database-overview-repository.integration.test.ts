@@ -8,6 +8,7 @@ import { AgentStart } from "../session/agent-start";
 import { TranscriptSection } from "../transcript-section";
 import {
   aCall,
+  AGENT,
   agentOf,
   anAgentFile,
   aProgress,
@@ -156,6 +157,21 @@ test("the agents of a session are counted without its main conversation and with
 
   expect(extentOf(store.database).agents).toBe(2);
 });
+
+test.each<[string, Partial<TranscriptSection>, number]>([
+  ["nothing but its small file", {}, 0],
+  ["a row that says how it started", { starts: [aStart({ owner: AGENT })] }, 1],
+  ["a request alone", { requests: [aRequest({ turn: null, owner: AGENT })] }, 1],
+])(
+  "an agent of which %s was read is counted only for its rows",
+  (_case: string, rows: Partial<TranscriptSection>, agents: number): void => {
+    const store: Store = emptyStore();
+    store.repository.saveAgentFiles([anAgentFile()]);
+    store.repository.save(aSection({ agentId: "agent-1", ...rows }));
+
+    expect(extentOf(store.database).agents).toBe(agents);
+  },
+);
 
 test("the last call of the main conversation is found, and that of an agent is not", (): void => {
   const store: Store = emptyStore();

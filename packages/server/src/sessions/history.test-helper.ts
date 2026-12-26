@@ -6,6 +6,7 @@ import { temporaryFolder } from "../configuration/temporary-folder.test-helper";
 import { openDatabase } from "../database";
 import { DatabaseSessionRepository } from "./database-session-repository";
 import { HistoryRefusalError } from "./history-refusal-error";
+import { STARTED_AGENTS } from "./session/agent-statements";
 
 const TABLES = [
   "session",
@@ -31,7 +32,7 @@ const TABLES = [
 // The parent of an agent, as docs/design/0009-session-store.md describes how to find it.
 const FIND_PARENT = `
   SELECT owner.claude_agent_id AS parent
-  FROM agent AS started
+  FROM ${STARTED_AGENTS} AS started
   JOIN session ON session.id = started.session_id
   JOIN tool_call ON tool_call.name = 'Agent' AND (
     tool_call.tool_use_id = started.started_by_tool_use_id

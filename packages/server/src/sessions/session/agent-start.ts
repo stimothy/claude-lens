@@ -5,6 +5,8 @@ import { PositionedFact } from "./file-position";
 export interface AgentStart {
   /** The conversation that started. */
   owner: FactOwner;
+  /** Whether that row was copied from another session. It then counts only while no other start is known. */
+  isFromCopy: boolean;
   /** When that row was written. */
   time: Date;
   /** The folder that the agent was in. That of the main conversation is one of the values that tell the project. */

@@ -8,6 +8,9 @@ import {
   attachmentRow,
   callRow,
   compactionRow,
+  copiedInto,
+  forwardedPromptRow,
+  localCommandRow,
   MadeUpRow,
   promptRow,
   queuedMessageRow,
@@ -22,6 +25,20 @@ import {
 import { FactReading, RowReading } from "./row-reading";
 import { ToolCall, TranscriptFact } from "./transcript-fact";
 import { UnreadableRowError } from "./unreadable-row-error";
+
+// One of each kind of row that belongs to the conversation.
+const CONVERSATION: MadeUpRow[] = [
+  callRow(),
+  toolResultRow(),
+  apiErrorRow(),
+  promptRow(),
+  turnDurationRow(),
+  recapRow(),
+  queuedMessageRow(),
+  compactionRow(),
+  attachmentRow(),
+  localCommandRow(),
+];
 
 const DEPTH = 100_000;
 const NESTED_LISTS: string = "[".repeat(DEPTH) + "]".repeat(DEPTH);
@@ -49,6 +66,7 @@ test("a row of the conversation without a fact still says where it belongs", ():
       agentId: null,
       isSidechain: false,
       uuid: "row-7",
+      isCopy: false,
       parentUuid: "row-6",
       promptId: null,
       time: new Date("2026-01-15T10:30:00.250Z"),
@@ -126,12 +144,86 @@ test.each([
   },
 );
 
+test("a copied row belongs to the session and is the row that it was copied from, whatever kind of row it is", (): void => {
+  const copies: MadeUpRow[] = CONVERSATION.map((row: MadeUpRow): MadeUpRow =>
+    copiedInto("branch", { ...row, uuid: "row-7", parentUuid: "row-6" }),
+  );
+
+  const readings: RowReading[] = copies.map((row: MadeUpRow): RowReading => readRow(rowLine(row)));
+
+  for (const reading of readings) {
+    expect(reading).toMatchObject({
+      context: { sessionId: SESSION_ID, uuid: "row-7", isCopy: true, parentUuid: "row-6" },
+      unknownParts: [],
+    });
+  }
+});
+
+test("a copy with an ID of its own is reported and does not say which row its original follows", (): void => {
+  const row: MadeUpRow = {
+    ...copiedInto("branch", promptRow({ uuid: "row-7" })),
+    uuid: "copy-7",
+    parentUuid: "copy-6",
+  };
+
+  const reading: RowReading = readRow(rowLine(row));
+
+  expect(reading).toMatchObject({
+    context: { sessionId: SESSION_ID, uuid: "row-7", isCopy: true, parentUuid: null },
+    unknownParts: ["forkedFrom.messageUuid"],
+  });
+});
+
+test.each([
+  "SECRET",
+  7,
+  [],
+  {},
+  { sessionId: "SECRET" },
+  { messageUuid: "SECRET" },
+  { sessionId: 7, messageUuid: "SECRET" },
+])(
+  "a row that does not say in a readable form where it was copied from counts as its own: %o",
+  (origin: unknown): void => {
+    const rows: MadeUpRow[] = [promptRow(), attachmentRow()].map((row: MadeUpRow): MadeUpRow => ({
+      ...row,
+      sessionId: "branch",
+      uuid: "row-7",
+      parentUuid: "row-6",
+      forkedFrom: origin,
+    }));
+
+    const readings: RowReading[] = rows.map((row: MadeUpRow): RowReading => readRow(rowLine(row)));
+
+    for (const reading of readings) {
+      expect(reading).toMatchObject({
+        context: { sessionId: "branch", uuid: "row-7", isCopy: false, parentUuid: "row-6" },
+        unknownParts: ["forkedFrom"],
+      });
+    }
+    expect(JSON.stringify(readings)).not.toContain("SECRET");
+  },
+);
+
+test("what a copied row says beyond the session and the row of its original is reported", (): void => {
+  const row: MadeUpRow = {
+    ...promptRow(),
+    forkedFrom: { sessionId: SESSION_ID, messageUuid: promptRow().uuid, crust: 1 },
+  };
+
+  const reading: RowReading = readRow(rowLine(row));
+
+  expect(reading).toMatchObject({ context: { isCopy: true }, unknownParts: ["forkedFrom.crust"] });
+});
+
 test("a system row is known by its subtype", (): void => {
   const known: RowReading = readRow(rowLine(turnDurationRow({ subtype: "informational" })));
+  const command: RowReading = readRow(rowLine(localCommandRow()));
   const unknown: RowReading = readRow(rowLine(turnDurationRow({ subtype: "oven_light" })));
   const malformed: RowReading = readRow(rowLine(turnDurationRow({ subtype: 7 })));
 
   expect(known).toMatchObject({ outcome: "noFact", rowType: "system/informational", context: { agentId: null } });
+  expect(command).toMatchObject({ outcome: "noFact", rowType: "system/local_command", context: { agentId: null } });
   expect(unknown).toEqual({ outcome: "unknownRow", rowType: "system/oven_light" });
   expect(malformed).toEqual({ outcome: "unknownRow", rowType: "system" });
 });
@@ -348,6 +440,8 @@ test("no text of a tool, a queued message, an attachment or a compaction leaves 
     attachmentRow({ attachment: { type: "SECRET", text: "SECRET" } }),
     { ...compactionRow({ trigger: "SECRET trigger" }), content: "SECRET" },
     turnDurationRow({ subtype: "informational", content: "SECRET" }),
+    localCommandRow({ content: "SECRET" }),
+    forwardedPromptRow({ prompt: "SECRET", forwardedIntent: { lineage: "SECRET", source: "SECRET" } }),
   ];
 
   const readings: RowReading[] = rows.map((row: MadeUpRow): RowReading => readRow(rowLine(row)));

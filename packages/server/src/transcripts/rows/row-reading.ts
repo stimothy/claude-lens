@@ -28,7 +28,10 @@ export interface NoFactReading {
   outcome: "noFact";
   /** The kind of the row, such as `attachment`, or `system/informational` for a kind with a subtype. */
   rowType: string;
-  /** Where the row belongs, or `null` for a kind of row that does not say. */
+  /**
+   * Where the row belongs, or `null` for a kind of row that does not say. It is also `null` for a prompt that was handed
+   * down to an agent, because its time is from before the agent ran.
+   */
   context: RowContext | null;
   /**
    * The fields that the context lacks or could not read. The other fields of such a row are not compared with the known
@@ -47,7 +50,7 @@ export interface UnknownRowReading {
 
 /** Where a row belongs: its session, its place in the conversation and its surroundings when it was written. */
 export interface RowContext {
-  /** The session that the row belongs to. */
+  /** The session that the row belongs to, which is the one that it was copied from when the row is a copy. */
   sessionId: string;
   /**
    * The agent whose transcript holds the row, or `null` for the main conversation.
@@ -59,9 +62,17 @@ export interface RowContext {
   agentId: string | null;
   /** Whether Claude Code marks the row as one of an agent, or `null` when the row does not say. */
   isSidechain: boolean | null;
-  /** Identifies the row. */
+  /** Identifies the row. A copy has the ID of the row that it was copied from. */
   uuid: string;
-  /** The `uuid` of the row that this one follows in the conversation, or `null` for the first one. */
+  /**
+   * Whether Claude Code copied the row from another session, as it does when it branches one. Its place in the file then
+   * says nothing about the session that it belongs to, because not every row of that one was copied.
+   */
+  isCopy: boolean;
+  /**
+   * The `uuid` of the row that this one follows in the conversation, or `null` for the first one. A copy with an ID of its
+   * own names a row of the branch there, which its original never followed, so for such a copy it is `null` too.
+   */
   parentUuid: string | null;
   /** The prompt that the row belongs to, where the row names it. The row of a call does not. */
   promptId: string | null;

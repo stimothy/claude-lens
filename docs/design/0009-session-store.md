@@ -3,7 +3,7 @@ id: "0009"
 title: Session store
 description: "Which tables hold the history of the sessions and what each value means, how saving the same thing again changes nothing, and what the queries over the history have to watch for."
 createdAt: 2026-12-24T10:15:28Z
-updatedAt: 2026-12-25T01:21:16Z
+updatedAt: 2026-12-26T09:32:49Z
 ---
 
 # Session store
@@ -74,11 +74,21 @@ A message, a request, an error, the end of a turn, a compaction and a recap can 
 
 The folder, the branch, the version of Claude Code and how it was started stand with the agent and not with the session. The transcript of an agent can be read before that of its main conversation, and the folder of the agent, which may be a worktree of its own, would otherwise pass for that of the session.
 
+A [copied row](#copies-of-a-transcript) can tell how a conversation started too, but only while nothing else does. Its start is saved where none is stored, and any start that a row of the conversation itself gives, which is never later, replaces it.
+
 `last_active_at` is the latest time at which something was saved for the agent that it did: a turn, a call, a request, an error, the result of a tool, the end of a turn or a compaction. The last three have counted only since the second migration. The result of a tool counts for the conversation that it was handed to, also when the tool call belongs to another one of the same session, and a result that changes nothing counts for nobody. A recap and a message do not count, because they come while nobody works or are followed by a call anyway. It is kept in the same transaction as these, whatever became of them later, and it is `NULL` while there are none.
+
+### Which agents a session has started
+
+A row of the table `agent` does not mean that the session has started an agent. It can also stand for the main conversation, for the [unknown agent](#whose-a-row-is), or for an agent of which only files were found: Claude Code copies the files of the agents into the folder of a [branched session](#copies-of-a-transcript), and their rows name the original.
+
+**An agent counts when a row of it was read.** It then has a start, or a time at which it was last active. The second is there for an agent that is known from a request alone, because a request says nothing about a start. Such an agent sent something to the API, so it did run.
+
+The subquery `STARTED_AGENTS` in [agent-statements.ts](../../packages/server/src/sessions/session/agent-statements.ts) holds this condition. Whatever counts, lists or draws agents selects from it and never from the table, so that nothing can go without the condition.
 
 ### The type of an agent and its parent
 
-The type of an agent comes from the rows of its transcript, and the last one in the file holds. The small file beside the transcript names the type too. It counts as the position -1, before every row, so it holds only while no row has named a type.
+The type of an agent comes from the rows of its transcript, and the last one in the file holds. The small file beside the transcript names the type too. It counts as the position -1, before every row, so it holds only while no row has named a type. A [copied row](#copies-of-a-transcript) never names one, because its place in the file of the copy says nothing about the order in the original.
 
 The parent is not stored as such, because the two places that name it can be read long before the tool call that they name. `agent.started_by_tool_use_id` comes from the small file, and `tool_call.started_claude_agent_id` from the result of the tool call. A query finds the parent like this:
 
@@ -87,7 +97,7 @@ The parent is not stored as such, because the two places that name it can be rea
 3. When several are left, take the one with the earliest result.
 4. The owner of this tool call is the parent. When its `claude_agent_id` is `NULL`, the main conversation started the agent.
 
-The tests hold this query as SQL, in [history.test-helper.ts](../../packages/server/src/sessions/history.test-helper.ts).
+The tests hold this query as SQL over the [agents that the session has started](#which-agents-a-session-has-started), in [history.test-helper.ts](../../packages/server/src/sessions/history.test-helper.ts).
 
 When no tool call is left, or its owner is `<unknown>`, **the parent is not known**. This also holds when the only tool call that names the agent belongs to another session. This is never the same as the main conversation being the parent. The column `depth` says how many agents deep the agent was started, and 1 means by the main conversation, also when the tool call was never read.
 
@@ -101,7 +111,7 @@ A turn is known by its agent and its index. In the main conversation the index i
 
 The index never went down and never came back after another turn in the 14 real transcripts of main conversations that were checked, with 841 prompts and 25 compactions. Several prompts can have the same index, which was seen once. The earliest one starts the turn and is the only one in the table. Of two with the same time, it is the one that was saved first. The table `message` keeps the others too.
 
-Nobody knows which index Claude Code gives a prompt after the user has rewound the conversation, because no transcript that was read holds a rewind. If an index came back, the later prompt would not start a turn here, and its calls would count towards the earlier one. A message therefore keeps the position that its own row gives and the row that it follows. After a rewind two prompts follow the same row, so a later migration can find them and repair the turns.
+Nobody knows which index Claude Code gives a prompt after the user has rewound the conversation, because no transcript that was read holds a rewind. If an index came back, the later prompt would not start a turn here, and its calls would count towards the earlier one. A message therefore keeps the position that its own row gives and the row that it follows, also when it comes from a [copied row](#copies-of-a-transcript), which starts no turn and names none. After a rewind two prompts follow the same row, so a later migration can find them and repair the turns.
 
 ### Texts
 
@@ -162,11 +172,11 @@ flowchart TD
 
 A request says less. When it names no agent, the main conversation sent it, but in the transcript of an agent the last question above decides.
 
-The session is always the one that the row names. A fact about a session as a whole, such as a title, names its session itself.
+The session is always the one that the row names. For a [copied row](#copies-of-a-transcript) that is the session it was copied from. A fact about a session as a whole, such as a title, names its session itself.
 
 **The unknown agent** is stored with the ID `<unknown>`. It keeps calls that were paid for in the sums of their session, without taking them for calls of the main conversation. It has no turns, since nobody can say whose they would be. No such row was seen so far.
 
-**The first owner of a row stays**, with one exception: a row of the unknown agent goes over to an agent of the same session as soon as one claims it, and never back. This is the same for every table whose rows have an ID of their own. Turns are known by their agent instead, so [a copy can have its own](#copies-of-a-transcript).
+**The first owner of a row stays**, with one exception: a row of the unknown agent goes over to an agent of the same session as soon as one claims it, and never back. This is the same for every table whose rows have an ID of their own. Turns are known by their agent instead, so nothing keeps two sessions from each having the turn of one prompt. A row that [says it is a copy](#copies-of-a-transcript) therefore starts no turn.
 
 **A tool call follows its call.** Its two halves come from different rows, so the owner of its call decides who owns it, whether the tool call or its result is saved first. The owner of the result counts only until the tool call is known. When a call goes over from the unknown agent, its tool calls go with it, also those that an earlier section saved. Once the tool call is there, a result of another session changes nothing. One that was saved before the tool call stays with it, and only a result of the right session that is not earlier replaces it. An earlier one is kept out, also when everything is read again. Should a call of another owner ask for a tool under an ID that is taken, the first tool call stays and the second is lost. No such ID was seen.
 
@@ -185,8 +195,8 @@ A transcript can be read twice, a newer version of the tool can read it better, 
 | Turn | Agent and index | The prompt that started it replaces it, and an earlier prompt takes it over. Any other prompt changes nothing |
 | Initial prompt | Its session | Each reading of the prompt that starts turn 1 of the main conversation replaces it, and so does an earlier prompt that takes the turn over. No other prompt writes it |
 | Request | Its ID | It is replaced, also by missing values, but its turn never by a missing one |
-| Error, message, end of a turn, compaction, recap | The ID of the row | It is replaced, also by missing values, but its turn never by a missing one |
-| Start of an agent | The agent | An earlier start or the same one replaces it, and a later one does not |
+| Error, message, end of a turn, compaction, recap | The ID of the row | It is replaced, also by missing values, but its turn never by a missing one, and neither is the row that a message follows |
+| Start of an agent | The agent | An earlier start or the same one replaces it, and a later one does not. That of a copied row replaces none |
 | Type of an agent | The agent | One with a greater position or the same one replaces it. A row without a type erases nothing |
 | Small file of an agent | The agent | Its values are replaced, but never by a missing one. A description that the reader holds back is erased |
 | Worktree | Session and folder | It is replaced, but its branch never by a missing one |
@@ -195,7 +205,7 @@ A transcript can be read twice, a newer version of the tool can read it better, 
 | Cost total | Session and start of the count, and for its parts the model | Each figure keeps the greatest that was saved |
 | Problems of a file | The file | They are replaced together with the progress |
 
-The rules do not depend on the order in which files are read, except where this document says so. What comes from a single row is replaced also by missing values, so that a reader that holds a value back takes it away from the history too. The turn is the exception, because it comes from the place in the file and not from the row: a copy that lacks the prompt of the turn does not know it.
+The rules do not depend on the order in which files are read, except where this document says so. What comes from a single row is replaced also by missing values, so that a reader that holds a value back takes it away from the history too. Two values are the exception. The turn comes from the place in the file and not from the row, so a copied row does not know it. The row that a message follows is missing from a [copy with an ID of its own](#copies-of-a-transcript), which would otherwise erase what the original said.
 
 The rows of a call are saved in the order of the file, so the last one has the last word on its figures. In about 10,000 real calls, no two rows of a call had different figures.
 
@@ -209,7 +219,7 @@ When a transcript was rewritten, such as to take a secret out of its first promp
 
 **Titles after a replaced file.** When a transcript is [replaced](0008-following-transcripts.md#replaced-files), such as by a shorter one, its last title can begin before the position of the stored one. The old title then stays until a title is written past that position, also when the user had removed it. The same holds for the type of an agent and the origins of a session.
 
-**Titles in a copy.** The positions of a title in two files are compared as if they were places in one. When a [copy](#copies-of-a-transcript) still names the original session in its rows, an old title in the copy can stand further down than the newest one in the original. The old title then holds, in whichever order the two are read, until the original writes one past that position. Types and origins can be held back in the same way. No such copy was seen.
+**Titles in two files.** The positions of a title in two files are compared as if they were places in one. When a second file held titles that name the session of the first, an old title there could stand further down than the newest one in the first. The old title would then hold, in whichever order the two are read, until the first file has one past that position. Origins could be held back in the same way, and so could the types in rows that do not say that they are copies. No such file was seen: a [branch](#copies-of-a-transcript) copies no titles and no origins.
 
 **A worktree in two files.** The rows about a worktree have no time either, and their position is not kept. When two files name the same worktree of a session with different values, such as another branch or another folder before entering it, the file that is read last decides.
 
@@ -217,11 +227,31 @@ When a transcript was rewritten, such as to take a secret out of its first promp
 
 ### Copies of a transcript
 
-A copy of a transcript, such as Claude Code makes when a session is branched, repeats the rows of the original in the file of another session. **A row belongs to the session that it names, and not to that of its file.** A copied row that still names the original is therefore saved for the original, whichever of the two files is read first, and it is never counted twice.
+When a session is branched, Claude Code begins the transcript of the new session with copies of rows of the original. It copies the rows of the conversation as it stood, without the turns that a rewind had left behind and without the rows that have no ID, such as requests and titles. A copied row keeps its `uuid`, its time and the IDs of its call and its tools, but it names the branch as its session. It also gets the field `forkedFrom` with the session and the `uuid` of its original, by which the reader [knows it](0007-transcripts.md#copied-rows). This was read from one session and its branch, which Claude Code 2.1.358 wrote.
 
-It is not known whether a copy keeps the session of the original in its rows. No copy was among the transcripts that this design was checked against: each of their rows named the session of its own file, and no ID of a row, a call or a tool call stood in two files. If Claude Code writes the new session into the copied rows, they look like rows of the copy. Each row then stays with the session that it was first saved for, so the order of reading decides, and the calls can be split between the two sessions. The sum of the calls over all sessions is still right. What is known by its session or its agent and not by the ID of a row, the copy gets for itself: the start, the turns, the initial prompt, the titles, the origins, the worktrees and the cost totals. It also counts as active at the times of its turns. Whoever adds up turns or cost totals over all sessions then counts the copied ones twice. Copied turns have the same `prompt_row_uuid`.
+**A copied row belongs to the session that it was copied from**, and is saved under the ID that it has there. A call therefore counts for the session that made it, once and whichever of the two files is read first. The branch shows only what it did itself, and starts with its first own row.
 
-Where a copy branched off is not kept either. If a later version of the reader learns this from the rows, it helps only for what is saved from then on.
+**A copied row gives nothing that is known by its place in a file**, because the branch holds only a part of the original:
+
+- It starts no turn and names none. The turn that is running for the rows of the branch goes on.
+- It says nothing about the type of an agent.
+- It gives a start only where none is stored. When the branch is read alone, the first copied row in the file gives it, and not the earliest one. The times of a transcript do not only grow, so with the earliest one the start would depend on where the reading was cut.
+
+Everything else of a copied row is saved like that of any other row. It says the same as the original, so nothing changes when one replaces the other.
+
+A copied row whose `forkedFrom` names another `uuid` than its own has an ID of its own. The row that it follows is then a row of the branch, so it does not say which row its original follows, and the message keeps what the original said. No real file had this shape.
+
+**The files of the agents** are copied into the folder of the branch as they are. Their rows go on naming the original, so they say the same twice. The branch keeps rows of the table `agent` for these files, and none of them [counts as an agent that it has started](#which-agents-a-session-has-started).
+
+These limits are known:
+
+- **A branch of a branch can make the order count.** It is not known which session its copies name. When they name the first original, the order changes nothing. When they name the session between, a row that this one had copied itself is taken for a row of its own. The call then stays with whichever of the two sessions it was saved for first, and the start of the session between can move to the time of a copied row. The sum over all sessions stays right.
+- **The row at which a branch began is not stored.** It is the last copied row. The [origin](#the-tables) of the branch names only the session.
+- **A session that is known only from copies is incomplete.** When the original was deleted before it was read, the branch creates it with what was copied: without the calls of its rewound turns, and without any turn, request or title. No answer says so.
+- **What was not understood in the copied files of the agents counts for the branch too**, because these [problems](#the-progress-of-a-file) belong to a file, and the file stands in the folder of the branch.
+- **A branch has no initial prompt and no turn 1 of its own.** Its first prompt goes on with the numbers of the original.
+
+A copied row that does not say so, or not in a form that can be read, counts as a row of the session that it names. When that is the branch, each row stays with the session that it was first saved for, and the branch gets turns and a start of its own from the copied rows.
 
 ### The progress of a file
 
@@ -277,4 +307,4 @@ A section in which a call goes over from the unknown agent waits longer. No inde
 
 ## How it is tested
 
-The tests of the adapter open a real database in a temporary folder and compare whole rows. Each kind of row is saved in more than one order, and the takeover from the unknown agent is tried for every table. A table of cases covers who owns a row. Other tests read SQLite's plan for a query and fail when the calls of an agent, or the last one of a conversation, need a scan or a sort, or when finding the tool call that started an agent needs a scan. One test erases and replaces a text and then looks for its bytes in the database file. No test measures time. The rule about where to go on reading is tested with a made-up repository behind the port.
+The tests of the adapter open a real database in a temporary folder and compare whole rows. Each kind of row is saved in more than one order, and the takeover from the unknown agent is tried for every table. A table of cases covers who owns a row. What becomes of a branched session is [tested with the ingestion](0011-ingestion.md#how-it-is-tested). Other tests read SQLite's plan for a query and fail when the calls of an agent, or the last one of a conversation, need a scan or a sort, or when finding the tool call that started an agent needs a scan. One test erases and replaces a text and then looks for its bytes in the database file. No test measures time. The rule about where to go on reading is tested with a made-up repository behind the port.

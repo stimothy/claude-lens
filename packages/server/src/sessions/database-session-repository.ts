@@ -38,6 +38,7 @@ import {
   SAVE_LAST_ACTIVITY,
   SAVE_PARENT_LINK,
   SAVE_START,
+  SAVE_START_OF_COPY,
 } from "./session/agent-statements";
 import { FIND_PROBLEMS, FIND_PROGRESS, SAVE_PROBLEM, SAVE_PROGRESS } from "./session/progress-statements";
 import { CostTotal } from "./session/session-facts";
@@ -225,8 +226,12 @@ export class DatabaseSessionRepository implements SessionRepository {
     }
   }
 
-  private saveStart({ owner, time, ...start }: AgentStart, saving: Saving): void {
-    this.write(SAVE_START, { ...start, ...this.ownerKeys(owner, saving), time: time.getTime() });
+  private saveStart({ owner, isFromCopy, time, ...start }: AgentStart, saving: Saving): void {
+    this.write(isFromCopy ? SAVE_START_OF_COPY : SAVE_START, {
+      ...start,
+      ...this.ownerKeys(owner, saving),
+      time: time.getTime(),
+    });
   }
 
   private saveTurn({ owner, time, initialText, ...turn }: Turn, saving: Saving): void {

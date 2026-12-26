@@ -1,3 +1,19 @@
+import { UNKNOWN_AGENT_ID } from "../fact-owner";
+
+/**
+ * The agents that the sessions have started. Whatever counts, lists or draws agents selects from this and never from the
+ * table `agent`, as in `SELECT count(*) FROM ${STARTED_AGENTS} WHERE session_id = $sessionKey`.
+ *
+ * Only an agent of which a row was read is one of them. Claude Code copies the files of the agents into the folder of a
+ * branched session, which never started them, so the table also holds agents that only have files there. The main
+ * conversation and the unknown agent are left out too.
+ */
+export const STARTED_AGENTS = `(
+  SELECT * FROM agent
+  WHERE claude_agent_id IS NOT NULL AND claude_agent_id <> '${UNKNOWN_AGENT_ID}'
+    AND coalesce(started_at, last_active_at) IS NOT NULL
+)`;
+
 /** Adds a session that is not known yet. */
 export const ADD_SESSION = "INSERT INTO session (claude_session_id) VALUES ($sessionId) ON CONFLICT DO NOTHING";
 
@@ -12,13 +28,17 @@ export const ADD_AGENT = `
 /** Finds the key of an agent. */
 export const FIND_AGENT = "SELECT id FROM agent WHERE session_id = $sessionKey AND claude_agent_id IS $agentId";
 
-/** Saves how an agent started, unless an earlier start is known. */
-export const SAVE_START = `
+const SET_START = `
   UPDATE agent
   SET started_at = $time, start_folder = $folder, start_branch = $branch, claude_version = $version,
     entrypoint = $entrypoint, session_kind = $sessionKind
-  WHERE id = $agentKey AND (started_at IS NULL OR started_at >= $time)
 `;
+
+/** Saves how an agent started, unless an earlier start is known. */
+export const SAVE_START = `${SET_START} WHERE id = $agentKey AND (started_at IS NULL OR started_at >= $time)`;
+
+/** Saves how an agent started by a row that was copied from its conversation, unless any start is known. */
+export const SAVE_START_OF_COPY = `${SET_START} WHERE id = $agentKey AND started_at IS NULL`;
 
 /** Saves when an agent was last active. */
 export const SAVE_LAST_ACTIVITY = `

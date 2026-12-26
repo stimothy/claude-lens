@@ -6,7 +6,12 @@ import { readRequestRow } from "./calls/request-row";
 import { isToolResultRow, readToolResultRow } from "./calls/tool-result-row";
 import { readCompactionRow } from "./conversation/compaction-row";
 import { readPromptRow } from "./conversation/prompt-row";
-import { isQueuedMessageRow, readQueuedMessageRow } from "./conversation/queued-message-row";
+import {
+  isForwardedPromptRow,
+  isQueuedMessageRow,
+  readForwardedPromptRow,
+  readQueuedMessageRow,
+} from "./conversation/queued-message-row";
 import { readRecapRow } from "./conversation/recap-row";
 import { readTurnEndRow } from "./conversation/turn-end-row";
 import { RawRow, rawRowFrom, rowTypeOf } from "./raw-row";
@@ -19,7 +24,11 @@ import { readCustomTitleRow, readGeneratedTitleRow } from "./session/title-row";
 import { readWorktreeRow } from "./session/worktree-row";
 
 // Rows that were seen and that no fact is read from. The first set belongs to the conversation, so its rows say where.
-const CONVERSATION_ROWS_WITHOUT_A_FACT: ReadonlySet<string> = new Set(["attachment", "system/informational"]);
+const CONVERSATION_ROWS_WITHOUT_A_FACT: ReadonlySet<string> = new Set([
+  "attachment",
+  "system/informational",
+  "system/local_command",
+]);
 const OTHER_ROWS_WITHOUT_A_FACT: ReadonlySet<string> = new Set([
   "agent-name",
   "api-request-blob",
@@ -63,7 +72,7 @@ export function readRow(line: string): RowReading {
     case "user":
       return isToolResultRow(row) ? readToolResultRow(row) : readPromptRow(row);
     case "attachment":
-      return isQueuedMessageRow(row) ? readQueuedMessageRow(row) : readRowWithoutFact(row);
+      return readAttachmentRow(row);
     case "system":
       return readSystemRow(row);
     case "api-request":
@@ -95,6 +104,14 @@ function readAssistantRow(row: RawRow): RowReading {
   }
 
   return readCallRow(row);
+}
+
+function readAttachmentRow(row: RawRow): RowReading {
+  if (!isQueuedMessageRow(row)) {
+    return readRowWithoutFact(row);
+  }
+
+  return isForwardedPromptRow(row) ? readForwardedPromptRow(row) : readQueuedMessageRow(row);
 }
 
 function readSystemRow(row: RawRow): RowReading {

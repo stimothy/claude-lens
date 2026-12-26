@@ -49,6 +49,7 @@ const REPORTED: ReadonlyMap<string, string> = new Map([
     "attributionSkill",
     "effort",
     "entrypoint",
+    "forkedFrom",
     "gitBranch",
     "isSidechain",
     "message.stop_reason",
