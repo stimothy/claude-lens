@@ -4,9 +4,9 @@ export const WORDING = {
   lost: {
     beforeCommand:
       "This page gets no updates at the moment, so what it shows can be out of date. If claude-lens was stopped, start it again with ",
-    afterCommand: ". This page then goes on by itself.",
+    afterCommand: ". If its address stays the same, this page then goes on by itself.",
   },
-  stopped: { beforeCommand: "claude-lens has stopped. Start it again with ", afterCommand: " to go on." },
+  stopped: { beforeCommand: "claude-lens has stopped. Start it again with ", afterCommand: "." },
   startCommand: "claude-lens start",
 
   stop: "Stop claude-lens",

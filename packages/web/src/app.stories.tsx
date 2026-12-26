@@ -331,7 +331,7 @@ async function stopTheServer({ canvas, mount }: StoryContext<AppProps>): Promise
   api.stops.answer({ stopping: true });
 
   await expect(await canvas.findByText(/^claude-lens has stopped/)).toHaveTextContent(
-    "claude-lens has stopped. Start it again with claude-lens start to go on.",
+    /^claude-lens has stopped\. Start it again with claude-lens start\.$/,
   );
   await expect(canvas.queryByRole("dialog")).toBeNull();
   await expect(canvas.getByRole("listitem")).toHaveTextContent("Not known whether it runs");
