@@ -50,12 +50,12 @@ export const WORDING = {
   loadAnew: "Load this page anew",
 
   session: "Session",
-  allSessions: "All sessions",
   loadingSession: "Loading the session...",
   unknownSession:
     "claude-lens does not know this session. If Claude Code has only just begun it, it appears here by itself.",
   sessionFailure: "The session could not be loaded. claude-lens has written the error to its output.",
 
+  facts: "Facts",
   project: "Project",
   sessionId: "Session ID",
   contextAtLastCall: "Context at the last call",
@@ -90,7 +90,7 @@ export const WORDING = {
     webSearches: "the charge for web searches is not known",
     uncheckedCalls: "the newest calls are not yet checked for web searches",
   },
-  sameAsTable: "The same as a table",
+  sameAsTable: (rows: string): string => `The same as a table, ${rows} rows`,
   until: "Until",
   callsInBetween: "Calls",
 

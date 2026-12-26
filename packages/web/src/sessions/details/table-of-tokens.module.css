@@ -1,11 +1,6 @@
 /* The place that the table stands in. The table takes its form from the width of this place. */
 .place {
-  margin-top: var(--distance-large);
   container-type: inline-size;
-}
-
-.place h2 {
-  margin: 0 0 var(--distance-tiny);
 }
 
 /*
@@ -42,4 +37,5 @@
 .note {
   margin: var(--distance-tiny) 0 0;
   color: var(--color-text-muted);
+  font-size: var(--font-size-small);
 }

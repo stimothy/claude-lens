@@ -26,7 +26,7 @@ export const COLORS_IN_NO_GROUP: UngroupedColor[] = [
   },
   { name: "text-muted", reason: "Plain text that matters less, and is as readable." },
   { name: "action-text", reason: "Stands only on the color of actions, and is held to a contrast there." },
-  { name: "border", reason: "The edge of a thing or a line of a grid, which its place tells and not its color." },
+  { name: "border", reason: "The edge of a thing or the axis of a chart, which its place tells and not its color." },
   { name: "line", reason: "A line that only guides the eye, which its place tells and not its color." },
   { name: "focus", reason: "The outline of what has the focus, which its shape tells and not its color." },
 ];

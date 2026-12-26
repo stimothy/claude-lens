@@ -3,7 +3,7 @@ id: "0016"
 title: Session pages
 description: "What the pages of the web app show of the sessions, what they say of what is not known, and what they do when the server gives no answer."
 createdAt: 2026-12-25T05:44:33Z
-updatedAt: 2026-12-26T14:40:19Z
+updatedAt: 2026-12-26T16:07:35Z
 ---
 
 # Session pages
@@ -19,7 +19,7 @@ BITE is a word that nobody knows from elsewhere, and somebody with a subscriptio
 - which calls count: a session that was branched in Claude Code shows only the calls that were made in it, and after a rewind the calls of the turns that were rewound away still count;
 - what the sign ≥ before a figure says.
 
-Every page that shows the two figures links to it and holds none of these texts itself. In the list the link stands in the head of the panel, and on the page of a session below the facts and the reasons to doubt them. It is not on the names of the figures, because in a table such a link would look like one that sorts the column.
+Every page that shows the two figures links to it and holds none of these texts itself. The link stands in the head of a panel, that of the list and that of the facts of a session. It is not on the names of the figures, because in a table such a link would look like one that sorts the column.
 
 The page asks the server for nothing. It belongs to the topic `figures` and not to `sessions`, because the figures mean the same wherever they are shown, also on a later page that is about no single session. Its code stands in `figures/meaning/`.
 
@@ -58,25 +58,35 @@ While the page waits for a newer answer and nothing has failed, the older one is
 
 ## The page of a session
 
-The address `/sessions/:id` holds the ID that Claude Code gave the session. The page can be loaded from there directly. Its heading is the title of the session, named as in the list when there is none, and a link below it leads to the list. From the top, the page shows:
+The address `/sessions/:id` holds the ID that Claude Code gave the session. The page can be loaded from there directly. Its heading is the title of the session, named as in the list when there is none, and beside it stands whether the session runs now. No link on the page leads to the list: the way back is the name of the tool in the header, or "Back" of the browser.
 
-- whether the session runs now;
-- the folder of the project and the whole session ID, each in a row of its own;
-- the cost and the BITE, written as in the list;
+Below the heading stand three panels:
+
+- **Facts** holds what is known of the session, a line for each fact with its name at the start and the fact at the end, and below them the reasons to doubt the figures.
+- **Over time** shows [how the BITE and the cost grew](#how-a-session-grew), as two charts and a table.
+- **Tokens** is a table of the tokens by kind with every digit, for all calls and for the last call of the main conversation.
+
+**The facts stand at the side and the rest beside them** where the page has at least 54rem of room, which is a window 896 pixels wide at the usual size of text. Where it has less, they stand above the rest and take its whole width. They are then in two columns where there is room for them, because a fact would otherwise stand far from its name. The place goes by the size of the text too, so with a text of 24 pixels the facts of a window 1200 pixels wide stand above the rest.
+
+**The whole page fits a window of 1200 by 900 pixels** at the usual size of text, with both charts and with a line below each that says why it is dashed. [The charts are as low as that takes](0010-web-app.md#charts). A story holds it. The page is higher when the panel on the state of the reading or a notice shows, when the title or a reason to doubt a chart takes two lines, when many reasons to doubt the figures or a long path make the facts higher than the rest, and once the table of the charts is unfolded.
+
+These are the facts, from the top:
+
+- the cost and the BITE, written as in the list and a little larger than the rest, because they matter most;
 - **the context at the last call**, which is how many tokens the model read for the last call of the main conversation;
+- the number of API calls and the number of agents that the session has started;
 - the start, the last activity and **the time between the two**. Pauses are in it, and it is not the time that the session worked. While a session runs it does not tick, but follows the last activity. It is written with its largest unit and the next smaller one, such as "2 hr 53 min", and rounded down;
-- the models, the number of API calls and the number of agents that the session has started;
-- the reasons to doubt the figures, one sentence each. Calls without a known price and calls whose usage is not fully understood each have a sentence with their number, and one call can count in both. The one on web searches says how many are not in the cost;
-- the link to [what the two figures mean](#what-the-two-figures-mean);
-- [how the BITE and the cost grew](#how-a-session-grew), as two charts;
-- a table of the tokens by kind, for all calls and for the last call of the main conversation.
+- the models;
+- the folder of the project and the whole session ID.
+
+One sentence each gives the reasons to doubt the figures. Calls without a known price and calls whose usage is not fully understood each have a sentence with their number, and one call can count in both. The one on web searches says how many are not in the cost.
 
 **What is not known is said** as in the list. When the start is not known, neither is the time from there to the last activity. While the main conversation has made no call, the context reads "None yet", and the table of the tokens has no column for the last call. This page also says more about two doubts:
 
 - **Calls without a price.** The sentence about them names what [the price list](0005-pricing.md#what-is-reported) does not know, such as the model or the speed, each with the number of its calls.
 - **Rows that were not understood.** A sentence says how many rows of the transcripts these are, and that a figure can be too low if a call is among them. The figures do not become least ones because of it. The list does not learn of these rows, so the two pages would otherwise differ, and nobody knows how many of the rows are calls.
 
-**The page updates by itself**, as [Live updates](0015-live-updates.md#what-a-page-asks-for) explains. It asks for the session when it is shown, when an event names the session or names none, and when an event says that other sessions run than before. The first two reasons also make it ask for its calls over time. The list is not asked for meanwhile, but on the way back. Above the facts, the page says [what the reading does and whether a change was not told](0015-live-updates.md#the-state-of-the-reading). It leaves out what is wrong with files, which is about all sessions.
+**The page updates by itself**, as [Live updates](0015-live-updates.md#what-a-page-asks-for) explains. It asks for the session when it is shown, when an event names the session or names none, and when an event says that other sessions run than before. The first two reasons also make it ask for its calls over time. The list is not asked for meanwhile, but on the way back. Above the panels, the page says [what the reading does and whether a change was not told](0015-live-updates.md#the-state-of-the-reading). It leaves out what is wrong with files, which is about all sessions.
 
 When a request brings no session, the page mostly does the same as the list. It says why, keeps what it showed except whether the session runs and [what the charts say of now](#older-charts), and asks again in the same cases. One case is different: **a session that the server does not know**, status 404. The page then says so and shows nothing of an older answer, because that would no longer be true. This is no failure. An event can name a session before the history has it, and a session that was only just begun appears by itself, because the page asks again at the next event that can be about it. When a later request fails, the page says only why, because nobody knows then whether the server still does not know the session.
 
@@ -84,9 +94,9 @@ When a request brings no session, the page mostly does the same as the list. It 
 
 The router reads the characters `%2F` in an ID as a slash. A session whose own ID holds them therefore has no page: its link leads to the session that has a slash in their place, or to none. The IDs of Claude Code hold no such characters.
 
-A title, a folder, an ID and the names of the models can be longer than a narrow window, and break anywhere. A number never does, because it would look like two.
+A title, a folder, an ID and the names of the models can be longer than a narrow window, and break anywhere. A number never does, because it would look like two. A fact that does not fit beside its name stands on the lines below it, still at the end. Where a large text in a narrow window leaves the page less than 14rem, the cost and the BITE are no larger than the other facts, so that a BITE of 13 digits still fits.
 
-The table of the tokens therefore has two forms. Where it has at least 22rem of room, which is 352 pixels at the usual size of text, a kind and its numbers stand on one line. Where it has less, the kind takes a line of its own and its numbers stand below it, each at the end of its half of the table. The heads of the columns do the same, so each number stands below its own head. The page leaves the table 22rem in a window of 23.25rem, and a scroll bar that takes room makes that window wider by its own width. This was measured on the built page, and no test holds it. A screen reader gets the same rows and cells in both forms, because every part of the table names its role.
+The table of the tokens therefore has two forms. Where it has at least 22rem of room, which is 352 pixels at the usual size of text, a kind and its numbers stand on one line. Where it has less, the kind takes a line of its own and its numbers stand below it, each at the end of its half of the table. The heads of the columns do the same, so each number stands below its own head. Its panel leaves the table 22rem in a window of about 25rem, and a scroll bar that takes room makes that window wider by its own width. No test holds this width of the window. A screen reader gets the same rows and cells in both forms, because every part of the table names its role.
 
 What fits into the narrow form depends neither on the font nor on a count of digits. A half includes the small gap before its number. A number that is longer than its half shares its line with no other, however short that one is. The number for all calls then stands on the first line at the left, and ends a little past its head. The number for the last call stands on the line below and still ends below its own head. Nothing passes the edge as long as the longest number fits onto a line alone. In a window 320 pixels wide, two numbers of 11 digits still share a line in the [wide font of the component tests](0018-stories-and-component-tests.md#a-wide-font).
 
@@ -94,7 +104,7 @@ The form on one line has no such rule, because it needs room for a word and two 
 
 ### How a session grew
 
-Below the facts, two charts show how the BITE and the cost grew from the first call to the last one, over the same stretch of time. They stand below each other and not in one, because their amounts have nothing in common. For a session with one model the two lines look nearly alike. They differ once models of different prices take part. The [topic `charts`](0010-web-app.md#charts) says how they are drawn.
+Two charts show how the BITE and the cost grew from the first call to the last one, over the same stretch of time. They stand below each other and not in one, because their amounts have nothing in common. For a session with one model the two lines look nearly alike. They differ once models of different prices take part. The [topic `charts`](0010-web-app.md#charts) says how they are drawn.
 
 **A total that can have been higher is dashed**, and says "at least" above its chart. A sentence below the chart gives every reason that holds:
 
@@ -103,15 +113,17 @@ Below the facts, two charts show how the BITE and the cost grew from the first c
 - The charge for web searches is not known. The server does not tell when they were made, so the whole line is dashed. This holds for the cost alone.
 - The charts know of more calls than the last answer for the session, which alone tells of web searches. The line of the cost is dashed from the first call on that this answer does not count, and becomes solid again once an answer for the session counts them all. The charts [wait for an answer that is on its way](#two-answers-in-step), so this shows only after that request has failed, when its answer still does not count all calls, or when it is the first answer for the calls. When web searches are known already, the reason before this one says it.
 
-**The same as a table.** Below the charts, the same figures can be unfolded as a table with at most 12 rows, for whoever cannot see the charts or wants to read an amount. Its rows divide the time into stretches of the same length. A stretch without a call has no row. Each row says until when its totals hold, which is at most a 500th of the session after its last call, how many calls it has, and both totals up to there. The lines of the charts rise at the same moments. The rows are fewer when two of them would otherwise read the same time. In an hour that comes twice because the clocks go back, they name the time zone.
+**The same as a table.** Below the charts, the same figures can be unfolded as a table, for whoever cannot see the charts or wants to read an amount. It has a row for every stretch of time that the server gives, up to 500, so it says all that the charts show. The line that unfolds it is reached with the Tab key and names what it opens, such as "The same as a table, 112 rows". It begins folded, and its rows are made only once it is unfolded: a session that is watched would otherwise make hundreds of them anew at every event. In the component tests, 500 rows took between 30 and 80 milliseconds.
 
-A cost in the table has its cents, like every other amount of money on the page. Where costs differ but have the same cents, as at the start of a session, these get as many further digits as tell them apart, and enough that none reads as nothing. A single cost below a cent reads [as everywhere else](#the-list-of-sessions), but with the words "at least" in place of the sign, because it stands among words here and above the charts. The BITE has three digits, as on the axis. A total that is only a least one is rounded down, so that it never says too much. Its whole column is then rounded down with it, because the total would otherwise seem to fall where the doubt begins. This table has two forms for the same reason as [that of the tokens](#the-page-of-a-session): where it has less than 30rem of room, the time and the calls stand on one line and both totals below them, each below its own head.
+A stretch without a call has no row. Each row says until when its totals hold, which is at most a 500th of the session after its last call, how many calls it has, and both totals up to there. The lines of the charts rise at the same moments. The times have seconds when two rows would otherwise read the same, and in an hour that comes twice because the clocks go back, they name the time zone. Two rows read the same time only when their stretches end within the same second, as in a session of a few minutes.
 
-The page asks for the calls over time once it knows the session, and not together with it. The charts need to know whether a part is missing and whether there were web searches, and the facts of a large session show sooner when nothing else is worked out beside them. Until the answer is there, the charts keep their space, so the table of the tokens does not move. The server gathers the calls into at most 500 stretches, which is about what a wide window can show.
+A cost in the table has its cents, like every other amount of money on the page. Where costs differ but have the same cents, as at the start of a session, these get as many further digits as tell them apart, and enough that none reads as nothing. A single cost below a cent reads [as everywhere else](#the-list-of-sessions), but with the words "at least" in place of the sign, because it stands among words here and above the charts. The BITE has every digit, because rows this close to each other would read the same with fewer. A total that is only a least one is rounded down, so that it never says too much. Its whole column is then rounded down with it, because the total would otherwise seem to fall where the doubt begins. This table has two forms for the same reason as [that of the tokens](#the-page-of-a-session): where it has less than 30rem of room, the time and the calls stand on one line and both totals below them, each below its own head. A total that is longer than its half takes a line of its own.
+
+The page asks for the calls over time once it knows the session, and not together with it. The charts need to know whether a part is missing and whether there were web searches, and the facts of a large session show sooner when nothing else is worked out beside them. Until the answer is there, the charts and the line below them keep their space, so the panel of the tokens does not move down, also with a large text. In a narrow window with a large text it can move up by one line. The number of rows of the table is known only with the answer, and can have fewer digits than the number of calls, at most 500, that the room was kept for. The server gathers the calls into at most 500 stretches, which is about what a wide window can show.
 
 #### Two answers in step
 
-An event about a running session makes the page ask for the session and for its calls over time, and either answer can come first. When the calls come first and the session does not count all of them yet, the charts and the table stay as they are while the request for the session is on its way. They change once its answer is there, together with the facts. Otherwise the doubt about the newest calls would come and go at every event, move what stands below the charts and round the costs in the table down for a moment.
+An event about a running session makes the page ask for the session and for its calls over time, and either answer can come first. When the calls come first and the session does not count all of them yet, the charts and the table stay as they are while the request for the session is on its way. They change once its answer is there, together with the facts. Otherwise the doubt about the newest calls would come and go at every event, move what stands below the charts and round the figures in the table down for a moment.
 
 What is shown never goes back: charts that already show calls which the session does not count stay while the next answer is on its way. A sentence in place of the charts, such as that there is only one call so far, waits for the session in the same way. An answer for the calls is shown at once only when there is nothing before it that could stay, as with the first one. When the request for the session fails, the charts take the newer calls with their doubt. A new attempt is waited for like any other request.
 
@@ -146,4 +158,4 @@ While a newer answer for the charts is only on its way, the amount above a chart
 
 ## Where the look stands
 
-The list and the page of meanings have the layout of the picked draft, Instrument ([D0141](../decisions/2026-12-26.md#d0141-the-tool-gets-the-look-of-the-draft-instrument-with-its-logo-and-two-charts)). That of the page of a session is provisional. Each part stands in one place: the box of a failed request and the panel in the topic `look`, a row of the list and its two forms in `list/table-of-sessions.tsx` and the style sheet beside it, the marks beside a title in `session-marks.tsx`, the page of meanings in `figures/meaning/`, the facts of a single session in `details/facts-of-session.tsx`, its tokens in `details/table-of-tokens.tsx`, its growth in `details/over-time/`, what the tables have in common and the button "Try again" in the [topic `look`](0010-web-app.md#the-shared-pieces), the charts in `charts/totals-over-time.tsx`, the facts and the sign ≥ in `session-facts.tsx`, every text in `wording.ts`, the size of a part of the list in `list/list-of-sessions.tsx`, and the formats in `figures/formats.ts`. Amounts and times follow the language and the time zone of the browser. The texts of the app are English.
+All three pages have the layout of the picked draft, Instrument ([D0141](../decisions/2026-12-26.md#d0141-the-tool-gets-the-look-of-the-draft-instrument-with-its-logo-and-two-charts)), with one difference: the draft shows the BITE and the cost in one chart with two axes, and the page has the two charts that the Commander asked for. Each part stands in one place: the box of a failed request and the panel in the topic `look`, a row of the list and its two forms in `list/table-of-sessions.tsx` and the style sheet beside it, the marks beside a title in `session-marks.tsx`, the page of meanings in `figures/meaning/`, the place of the three panels of a session in `details/details-of-session.tsx` and the style sheet beside it, its facts in `details/facts-of-session.tsx`, its tokens in `details/table-of-tokens.tsx`, its growth in `details/over-time/`, what the tables have in common and the button "Try again" in the [topic `look`](0010-web-app.md#the-shared-pieces), the charts in `charts/totals-over-time.tsx`, the facts and the sign ≥ in `session-facts.tsx`, every text in `wording.ts`, the size of a part of the list in `list/list-of-sessions.tsx`, and the formats in `figures/formats.ts`. Amounts and times follow the language and the time zone of the browser. The texts of the app are English.

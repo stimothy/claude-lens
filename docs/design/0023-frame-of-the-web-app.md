@@ -3,7 +3,7 @@ id: "0023"
 title: Frame of the web app
 description: What stands around every page of the web app, how its header and footer stay in view and hide nothing, and where the logo, the icon of the tab and the small icons come from.
 createdAt: 2026-12-26T11:57:44Z
-updatedAt: 2026-12-26T14:33:23Z
+updatedAt: 2026-12-26T15:19:17Z
 ---
 
 # Frame of the web app
@@ -26,7 +26,7 @@ A bar can also grow while nobody scrolls, as the header does when the notice app
 
 ## The pages in it
 
-To add a page, write a component in the folder of its topic and give it an address in `routes.tsx`. The component renders exactly one `Page`, which takes the title and sets both the main heading and the title of the browser's tab. A page whose title does not belong into the browser's history hands in another name for the tab with `tabName`. The file `index.html` holds no title, because the browser would show that one instead.
+To add a page, write a component in the folder of its topic and give it an address in `routes.tsx`. The component renders exactly one `Page`, which takes the title and sets both the main heading and the title of the browser's tab. What stands beside the heading without belonging to its text, such as the mark of a running session, is handed in with `beside`. A page whose title does not belong into the browser's history hands in another name for the tab with `tabName`. The file `index.html` holds no title, because the browser would show that one instead.
 
 A new page begins at its top, and "Back" leads to the place in the page that the user had left. React Router does this, with its component `ScrollRestoration` in the frame. It keeps the places in the browser's `sessionStorage`, which belongs to one tab and ends with it. A page that asks the server anew shows its older answer meanwhile, so the place is there at once. After the page is loaded anew no answer is held, so the page begins at its top.
 

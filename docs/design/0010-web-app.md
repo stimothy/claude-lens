@@ -3,14 +3,14 @@ id: "0010"
 title: Web app
 description: "How the web app is laid out and built, what its frame gives every page, how it asks the server, how it fits a narrow screen, how its theme works and which font it brings, how it draws charts, and how it is kept from loading anything from outside."
 createdAt: 2026-12-24T11:24:00Z
-updatedAt: 2026-12-26T15:01:19Z
+updatedAt: 2026-12-26T15:24:44Z
 ---
 
 # Web app
 
 The package `packages/web` holds the pages in which a user sees their sessions. So far these are a [frame](0023-frame-of-the-web-app.md), with a header and a footer that stay in view and a theme that can be switched, and in it three [pages](0016-session-pages.md): the list of the sessions, what is known of a single one, and what the two main figures mean. The first two [update by themselves](0015-live-updates.md). The app is written in React and built with Vite into files that the [local server](0012-http-server.md) serves.
 
-Its colors, its type, its sizes, its frame, its logo, its notices, its list of the sessions and its page of what the figures mean are those of the look that the Commander has picked, the draft called Instrument ([D0141](../decisions/2026-12-26.md#d0141-the-tool-gets-the-look-of-the-draft-instrument-with-its-logo-and-two-charts)). The page of a session still has the plain layout from before the pick.
+Its colors, its type, its sizes, its frame, its logo, its notices, its list of the sessions, its page of a session and its page of what the figures mean are those of the look that the Commander has picked, the draft called Instrument ([D0141](../decisions/2026-12-26.md#d0141-the-tool-gets-the-look-of-the-draft-instrument-with-its-logo-and-two-charts)).
 
 ## How the code is laid out
 
@@ -52,7 +52,7 @@ The frame breaks a word or an address in a running text when it is longer than i
 
 The app brings [a font of its own](#the-font), so a text is about as wide on one computer as on another. A letter that this font lacks, such as a Japanese one in the title of a session, comes from a font of the user's system, and so does a command that the user is to type. What fits must therefore have room to spare.
 
-**A large text** needs more room in the same window. With a text size of 24 pixels in a window 320 pixels wide, the bar still holds the logo, the name and both buttons on one line in the font of the app, and is 66 pixels high. In a wider font it takes a second line. The choices of the theme are in a menu at every size, which is never wider than the window. The footer takes two lines. The notice of a page that gets no updates takes seven, so that the header is then 271 pixels high and leaves little of a small screen. A story draws the frame at this size with the notice and the open menu, and another one the [list of the sessions](0016-session-pages.md#the-list-of-sessions) with its longest texts. No story draws the other parts of a page at another size of text than the usual one.
+**A large text** needs more room in the same window. With a text size of 24 pixels in a window 320 pixels wide, the bar still holds the logo, the name and both buttons on one line in the font of the app, and is 66 pixels high. In a wider font it takes a second line. The choices of the theme are in a menu at every size, which is never wider than the window. The footer takes two lines. The notice of a page that gets no updates takes seven, so that the header is then 271 pixels high and leaves little of a small screen. A story draws the frame at this size with the notice and the open menu, and two more the [list of the sessions](0016-session-pages.md#the-list-of-sessions) and the [page of a session](0016-session-pages.md#the-page-of-a-session) with their longest texts. No story draws the other pages at another size of text than the usual one.
 
 Every story is held to this, as [Both widths](0018-stories-and-component-tests.md#both-widths) and [A wide font](0018-stories-and-component-tests.md#a-wide-font) explain, so a new page needs no test of its own for it. It needs a story that shows it.
 
@@ -104,7 +104,7 @@ All colors stand in [theme.css](../../packages/web/src/theme/theme.css) as CSS c
 | --- | --- |
 | `page`, `surface`, `tint` | The ground of a page, a panel on it, and what stands out from the panel, such as the row under the pointer |
 | `text`, `text-muted` | A text, and one that matters less, such as the name of a figure |
-| `border`, `line` | The edge of a thing, and a line that only guides the eye, such as the one between two rows |
+| `border`, `line` | The edge of a thing, and a line that only guides the eye, such as the one between two rows or behind a chart |
 | `bar`, `bar-text`, `bar-mark` | The bar at the top, which is dark in the light theme too, a text on it, and what is marked there |
 | `action`, `action-text`, `focus` | A link or a button, the text on a filled button, and the outline of what has the focus |
 | `success`, `warning`, `error` | A state, such as that of a running session, which a word always says as well |
@@ -176,9 +176,9 @@ How plain elements look, such as a heading, a link and the outline of the focus,
 
 The distances, the corners and the font sizes have names like the colors. They stand in [sizes.css](../../packages/web/src/theme/sizes.css) beside the colors. Five distances make a scale for the space around and between things, from `--distance-tiny` to `--distance-huge`. A distance beside the scale is named after the one place that it is for, such as `--distance-list-indent`.
 
-The text is 15 pixels large at the usual size of text, and so are the names of facts, such as "Cost" above an amount. Small labels, such as the heads of table columns, the marks beside a title and the path of a project in the list, are 13, with the name `--font-size-tiny`. Every font size is one pixel larger than in the picked draft, so that the text is easier to read. With this text, a list of seven sessions, as in the draft, still fits into a window of 1200 by 900 pixels, and so does the draft's page of a session, which has one chart. With the two charts that the app gets instead, each 200 pixels high as they are today, that page is 33 pixels too high. The change that builds the page of a session therefore makes the charts low enough for the page to fit. A few of the names wait for the parts of the look that are still to be built, as some of the colors do.
+The text is 15 pixels large at the usual size of text, and so are the names of facts, such as "Cost" beside an amount. Small labels, such as the heads of table columns, the marks beside a title and the path of a project in the list, are 13, with the name `--font-size-tiny`. Every font size is one pixel larger than in the picked draft, so that the text is easier to read. With this text, a list of seven sessions, as in the draft, still fits into a window of 1200 by 900 pixels, and so does the [page of a session](0016-session-pages.md#the-page-of-a-session) with its two charts. Every one of these names is in use.
 
-`--bar-height` is the one height among the names. It is the least height of the bar at the top, and a browser that cannot place the menu of the bar [by its button](0023-frame-of-the-web-app.md#the-header-and-the-footer) needs it too.
+Two of the names are heights. `--chart-height` is that of [each chart](#charts), and stands here because it is what the page of a session has to spare. `--bar-height` is the least height of the bar at the top, and a browser that cannot place the menu of the bar [by its button](0023-frame-of-the-web-app.md#the-header-and-the-footer) needs it too.
 
 No other style sheet writes such a size as a figure. The test [named-sizes.test.mjs](../../named-sizes.test.mjs) looks at each `font-size`, `font`, `border-radius`, `margin`, `padding` and `gap`, with their longhands. It allows a name in `var(...)` without a value to fall back on, `0`, `auto`, `inherit`, a percentage, and a `calc(...)` over these. A length in any unit is a figure, also one that follows the text, such as `0.5lh`. The amounts of a chart need just that one, so it has the name `--distance-half-line`.
 
@@ -232,8 +232,9 @@ The component `TotalsOverTime` draws totals that only grow, each in a chart of i
 
 - **A total rises only where something was added.** The line is a stair without a gap, so a pause is level. It is solid as far as the total is sure, and dashed from the moment on at which it can have been higher.
 - **No two labels of an axis say the same.** The amounts are at most five round steps from 0 up. The times stand at equal distances, and name the day, the second or the year only when they need it to differ. In an hour that comes twice because the clocks go back, they also name the time zone, such as "1:30 AM EDT" and "1:30 AM EST". They are fewer when the stretch is too short for five. When even its two ends read alike, only the first one stands there.
-- **No width is worked out from a number of characters.** The amounts are ordinary text in the first column of a grid that all charts share, so the browser makes this column as wide as the longest of them, in whatever language and font. The axes of time therefore stay in line. The library measures how much room the times have, and leaves out those that have none.
-- **It is 200 pixels high at every width.** The style sheet gives the row of the drawing this height. Left to itself, the SVG would keep its old shape whenever the page gets wider, and be drawn over what stands below it.
+- **No width is worked out from a number of characters.** The amounts are ordinary text in the first column of a grid that all charts share, so the browser makes this column as wide as the longest of them, in whatever language and font. The axes of time therefore stay in line. The library measures how much room the times have.
+- **A time that lacks the room is left out.** It has to stand at least 6 pixels from the next one. In a narrow window some of the times between the two ends go in this way. The last one always stays. The first one goes too when the two ends do not fit beside each other, as with a large text in a window 320 pixels wide when the session went on over midnight and both name their day. The start of the session is among its facts.
+- **It is 9.5rem high at every width,** which is 152 pixels at the usual size of text and is named `--chart-height`. Both charts of a session so fit [into a window of 1200 by 900 pixels](0016-session-pages.md#the-page-of-a-session) with the rest of its page, also with a line below each. The height grows with the text, because the amounts beside the lines need room below each other. The style sheet gives the row of the drawing this height. Left to itself, the SVG would keep its old shape whenever the page gets wider, and be drawn over what stands below it.
 - **It is one image for a screen reader**, with a name that says what it shows. The library could also let the arrow keys walk through the points, and this is turned off, because a chart has up to 500 of them. A page therefore gives the same figures as a table.
 - **It appears without an animation.** The chart of a running session is drawn anew again and again, and would never rest.
 

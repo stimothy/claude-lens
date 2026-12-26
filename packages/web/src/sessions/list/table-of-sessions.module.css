@@ -3,10 +3,6 @@
   container-type: inline-size;
 }
 
-.table {
-  max-width: none;
-}
-
 .table th,
 .table td {
   padding-block: var(--distance-small);

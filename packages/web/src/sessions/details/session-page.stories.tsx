@@ -1,7 +1,7 @@
 import type { Meta, StoryContext, StoryObj } from "@storybook/react-vite";
 import { createMemoryRouter, DataRouter, RouteObject } from "react-router";
 import { RouterProvider } from "react-router/dom";
-import { expect, userEvent, waitFor } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 
 import {
   detailsOfSession,
@@ -17,21 +17,47 @@ import { aFailure, anExcerpt, aReading } from "../../api/reading-state.test-help
 import { heldAnswers } from "../../api/server-answers.test-helper";
 import { aDetailedSession } from "../../api/session-details.test-helper";
 import { anotherUsage } from "../../api/session-list.test-helper";
-import { aSeries, MadeUpBucket } from "../../api/session-series.test-helper";
-import { DASHED_LINE } from "../../charts/drawing.test-helper";
+import { anEmptySeries, aSeries, MadeUpBucket } from "../../api/session-series.test-helper";
+import { Corner, cornersOf, DASHED_LINE, LINE } from "../../charts/drawing.test-helper";
 import { Formats } from "../../figures";
 import { framedRoutes } from "../../frame";
 import { LiveUpdatesInMemory } from "../../live/live-updates-in-memory.test-helper";
+import { enlargeText } from "../../theme/large-text.test-helper";
 import { ThemeChoicesInMemory } from "../../theme/theme-choices.test-helper";
 import { SessionPage, SessionPageProps } from "./session-page";
-import { SessionDetails, SessionSeries } from "@claude-lens/contract";
+import { SeriesBucket, SeriesFigure, SessionDetails, SessionModel, SessionSeries } from "@claude-lens/contract";
 
 const ID: string = aDetailedSession().id;
+// The browser places a line of text at a fraction of a pixel.
+const UNSEEN_PIXELS = 1;
 const NOT_CHECKED = "Dashed: at least this much, because the newest calls are not yet checked for web searches.";
 const LONG_WORD: string = "a".repeat(200);
+const ANOTHER_MODEL: SessionModel = { id: "claude-haiku-5-5", name: "Haiku 5.5" };
+const YEAR_IN_MILLISECONDS: number = 365 * 24 * 3_600_000;
+const SHARE_OF_A_CHEAPER_MODEL = 0.2;
+// The least room in which the facts stand at the side.
+const LEAST_ROOM_FOR_THE_SIDE = "54rem";
+// The least room in which the cost and the BITE are larger than the other facts.
+const LEAST_ROOM_FOR_LARGE_FIGURES = "14rem";
+// Two facts of 18rem and the space between them.
+const LEAST_ROOM_FOR_TWO_COLUMNS = "37rem";
+const HEIGHT_OF_CHART_AT_USUAL_TEXT = 152;
 
 /** A session about which nothing is in doubt. While its first answer is awaited, the page says so. */
 export const EveryFact: StoryObj<typeof SessionPage> = { play: expectEveryFact };
+
+/**
+ * A session with one model, whose BITE and cost follow each other, and then with a cheaper one beside it, after which they
+ * no longer do. The page has two charts for both, over the same time.
+ */
+export const OneModelAndSeveral: StoryObj<typeof SessionPage> = { play: expectTwoChartsAlways };
+
+/**
+ * The place of the facts goes by the room that the page has, and not by the window. They stand at the side, then above the rest
+ * in two columns, and then in one. In each form, a fact stands right below its name when it does not fit beside it, and ends
+ * where all others do.
+ */
+export const EveryForm: StoryObj<typeof SessionPage> = { play: expectFormToFollowRoom };
 
 /** Every reason to doubt the figures, first of several things each and then of one each. */
 export const EveryDoubt: StoryObj<typeof SessionPage> = { play: expectEveryDoubt };
@@ -44,6 +70,12 @@ export const NothingKnown: StoryObj<typeof SessionPage> = { play: expectUnknownF
 
 /** The longest texts and figures. Whether they fit is left to the check that follows every story. */
 export const LongTextsAndFigures: StoryObj<typeof SessionPage> = { play: showLongTexts };
+
+/** The same for a user with a large text, with which the charts are higher and the facts stand above the rest in any window. */
+export const LongTextsInLargeText: StoryObj<typeof SessionPage> = {
+  beforeEach: enlargeText("24px"),
+  play: expectLongTextsToGrow,
+};
 
 /**
  * A session that the server does not know any more. What the page showed goes, and only a new answer brings it back. After
@@ -105,25 +137,30 @@ async function expectEveryFact({ canvas, mount }: StoryContext<SessionPageProps>
   await expect(await canvas.findByRole("heading", { level: 1, name: "Fix the flaky login test" })).toBeVisible();
   await expect(document.title).toBe("3f9c2a71 - claude-lens");
   await expect(stateOfPage(canvas)).toBeEmptyDOMElement();
-  await expect(canvas.getByText("Running")).toBeVisible();
+  // The mark stands beside the title, and is no part of its text.
+  const title: HTMLElement = canvas.getByRole("heading", { level: 1, name: "Fix the flaky login test" });
+  await expect(title.parentElement).toContainElement(canvas.getByText("Running"));
+  const [cost, bite, context]: HTMLElement[] = canvas.getAllByRole("definition");
+  await expect(fontSizeOf(cost)).toBeGreaterThan(fontSizeOf(context));
+  await expect(fontSizeOf(bite)).toBe(fontSizeOf(cost));
   await expect(factsOf(canvas)).toEqual([
-    "Project: /home/ada/work/shop",
-    `Session ID: ${ID}`,
     "Cost: $12.48",
     "BITE: 2,500,000",
     "Context at the last call: 112,485 tokens",
+    "API calls: 1,160",
+    "Agents: 3",
     "Started: Dec 24, 2026, 10:05 AM",
     "Last active: Dec 24, 2026, 12:58 PM",
     "From start to last activity: 2 hr 53 min",
     "Models: Opus 5.6, claude-made-up",
-    "API calls: 1,160",
-    "Agents: 3",
+    "Project: /home/ada/work/shop",
+    `Session ID: ${ID}`,
   ]);
-  await expect(canvas.getByRole("link", { name: "What BITE and Cost mean" })).toHaveAttribute("href", "/figures");
-  for (const text of ["/home/ada/work/shop", ID]) {
-    const fact: HTMLElement | null = canvas.getByText(text).closest("div");
-    await expect(fact?.offsetWidth).toBe(fact?.parentElement?.offsetWidth);
-  }
+  const facts: HTMLElement = canvas.getByRole("region", { name: "Facts" });
+  await expect(within(facts).getByRole("link", { name: "What BITE and Cost mean" })).toHaveAttribute(
+    "href",
+    "/figures",
+  );
   await expect(rowsOf(canvas)).toEqual([
     ["Kind", "All calls", "Last call"],
     ["Uncached input", "1,000", "12"],
@@ -134,8 +171,86 @@ async function expectEveryFact({ canvas, mount }: StoryContext<SessionPageProps>
   ]);
   await expect(canvas.getByRole("table", { name: "Tokens" })).toBeVisible();
   await expect(canvas.getByText(/^The last call is that of the main conversation/)).toBeVisible();
-  await expect(canvas.getByRole("link", { name: "All sessions" })).toHaveAttribute("href", "/");
+  // The name of the tool in the header leads to the list, and nothing on the page does.
+  await expect(within(canvas.getByRole("main")).getAllByRole("link")).toHaveLength(1);
   await expect(canvas.queryByText(/calls? ha(s|ve)|missing/)).toBeNull();
+}
+
+async function expectFormToFollowRoom({ canvas, mount }: StoryContext<SessionPageProps>): Promise<void> {
+  const { api }: ShownPage = await showPage(mount);
+  // Both are longer than their column. The names of the models take more lines than the path beside them.
+  const models: SessionModel[] = Array.from({ length: 12 }, (_: unknown, index: number): SessionModel => ({
+    id: `claude-made-up-${index}`,
+    name: null,
+  }));
+  api.details.answer(aDetailedSession({ models, project: `/home/ada/work/${"shop/".repeat(12)}` }));
+  const facts: HTMLElement = await canvas.findByRole("region", { name: "Facts" });
+  const growth: HTMLElement = canvas.getByRole("region", { name: "Over time" });
+  const place: HTMLElement = facts.parentElement?.parentElement ?? document.body;
+  const [cost, bite, context]: HTMLElement[] = canvas.getAllByRole("definition");
+  const list: HTMLElement = cost?.closest("dl") ?? document.body;
+
+  place.style.width = LEAST_ROOM_FOR_THE_SIDE;
+  await expect(topOf(facts)).toBe(topOf(growth));
+  await expect(rightOf(facts)).toBeLessThan(leftOf(growth));
+  await expect(topOf(bite)).toBeGreaterThan(topOf(cost));
+  await expectFactsByTheirNames(list);
+
+  place.style.width = `calc(${LEAST_ROOM_FOR_THE_SIDE} - 1px)`;
+  await expect(facts.getBoundingClientRect().bottom).toBeLessThan(topOf(growth));
+  await expect(leftOf(facts)).toBe(leftOf(growth));
+  await expect(topOf(bite)).toBe(topOf(cost));
+  await expect(topOf(context)).toBeGreaterThan(topOf(cost));
+  await expectFactsByTheirNames(list);
+
+  const besideFacts: number = place.offsetWidth - list.offsetWidth;
+  place.style.width = `calc(${LEAST_ROOM_FOR_TWO_COLUMNS} + ${besideFacts}px)`;
+  await expect(topOf(bite)).toBe(topOf(cost));
+  place.style.width = `calc(${LEAST_ROOM_FOR_TWO_COLUMNS} + ${besideFacts - 1}px)`;
+  await expect(topOf(bite)).toBeGreaterThan(topOf(cost));
+  await expectFactsByTheirNames(list);
+
+  place.style.width = LEAST_ROOM_FOR_LARGE_FIGURES;
+  await expect(fontSizeOf(cost)).toBeGreaterThan(fontSizeOf(context));
+  place.style.width = `calc(${LEAST_ROOM_FOR_LARGE_FIGURES} - 1px)`;
+  await expect(fontSizeOf(cost)).toBe(fontSizeOf(context));
+
+  // The check of the width that follows is about the window.
+  place.style.width = "";
+}
+
+/** Each fact ends at the end of its line. It begins on the line of its name or right below it. */
+async function expectFactsByTheirNames(list: HTMLElement): Promise<void> {
+  for (const fact of list.children) {
+    const [name, text]: DOMRect[] = Array.from(fact.children, (part: Element): DOMRect => part.getBoundingClientRect());
+
+    await expect(text?.right, fact.textContent).toBeCloseTo(rightOf(fact));
+    await expect(text?.top, fact.textContent).toBeLessThanOrEqual((name?.bottom ?? Number.NaN) + UNSEEN_PIXELS);
+  }
+}
+
+async function expectTwoChartsAlways({ canvas, canvasElement, mount }: StoryContext<SessionPageProps>): Promise<void> {
+  const page: ShownPage = await showPage(mount);
+  const linesOf = (): Corner[][] => Array.from(canvasElement.querySelectorAll(LINE), cornersOf);
+  page.api.details.answer(aDetailedSession({ calls: 3 }));
+  await waitFor((): Promise<void> => expect(page.api.seriesRequests.inFlight).toBe(1));
+  page.api.seriesRequests.answer(seriesOf(3));
+  await canvas.findByText("Cost so far: $0.30");
+  await waitFor((): Promise<void> => expect(linesOf()).toHaveLength(2));
+  await expect(canvas.getAllByRole("img")).toHaveLength(2);
+  const [bite = [], cost = []]: Corner[][] = linesOf();
+  await expect(sharesOfTheEnd(cost)).toEqual(sharesOfTheEnd(bite).map(nearly));
+
+  askForAllAgain(page);
+  page.api.details.answer(aDetailedSession({ calls: 3, models: [...aDetailedSession().models, ANOTHER_MODEL] }));
+  page.api.seriesRequests.answer(withLastCallOfACheaperModel(seriesOf(3)));
+
+  await canvas.findByText("Cost so far: $0.22");
+  await expect(canvas.getAllByRole("img")).toHaveLength(2);
+  const [biteOfBoth = [], costOfBoth = []]: Corner[][] = linesOf();
+  await expect(sharesOfTheEnd(costOfBoth)).not.toEqual(sharesOfTheEnd(biteOfBoth).map(nearly));
+  // Both rise at the same moments.
+  await expect(costOfBoth.map(({ x }: Corner): number => x)).toEqual(biteOfBoth.map(({ x }: Corner): number => x));
 }
 
 async function expectEveryDoubt({ canvas, mount }: StoryContext<SessionPageProps>): Promise<void> {
@@ -226,21 +341,24 @@ async function expectUnknownFacts({ canvas, mount }: StoryContext<SessionPagePro
   await expect(await canvas.findByRole("heading", { level: 1, name: "Untitled session 3f9c2a71" })).toBeVisible();
   await expect(canvas.getByText("Not known whether it runs")).toBeVisible();
   await expect(factsOf(canvas)).toEqual([
-    "Project: Unknown project",
-    `Session ID: ${ID}`,
     "Cost: $0.00",
     "BITE: 0",
     "Context at the last call: None yet",
+    "API calls: 0",
+    "Agents: 0",
     "Started: Unknown",
     "Last active: Unknown",
     "From start to last activity: Unknown",
     "Models: None yet",
-    "API calls: 0",
-    "Agents: 0",
+    "Project: Unknown project",
+    `Session ID: ${ID}`,
   ]);
   await expect(rowsOf(canvas)[0]).toEqual(["Kind", "All calls"]);
   await expect(rowsOf(canvas)[1]).toEqual(["Uncached input", "1,000"]);
   await expect(canvas.queryByText(/^The last call is that of the main conversation/)).toBeNull();
+  page.api.seriesRequests.answer(anEmptySeries());
+  await expect(await canvas.findByText("No call yet, so there is nothing to draw.")).toBeVisible();
+  await expect(canvas.queryByRole("img")).toBeNull();
 
   // The start can be missing although the last activity is known.
   await answerWith(page, aDetailedSession({ project: " ", startedAt: null, context: contextOfOneToken() }));
@@ -251,7 +369,11 @@ async function expectUnknownFacts({ canvas, mount }: StoryContext<SessionPagePro
   await expect(factsOf(canvas)).toContain("Context at the last call: 1 token");
 }
 
-async function showLongTexts({ canvas, mount }: StoryContext<SessionPageProps>): Promise<void> {
+async function showLongTexts({
+  canvas,
+  canvasElement,
+  mount,
+}: Pick<StoryContext<SessionPageProps>, "canvas" | "canvasElement" | "mount">): Promise<void> {
   const { api }: ShownPage = await showPage(mount);
 
   api.details.answer(
@@ -297,13 +419,30 @@ async function showLongTexts({ canvas, mount }: StoryContext<SessionPageProps>):
   );
 
   await expect(await canvas.findByRole("heading", { level: 1, name: LONG_WORD })).toBeVisible();
+  await waitFor((): Promise<void> => expect(api.seriesRequests.inFlight).toBe(1));
+  api.seriesRequests.answer(aSeries([{ bite: 617_283_945_061 }, { bite: 617_283_945_062 }], YEAR_IN_MILLISECONDS));
+  await waitFor((): Promise<void> => expect(canvasElement.querySelectorAll(LINE)).toHaveLength(2));
+  await unfoldTable(canvas);
+  const facts: HTMLElement = canvas.getByRole("region", { name: "Facts" });
   // A number that lacks the room has to fail the check that follows instead of being cut in two.
   for (const figure of ["$1,234,567.89", "1,234,567,890,123", "12,345,678 tokens", "1,096 days 12 hr"]) {
-    await expect(getComputedStyle(canvas.getByText(figure)).overflowWrap).not.toBe("anywhere");
+    await expect(getComputedStyle(within(facts).getByText(figure)).overflowWrap).not.toBe("anywhere");
   }
   for (const cell of canvas.getAllByRole("cell")) {
     await expect(getComputedStyle(cell).overflowWrap).not.toBe("anywhere");
   }
+}
+
+async function expectLongTextsToGrow({ canvas, canvasElement, mount }: StoryContext<SessionPageProps>): Promise<void> {
+  await showLongTexts({ canvas, canvasElement, mount });
+
+  for (const chart of canvas.getAllByRole("img", { name: /so far/ })) {
+    await expect(chart.offsetHeight).toBeGreaterThan(HEIGHT_OF_CHART_AT_USUAL_TEXT);
+  }
+  const facts: HTMLElement = canvas.getByRole("region", { name: "Facts" });
+  await expect(facts.getBoundingClientRect().bottom).toBeLessThan(
+    topOf(canvas.getByRole("region", { name: "Over time" })),
+  );
 }
 
 async function expectSessionToReturn({ canvas, mount }: StoryContext<SessionPageProps>): Promise<void> {
@@ -317,7 +456,6 @@ async function expectSessionToReturn({ canvas, mount }: StoryContext<SessionPage
   await expect(document.title).toBe("3f9c2a71 - claude-lens");
   await expect(canvas.queryByRole("table")).toBeNull();
   await expect(canvas.queryByRole("alert")).toBeNull();
-  await expect(canvas.getByRole("link", { name: "All sessions" })).toBeVisible();
 
   page.server.gate.askAgain(detailsOfSession(ID));
   page.api.details.fail(new ServerFailureError());
@@ -385,6 +523,7 @@ async function expectChartsToWait({ canvas, canvasElement, mount }: StoryContext
   await canvas.findByText("Cost so far: at least $0.20");
   api.details.answer(aDetailedSession({ calls: 2 }));
   await canvas.findByText("Cost so far: $0.20");
+  await unfoldTable(canvas);
   const seen = new Set<string>();
   const observer = new MutationObserver((): unknown => seen.add(aboutCost(canvasElement)));
   observer.observe(canvasElement, { childList: true, characterData: true, subtree: true });
@@ -437,6 +576,7 @@ async function expectNewerCostToBeUnsure({
   api.seriesRequests.answer(seriesOf(2));
   await canvas.findByText("Cost so far: $0.20");
   await expect(dashedLines()).toEqual([0, 0]);
+  await unfoldTable(canvas);
 
   // The state of the reading and a session that the user has left are on their way all the time. Nothing waits for them.
   await expect(api.readings.inFlight).toBe(1);
@@ -558,12 +698,11 @@ function rowsOf(canvas: StoryContext["canvas"]): string[][] {
     .map((row: HTMLElement): string[] => [...row.children].map(({ textContent }: Element): string => textContent));
 }
 
-// The paragraphs between the facts and the table.
+// The paragraphs below the facts.
 function doubtsOf(canvas: StoryContext["canvas"]): string[] {
   const doubts: string[] = [];
   let next: Element | null | undefined = canvas.getAllByRole("term")[0]?.closest("dl")?.nextElementSibling;
-  // The link below them stands in a paragraph too.
-  while (next?.tagName === "P" && next.querySelector("a") === null) {
+  while (next?.tagName === "P") {
     doubts.push(next.textContent);
     next = next.nextElementSibling;
   }
@@ -587,6 +726,53 @@ function aboutCost(canvasElement: HTMLElement): string {
     canvasElement.querySelectorAll("figure:last-of-type :is(figcaption, figcaption ~ p)"),
     ({ textContent }: Element): string => textContent,
   ).join(" ");
+}
+
+/** How high each corner of a line is, as a share of its end. The axes of two totals have different steps. */
+function sharesOfTheEnd(corners: Corner[]): number[] {
+  const end: number = corners.at(-1)?.y ?? Number.NaN;
+
+  return corners.map(({ y }: Corner): number => y / end);
+}
+
+function nearly(share: number): unknown {
+  return expect.closeTo(share);
+}
+
+function withLastCallOfACheaperModel(series: SessionSeries): SessionSeries {
+  return {
+    ...series,
+    buckets: series.buckets.map((bucket: SeriesBucket, index: number): SeriesBucket => {
+      const { sum, runningTotal }: SeriesFigure = bucket.costInDollars;
+      const cheaper: number = sum * SHARE_OF_A_CHEAPER_MODEL;
+
+      return index < series.buckets.length - 1
+        ? bucket
+        : { ...bucket, costInDollars: { sum: cheaper, highest: cheaper, runningTotal: runningTotal - sum + cheaper } };
+    }),
+  };
+}
+
+/** Unfolds the table beside the charts, whose rows are in the page only then. */
+async function unfoldTable(canvas: StoryContext["canvas"]): Promise<void> {
+  await userEvent.click(canvas.getByText(/^The same as a table, /));
+  await expect(await canvas.findByRole("table", { name: "Over time" })).toBeVisible();
+}
+
+function topOf(element: Element | undefined): number {
+  return element?.getBoundingClientRect().top ?? Number.NaN;
+}
+
+function leftOf(element: Element | undefined): number {
+  return element?.getBoundingClientRect().left ?? Number.NaN;
+}
+
+function rightOf(element: Element | undefined): number {
+  return element?.getBoundingClientRect().right ?? Number.NaN;
+}
+
+function fontSizeOf(element: Element | undefined): number {
+  return element ? Number.parseFloat(getComputedStyle(element).fontSize) : Number.NaN;
 }
 
 function costsInTable(canvasElement: HTMLElement): string[] {

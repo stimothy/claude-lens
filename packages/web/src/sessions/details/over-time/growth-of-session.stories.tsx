@@ -18,6 +18,7 @@ import { anotherUsage } from "../../../api/session-list.test-helper";
 import { aSeries } from "../../../api/session-series.test-helper";
 import { Corner, cornersOf, DASHED_LINE, LINE } from "../../../charts/drawing.test-helper";
 import { Formats } from "../../../figures";
+import { enlargeText } from "../../../theme/large-text.test-helper";
 import { GrowthOfSession, GrowthOfSessionProps } from "./growth-of-session";
 import { SessionDetails, SessionSeries } from "@claude-lens/contract";
 
@@ -35,12 +36,21 @@ const HOUR_IN_MILLISECONDS = 3_600_000;
 /**
  * Charts that arrive after the facts. What stands below them keeps its place. Each draws its own total: level while nothing
  * happens, and rising at the end of the stretch in which calls were answered. The Tab key passes the charts by and reaches
- * the table with the same figures, which begins folded.
+ * the line that unfolds a table with the same figures and says how many rows it has.
  */
 export const Growth: StoryObj<typeof GrowthOfSession> = { play: expectGrowthAndTable };
 
 /** Every reason why a total can be higher. The notes are known before the charts, so again nothing moves. */
 export const EveryDoubt: StoryObj<typeof GrowthOfSession> = { play: expectEveryReason };
+
+/**
+ * What stands below does not move down for a user with a large text either, with which the line below the charts takes two
+ * lines in a narrow window.
+ */
+export const GrowthInLargeText: StoryObj<typeof GrowthOfSession> = {
+  beforeEach: enlargeText("24px"),
+  play: expectPlaceToBeKept,
+};
 
 /** Web searches alone. Their charge is missing in the cost, and the BITE is sure. */
 export const WebSearches: StoryObj<typeof GrowthOfSession> = { play: expectDoubtInCostAlone };
@@ -96,6 +106,8 @@ async function expectGrowthAndTable({
   const { api }: ShownGrowth = await showGrowth(mount);
   await expect(canvas.getByRole("status")).toHaveTextContent("Loading the chart...");
   await expect(canvas.getByText(/^BITE so far:/)).not.toBeVisible();
+  // As long as the line that takes its place can be, with a row for each of the 6 calls.
+  await expect(canvas.getByText("The same as a table, 6 rows")).not.toBeVisible();
   await expect(canvas.queryByRole("img")).toBeNull();
   await expect(api.seriesRequests.asked).toEqual([{ id: ID, points: 500 }]);
   const place: number = placeBelow(canvas);
@@ -123,13 +135,27 @@ async function expectGrowthAndTable({
   // The simulated key passes by an image also when a real one would stop there, so the attribute is looked for too.
   await expect(canvasElement.querySelector('[tabindex]:not([tabindex="-1"])')).toBeNull();
   await userEvent.tab();
-  await expect(canvas.getByText("The same as a table")).toHaveFocus();
-  await expect(canvas.getByRole("table")).not.toBeVisible();
+  await expect(canvas.getByText("The same as a table, 2 rows")).toHaveFocus();
+  await expect(canvas.queryByRole("table")).toBeNull();
   await expect(await rowsOfTable(canvas)).toEqual([
     ["Until", "Calls", "BITE so far", "Cost so far"],
-    ["11:05 AM", "2", "1K", "$0.005"],
-    ["1:05 PM", "4", "1.5K", "$0.008"],
+    ["11:05 AM", "2", "1,000", "$0.005"],
+    ["1:05 PM", "4", "1,500", "$0.008"],
   ]);
+}
+
+async function expectPlaceToBeKept({
+  canvas,
+  canvasElement,
+  mount,
+}: StoryContext<GrowthOfSessionProps>): Promise<void> {
+  const { api }: ShownGrowth = await showGrowth(mount);
+  const place: number = placeBelow(canvas);
+
+  api.seriesRequests.answer(aSeries([{ calls: 2, bite: 1000 }, null, { calls: 4, bite: 500 }], HOUR_IN_MILLISECONDS));
+
+  await waitForLines(canvasElement, 2);
+  await expect(placeBelow(canvas)).toBe(place);
 }
 
 async function expectEveryReason({ canvas, canvasElement, mount }: StoryContext<GrowthOfSessionProps>): Promise<void> {
@@ -148,8 +174,8 @@ async function expectEveryReason({ canvas, canvasElement, mount }: StoryContext<
       "calls up to there have no sure price.",
   ]);
   await expect((await rowsOfTable(canvas)).slice(1)).toEqual([
-    ["11:05 AM", "1", "at least 1K", "at least $0.005"],
-    ["12:05 PM", "1", "at least 3.2K", "at least $0.01"],
+    ["11:05 AM", "1", "at least 1,009", "at least $0.005"],
+    ["12:05 PM", "1", "at least 3,200", "at least $0.01"],
   ]);
 }
 
@@ -170,8 +196,8 @@ async function expectDoubtInCostAlone({
     .map((chart: HTMLElement): number => chart.querySelectorAll(DASHED_LINE).length);
   await expect(dashedLines).toEqual([0, 1]);
   await expect((await rowsOfTable(canvas)).slice(1)).toEqual([
-    ["10:06 AM", "1", "20K", "at least $0.10"],
-    ["10:07 AM", "1", "30K", "at least $0.15"],
+    ["10:06 AM", "1", "20,000", "at least $0.10"],
+    ["10:07 AM", "1", "30,000", "at least $0.15"],
   ]);
 }
 
@@ -204,8 +230,8 @@ async function expectSureStart({ canvas, canvasElement, mount }: StoryContext<Gr
     "Dashed: at least this much, because calls up to there have no sure price.",
   ]);
   await expect((await rowsOfTable(canvas)).slice(1)).toEqual([
-    ["11:05 AM", "1", "1K", "< $0.01"],
-    ["12:05 PM", "1", "at least 2K", "at least $0.01"],
+    ["11:05 AM", "1", "1,000", "< $0.01"],
+    ["12:05 PM", "1", "at least 2,000", "at least $0.01"],
   ]);
 }
 
@@ -219,9 +245,12 @@ async function showLongFigures({ canvas, canvasElement, mount }: StoryContext<Gr
     9_999 * HOUR_IN_MILLISECONDS,
   );
   const { api, server }: ShownGrowth = await showGrowth(mount, {
-    session: EVERY_DOUBT,
+    session: { ...EVERY_DOUBT, calls: 1160 },
     formats: new Formats("de-DE", "UTC"),
   });
+
+  // The session has more calls than the table can have rows.
+  await expect(canvas.getByText("The same as a table, 500 rows")).not.toBeVisible();
 
   api.seriesRequests.answer(series);
 
@@ -457,8 +486,8 @@ function namesOfCharts(canvas: StoryContext<GrowthOfSessionProps>["canvas"]): (s
 }
 
 async function rowsOfTable(canvas: StoryContext<GrowthOfSessionProps>["canvas"]): Promise<string[][]> {
-  await userEvent.click(canvas.getByText("The same as a table"));
-  await expect(canvas.getByRole("table")).toBeVisible();
+  await userEvent.click(canvas.getByText(/^The same as a table, /));
+  await expect(await canvas.findByRole("table")).toBeVisible();
 
   return canvas
     .getAllByRole("row")

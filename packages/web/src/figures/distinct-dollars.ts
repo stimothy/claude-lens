@@ -14,8 +14,13 @@ export interface KnownTotal {
 
 type Writer = (amount: number, isRoundedDown: boolean) => string;
 
-/** What each amount of a column reads when all of them have the same number of digits. */
-type Reading = Map<number, string>;
+/** What the amounts of a column read when all of them have the same number of digits. */
+interface Reading {
+  /** The text of each amount. */
+  texts: Map<number, string>;
+  /** The texts that amounts share which more digits would tell apart. */
+  shared: Set<string>;
+}
 
 /** Writes US dollars to the cent, and those of a column with more digits where two of them would otherwise read the same. */
 export class DistinctDollars {
@@ -54,22 +59,27 @@ export class DistinctDollars {
       : totals;
     const amounts: number[] = [0, ...written.map(({ amount }: KnownTotal): number => amount)];
     const isRoundedDown: boolean = hasLeastTotal(totals);
-    const readingOf = (write: Writer): Reading =>
+    const textsWith = (write: Writer): Map<number, string> =>
       new Map(amounts.map((amount: number): [number, string] => [amount, write(amount, isRoundedDown)]));
-    const inCents: Reading = readingOf(this.toTheCent);
-    const exact: Reading = readingOf(this.withMostDigits);
-    const readings: Reading[] = [inCents, ...this.withFurtherDigits.map(readingOf), exact];
-
-    return totals.map((total: KnownTotal): string => {
-      const text: string | undefined = inCents.get(total.amount);
-      const alike: number[] = amounts.filter((amount: number): boolean => inCents.get(amount) === text);
-      const fewestDigits: Reading | undefined = readings.find((reading: Reading): boolean =>
-        alike.every((amount: number): boolean => readsLikeNoOther(amount, reading, exact)),
+    const exact: Map<number, string> = textsWith(this.withMostDigits);
+    const inCents: Map<number, string> = textsWith(this.toTheCent);
+    const readings: Reading[] = [inCents, ...this.withFurtherDigits.map(textsWith), exact].map(
+      (texts: Map<number, string>): Reading => ({ texts, shared: sharedTexts(texts, exact) }),
+    );
+    const chosen = new Map<number, string>();
+    for (const alike of amountsByText(inCents).values()) {
+      const fewestDigits: Reading | undefined = readings.find(({ texts, shared }: Reading): boolean =>
+        alike.every((amount: number): boolean => !shared.has(texts.get(amount) ?? "")),
       );
+      for (const amount of alike) {
+        chosen.set(amount, fewestDigits?.texts.get(amount) ?? "");
+      }
+    }
 
-      // The one that is said to be less than a cent has no reading.
-      return fewestDigits?.get(total.amount) ?? `< ${this.toTheCent(LEAST_DOLLARS_SHOWN, false)}`;
-    });
+    // The one that is said to be less than a cent has no text.
+    return totals.map(
+      ({ amount }: KnownTotal): string => chosen.get(amount) ?? `< ${this.toTheCent(LEAST_DOLLARS_SHOWN, false)}`,
+    );
   }
 }
 
@@ -83,11 +93,26 @@ function isBelowCent({ amount }: KnownTotal): boolean {
 }
 
 // Two amounts that no digit of use tells apart count as one.
-function readsLikeNoOther(amount: number, reading: Reading, exact: Reading): boolean {
-  return [...reading].every(
-    ([other, text]: [number, string]): boolean =>
-      text !== reading.get(amount) || exact.get(other) === exact.get(amount),
-  );
+function sharedTexts(texts: Map<number, string>, exact: Map<number, string>): Set<string> {
+  const shared = new Set<string>();
+  for (const [text, amounts] of amountsByText(texts)) {
+    if (amounts.some((amount: number): boolean => exact.get(amount) !== exact.get(amounts[0] ?? amount))) {
+      shared.add(text);
+    }
+  }
+
+  return shared;
+}
+
+function amountsByText(texts: Map<number, string>): Map<string, number[]> {
+  const amounts = new Map<string, number[]>();
+  for (const [amount, text] of texts) {
+    const alike: number[] = amounts.get(text) ?? [];
+    alike.push(amount);
+    amounts.set(text, alike);
+  }
+
+  return amounts;
 }
 
 function writerWith(digits: number, locale: string | undefined): Writer {

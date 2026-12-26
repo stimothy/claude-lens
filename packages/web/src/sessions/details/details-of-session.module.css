@@ -1,0 +1,17 @@
+/* The place that the parts stand in. They stand beside each other when it has the room, whatever the size of the text is. */
+.place {
+  container-type: inline-size;
+}
+
+.parts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@container (width >= 54rem) {
+  .parts {
+    grid-template-columns: 21rem minmax(0, 1fr);
+    align-items: start;
+    column-gap: var(--distance-between-parts);
+  }
+}
