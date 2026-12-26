@@ -15,7 +15,7 @@ Somebody who builds the tool and looks at the end of the output can take a faile
 
 ## Details
 
-`npm run build` builds every package, and goes on with the others when one fails. The web app is built last, so its line `✓ built` ends the output also when the server or the command line has failed. npm prints its lines beginning with `npm error` right after the package that failed, and shows no exit code.
+`npm run build` builds every package, and goes on with the others when one fails. The web app is built last, so its line `✓ built` ends the output also when the server or the command line has failed. npm prints its lines beginning with `npm error` right after the package that failed, and nothing at the end shows the exit code of the whole build.
 
 The build itself does what [Workspace and checks](../design/0004-workspace-and-checks.md) describes: it ends with the code 1 and saves no build. Only a closing word that it failed is missing. In a trial, the server, the command line and the web app were broken in turn. Every failed run had lines beginning with `npm error`, and a good run had none. `README.md` tells a newcomer to look for these lines.
 
