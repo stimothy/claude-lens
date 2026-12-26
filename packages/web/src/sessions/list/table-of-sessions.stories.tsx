@@ -11,6 +11,7 @@ import { RunningState, SessionSummary } from "@claude-lens/contract";
 const LEAST_ROOM_FOR_COLUMNS = "60rem";
 const ROOM_IN_NARROW_WINDOW = "17rem";
 const LONG_NAME: string = "A model with a long name ".repeat(40);
+const LONG_WORD: string = "a".repeat(200);
 const LONG_TITLE: string = "Why is the search slow on large catalogs? ".repeat(6);
 
 /**
@@ -23,6 +24,12 @@ export const BothForms: StoryObj<typeof TableOfSessions> = { play: expectFormToF
 
 /** Names of models that are far longer than the title. They leave the title enough room to be read. */
 export const LongModels: StoryObj<typeof TableOfSessions> = { play: expectRoomForTheTitle };
+
+/**
+ * Two sessions without an address of their own, whose names are no links, above an ordinary one. In a narrow window a long
+ * name without a link breaks as one with a link does.
+ */
+export const WithoutAddress: StoryObj<typeof TableOfSessions> = { play: expectNamesWithoutLinks };
 
 export default { component: TableOfSessions } satisfies Meta<typeof TableOfSessions>;
 
@@ -84,6 +91,26 @@ async function expectRoomForTheTitle({ canvas, mount }: StoryContext<TableOfSess
 
   // The check that follows would find this place too wide for the narrow window.
   style.width = "";
+}
+
+async function expectNamesWithoutLinks({ canvas, mount }: StoryContext<TableOfSessionsProps>): Promise<void> {
+  await mount(
+    tableOf([
+      aSession({ id: "..", title: LONG_WORD, project: "/made-up/a" }),
+      aSession({ id: ".", title: null, project: "/made-up/b", isIncomplete: true }),
+      aSession({ id: "c", title: "With a page", project: "/made-up/c" }),
+    ]),
+  );
+
+  const links: [string, string | null][] = canvas
+    .getAllByRole("link")
+    .map((link: HTMLElement): [string, string | null] => [link.textContent, link.getAttribute("href")]);
+  await expect(links).toEqual([["With a page", "/sessions/c"]]);
+  await expect(canvas.getByRole("rowheader", { name: `${LONG_WORD} /made-up/a` })).toBeVisible();
+  await expect(
+    canvas.getByRole("rowheader", { name: /^Untitled session \. Incomplete .*\/made-up\/b$/ }),
+  ).toBeVisible();
+  await expect(canvas.getByRole("rowheader", { name: "With a page /made-up/c" })).toBeVisible();
 }
 
 function tableOf(sessions: SessionSummary[]): React.ReactElement {

@@ -2,7 +2,7 @@ import { Link } from "react-router";
 
 import { Formats } from "../../figures";
 import { tableStyles } from "../../look";
-import { addressOfSession } from "../places";
+import { addressOfSession, hasOwnAddress } from "../places";
 import { Figure, Moment } from "../session-facts";
 import { biteOf, costOf, modelsOf, projectOf, titleOf } from "../session-figures";
 import { IncompleteMark, RunningMark } from "../session-marks";
@@ -70,7 +70,11 @@ function RowOfSession({ session, running, formats }: RowOfSessionProps): React.R
       <th scope="row" role="rowheader">
         <div className={styles.session}>
           <div className={styles.head}>
-            <Link to={addressOfSession(session.id)}>{titleOf(session)}</Link>
+            {hasOwnAddress(session.id) ? (
+              <Link to={addressOfSession(session.id)}>{titleOf(session)}</Link>
+            ) : (
+              <span className={styles.name}>{titleOf(session)}</span>
+            )}
             <RunningMark running={running} />
             {session.isIncomplete && <IncompleteMark />}
           </div>

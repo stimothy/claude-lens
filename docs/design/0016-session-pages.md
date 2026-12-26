@@ -3,7 +3,7 @@ id: "0016"
 title: Session pages
 description: "What the pages of the web app show of the sessions, what they say of what is not known, and what they do when the server gives no answer."
 createdAt: 2026-12-25T05:44:33Z
-updatedAt: 2026-12-26T20:43:38Z
+updatedAt: 2026-12-26T22:04:56Z
 ---
 
 # Session pages
@@ -95,6 +95,8 @@ When a request brings no session, the page mostly does the same as the list. It 
 
 The router reads the characters `%2F` in an ID as a slash. A session whose own ID holds them therefore has no page: its link leads to the session that has a slash in their place, or to none. The IDs of Claude Code hold no such characters.
 
+A session whose ID is `.` or `..` has no page either, because these mean a place in an address and no name there. A link to it would lead to the list or to the first page, and encoding the dots does not help, because a browser reads `%2E` as a dot before it resolves the address. The list and the line "Branched from" therefore show the name of such a session without a link. Only a transcript that was made by hand can have such an ID.
+
 A title, a folder, an ID and the names of the models can be longer than a narrow window, and break anywhere. A number never does, because it would look like two. A fact that does not fit beside its name stands on the lines below it, still at the end. Where a large text in a narrow window leaves the page less than 14rem, the cost and the BITE are no larger than the other facts, so that a BITE of 13 digits still fits.
 
 The table of the tokens therefore has two forms. Where it has at least 22rem of room, which is 352 pixels at the usual size of text, a kind and its numbers stand on one line. Where it has less, the kind takes a line of its own and its numbers stand below it, each at the end of its half of the table. The heads of the columns do the same, so each number stands below its own head. Its panel leaves the table 22rem in a window of about 25rem, and a scroll bar that takes room makes that window wider by its own width. No test holds this width of the window. A screen reader gets the same rows and cells in both forms, because every part of the table names its role.
@@ -105,7 +107,7 @@ The form on one line has no such rule, because it needs room for a word and two 
 
 ### A branch
 
-A session that was branched from another one shows [only the calls that were made in it](0021-copies-of-a-transcript.md#what-a-branch-says-of-itself). Somebody who does not know that it is a branch sees fewer calls than the conversation had that they remember, and could take that for a fault. The last of the facts therefore reads "Branched from". It names the original as the list does, by its title or by the first 8 characters of its ID, and leads to its page. When the history [does not have the original](0021-copies-of-a-transcript.md#what-a-branch-says-of-itself), its whole ID stands there without a link. Once the original is saved, the link appears [by itself](0015-live-updates.md#what-a-page-asks-for), and so does a new title of it.
+A session that was branched from another one shows [only the calls that were made in it](0021-copies-of-a-transcript.md#what-a-branch-says-of-itself). Somebody who does not know that it is a branch sees fewer calls than the conversation had that they remember, and could take that for a fault. The last of the facts therefore reads "Branched from". It names the original as the list does, by its title or by the first 8 characters of its ID, and leads to its page, unless its ID [is a dot or two](#the-page-of-a-session). When the history [does not have the original](0021-copies-of-a-transcript.md#what-a-branch-says-of-itself), its whole ID stands there without a link. Once the original is saved, the link appears [by itself](0015-live-updates.md#what-a-page-asks-for), and so does a new title of it.
 
 Below it stands "Only the calls that were made in this session count here." with the link "Which calls count" to the [page of meanings](#what-the-two-figures-mean), which says where the other calls count. The sentence is no reason to doubt the figures, so it has the color of a text that matters less and not that of a warning. A session that is no branch shows nothing of this, and the list does not mark a branch.
 

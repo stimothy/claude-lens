@@ -1,7 +1,7 @@
 import { Link } from "react-router";
 
 import { CountedCallsLink, Formats } from "../../figures";
-import { addressOfSession } from "../places";
+import { addressOfSession, hasOwnAddress } from "../places";
 import { Doubts, Fact, Facts, Figure, Moment, TextFact } from "../session-facts";
 import { biteOf, costOf, doubtsOf, modelsOf, projectOf, titleOf } from "../session-figures";
 import { WORDING } from "../wording";
@@ -64,9 +64,15 @@ function OriginalOfBranch({ original }: OriginalOfBranchProps): React.ReactEleme
         </>
       }
     >
-      {original.isInHistory ? <Link to={addressOfSession(original.id)}>{titleOf(original)}</Link> : original.id}
+      {original.isInHistory ? <NameOfOriginal original={original} /> : original.id}
     </TextFact>
   );
+}
+
+function NameOfOriginal({ original }: OriginalOfBranchProps): React.ReactNode {
+  const name: string = titleOf(original);
+
+  return hasOwnAddress(original.id) ? <Link to={addressOfSession(original.id)}>{name}</Link> : name;
 }
 
 function contextOf({ context }: SessionDetails, formats: Formats): string {

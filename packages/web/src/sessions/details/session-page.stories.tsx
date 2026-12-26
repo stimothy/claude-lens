@@ -398,6 +398,14 @@ async function expectOriginalToBeNamed({ canvas, mount }: StoryContext<SessionPa
   await waitFor((): Promise<void> => expect(factsOf(canvas)).toContain("Branched from: Untitled session 7b1d4e90"));
   await expect(links()).toContainEqual(["Untitled session 7b1d4e90", `/sessions/${anOriginal().id}`]);
 
+  // The history has this one, but no address leads to its page.
+  await answerWith(page, aDetailedSession({ branchedFrom: anOriginal({ id: "..", title: "Two dots" }) }));
+  await waitFor((): Promise<void> => expect(factsOf(canvas)).toContain("Branched from: Two dots"));
+  await expect(links()).toEqual([
+    ["What BITE and Cost mean", "/figures"],
+    ["Which calls count", "/figures"],
+  ]);
+
   await answerWith(page, aDetailedSession());
   await waitFor((): Promise<void> => expect(factsOf(canvas).join()).not.toContain("Branched from"));
   await expect(canvas.queryByText(/^Only the calls/)).toBeNull();
