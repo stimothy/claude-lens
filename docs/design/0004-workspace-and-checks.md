@@ -3,7 +3,7 @@ id: "0004"
 title: Workspace and checks
 description: "How the monorepo is laid out and built, how its imports resolve, and how the type check, the linter, the formatter, the tests and the coverage mark hold the code to its conventions."
 createdAt: 2026-12-24T06:52:18Z
-updatedAt: 2026-12-26T06:55:51Z
+updatedAt: 2026-12-26T07:23:10Z
 ---
 
 # Workspace and checks
@@ -170,7 +170,7 @@ Vitest runs the unit and integration tests of all packages from one configuratio
 | `<flow>.end-to-end.test.ts` | End-to-end test, which runs [the whole flow](#the-tests-of-the-whole-flow), from the transcripts to the screen | `test:end-to-end` |
 | `<name>.test-helper.ts` | Not a test, but a helper that several tests share | |
 
-Unit and integration tests end in `.test.ts`, so one pattern finds both. A test under another name, such as `<file>.spec.ts`, would never run. The linter therefore refuses to import Vitest, or the test runner built into Node.js, in any other file, also with `import()`, and refuses the functions that declare a test in a test helper. For TypeScript, this covers only the `src/` of a package and `end-to-end/`, and the linter does not notice a test in a file outside them. Such a test would never run, with one exception: [both-widths.ts](../../packages/web/.storybook/both-widths.ts) and [late-packages.ts](../../packages/web/.storybook/late-packages.ts), two of the setup files of the component tests, import Vitest on purpose, and a test in one of them would run again with every file of stories. No test belongs in either place. The tests of the configuration, of the build of the web app, of the checks of the build and of what the tests of the whole flow rest on end in `.test.mjs`, stand at the root and run with the unit tests.
+Unit and integration tests end in `.test.ts`, so one pattern finds both. A test under another name, such as `<file>.spec.ts`, would never run. The linter therefore refuses to import Vitest, or the test runner built into Node.js, in any other file, also with `import()`, and refuses the functions that declare a test in a test helper. For TypeScript, this covers only the `src/` of a package and `end-to-end/`, and the linter does not notice a test in a file outside them. Such a test would never run, with one exception: [both-widths.ts](../../packages/web/.storybook/both-widths.ts) and [late-packages.ts](../../packages/web/.storybook/late-packages.ts), two of the setup files of the component tests, import Vitest on purpose, and a test in one of them would run again with every file of stories. No test belongs in either place. The tests of the configuration, of the [colors of the theme](0010-web-app.md#the-theme), of the build of the web app, of the checks of the build and of what the tests of the whole flow rest on end in `.test.mjs`, stand at the root and run with the unit tests.
 
 Vitest stops a test after 5 seconds and a hook such as `beforeAll` after 10, and a busy machine can make a compiler, a build, the loading of the whole linter configuration, several programs in a row or a line of many megabytes that slow. A test that needs one of these, at the root or in a package, therefore does that work at the top level of its file. Vitest sets no limit for that, and an error there fails the file. Two things have to be taken care of there, because Vitest no longer does:
 

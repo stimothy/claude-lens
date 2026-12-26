@@ -20,16 +20,16 @@ This section lists work that needs a decision or input from the Commander.
 - Question [Q0013](questions/Q0013-look-of-the-page-of-a-session.md) asks how the page of a session looks, in the six points that are left. The pick of a draft answers them, and the change that builds the final page waits for it.
 - Question [Q0017](questions/Q0017-which-draft-and-which-logo.md) asks which draft and which logo the tool gets. It can be answered once the drafts exist, and the five changes that build the look wait for it.
 - The tests of the whole flow do not count toward the coverage mark, which departs from the words of the option that the Commander chose for the mark, "the mark counts all of them". [D0113](decisions/2026-12-25.md#d0113-the-whole-flow-is-tested-in-a-real-browser-against-the-built-command-outside-the-coverage-mark) has the reasons, and it is the Commander's to change.
-- The Commander has tried a plain `npm link` and the removal of the command, and both work. Which command removed it is asked, so that `README.md` can name it ([G0037](backlog/G0037-readme-does-not-say-how-to-remove-the-command.md)).
-- The history has never been checked against a copied transcript, a rewind or an agent that started an agent. The Commander has started the server on the real sessions meanwhile. The Commander is asked to make one of each in a throwaway session: branch a session, rewind one, and have an agent start an agent, and then to say in which folder it ran. Gaps [G0005](backlog/G0005-turn-index-after-a-rewind.md) and [G0010](backlog/G0010-copies-of-a-transcript.md) wait for what these show.
+- The Commander removed the linked command with `npm uninstall --global claude-lens`. `README.md` does not name that command yet ([G0037](backlog/G0037-readme-does-not-say-how-to-remove-the-command.md)), which needs no further answer.
+- The history has never been checked against a copied transcript, a rewind or an agent that started an agent. The Commander has now made one of each in a throwaway session and named its folder. A builder reads the transcripts of that folder only, and gaps [G0005](backlog/G0005-turn-index-after-a-rewind.md) and [G0010](backlog/G0010-copies-of-a-transcript.md) wait for what they show. Nothing of them enters the repository.
 - The Commander has tried `claude-lens start`, `claude-lens open` and `claude-lens stop`, and all three work. Nobody has said yet whether a server that was started with `claude-lens start --detached` goes on after its terminal is closed, as [Command line](design/0014-command-line.md#in-the-background) describes. The Commander is asked to try that once.
 
 ## Up next
 
 This section lists work that is ready to start, in the order it should be picked up.
 
-- The second and the third change of the second milestone, which wait for no answer: the shared pieces and named sizes of the look ([G0043](backlog/G0043-look-of-tables-and-buttons-stands-twice.md)), and the check that the colors of a set can be told apart ([G0008](backlog/G0008-color-rules-without-a-check.md)), as [D0119](decisions/2026-12-26.md#d0119-a-test-holds-that-the-colors-of-a-set-can-be-told-apart) settles it. The [study](study/S0002-look-themes-and-settings.md#changes) has the split of the whole milestone.
-- The fourth change of the second milestone, the route for the page of the settings, and the fifth, the three drafts of the look, which follows the second and the third.
+- The second change of the second milestone is in review: the shared pieces and named sizes of the look ([G0043](backlog/G0043-look-of-tables-and-buttons-stands-twice.md)).
+- The fourth change of the second milestone, the route for the page of the settings, is being built. The fifth, the three drafts of the look, follows the second. It holds the color of links in the group of success, warning and error from the start ([G0053](backlog/G0053-color-of-links-is-in-no-group-of-the-check-of-told-apart-colors.md)).
 
 ## Blocked
 
