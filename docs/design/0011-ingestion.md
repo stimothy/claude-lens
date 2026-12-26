@@ -3,7 +3,7 @@ id: "0011"
 title: Ingestion
 description: "How the server reads the transcripts into its history: which row becomes what, how what was not understood is counted, what happens when something fails, what the status tells, and when a file is read again."
 createdAt: 2026-12-24T16:01:57Z
-updatedAt: 2026-12-26T11:45:28Z
+updatedAt: 2026-12-26T12:09:33Z
 ---
 
 # Ingestion
@@ -51,7 +51,7 @@ flowchart TD
 - Two messages ask for a tool under the same ID while the owner of one is in doubt.
 - [The count of the turns begins again](0022-turns-of-a-conversation.md#where-the-count-begins-again) after a rewind, because of a prompt of somebody else.
 
-In the first two, what the history keeps of the tool call, and when it says that an agent was last active, depends on which of the rows were saved together. [Whose a row is](0009-session-store.md#whose-a-row-is) has the rules. In the third, it is the prompt that a turn names.
+In the first two, what the history keeps of the tool call, and when it says that an agent was last active, depends on which of the rows were saved together. [Whose a row is](0009-session-store.md#whose-a-row-is) has the rules. In the third, it is the prompt that a turn names, and with it the numbers and the calls of the turns after it.
 
 **The lines have to fit the stored place.** Each step says at which byte it began, also when it holds no line. When this is not the byte that the history has reached, something else has saved the file meanwhile. No second server can, because [only one at a time](0006-database-and-configuration.md#one-server-at-a-time) uses the history, but a program that does not keep to that lock can. The rows would then get a wrong turn and be counted wrongly, so nothing is made of the step. The service asks for the stored place right before it makes the first section of the step and does not wait in between, so nothing else in the process can come between the two.
 

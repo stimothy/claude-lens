@@ -3,7 +3,7 @@ id: "0022"
 title: Turns of a conversation
 description: "How the ingestion finds the turns of a conversation and numbers them, in a main conversation with its rewinds and in an agent, and where a number can be wrong."
 createdAt: 2026-12-26T11:45:28Z
-updatedAt: 2026-12-26T11:45:28Z
+updatedAt: 2026-12-26T12:09:33Z
 ---
 
 # Turns of a conversation
@@ -52,7 +52,9 @@ Two kinds of rows of somebody else were seen in a transcript. Copied rows [have 
 
 What the count goes on from is the prompt that started the running turn. After a turn of another session or of an agent in doubt, the next prompt of the conversation finds no turn of its own running, so it gets Claude Code's own number again. The same happens at the start of each file.
 
-As long as there was no rewind before, this number is the right one. After a rewind, however, it can be the number of an older turn. **Two turns then share a number, and their calls stand together.** Which of the two prompts the turn names depends on where the reading stopped or on which file was read first. There are three such cases:
+As long as there was no rewind before, this number is the right one. After a rewind, however, it can be the number of an older turn. **Two turns then share a number, and their calls stand together.** Which of the two prompts the turn names depends on where the reading stopped, on whether the file was read before and on which file was read first. A reading that stops in such a turn goes on from the prompt that the turn names, which can be the wrong one. The later turns can then get other numbers and other calls, and a rewind can be missed or seen wrongly.
+
+There are three such cases:
 
 - **A numbered prompt of another session, or of an agent in doubt, stands after a rewind** in the transcript of a main conversation. After the prompts with the own numbers 1, 2 and 1, which start the turns 1, 2 and 3, such a prompt comes, and then two more with the own numbers 2 and 3. These two start the turns 2 and 3 again.
 - **One conversation stands in two files, and one of them holds a rewind.** The other file goes on with Claude Code's own numbers, which the turns of the first one have passed.

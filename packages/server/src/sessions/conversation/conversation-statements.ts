@@ -5,6 +5,8 @@ import { OWNER_MAY_CHANGE_ROW } from "../ownership-statements";
  *
  * All prompts to which one counting gives the same number have the same number of Claude Code. A stored prompt with another
  * one got its place from another counting, such as that of an earlier reading, so the new one replaces it at whatever time.
+ * This needs the message of the stored prompt: when both prompts come in one section and it was not saved before, the
+ * earlier one stays.
  */
 export const SAVE_TURN = `
   INSERT INTO turn (
