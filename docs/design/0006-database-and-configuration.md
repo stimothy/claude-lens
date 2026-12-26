@@ -3,7 +3,7 @@ id: "0006"
 title: Database and configuration
 description: "Where the tool keeps its files and who may read them, what the user can set, how only one server at a time uses the history, how the server opens its SQLite database, how migrations bring the tables up to date, and how a copy from before a migration is made, kept and put back."
 createdAt: 2026-12-24T08:04:10Z
-updatedAt: 2026-12-26T12:19:22Z
+updatedAt: 2026-12-26T13:07:22Z
 ---
 
 # Database and configuration
@@ -200,12 +200,17 @@ A person puts a copy back, because no command does. It takes these steps:
 
 1. Stop the server with `claude-lens stop`.
 2. Move `history.db` into a new folder inside the data folder, together with `history.db-wal`, `history.db-shm` and `history.db-journal`, whichever are there. **They belong together.** If one of them stayed, SQLite would replay it into the copy. That can bring the wrong migration back without an error, or leave a database that cannot be read. If one were deleted, the rows that a killed server saved last could be lost, because they stand only in the log. The new folder lies inside the data folder because that alone [keeps other users out](#who-may-read-it).
-3. Copy the file from `backups` into the data folder and name it `history.db`. A copy whose name ends in `.unconfirmed` is as good for this as any other, and one that ends in `.unfinished` is not. Copy the file rather than move it, so that it stays in `backups`. Whoever takes another one than the unconfirmed copy [saves that one first](#what-is-not-caught).
-4. Go back to the version of claude-lens that was used before the update, install and build it, and start it. The version that made the copy would migrate the database in the same wrong way again. The [README](../../README.md#going-back-to-a-copy) has the commands for all of this, and for the return to the newest version once it is corrected.
+3. Copy the newest copy from before the damage from `backups` into the data folder and name it `history.db`. It is not the newest of all when an earlier update than the last one did the damage. A copy whose name ends in `.unconfirmed` is as good for this as any other, and one that ends in `.unfinished` is not. Copy the file rather than move it, so that it stays in `backups`. Whoever takes another one than the unconfirmed copy [saves that one first](#what-is-not-caught).
+4. Go back to the version of claude-lens that ran before the copy was made, install and build it, and start it. The version that made the copy would migrate the database in the same wrong way again, and so would every later one that still holds the wrong migration. The [README](../../README.md#going-back-to-a-copy) has the commands for all of this, and for the return to the newest version once it is corrected.
 
 The folder with the old files holds the same kinds of text as the history. It can be deleted when nobody needs it any more.
 
-**What is lost.** The copy also holds how far each transcript was read by then, so the server reads on from there. Within 30 days of the migration, Claude Code still has everything that came after it, and nothing is lost. Later, the sessions whose transcripts it has deleted meanwhile are missing.
+**What is lost.** The copy also holds how far each transcript was read by then, so the server reads on from there. Nothing is lost as long as Claude Code still has every transcript that was read after the copy was made. It deletes a transcript 30 days after its last change, unless its setting `cleanupPeriodDays` says otherwise. What counts is therefore when the server last ran before the copy was made, and not when the migration ran:
+
+- **The server ran until shortly before.** All that the copy lacks was written about then or later, so nothing is lost for nearly 30 days after the copy was made.
+- **The server had not run for some time.** The start that made the copy can then also read transcripts that are nearly 30 days old, and Claude Code can delete these a few days later. A copy that is put back after that lacks what was written to them since the server had last run.
+
+What Claude Code no longer has can still stand in the database that was moved to the new folder, as far as the wrong migration has left it there.
 
 **How a wrong migration is corrected.** The wrong one stays in the list, because of [the rule](#adding-a-migration), and a new one after it puts right what the wrong one did. That works for a database that has been through the wrong one and for a copy, which goes through both in one start. It works only as long as the wrong one has destroyed nothing. If it has, it destroys the same again in a copy that is put back, before the new one runs. The rule has no answer for that case, so it needs a decision of its own when it comes up. Until then, the older version of the tool goes on with the copy.
 

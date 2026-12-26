@@ -54,7 +54,7 @@ If the history turns out to be damaged after an update, you can go back to a cop
    mkdir "$aside" && mv history.db* "$aside"/
    ```
 
-3. Choose a copy in `backups`. Its name tells when it was made, in UTC. One whose name ends in `.unconfirmed` is as good as any other, but take none that ends in `.unfinished`. If you take another one although there is one that ends in `.unconfirmed`, first copy that one into the new folder too, because the next update removes it from `backups`.
+3. Choose a copy in `backups`. Its name tells when it was made, in UTC: at a start after an update, just before the history was changed. Take the newest one from before the damage. If an earlier update than the last one did the damage, that is an older copy. One whose name ends in `.unconfirmed` is as good as any other, but take none that ends in `.unfinished`. If you take another one although there is one that ends in `.unconfirmed`, first copy that one into the new folder too, because the next update removes it from `backups`.
 4. Copy the file to `.claude-lens` and name it `history.db`, with its name in place of `NAME_OF_THE_COPY`. Copy it rather than move it, so that it stays in `backups`:
 
    ```sh
@@ -62,8 +62,8 @@ If the history turns out to be damaged after an update, you can go back to a cop
    cp -n backups/NAME_OF_THE_COPY history.db
    ```
 
-   If the name was wrong, enter the last command again with the right one. It never replaces a `history.db` that is still there, and does not always say so. If anything else goes wrong, begin again with step 2, which moves what is there into another new folder.
-5. Go back to the version of claude-lens that you had before the update, because the newer one would change the copy in the same way. In your checkout, `git reflog --date=iso` lists what you had there and when, the newest first. Find the line of the `pull` that brought the update. If you pulled more than once before you started the server again, take the oldest of these pulls. Then look at the line right below it. If that line says `checkout: moving from … to master`, as it does when you have gone back to a copy before, the commit that you need is what stands after `from`. Otherwise it is what the line begins with. Put it in place of `COMMIT`:
+   If the command says that there is no such file, enter it again with the right name. If you copied another one than you meant, or anything else goes wrong, begin again with step 2, which moves what is there into another new folder. The command alone never replaces a `history.db` that is there, and does not always say so.
+5. Go back to the version of claude-lens that ran before the copy was made, because a newer one would change the copy in the same way. [Finding the version of a copy](#finding-the-version-of-a-copy) tells how to get its commit. Put that in place of `COMMIT`, in your checkout:
 
    ```sh
    git switch --detach COMMIT && npm ci --ignore-scripts && npm run build
@@ -72,6 +72,18 @@ If the history turns out to be damaged after an update, you can go back to a cop
 6. Start the server again, but only if the last command went through. Otherwise the newer version is still there.
 
 Once a corrected version is out, stop the server, run `git switch master`, and update as usual. You can delete the folders whose names begin with `set-aside-` when you no longer need them. They hold the same kinds of text as the history. [The way back](docs/design/0006-database-and-configuration.md#the-way-back) explains what you can lose.
+
+#### Finding the version of a copy
+
+In your checkout, this command lists what you had there and when, the newest first. Its times are in UTC, like the time in the name of the copy:
+
+```sh
+TZ=UTC git reflog --date=iso-local
+```
+
+1. From the top, find the first line that is older than the copy that you chose. It is usually the `pull` of the update after which the copy was made.
+2. If that line says `pull`, go down past it, and also past each `pull` right below it after which the server did not run.
+3. Look at the line that you have reached. If it says `checkout: moving from … to master`, as it can when you have gone back to a copy before, the commit is what stands after `from`. Otherwise it is what the line begins with.
 
 ### Removing the history
 
