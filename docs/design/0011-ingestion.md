@@ -3,7 +3,7 @@ id: "0011"
 title: Ingestion
 description: "How the server reads the transcripts into its history: which row becomes what, how what was not understood is counted, what happens when something fails, what the status tells, and when a file is read again."
 createdAt: 2026-12-24T16:01:57Z
-updatedAt: 2026-12-26T12:09:33Z
+updatedAt: 2026-12-26T13:21:12Z
 ---
 
 # Ingestion
@@ -45,15 +45,16 @@ flowchart TD
 
 **Nothing about a transcript is remembered between two steps**, except that it was [set aside](#when-something-fails). What the next step has to know comes with the stored [progress](0009-session-store.md#the-progress-of-a-file): the turn that is running with the prompt that started it, the number of rows and what was not understood. Going on after a restart is therefore the same as going on after the last step, and a file can be cut at any line without a change in the history, with the exceptions below.
 
-**A cut makes a difference in three cases,** and none of them was seen:
+**A cut makes a difference in four cases,** and none of them was seen:
 
 - A result stands before its tool call and belongs to another session.
 - Two messages ask for a tool under the same ID while the owner of one is in doubt.
 - [The count of the turns begins again](0022-turns-of-a-conversation.md#where-the-count-begins-again) after a rewind, because of a prompt of somebody else.
+- A branch is [read again](#when-a-file-is-read-again) in which a turn goes on naming a copied prompt.
 
-In the first two, what the history keeps of the tool call, and when it says that an agent was last active, depends on which of the rows were saved together. [Whose a row is](0009-session-store.md#whose-a-row-is) has the rules. In the third, it is the prompt that a turn names, and with it the numbers and the calls of the turns after it.
+In the first two, what the history keeps of the tool call, and when it says that an agent was last active, depends on which of the rows were saved together. [Whose a row is](0009-session-store.md#whose-a-row-is) has the rules. In the third, it is the prompt that a turn names, and with it the numbers and the calls of the turns after it. In the fourth, a reading that stops in such a turn compares the next prompt with the copied one and can miss a rewind, which changes the later turns in the same way.
 
-**The lines have to fit the stored place.** Each step says at which byte it began, also when it holds no line. When this is not the byte that the history has reached, something else has saved the file meanwhile. No second server can, because [only one at a time](0006-database-and-configuration.md#one-server-at-a-time) uses the history, but a program that does not keep to that lock can. The rows would then get a wrong turn and be counted wrongly, so nothing is made of the step. The service asks for the stored place right before it makes the first section of the step and does not wait in between, so nothing else in the process can come between the two.
+**The lines have to fit the stored place.** Each step says at which byte it began, also when it holds no line. When this is not the byte that the history has reached, either something else has saved the file meanwhile, or the stored progress [cannot be read back](#a-pause-of-the-run) and counts as none. No second server can, because [only one at a time](0006-database-and-configuration.md#one-server-at-a-time) uses the history, but a program that does not keep to that lock can. The rows would then get a wrong turn and be counted wrongly, so nothing is made of the step. The service asks for the stored place right before it makes the first section of the step and does not wait in between, so nothing else in the process can come between the two.
 
 **The start of a file is an exception.** When a step says that it begins there, the file is new, was replaced or is read again. The stored turn, rows and problems no longer hold, and the section begins without them.
 
@@ -134,11 +135,13 @@ When the step begins at the start of the file, the progress from before it is th
 
 A change after which an agent has fewer turns than before needs more than a new number: the old turns would stay. [What comes again](0009-session-store.md#what-comes-again) describes this.
 
-**A new reading adds and corrects, but takes nothing away.** The version 4 brought the [count after a rewind](#turns). As long as Claude Code has the transcript and none of its prompts is earlier than the one before it, a new reading gives every turn of a rewound conversation its own prompt and its own calls, wherever it stops and goes on. [What comes again](0009-session-store.md#what-comes-again) says what falling times leave wrong.
+**A new reading adds and corrects, but takes nothing away.** The version 4 brought the [count after a rewind](#turns). As long as Claude Code has the transcript and none of its prompts is earlier than the one before it, a new reading gives every turn of a rewound conversation its own prompt and its own calls, wherever it stops and goes on. Some branches are an exception, as described below. [What comes again](0009-session-store.md#what-comes-again) says what falling times leave wrong.
 
-An old turn stays, without a call, when the new count gives its number to no prompt. This is so in a branch that was rewound to a prompt before its own first one: an earlier version stored a turn there under a smaller number than any that the branch has now. When this number is 1, the initial prompt that came with it stays too. Another example is a conversation of which a prompt cannot be read and that was later rewound to the same place. The number of the unread prompt went to the prompt of the rewind then, and goes to none now.
+An old turn stays when the new count gives its number to no prompt. The only calls that it can still have are copied ones. This is so in a branch that was rewound to a prompt before its own first one: an earlier version stored a turn there under a smaller number than any that the branch has now. When this number is 1, the initial prompt that came with it stays too. Another example is a conversation of which a prompt cannot be read and that was later rewound to the same place. The number of the unread prompt went to the prompt of the rewind then, and goes to none now.
 
 The version 3 brought the rule for copied rows. In a history that an earlier version had filled, a new reading clears the names that were not understood then. When the original of a branch was never read, it also adds the original, or its main conversation, with the start that the first copied row gives and without a call. It mends nothing else that this version changes. Copied calls stay with a branch that had been read before its original, and every branch keeps the turns, the initial prompt, the early start and the type of agent that it got from its copies. The prompts that were handed down to agents stay as messages, and these agents keep their early starts. How many agents a session has started is right at once, because this is worked out [when it is asked for](0009-session-store.md#which-agents-a-session-has-started).
+
+**A branch that was rewound before any prompt was sent in it** gets some of its turns only in part, when a version before 3 had stored it. That version made turns of the copied prompts too. After a rewind to one of these, own prompts of the branch have numbers that copied prompts also had. A turn with such a number holds the calls that the branch made itself, but it goes on naming the copied prompt, which has the same own number and was sent earlier. When it is turn 1, the copied initial prompt stays as well. If the branch was read before its original, the copied calls stand in the turn too. A history that is begun afresh gets all of this right.
 
 ## The small files of agents
 
@@ -189,7 +192,7 @@ The first pause takes 5 seconds, and each further one twice as long, up to 5 min
 
 The service starts the next follower only after the `run` of the last one has settled, so two never work at once. A new follower finds anew what cannot be followed.
 
-A stored progress that cannot be understood is no failure of the run. The service answers the follower that there is none, so the file is read from its start and its progress is replaced.
+**A stored progress that cannot be read back** counts as none. When a follower starts, the service answers it that there is none, so the file is read from its start and its progress is replaced, without a pause. A follower that already runs remembers its own place in the file. The next lines that it hands over then do not fit, so the run pauses with a `ProgressMismatchError`, which the status shows. The next follower reads the file from its start. After a follower that had caught up, the pause takes 5 seconds. Nothing is lost.
 
 ### An error of whoever listens
 
