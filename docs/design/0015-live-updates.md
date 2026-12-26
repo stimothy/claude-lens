@@ -3,7 +3,7 @@ id: "0015"
 title: Live updates
 description: "How the pages of a browser share one stream of events, what each event makes a page ask for, what a page says when it has lost the server or has stopped it, and how it shows the state of the reading."
 createdAt: 2026-12-25T03:39:37Z
-updatedAt: 2026-12-26T00:21:57Z
+updatedAt: 2026-12-26T01:36:10Z
 ---
 
 # Live updates
@@ -120,6 +120,8 @@ These are not tested:
 - a leader that crashes;
 - a leader that the browser itself freezes. The test puts one that hangs in its place, because Chromium's headless shell cannot be told to freeze a page. The debugger of the browser holds this page: none of its code runs until the debugger lets go, while its stream stays open. What the browser does itself when it freezes a page, or goes on with it, does not happen;
 - that the start-up code has a page that nobody sees say no hello to the leader. Only a unit test holds this rule, and it does not run the start-up code;
+- that the start-up code has a page that is cut off ask for nothing by itself. Only unit tests hold this rule, and they do not run the start-up code;
+- that the start-up code has a page say hello to the leader as soon as it is seen again. Only unit tests hold this rule too. The tests of the whole flow pass without it, because the hello every 30 seconds also finds a leader that says nothing, only later;
 - the events `resume` and `pageshow` of a real browser, which only unit tests send;
 - browsers other than Chromium.
 
