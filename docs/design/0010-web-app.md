@@ -3,7 +3,7 @@ id: "0010"
 title: Web app
 description: "How the web app is laid out and built, what its frame gives every page, how it asks the server, how it fits a narrow screen, how its theme works, how it draws charts, and how it is kept from loading anything from outside."
 createdAt: 2026-12-24T11:24:00Z
-updatedAt: 2026-12-26T08:04:34Z
+updatedAt: 2026-12-26T08:05:57Z
 ---
 
 # Web app
@@ -160,7 +160,7 @@ The distances, the corners and the font sizes have names too. They stand in [siz
 
 No other style sheet writes such a size as a figure. The test [named-sizes.test.mjs](../../named-sizes.test.mjs) looks at each `font-size`, `font`, `border-radius`, `margin`, `padding` and `gap`, with their longhands. It allows a name in `var(...)` without a value to fall back on, `0`, `auto`, `inherit`, a percentage, and a `calc(...)` over these. A length in any unit is a figure, also one that follows the text, such as `0.5lh`. The amounts of a chart need just that one, so it has the name `--distance-half-line`.
 
-Other measures stand where they are used: the width of a border, how wide or high something is, and the width at which a table changes its form. The test also misses a figure that another style sheet first puts into a custom property of its own, and one that a component sets through `style`. Both are left to the review.
+Other measures stand where they are used: the width of a border, how wide or high something is, and the width at which a table changes its form. The test also misses a figure that another style sheet first puts into a custom property of its own, and one that a component sets through `style`. Both are left to the review. It does not know which names there are either. A misspelled one is caught only once the app is built, by [the check of the built page](#what-the-check-of-the-built-page-refuses).
 
 ### How the choice is kept
 
@@ -234,6 +234,7 @@ The check knows the few things that the page needs and refuses everything else, 
 - **Every address names a file of the build.** In the page, these are the attributes `src` and `href`. In the styles, they are every `url()` and every quoted text that holds `/`, `\` or `:`, wherever it stands, such as in `@import` or `image-set()`. No address of another server can be written without one of these three characters. A file that is named without them in `image-set()`, and is missing, is not noticed. There, an address that starts with `#` may stand too, because it points into the page itself.
 - **The styles hold nothing that the check cannot read.** It refuses a backslash outside a quoted text, because CSS reads `u\72l(` as `url(` and an escape could so hide an address. It refuses a quote without its partner and a `url()` whose bare address holds a quote, a space or a parenthesis, because what follows would be read wrongly. A comment may hold all of these. The check does not learn the spellings but refuses them all, and the build writes none today.
 - **The pairs of the theme were not rewritten.**
+- **Every name that the styles use has a value.** For each `var(--...)`, one of the built style sheets has to give the name a value, also when there is another value to fall back on. A browser would drop the whole value without a word, so a misspelled distance would be 0. The check also fails when the app no longer loads `sizes.css` or `theme.css`. Only `--space-above` and `--time-axis` are left out, because the charts set them while the page runs. A name in a component, such as the color of an axis, is not checked.
 
 The check does not look for addresses in the scripts, because the texts of React's error messages hold some that nothing loads. There, the policy alone is the guard.
 
