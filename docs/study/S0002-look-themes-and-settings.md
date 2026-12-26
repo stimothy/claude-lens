@@ -3,7 +3,7 @@ id: "S0002"
 title: Look, themes and settings
 description: "How the second milestone brings the visual design, the logo, the final colors in eight sets and a page for the settings, starting with drafts from which the Commander picks."
 createdAt: 2026-12-26T06:38:54Z
-updatedAt: 2026-12-26T08:29:21Z
+updatedAt: 2026-12-26T09:38:47Z
 ---
 
 # Look, themes and settings
@@ -142,7 +142,7 @@ The page has the address `/settings` and a link in the header. It is a new topic
 
 **The page does not claim more than it knows.** By the notes of the first study, the window is taken from an environment variable, then a flag, then the setting for the model, then the setting for all models. Other files, of a project or of an administrator, can come before the user's. The tool sees neither a flag nor a variable of a terminal. The page therefore says "by your settings" and names in one sentence what can override it. It also says that it looked in `.claude` in the home folder, because a moved folder is not found (G0016). Three details have to be tried by the change that builds the route: what a setting does that is larger than the context window of a model, how the percentage that moves the trigger counts in, and which of these variables the settings file itself can carry.
 
-**Where a choice on the page is kept.** The study weighed three places, and question 9 puts them:
+**Where a choice on the page is kept.** The browser keeps it, as [D0139](../decisions/2026-12-26.md#d0139-the-browser-keeps-a-choice-of-the-look-and-open-tabs-follow-it) settles. The study weighed three places:
 
 | Place | What it gives | What it costs |
 | --- | --- | --- |
@@ -150,7 +150,7 @@ The page has the address `/settings` and a link in the header. It is a new topic
 | The tool's settings file | One choice for every browser and port | The tool would write a file that the user writes by hand, and a slip in it stops the start. A write needs a route that changes something. The first paint would have to wait for the server or flash in the wrong theme, unless the server writes the choice into the page. Nothing can be chosen while the server is gone |
 | Both, with the browser as a copy | One choice, and no flash after the first visit | All of the above, and a rule for when the two differ |
 
-Two flaws of the browser are small. A tab that is open already does not follow a choice made in another, which the browser's `storage` event mends within the existing port `ThemeChoices`. And a new port is rare.
+The decision names what the browser costs in full, and a fourth place that this table leaves out: a store that the tool owns. A tab that is open already does not follow a choice made in another, which the browser's `storage` event mends within the adapter of the existing port `ThemeChoices`. Change 10 names that event as the one exception to the rule that pages reach each other only through the port `LiveUpdates`.
 
 ### What comes along, and what does not
 
@@ -191,7 +191,7 @@ flowchart TD
 | 7. `feat:` Frame, logo and notices | Final header and footer, which stay in view while a page scrolls, logo, icon of the tab, the look of the notices, a story at a text size of 24 pixels. Closes G0029 | `frame/`, `connection/`, `reading/`, `index.html`, `app.stories.tsx`, `end-to-end/` | 6, question 13 |
 | 8. `feat:` List of sessions | The list as picked, and what both pages share. A least cost below a cent gets the digits it needs. Closes G0031 and Q0012 | `sessions/list/`, the files beside it, `figures/` | 6, question 4 |
 | 9. `feat:` Page of a session | The facts, the tokens and the charts as picked. Closes Q0013 | `sessions/details/`, `charts/` | 6, questions 4 and 5 |
-| 10. `feat:` Page for the settings | The page, its link in the header, the choices of the theme in their final place, and tabs that follow each other. Brings the roadmap up to date and removes this study | `settings/`, `api/`, `theme/`, `frame/`, `routes.tsx` | 4, 7, 8 and 9, question 9 |
+| 10. `feat:` Page for the settings | The page, its link in the header, the choices of the theme in their final place, and tabs that follow each other. Brings the roadmap up to date and removes this study | `settings/`, `api/`, `theme/`, `frame/`, `routes.tsx` | 4, 7, 8 and 9 |
 
 **At the same time** can be built: 2, 3 and 4, which share no file of the code, and later 7, 8 and 9. Changes 8 and 9 both edit [Session pages](../design/0016-session-pages.md), so the second to merge rebases its text. Change 8 keeps the shared files of `sessions/`, and change 9 stays in its folder. When the pick needs a change of what these files do, change 9 waits for change 8.
 
@@ -201,7 +201,7 @@ flowchart TD
 
 The Commander's come first, in the order in which they are needed. Questions 7 and 8 can be answered once the pictures are there. The priorities take the start of this milestone as the current work.
 
-The Commander has answered questions 1 to 6, 10 and 12. Questions 7 and 8 are [Q0017](../questions/Q0017-which-draft-and-which-logo.md), and question 9 is [Q0018](../questions/Q0018-where-a-choice-on-the-settings-page-is-kept.md). Question 13 is small to undo, so the Forgemaster of change 7 decides it and reports it.
+The Commander has answered questions 1 to 6, 10 and 12. Questions 7 and 8 are [Q0017](../questions/Q0017-which-draft-and-which-logo.md), and question 9 is settled by [D0139](../decisions/2026-12-26.md#d0139-the-browser-keeps-a-choice-of-the-look-and-open-tabs-follow-it). Question 13 is small to undo, so the Forgemaster of change 7 decides it and reports it.
 
 ### Before the drafts, for the Commander
 
@@ -235,7 +235,7 @@ The Quartermaster adds its recommendation when they exist.
 
 ### For the Quartermaster
 
-**9. Where is a choice on the page for the settings kept?** R3, P3. Change 10 needs it. The options are **A.** the browser, as today, with open tabs that follow each other, **B.** the tool's settings file, and **C.** both. [The page for the settings](#the-page-for-the-settings) has what each costs. Recommendation: A. It confirms D0116, needs no route that changes something, and leaves the user's file to the user. If the tool later gets a setting that the server itself needs, such as the one of [D0028](../decisions/2026-12-24.md#d0028-the-browser-opens-when-no-page-is-open), the writing of the file is decided there.
+**9. Where is a choice on the page for the settings kept?** Settled: the browser, as today, with open tabs that follow each other ([D0139](../decisions/2026-12-26.md#d0139-the-browser-keeps-a-choice-of-the-look-and-open-tabs-follow-it)). The setting of [D0028](../decisions/2026-12-24.md#d0028-the-browser-opens-when-no-page-is-open) is outside it, and the place of the look is weighed again when that one is built.
 
 **10. Does the tool know the window that Claude Code uses when nothing is set?** Settled by [D0132](../decisions/2026-12-26.md#d0132-the-catalog-of-models-holds-the-auto-compact-window-that-claude-code-uses-by-default): the catalog holds it, and the page shows it as the default of Claude Code with the day it was read.
 

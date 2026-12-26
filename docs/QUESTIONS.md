@@ -22,5 +22,4 @@ A question's priority says how urgently it needs an answer, and the priorities a
 | [Q0012](questions/Q0012-look-of-the-list-of-sessions.md) | Product | How does the list of sessions look and behave? | R1 | P3 | Forgemaster | 2026-12-24T21:28:39Z |
 | [Q0013](questions/Q0013-look-of-the-page-of-a-session.md) | Product | How does the page of a session look and behave? | R1 | P3 | Forgemaster | 2026-12-25T06:22:15Z |
 | [Q0017](questions/Q0017-which-draft-and-which-logo.md) | Product | Which of the drafts of the look does the tool get, and which logo? | R1 | P3 | Scout | 2026-12-26T06:50:38Z |
-| [Q0018](questions/Q0018-where-a-choice-on-the-settings-page-is-kept.md) | Product | Where is a choice that is made on the page for the settings kept: in the browser, in the settings file of the tool, or in both? | R3 | P3 | Scout | 2026-12-26T06:50:38Z |
 | [Q0024](questions/Q0024-history-saved-before-copies-and-rewinds-were-mended.md) | Database | What happens to history that was saved before copies and rewinds were mended: is it started afresh once, moved by a rule, or left as it is? | R2 | P4 | Forgemaster | 2026-12-26T08:38:48Z |

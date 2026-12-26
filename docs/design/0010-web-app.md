@@ -3,7 +3,7 @@ id: "0010"
 title: Web app
 description: "How the web app is laid out and built, what its frame gives every page, how it asks the server, how it fits a narrow screen, how its theme works, how it draws charts, and how it is kept from loading anything from outside."
 createdAt: 2026-12-24T11:24:00Z
-updatedAt: 2026-12-26T08:24:09Z
+updatedAt: 2026-12-26T09:38:47Z
 ---
 
 # Web app
@@ -166,7 +166,7 @@ Other measures stand where they are used: the width of a border, how wide or hig
 
 The switch in the header changes the two attributes at once and keeps the choice for the next visit. It keeps it through the port `ThemeChoices`, for which the start-up code picks the adapter `LocalStorageThemeChoices`. That one uses the browser's `localStorage`, under the names `claude-lens.theme` and `claude-lens.color-vision`. A stored value that the app does not know counts as no choice. The port saves the theme and the color set apart, and the adapter writes only the one that changed. A choice in one tab of the browser therefore never takes back one that was made in another, even when both save at the same moment. A tab that is open already shows the other choice after it is loaded anew.
 
-The browser keeps such a choice for one address. When the tool runs on another port, the choice starts anew. The settings of a later version may keep it on the server instead.
+The browser keeps such a choice for one address, and the browser alone keeps it ([D0139](../decisions/2026-12-26.md#d0139-the-browser-keeps-a-choice-of-the-look-and-open-tabs-follow-it)). When the tool runs on another port, the choice starts anew, so it never lasts for a server that is started with `--port 0`. Another browser has a choice of its own, also the default browser of the system when the tool opens the page there. A browser can drop what it keeps: in a private window, when it is set to clear on quit, and possibly after some days without a visit, which nobody has checked for this address. A setting that the server has to know cannot be kept this way, and the place of the look is weighed again when the first one is built.
 
 A browser can refuse its storage and throw an error. The app still works: it starts in the theme of the system, and a choice in the switch shows at once but is gone on the next visit. The error appears in the browser's console.
 

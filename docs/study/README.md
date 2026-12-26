@@ -11,5 +11,5 @@ A study sets out a request, what exists today, the approach, the split into smal
 
 | ID | Title | Description | Created At | Updated At |
 | --- | --- | --- | --- | --- |
-| [S0002](S0002-look-themes-and-settings.md) | Look, themes and settings | How the second milestone brings the visual design, the logo, the final colors in eight sets and a page for the settings, starting with drafts from which the Commander picks. | 2026-12-26T06:38:54Z | 2026-12-26T08:29:21Z |
+| [S0002](S0002-look-themes-and-settings.md) | Look, themes and settings | How the second milestone brings the visual design, the logo, the final colors in eight sets and a page for the settings, starting with drafts from which the Commander picks. | 2026-12-26T06:38:54Z | 2026-12-26T09:38:47Z |
 | [S0003](S0003-copies-and-rewinds-in-the-history.md) | Copies and rewinds in the history | What Claude Code really writes for a rewind, a branched session and an agent that starts an agent, what the history gets wrong for them today, and the two changes that mend it without a migration. | 2026-12-26T08:38:48Z | 2026-12-26T09:08:20Z |
