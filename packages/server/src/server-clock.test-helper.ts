@@ -32,7 +32,7 @@ export class ServerClock {
   }
 
   /** Lets time pass, step by step, until something is so, and fails when it does not come. */
-  async passUntil(isSo: () => boolean): Promise<void> {
+  async passUntil(isSo: () => boolean | Promise<boolean>): Promise<void> {
     await until(async (): Promise<boolean> => {
       await this.clock.pass(STEP_IN_MILLISECONDS);
 

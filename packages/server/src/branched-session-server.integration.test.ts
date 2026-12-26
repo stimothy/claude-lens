@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, Mock, onTestFinished, test, vi } from "v
 
 import { Configuration } from "./configuration";
 import { ErrorReport } from "./disclosure";
+import { ServerClock } from "./server-clock.test-helper";
 import { HistoryUnavailableError } from "./sessions";
 import { watchTheProcess } from "./silent-process.test-helper";
 import { RunningServer } from "./start-server";
@@ -25,9 +26,11 @@ const BRANCH = "session-branch";
 const BRANCH_OF_THE_BRANCH = "session-branch-of-the-branch";
 const SECRET = "SECRET";
 
+let clock: ServerClock;
 let expectSilence: () => void;
 
 beforeEach((): void => {
+  clock = ServerClock.inPlaceOfTheSystemClock();
   expectSilence = watchTheProcess();
 });
 
@@ -73,7 +76,8 @@ test("a branch whose original is not in the history names it by its ID, and with
   const before: SessionDetails = parsed(await detailsOf(server, BRANCH));
   const unknown: Response = await fetch(`${server.address}/api/sessions/${ORIGINAL}`);
   haveTranscript(configuration, ORIGINAL, [aPrompt("1"), aCall("1"), customTitleRow({ customTitle: "Rolls" })]);
-  await until(async (): Promise<boolean> => (await fetch(`${server.address}/api/sessions/${ORIGINAL}`)).ok);
+  // Only a sweep finds the new file on a platform that is not watched, so the clock of the server has to go on.
+  await clock.passUntil(async (): Promise<boolean> => (await fetch(`${server.address}/api/sessions/${ORIGINAL}`)).ok);
   const after: SessionDetails = parsed(await detailsOf(server, BRANCH));
 
   expect(before.branchedFrom).toEqual({ id: ORIGINAL, title: null, isInHistory: false });
