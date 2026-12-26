@@ -3,7 +3,7 @@ id: "0014"
 title: Command line
 description: "How the command claude-lens starts the server in the terminal or in the background with a log, finds the one that runs, tells its status, opens its page and stops it, how it is set up and updated, and how it notices an old or a missing build."
 createdAt: 2026-12-25T03:34:06Z
-updatedAt: 2026-12-25T14:49:33Z
+updatedAt: 2026-12-26T01:46:48Z
 ---
 
 # Command line
@@ -20,13 +20,13 @@ The command `claude-lens` starts the [server](0012-http-server.md) on the user's
 | `claude-lens status` | Tells whether the server runs, and where | It runs and answers | It does not |
 | `claude-lens open` | [Opens the page](#opening-the-page) of the server in the browser | The page was opened | No server answers, it has no web app, or the browser could not be opened |
 
-`claude-lens --help` shows the usage. The command shows it too when it is used in a wrong way, and then ends with code 2. A code of 2 therefore always means that the command itself was wrong. Results go to the standard output, and warnings and refusals to the standard error. A command whose output nobody reads any more still does its work, and ends with the same code. An error that nobody foresaw is written in [the closed form of the server](0012-http-server.md#what-is-logged-of-an-error), which quotes nothing of a session.
+`claude-lens --help` shows the usage, and so do `-h` and `claude-lens help`. After a command, as in `claude-lens start -h`, `--help` and `-h` show the same usage and the command does nothing else. The tool shows it too when it is used in a wrong way, and then ends with code 2. A code of 2 therefore always means that the command itself was wrong. Results go to the standard output, and warnings and refusals to the standard error. A command whose output nobody reads any more still does its work, and ends with the same code. An error that nobody foresaw is written in [the closed form of the server](0012-http-server.md#what-is-logged-of-an-error), which quotes nothing of a session.
 
 ### Starting
 
 `start` runs the server in its own process, with nothing in between, so Ctrl and C reaches the server and [stops it in order](0012-http-server.md#health-and-stop). From then on, the server alone writes to the terminal.
 
-`start --port <port>` holds over the [setting](0006-database-and-configuration.md#the-settings) for this one start, and passes the same check. With 0, the system chooses a free port. The other commands find the server on whatever port it listens.
+`start --port <port>` holds over the [setting](0006-database-and-configuration.md#the-settings) for this one start, and passes the same check. With 0, the system chooses a free port. A port that is missing or negative is refused in the same words as any other outside the allowed range. The other commands find the server on whatever port it listens.
 
 A start is refused when the server already answers. When its process is there but silent, the start goes on, because only [the lock on the data folder](0006-database-and-configuration.md#one-server-at-a-time) decides whether another server may run. It waits for one that is just ending, and refuses in words when it is not freed.
 

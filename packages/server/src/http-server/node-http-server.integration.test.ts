@@ -28,7 +28,8 @@ test("a port that another program has is refused and left to it", async (): Prom
     name: "PortTakenError",
     message:
       `Another program already uses the port ${other.port}. ` +
-      'Choose another one with --port, or in the settings of claude-lens, such as {"port": 25368}.',
+      "Choose another one with --port, or in the file settings.json in the folder .claude-lens " +
+      'of your home folder, such as {"port": 25368}.',
   });
 });
 

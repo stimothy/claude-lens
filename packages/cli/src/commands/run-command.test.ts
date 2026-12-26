@@ -33,6 +33,16 @@ test("the usage is shown on request, which is no mistake", async (): Promise<voi
   expect(code).toBe(0);
 });
 
+test("the usage names the short word for help and the file that sets the port for every start", async (): Promise<void> => {
+  const surroundings = new MadeUpSurroundings();
+
+  await runCommand(["--help"], surroundings);
+
+  const usage: string = surroundings.lines.flat().join("\n");
+  expect(usage).toContain("  -h, --help ");
+  expect(usage).toMatch(/--port <port> .* settings\.json in the folder \.claude-lens\s+of your home folder/);
+});
+
 test.each<[string, string[], RegExp]>([
   ["no command", [], /^Usage: claude-lens <command>\n/],
   ["an unknown one", ["restart"], /^claude-lens does not understand "restart"\.\n\nUsage: /],

@@ -4,7 +4,7 @@ import { CheckedPort, checkPort } from "@claude-lens/server";
 
 const OPTIONS = {
   detached: { type: "boolean" },
-  help: { type: "boolean" },
+  help: { type: "boolean", short: "h" },
   port: { type: "string" },
 } satisfies ParseArgsConfig["options"];
 // These take no option of their own.
@@ -41,12 +41,12 @@ export function readCommandLine(words: string[]): Wish {
     ({ values, positionals } = parseArgs({ args: words, options: OPTIONS, allowPositionals: true }));
   } catch {
     // An option that does not exist, or one that lacks its value or has one too many.
-    return notUnderstood;
-  }
-  if (values.help === true) {
-    return { command: "help" };
+    return refusalOfPort(words) ?? notUnderstood;
   }
   const [command, ...rest]: string[] = positionals;
+  if (values.help === true || command === "help") {
+    return { command: "help" };
+  }
   if (rest.length > 0) {
     return notUnderstood;
   }
@@ -61,6 +61,20 @@ export function readCommandLine(words: string[]): Wish {
   return plainCommand === undefined || values.detached === true || values.port !== undefined
     ? notUnderstood
     : { command: plainCommand };
+}
+
+// parseArgs refuses a port that is missing or begins with a dash before anything has checked it. Without "strict", it hands
+// over what stands there, and true when nothing does.
+function refusalOfPort(words: string[]): Wish | null {
+  const { values, positionals }: { values: { port?: boolean | string }; positionals: string[] } = parseArgs({
+    args: words,
+    options: OPTIONS,
+    allowPositionals: true,
+    strict: false,
+  });
+  const wish: Wish = start(false, values.port === undefined ? undefined : String(values.port));
+
+  return positionals.join(" ") === "start" && wish.command === "none" ? wish : null;
 }
 
 function start(detached: boolean, text: string | undefined): Wish {

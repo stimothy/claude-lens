@@ -13,7 +13,11 @@ test.each<[string, Wish]>([
   ["status", { command: "status" }],
   ["open", { command: "open" }],
   ["--help", { command: "help" }],
+  ["-h", { command: "help" }],
+  ["help", { command: "help" }],
   ["start --help", { command: "help" }],
+  ["start -h", { command: "help" }],
+  ["help start", { command: "help" }],
 ])("claude-lens %s is understood", (line: string, wish: Wish): void => {
   expect(readCommandLine(line.split(" "))).toEqual(wish);
 });
@@ -27,10 +31,13 @@ test.each([
   "--port 4000",
   "start now",
   "start --detach",
-  "start --port",
   "start --detached=no",
   "--detached",
-  "start --port -1",
+  "start --detach --port 4000",
+  "start now --port",
+  "start help",
+  "--port",
+  "stop --port",
   "stop --port 4000",
   "stop --detached",
   "status --port 0",
@@ -58,3 +65,13 @@ test.each<[string, string]>([
     problem: `The option --port ${problem}. With 0, the system chooses a free port.`,
   });
 });
+
+test.each(["start --port", "start --port -1", "start --port --detached", "start --detached --port"])(
+  "claude-lens %s is told which ports are allowed",
+  (line: string): void => {
+    expect(readCommandLine(line.split(" "))).toEqual({
+      command: "none",
+      problem: "The option --port has to be a whole number from 1024 to 65535. With 0, the system chooses a free port.",
+    });
+  },
+);
