@@ -70,7 +70,7 @@ This milestone brings the visual design, the logo in the header and in the tab o
 
 The settings page holds the theme and the color vision. It also shows three things that the tool does not set:
 
-- **The auto-compact window that applies.** Claude Code keeps it in its settings files, for all models or for a single one, and an environment variable or a flag can override it. Such an override need not show in the files, so the page must not claim more than it knows. [Settings of Claude Code](0019-settings-of-claude-code.md) describes the route that tells it.
+- **The auto-compact window that applies.** Claude Code keeps it in its settings files, for all models or for a single one, and an environment variable or a flag can override it. Such an override need not show in the files, so the page must not claim more than it knows. [Settings of Claude Code](0020-settings-of-claude-code.md) describes the route that tells it.
 - **The size of the context window.** No row of a transcript holds it. The [catalog of models](0005-pricing.md#the-catalog) has it for each model.
 - **The size of the database.** It is small at the present pace, but nothing limits it. [Session store](0009-session-store.md#size-and-time) has measurements.
 

@@ -10,7 +10,7 @@ updatedAt: 2026-12-26T08:26:34Z
 
 The tool shows its pages in the browser, so it needs a server on the user's own computer. The server keeps private history, and every page that the user has open in the browser can send requests to it. This document explains how it starts and stops and how it tells its own pages from everything else. The topic `http-server` in `packages/server/src/` holds what answers requests, and the start-up code directly in `src/` connects it with the [configuration and the database](0006-database-and-configuration.md).
 
-The [command line](0014-command-line.md) starts the server. It reads the [transcripts of Claude Code](0011-ingestion.md) into the history, tells [what that holds and when it changes](0013-session-api.md) and [what the settings of Claude Code say of auto-compact](0019-settings-of-claude-code.md), serves the web app, tells its health and can be stopped.
+The [command line](0014-command-line.md) starts the server. It reads the [transcripts of Claude Code](0011-ingestion.md) into the history, tells [what that holds and when it changes](0013-session-api.md) and [what the settings of Claude Code say of auto-compact](0020-settings-of-claude-code.md), serves the web app, tells its health and can be stopped.
 
 ## The parts
 
@@ -165,7 +165,7 @@ The topic `disclosure` holds the function that does this and imports no other to
 
 ### The answers
 
-Besides the page, the files of the web app and the data of a route, the server answers with the following. A route under `/api` answers in JSON. The types `ErrorAnswer` and `StopAnswer` in `packages/contract` describe the answers in JSON below. The routes of the sessions and the events [have some of their own](0013-session-api.md#the-routes), and so has [the one of the settings](0019-settings-of-claude-code.md#what-the-route-answers).
+Besides the page, the files of the web app and the data of a route, the server answers with the following. A route under `/api` answers in JSON. The types `ErrorAnswer` and `StopAnswer` in `packages/contract` describe the answers in JSON below. The routes of the sessions and the events [have some of their own](0013-session-api.md#the-routes), and so has [the one of the settings](0020-settings-of-claude-code.md#what-the-route-answers).
 
 | Status | When | What it says |
 | --- | --- | --- |
@@ -251,7 +251,7 @@ However the process ends, the system frees the lock and the port, and SQLite rec
 
 ## Where the later parts plug in
 
-- **The API of a topic.** Those of the [sessions](0013-session-api.md) and of the [settings](0019-settings-of-claude-code.md) do it in this way. The topic gets a controller that returns its routes, and `startServer` adds them to the mounts of `createApplication` with a path below `/api`. They then stand behind all checks. The controller answers what the web app needs in types of `packages/contract`, and imports nothing of this topic for the checks.
+- **The API of a topic.** Those of the [sessions](0013-session-api.md) and of the [settings](0020-settings-of-claude-code.md) do it in this way. The topic gets a controller that returns its routes, and `startServer` adds them to the mounts of `createApplication` with a path below `/api`. They then stand behind all checks. The controller answers what the web app needs in types of `packages/contract`, and imports nothing of this topic for the checks.
 - **A lasting answer** has to end when the stop begins, as the stream of events does. Otherwise it holds the stop up until it is cut after 2 seconds.
 - **The opening of the browser.** The streams that are open do not tell whether the user has a page open. A page can be without one for a moment, such as while it connects again, so no stream does not mean that there is no page. The other way round, a stream that is held by a program which is no browser counts like that of a page.
 

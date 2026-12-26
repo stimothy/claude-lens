@@ -1,5 +1,5 @@
 ---
-id: "0019"
+id: "0020"
 title: Settings of Claude Code
 description: "What the server reads of the user's settings file of Claude Code and what it never reads, how it works out the auto-compact window of each model from that, what the route for the settings answers, and what it cannot know."
 createdAt: 2026-12-26T08:26:06Z
