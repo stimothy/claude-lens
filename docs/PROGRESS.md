@@ -33,7 +33,7 @@ This section lists work that needs a decision or input from the Commander.
 
 This section lists work that is ready to start, in the order it should be picked up.
 
-- The other defects and gaps of the [backlog](BACKLOG.md), highest priority first.
+- The other defects and gaps of the [backlog](BACKLOG.md), highest priority first. An item that waits on an answer of the Commander is not among them: the gap [G0067](backlog/G0067-the-list-of-sessions-has-no-search-filter-or-sort.md) waits on question Q0029.
 
 ## Blocked
 
