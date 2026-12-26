@@ -3,7 +3,7 @@ id: "0020"
 title: Settings of Claude Code
 description: "What the server reads of the user's settings file of Claude Code and what it never reads, how it works out the auto-compact window of each model from that, what the route for the settings answers, and what it cannot know."
 createdAt: 2026-12-26T08:26:06Z
-updatedAt: 2026-12-26T08:52:06Z
+updatedAt: 2026-12-26T09:22:47Z
 ---
 
 # Settings of Claude Code
@@ -141,7 +141,7 @@ A page that shows the answer has to say that it holds by the user's own settings
 - **A flag.** `--autocompact` comes before the settings, but not before the variable. `--settings` hands Claude Code a file of its own.
 - **The environment of a terminal.** A variable there comes before a setting. When `env` in the file sets the same variable, the one of the file counts in most sessions. When the Claude Desktop app or the runner of a self-hosted environment starts the session, "the launch environment it builds takes precedence instead".
 - **A moved folder.** With `CLAUDE_CONFIG_DIR`, Claude Code reads another file.
-- **A mistake elsewhere in the file.** Claude Code can use nothing of a file in which it refuses one value. The server looks only at the values that it takes, so it notices no mistake in another one.
+- **A mistake elsewhere in the file.** Claude Code can use nothing of a file in which it refuses one value. The server looks only at the settings and variables that it takes, so it notices no mistake in another one and still answers `read`.
 - **The version of Claude Code.** The defaults are those of the day beside them. Before version 2.1.334, for example, the default was 1,000,000 where it is 400,000 now, and older versions do not know every setting.
 - **The session.** Some sessions compact later, such as one that is resumed with more than 400,000 tokens or that sends very long instructions. Cloud sessions can compact sooner, a subagent can have a smaller window, and a conversation that is left idle can be compacted below it.
 - **The moment within the window.** Claude Code compacts somewhat before the window is full, at about 367,000 tokens for 400,000. The documentation gives no rule for this. The answer therefore tells [the percentage](#when-the-percentage-applies) and works out no moment from it.

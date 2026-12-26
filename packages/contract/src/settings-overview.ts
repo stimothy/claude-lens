@@ -7,7 +7,9 @@
  * - `missing`: there is none, so Claude Code uses its defaults.
  * - `notJson`: it is no JSON. Claude Code then uses nothing of it.
  * - `otherShape`: it is JSON, but no object with settings. Claude Code then uses nothing of it either.
- * - `read`: it was read. A variable in it can still have a text that is not understood, which is passed over.
+ * - `read`: it was read. A variable in it can still have a text that is not understood, which is passed over. This does not
+ *   say that the file is in effect: the server looks only at the settings and variables that it takes, so it notices no
+ *   mistake in another one, for which Claude Code can still refuse the whole file.
  * - `unreadable`: it is there and could not be read, so nobody knows what it sets.
  */
 export type SettingsFileState = "doubtful" | "missing" | "notJson" | "otherShape" | "read" | "unreadable";

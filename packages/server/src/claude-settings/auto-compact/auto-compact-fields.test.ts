@@ -196,6 +196,23 @@ test.each([
   expect(fields.unknownModels).toBe(0);
 });
 
+test.each<[string, unknown, number | null]>([
+  [LARGE_MODEL, { effortLevel: "high" }, 300_000],
+  [LARGE_MODEL, { effortLevel: "high" }, null],
+  [LARGE_MODEL, { colour: "blue" }, 300_000],
+  [LARGE_MODEL, {}, 300_000],
+  [`${LARGE_MODEL}[1m]`, { effortLevel: "high" }, 300_000],
+])(
+  "the entry %s with %j sets no window, so the one for all models stands, which is %j",
+  (key: string, entry: unknown, window: number | null): void => {
+    const forAllModels: unknown = window === null ? {} : { autoCompactWindow: window };
+
+    const reading: FieldsReading = read({ ...Object(forAllModels), modelSettings: { [key]: entry } } as unknown);
+
+    expect(reading).toEqual({ file: "read", fields: { ...NOTHING_SET, window } });
+  },
+);
+
 test("an entry for a model that is not known is only counted, and only when it sets a window", (): void => {
   const { fields }: FieldsReading = read({
     modelSettings: {
