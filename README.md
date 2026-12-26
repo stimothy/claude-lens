@@ -63,7 +63,7 @@ If the history turns out to be damaged after an update, you can go back to a cop
    ```
 
    If the name was wrong, enter the last command again with the right one. It never replaces a `history.db` that is still there, and does not always say so. If anything else goes wrong, begin again with step 2, which moves what is there into another new folder.
-5. Go back to the version of claude-lens that you had before the update, because the newer one would change the copy in the same way. In your checkout, `git reflog --date=iso` lists what you had there and when, the newest first. Find the line of the `pull` that brought the update. The line below it begins with the commit from before. Put it in place of `COMMIT`:
+5. Go back to the version of claude-lens that you had before the update, because the newer one would change the copy in the same way. In your checkout, `git reflog --date=iso` lists what you had there and when, the newest first. Find the line of the `pull` that brought the update. If you pulled more than once before you started the server again, take the oldest of these pulls. Then look at the line right below it. If that line says `checkout: moving from … to master`, as it does when you have gone back to a copy before, the commit that you need is what stands after `from`. Otherwise it is what the line begins with. Put it in place of `COMMIT`:
 
    ```sh
    git switch --detach COMMIT && npm ci --ignore-scripts && npm run build
