@@ -1,5 +1,7 @@
 import { ConfigurationError } from "./configuration";
 import {
+  BackupError,
+  BackupNotRemovedError,
   DatabaseNewerThanCodeError,
   LockFileReadOnlyError,
   MigrationError,
@@ -17,6 +19,8 @@ import { HistoryRefusalError, HistoryUnavailableError } from "./sessions";
  * versions and places in a file. This is the only such list. The message of any other error is never shown or logged.
  */
 export const QUIET_ERRORS: readonly QuietError[] = [
+  { errorClass: BackupError, needsCauses: true },
+  { errorClass: BackupNotRemovedError, needsCauses: false },
   { errorClass: ConfigurationError, needsCauses: false },
   { errorClass: DatabaseNewerThanCodeError, needsCauses: false },
   { errorClass: HistoryRefusalError, needsCauses: false },

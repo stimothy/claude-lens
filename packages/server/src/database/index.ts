@@ -1,3 +1,6 @@
+export { BackupError } from "./backup/backup-error";
+export { BackupNotRemovedError } from "./backup/backup-not-removed-error";
+export type { BackupPlan } from "./backup/database-backup";
 export { DatabaseNewerThanCodeError } from "./database-newer-than-code-error";
 export { MigrationError } from "./migration-error";
 export { openDatabase, OPENING_LOCK_WAIT_IN_MILLISECONDS } from "./open-database";

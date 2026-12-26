@@ -12,6 +12,7 @@ test("the tool keeps its files in a folder of its own in the home folder and nee
   const configuration: Configuration = readConfiguration(homeFolder);
 
   expect(configuration).toEqual({
+    backupFolder: join(homeFolder, ".claude-lens", "backups"),
     claudeFolder: join(homeFolder, ".claude"),
     dataFolder: join(homeFolder, ".claude-lens"),
     databaseFile: join(homeFolder, ".claude-lens", "history.db"),

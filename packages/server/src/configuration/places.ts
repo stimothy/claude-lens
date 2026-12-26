@@ -2,6 +2,7 @@ import { isAbsolute, join } from "node:path";
 
 import { ConfigurationError } from "./configuration-error";
 
+const BACKUP_FOLDER_NAME = "backups";
 const CLAUDE_FOLDER_NAME = ".claude";
 const DATA_FOLDER_NAME = ".claude-lens";
 const DATABASE_FILE_NAME = "history.db";
@@ -11,6 +12,8 @@ const SERVER_FILE_NAME = "server.json";
 
 /** Where the tool and Claude Code keep their files. It takes no setting to know this. */
 export interface Places {
+  /** The folder with the copies of the database from before a migration. It is there only once one was made. */
+  backupFolder: string;
   /** The folder in which Claude Code keeps its files. The tool only reads there. */
   claudeFolder: string;
   /** The folder that holds everything the tool keeps. */
@@ -39,6 +42,7 @@ export function placesIn(homeFolder: string): Places {
   const dataFolder: string = join(homeFolder, DATA_FOLDER_NAME);
 
   return {
+    backupFolder: join(dataFolder, BACKUP_FOLDER_NAME),
     claudeFolder: join(homeFolder, CLAUDE_FOLDER_NAME),
     dataFolder,
     databaseFile: join(dataFolder, DATABASE_FILE_NAME),

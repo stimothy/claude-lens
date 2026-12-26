@@ -1,9 +1,9 @@
 ---
 id: "0006"
 title: Database and configuration
-description: "Where the tool keeps its files and who may read them, what the user can set, how only one server at a time uses the history, how the server opens its SQLite database, and how migrations bring the tables up to date."
+description: "Where the tool keeps its files and who may read them, what the user can set, how only one server at a time uses the history, how the server opens its SQLite database, how migrations bring the tables up to date, and how a copy from before a migration is made, kept and put back."
 createdAt: 2026-12-24T08:04:10Z
-updatedAt: 2026-12-26T08:26:34Z
+updatedAt: 2026-12-26T10:56:31Z
 ---
 
 # Database and configuration
@@ -12,7 +12,7 @@ Claude Code deletes its transcripts after 30 days, so the tool keeps a history o
 
 ## The data folder
 
-Everything the tool keeps is in the folder `.claude-lens` in the user's home folder. The history is the file `history.db` in it. The file `settings.json` holds what the user has set, and `server.lock` lets [only one server at a time](#one-server-at-a-time) use the folder. While a server runs, `server.json` says [where it is found](0012-http-server.md#where-a-running-server-is-found). A server in the background writes to `server.log`, whose older entries stand in `server.log.1`, as [the log](0014-command-line.md#the-log) explains.
+Everything the tool keeps is in the folder `.claude-lens` in the user's home folder. The history is the file `history.db` in it. The file `settings.json` holds what the user has set, and `server.lock` lets [only one server at a time](#one-server-at-a-time) use the folder. Once the tables of a history that is in use have changed, the folder `backups` holds [copies of the database](#the-copy-before-a-migration) from before. While a server runs, `server.json` says [where it is found](0012-http-server.md#where-a-running-server-is-found). A server in the background writes to `server.log`, whose older entries stand in `server.log.1`, as [the log](0014-command-line.md#the-log) explains.
 
 `placesIn` works these places out from the home folder that it is given. `readConfiguration` adds what the user has set and returns both as a typed object, `Configuration`. The two are apart so that a mistake in the settings keeps nobody from [stopping a server](0014-command-line.md) or asking for its state. The places also name the folder in which Claude Code keeps its files, `.claude` in the same home folder, which the tool only reads. What it takes from the [settings of Claude Code](0020-settings-of-claude-code.md) there is not part of the configuration, because it changes nothing about the tool. Neither function reads an environment variable, so a folder that the user has moved with `CLAUDE_CONFIG_DIR` is not found. They create nothing. The start-up code of the server and the command line call them and hand the result on, so a test can pass a temporary folder instead. A home folder that is empty or relative is refused, because the history would otherwise land in whatever folder the server was started from. Node.js reports such a home folder when the variable `HOME` is empty.
 
@@ -32,7 +32,7 @@ Browsers open no page at certain ports, because other services that a page could
 
 ### Who may read it
 
-The history can hold private text, so only the user may read it. SQLite creates its files so that every user of the computer can read them. The folder therefore protects them: `createDataFolder` gives it the mode 700, which lets nobody but its owner in.
+The history can hold private text, so only the user may read it. SQLite creates its files so that every user of the computer can read them. The folder therefore protects them: `createDataFolder` gives it the mode 700, which lets nobody but its owner in. The folder `backups` in it gets the same mode.
 
 It sets the mode every time it runs, and not only when it creates the folder. A folder that the user made by hand, or whose access was widened later, is closed again. On Windows the mode has no effect, and the folder has the access that Windows gives to a folder in the user's home folder.
 
@@ -61,11 +61,15 @@ SQLite puts a file `server.lock-journal` beside the lock while it is held. A cop
 flowchart TD
     look["openDatabase reads the version through a connection that cannot write"] --> first{"openDatabase compares the versions"}
     first -->|"database is newer"| refuseFirst["openDatabase refuses, and changes neither the database file nor its log"]
-    first -->|"database is not newer, or could not be read"| open["openDatabase opens or creates the file for writing, and turns overwriting on"]
+    first -->|"database is not newer, or could not be read"| leftovers["openDatabase removes what an unfinished copy has left"]
+    leftovers --> open["openDatabase opens or creates the file for writing, and turns overwriting on"]
     open --> lock["migrate turns foreign keys off, starts a transaction and reads the version again"]
     lock --> compare{"migrate compares the versions"}
     compare -->|"database is newer after all"| refuse["migrate refuses, and openDatabase closes the file"]
-    compare -->|"database is older"| run["migrate runs the missing migrations and checks the references"]
+    compare -->|"database is new"| run
+    compare -->|"database is older"| copy{"DatabaseBackup copies the database and checks the copy"}
+    copy -->|"there is no checked copy"| refuse
+    copy -->|"the copy is whole"| run["migrate runs the missing migrations and checks the references"]
     compare -->|"same version"| commit["migrate ends the transaction and turns foreign keys on"]
     run --> commit
     commit --> journal["openDatabase turns write-ahead logging on"]
@@ -84,7 +88,8 @@ When a value is replaced or deleted, SQLite by default only marks its place as f
 The setting does not reach everything:
 
 - **The log.** The change is written to the log first, and the database file still holds the old bytes until SQLite moves the log into it. It does this by itself once the log has grown to about 0.8 MB, and when the last connection closes. The log can hold the old text too, from the time that it was saved. Moving the log does not clear it: its bytes stay until SQLite writes over them or removes the log, as it does when the last connection closes.
-- **Copies from moved rows.** When SQLite moves rows from one page to another to make room, it leaves their old bytes in the unused part of the page. When such a text is removed later, only its current place is overwritten. In a trial with the real store and 30,606 removed texts, 17 of them were still found in the file, against 1,136 without the setting. `VACUUM`, which writes the whole file anew, removed these as well. Nothing runs it.
+- **Copies from moved rows.** When SQLite moves rows from one page to another to make room, it leaves their old bytes in the unused part of the page. When such a text is removed later, only its current place is overwritten. In a trial with the real store and 30,606 removed texts, 17 of them were still found in the file, against 1,136 without the setting. `VACUUM`, which writes the whole file anew, removed these as well. Nothing runs it on the history itself.
+- **The copies from before a migration.** A [copy](#the-copy-before-a-migration) holds the four kinds of [text](0009-session-store.md#texts) as they were on its day, and keeps them after the history has replaced or erased them. It is written with `VACUUM`, so the remains that the points above describe are not in it. A removed text can stay in a copy until two further migrations have run, however long that takes. Whoever wants it gone earlier [deletes the copies](#which-copies-are-kept).
 - **The disk.** What the file system or the disk itself keeps of a file that was overwritten or removed is out of reach.
 
 ### Writing to the database
@@ -118,9 +123,48 @@ Add a migration at the end of the list. **Never change, move or remove one that 
 
 A migration contains no `BEGIN`, `COMMIT` or `ROLLBACK`, because it shares its transaction with the others.
 
+`migrate` refuses a database that is in use when it is not given what makes the [copy](#the-copy-before-a-migration). A test of a migration therefore hands it the `DatabaseBackup` that `aBackupOf` in [database-backup.test-helper.ts](../../packages/server/src/database/backup/database-backup.test-helper.ts) makes, and runs as a user's start does.
+
 ### All or nothing
 
 All missing migrations run in a single transaction. If one fails, SQLite undoes them all and `migrate` throws a `MigrationError`, which names the migration and carries the error of SQLite as its cause. The older version of the tool can still use the database then. The transaction takes the write lock before it reads the version, so a second connection that migrates at the same time waits and finds the migrations done. Two servers never do so, because of [the lock on the folder](#one-server-at-a-time). The transaction still guards the database, because nothing makes every other program take that lock.
+
+### The copy before a migration
+
+A migration that succeeds and is wrong cannot be undone by its transaction, and Claude Code deletes its transcripts after 30 days, so what it damages may be gone for good. Before any migration runs on a database that has a version above zero, `DatabaseBackup` in [database-backup.ts](../../packages/server/src/database/backup/database-backup.ts) therefore copies the database into the folder `backups` in the data folder. A new database has nothing to lose and gets no copy.
+
+**The copy is what the migrations begin with.** `migrate` takes the write lock and reads the version, and only then has the copy made, through a second connection that can only read. SQLite refuses to make a copy inside a transaction, but it lets another connection make one while the first holds the lock and has written nothing. So the version is read once, and no program can write between the copy and the first migration. This works with write-ahead logging and without it.
+
+**How it is made.** SQLite's `VACUUM INTO` writes a new file with everything that the database holds, also what is still only in the log. The path is handed over as a value and never becomes a part of the SQL text. The name of a copy tells the version that the database had and the time in UTC, such as `history-at-version-7-2026-12-26T09-40-00Z.db`.
+
+**A copy counts only once it is checked.** Until then its name ends in `.unfinished`. It gets its final name after it has passed SQLite's `quick_check` and has the same version as the database. When the server is killed on the way, the unfinished file and its journal stay, and the next start removes both before it opens the database for writing. SQLite would write into an empty file that already has the name, so `DatabaseBackup` looks for one first and refuses it. The full check of SQLite also compares each index with its table. The copy has just built all of them anew, so that would add little and take six times as long.
+
+**Without a checked copy, no migration runs.** The start then ends with a `BackupError`, and the tables, the rows and the version stay as they were. Its message says in fixed words why there is no copy and what to do: the database is damaged, the copy did not pass its check, its name is taken, the disk is full or the folder cannot be written to. Any other failure is named by the number and the words of SQLite or the code of the system. The message of SQLite itself is never shown, because it quotes the path.
+
+**How long it takes.** On a made-up database of 692 MB, the copy took 13 seconds and the quick check 4. On one of 540 MB, on a machine whose memory still held much of the file, they took 3 to 7 seconds and 1.5. A year is [expected to bring](0009-session-store.md#size-and-time) about 957 MB, for which the two would take about 25 seconds. The server says nothing and answers nothing meanwhile, as during a migration, and [a start in the background](0014-command-line.md#in-the-background) may report that it still starts. Beside the copy, the disk needs room for the migration itself.
+
+**What the user hears.** Once the migrations have succeeded, the server [writes one line](0012-http-server.md#what-the-server-writes) that says where the copy is.
+
+#### Which copies are kept
+
+The newest two copies are kept. Once the migrations after a new copy have succeeded, `DatabaseBackup` removes every older one but the newest before it, so for a moment there are three, each about as large as the database. When the migrations fail and are undone, it removes the copy that it has just made, because the database is what it was, and the older copies stay. Otherwise each new try would leave a copy.
+
+It removes only files in `backups` whose whole name has the form above, and nothing else that lies there. A copy that cannot be removed is written to the terminal or the log, and the start goes on.
+
+The copies can be deleted by hand at any time, one by one or with the folder `backups`. The history does not need them.
+
+#### The way back
+
+A person puts a copy back, because no command does. It takes these steps:
+
+1. Stop the server with `claude-lens stop`.
+2. Move `history.db` out of the data folder, and remove `history.db-wal`, `history.db-shm` and `history.db-journal` if they are there. **SQLite would otherwise replay such a log into the copy** without an error, and the database would be migrated again.
+3. Copy the file from `backups` into the data folder and name it `history.db`. Copy it rather than move it, so that the copy stays.
+4. Go back to the version of claude-lens that was used before the update, install and build it, and start it. The version that made the copy would migrate the database in the same wrong way again.
+
+**What is lost.** The copy also holds how far each transcript was read by then, so the server reads on from there. Within 30 days of the migration, Claude Code still has everything that came after it, and nothing is lost. Later, the sessions whose transcripts it has deleted meanwhile are missing.
+
+**How a wrong migration is corrected.** The wrong one stays in the list, because of [the rule](#adding-a-migration), and a new one after it puts right what the wrong one did. That works for a database that has been through the wrong one and for a copy, which goes through both in one start. It works only as long as the wrong one has destroyed nothing. If it has, it destroys the same again in a copy that is put back, before the new one runs. The rule has no answer for that case, so it needs a decision of its own when it comes up. Until then, the older version of the tool goes on with the copy.
 
 ### Foreign keys
 
@@ -132,10 +176,14 @@ SQLite can change a table only in a few ways. For any other change, a migration 
 
 - **Two migrations with the same number.** The version is only a count. When two unmerged branches each add a different migration at the same place, and the real history is opened with one and then the other, the second sees nothing to do. Its tables are then missing, and only a later query fails.
 - **A change of the version while a connection is open.** The version is checked only when the database is opened. What keeps a newer server from migrating the database under an older one is [the lock on the folder](#one-server-at-a-time) alone, so a program that opens the database for writing without it can do harm.
-- **A migration that is wrong but does not fail.** The transaction protects against a failure and not against a mistake in the SQL. No copy of the database is made before it is migrated, and history that is older than the transcripts cannot be read again.
+- **A migration that is wrong but does not fail.** The transaction protects against a failure and not against a mistake in the SQL. The tool does not notice the mistake. A person does, and has [the way back](#the-way-back) as long as the copy is kept.
+- **A server that is killed during a migration.** The copy is finished by then and stays, and the next start makes another one of the same database. Each such start counts as one of the newest two, so two of them push out what was kept from earlier versions.
+- **A full disk and Windows.** Neither was tried with a copy. A disk that is full should end the start like any other failed copy.
 
 ## How it is tested
 
 The tests of both topics use real files and real databases, so nearly all of them are integration tests. A file lies in a temporary folder that a test creates for itself and removes at its end. No test touches the user's home folder.
+
+The [copy before a migration](#the-copy-before-a-migration) is tested with made-up migrations and with a database of the first version, and each damage to a copy is done to the real file between its writing and its check.
 
 What happens when two connections open the database at the same time is tested without a second process and without depending on timing. [statement-interception.test-helper.ts](../../packages/server/src/database/statement-interception.test-helper.ts) lets a test stop at a chosen statement and act as the other connection at exactly that moment, through a second connection. The database of a killed server is made by copying its files while its connection is still open.

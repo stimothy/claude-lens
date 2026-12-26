@@ -34,8 +34,8 @@ export interface RunOptions {
  * too long, or at once when a signal comes more than half a second after the first one or when nothing catches an error. A
  * stop by request does not count as a signal.
  *
- * Says where the server listens once it does, and warns about what the user should know. Whatever it writes quotes nothing
- * of a session.
+ * Says where the server listens once it does, and warns about what the user should know. When it has copied the history
+ * before it changed the tables, it says before that where the copy is. Whatever it writes quotes nothing of a session.
  *
  * @param homeFolder - The home folder of the user, in which the tool keeps its files.
  */
@@ -62,6 +62,7 @@ export async function runServer(homeFolder: string, options: RunOptions = {}): P
           stop.make();
         },
         report: (error: unknown): void => program.report(error),
+        say: (message: string): void => program.say(message),
         signal: stop.signal,
         ...(options.webAppFolder === undefined ? {} : { webAppFolder: options.webAppFolder }),
       },

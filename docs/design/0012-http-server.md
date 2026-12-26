@@ -3,7 +3,7 @@ id: "0012"
 title: HTTP server
 description: "How the local server starts and stops, which requests it answers and which it refuses, what it writes to the terminal, how it serves the web app, and where the later parts of the tool plug in."
 createdAt: 2026-12-24T19:31:29Z
-updatedAt: 2026-12-26T08:26:34Z
+updatedAt: 2026-12-26T10:56:31Z
 ---
 
 # HTTP server
@@ -36,8 +36,8 @@ flowchart TD
     port -->|"another program has it"| fails
     port -->|"free"| file{"startServer writes where it is found"}
     file -->|"the file cannot be written"| fails
-    file -->|"written"| database{"startServer opens and migrates the database"}
-    database -->|"newer than the code, a migration fails, or a table is missing"| fails
+    file -->|"written"| database{"startServer opens the database, copies it if its tables have to change, and migrates it"}
+    database -->|"newer than the code, no copy can be made, a migration fails, or a table is missing"| fails
     database -->|"ready"| reading["startServer starts the reading of the transcripts and does not wait for it"]
     reading --> ready["startServer lets the routes answer, and runServer says the address"]
 ```
@@ -62,7 +62,7 @@ The port can be any, so a program that looks for the server needs to be told. As
 { "port": 25367, "processId": 4711, "startedAt": "2026-12-24T19:20:00.000Z" }
 ```
 
-The file is written under a temporary name and then renamed, so nobody reads half of it. Only a server that holds the lock writes it, and it is there before the database is opened, because a migration can take long. A start that is refused at the lock or the port leaves the file of the other server alone. A stop removes it before it frees the lock, so a server never removes the file of the next one.
+The file is written under a temporary name and then renamed, so nobody reads half of it. Only a server that holds the lock writes it, and it is there before the database is opened, because a migration and [the copy before it](0006-database-and-configuration.md#the-copy-before-a-migration) can take long. A start that is refused at the lock or the port leaves the file of the other server alone. A stop removes it before it frees the lock, so a server never removes the file of the next one.
 
 **The file proves nothing.** One that a killed server has left stays until the next start writes over it, and its port and its process may belong to others by then. Whoever reads it therefore asks the [health](#health-and-stop) on that port, and believes the file only when name, process ID and start time are the same. Between the moment at which the server has the port and the one at which the file is there, nobody finds it.
 
@@ -120,8 +120,10 @@ The terminal can be read by others, and its output is easily copied into a repor
 
 | When | What is written | Where |
 | --- | --- | --- |
+| The tables of the history have changed | `claude-lens has brought its history up to date, and keeps a copy from before in` and the path of [the copy](0006-database-and-configuration.md#the-copy-before-a-migration) | Standard output |
 | The server answers | `claude-lens listens on http://127.0.0.1:25367` | Standard output |
 | The web app is not built, or the settings hold one that is unknown | One line that says so | Standard error |
+| A copy of the history that is no longer needed cannot be removed | The error in its closed form, with the name of the file | Standard error |
 | The server cannot start | `claude-lens cannot start.` and the reason | Standard error |
 | The stop fails, the reading ends by an error, or nothing catches an error | `claude-lens ends because something went wrong.` and the reason | Standard error |
 | A stop takes [longer than 10 seconds](#health-and-stop) | `claude-lens did not stop in time and was ended.` | Standard error |
@@ -130,7 +132,7 @@ The terminal can be read by others, and its output is easily copied into a repor
 | Node.js warns of something | `Node.js warns:` and the warning in its closed form | Standard error |
 | Other code writes to the console | One line for each value, which names the method and the type of the value and not the value itself. An error is written in its closed form | Standard error |
 
-A stop that goes well writes nothing. The first two rows are written in the same turn in which the server begins to answer, so they are there before it can answer a second time. The command line [relies on this](0014-command-line.md#in-the-background).
+A stop that goes well writes nothing. The address and the warnings are written in the same turn in which the server begins to answer, and what is said of a copy comes before, so all of it is there before the server can answer a second time. The command line [relies on this](0014-command-line.md#in-the-background).
 
 **The reason** stands on the same line when [the list](#what-is-logged-of-an-error) has the class of the error, such as that of a taken port. The user can do something about such an error, and its message says what. That of a taken port also names the file of the settings, in fixed words and without the path of the user's home folder. The list also says whether that message is enough. For a failed migration it is not, so the causes follow in their closed form. Any other error follows on the next lines in its closed form.
 

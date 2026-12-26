@@ -47,6 +47,8 @@ export interface StartOptions {
   onFailure: (error: unknown) => void;
   /** Writes an error to the log that the server goes on after, such as one of a route. */
   report: ErrorReport;
+  /** Tells the person who started the server something that is no warning, in the server's own words. */
+  say: (message: string) => void;
   /** Ends the start before its next step when it is aborted. */
   signal?: AbortSignal;
   /** The folder with the build of the web app, if it is not the one beside the code of the server. */
@@ -78,13 +80,14 @@ interface HistoryTopics {
 
 /**
  * Starts the server: takes the lock on the data folder, then the port, writes where it is found, opens the database, starts
- * to read the transcripts and answers requests last. It does not wait for the reading, and nothing about the transcripts can
- * fail the start. A start that fails gives back what it has taken, and one that cannot get the lock or the port leaves the
- * database alone, and also the file of the server that has them.
+ * to read the transcripts and answers requests last. When the tables of the database have to change, it copies the database
+ * first and says where the copy is. It does not wait for the reading, and nothing about the transcripts can fail the start.
+ * A start that fails gives back what it has taken, and one that cannot get the lock or the port leaves the database alone,
+ * and also the file of the server that has them.
  *
  * @throws `ServerAlreadyRunningError`, `LockFileReadOnlyError`, `PortTakenError`, `ServerFileError`,
- * `DatabaseNewerThanCodeError` or `MigrationError`, each with a message for the user, and the reason of the signal if that
- * ends the start.
+ * `DatabaseNewerThanCodeError`, `BackupError` or `MigrationError`, each with a message for the user, and the reason of the
+ * signal if that ends the start.
  * @throws An error of SQLite if a table of the database is not as the code knows it.
  * @throws `InvalidModelCatalogError` if the prices that ship with the tool break a rule of their file.
  */
@@ -115,7 +118,14 @@ export async function startServer(configuration: Configuration, options: StartOp
     givesBack.push((): void => removeUnfinishedServerFile(configuration.serverFile));
     writeServerFile(configuration.serverFile, { port: http.port, processId: health.processId, startedAt });
     givesBack.push((): void => removeServerFile(configuration.serverFile));
-    const database: DatabaseSync = openDatabase(configuration.databaseFile);
+    const database: DatabaseSync = openDatabase(configuration.databaseFile, {
+      backup: {
+        folder: configuration.backupFolder,
+        time: new Date(),
+        onKept: (file: string): void => options.say(hasKeptCopy(file)),
+        report: options.report,
+      },
+    });
     givesBack.push((): void => database.close());
     const topics: HistoryTopics = connectHistory(database, configuration, catalog, options.report);
     const reading: Promise<void> = topics.ingestion.run().catch(options.onFailure);
@@ -157,6 +167,11 @@ export async function startServer(configuration: Configuration, options: StartOp
 
     throw error;
   }
+}
+
+/** The line that a server writes once it has changed the tables of the history. */
+function hasKeptCopy(file: string): string {
+  return `claude-lens has brought its history up to date, and keeps a copy from before in ${file}`;
 }
 
 /**

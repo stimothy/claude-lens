@@ -3,7 +3,7 @@ id: "0001"
 title: Architecture
 description: "What the project is, the parts it is made of and how they fit together. Start here."
 createdAt: 2026-12-22T21:14:21Z
-updatedAt: 2026-12-26T12:11:49Z
+updatedAt: 2026-12-26T12:47:32Z
 ---
 
 # Architecture
@@ -40,7 +40,7 @@ There are ten topics so far:
 
 - `claude-settings` tells what the user's settings file of Claude Code says of auto-compact, and how large the files of the history are. It takes a few settings from that file by name and nothing else. It has a controller and a service, and takes the models from `pricing`.
 - `configuration` works out where the tool keeps its files and reads the settings of the user. It has no layers.
-- `database` opens the SQLite database, brings its tables up to date and lets only one server at a time use it. It is the layer below the repositories.
+- `database` opens the SQLite database, copies it before it brings its tables up to date, and lets only one server at a time use it. It is the layer below the repositories.
 - `disclosure` says what may be shown and logged of an error and of a name that comes from elsewhere, so that neither quotes a session. It has no layers, and it knows no other topic.
 - `http-server` answers requests: it refuses those that do not come from the user's own pages and programs, serves the web app and holds what every controller needs. The types of its answers stand in `packages/contract`. It has controllers, and no service yet.
 - `ingestion` runs the reading: it has `transcripts` follow the files, turns their rows into what `sessions` keeps and has that saved. It is the only topic that knows both the rows and what the history keeps of them. It has a service and a controller that tells the pages how the reading goes, and the rest of it only calculates.
@@ -65,7 +65,7 @@ The same topic turns one such row into a **fact**: a small typed object that say
 
 ## Where the history is kept
 
-The tool keeps its history in an SQLite database in a folder of its own in the user's home folder, which only the user can read. On Windows the folder keeps the access that Windows gives it. The server refuses a database that a newer version of the tool has changed. [Database and configuration](0006-database-and-configuration.md) explains both, and how the tables change over time.
+The tool keeps its history in an SQLite database in a folder of its own in the user's home folder, which only the user can read. On Windows the folder keeps the access that Windows gives it. The server refuses a database that a newer version of the tool has changed. Before it changes the tables of a history that is in use, it copies the database, and it keeps the newest two copies. [Database and configuration](0006-database-and-configuration.md) explains all of this, and how the tables change over time.
 
 The topic `sessions` saves what was read into tables. They hold the sessions, their agents and what started each, the turns, the messages, the calls with their tool calls, the requests and errors, the compactions, the titles and recaps, the worktrees and what Claude Code itself says a session has cost. They also hold how far each transcript was read and what was not understood in it. Everything is stored under a key that stays the same, so reading a transcript twice counts nothing twice. A row that was copied into a branched session is saved for the session that it was copied from, and a row that leaves its agent open is never taken for one of the main conversation. The topic knows nothing of the format of the transcripts, and `transcripts` knows nothing of the tables. [Session store](0009-session-store.md) explains the tables and the rules of saving.
 

@@ -39,7 +39,18 @@ To update, stop the server first, because no command works while the tool is bei
 
 Besides figures, names and paths, the history keeps four kinds of text from your sessions: the first prompt of each session, its titles, its recaps and the descriptions of its agents. They stay there after Claude Code has deleted its own transcript of the session. On macOS and Linux, claude-lens closes the folder `.claude-lens` to every other user of the computer.
 
-To remove the history, stop the server with `claude-lens stop` first, and then delete the folder `.claude-lens` in your home folder. This also deletes your settings and the log. If you start claude-lens again, it reads the sessions that Claude Code still has, but those whose transcripts Claude Code has deleted are lost for good.
+After an update, claude-lens sometimes has to change how its history is stored. It copies the history before that into the folder `backups` in `.claude-lens`, says where the copy is, and keeps the newest two copies. Each is about as large as the history itself, and still holds the four kinds of text as they were on its day, also those that the history has replaced or erased since. The first start after such an update can take half a minute or longer when the history is large. You can delete the copies, or the whole folder `backups`, whenever you like.
+
+If a history turns out to be damaged after an update, you can go back to a copy:
+
+1. Stop the server with `claude-lens stop`.
+2. Move `history.db` out of `.claude-lens`, and delete `history.db-wal`, `history.db-shm` and `history.db-journal` there if they exist.
+3. Copy the file from `backups` to `.claude-lens` and name it `history.db`.
+4. Check out the version of claude-lens that you had before the update, install and build it as above, and start it.
+
+[The way back](docs/design/0006-database-and-configuration.md#the-way-back) explains why, and what you can lose.
+
+To remove the history, stop the server with `claude-lens stop` first, and then delete the folder `.claude-lens` in your home folder. This also deletes the copies, your settings and the log. If you start claude-lens again, it reads the sessions that Claude Code still has, but those whose transcripts Claude Code has deleted are lost for good.
 
 ## Developing
 
