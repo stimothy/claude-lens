@@ -3,7 +3,7 @@ id: "0017"
 title: Roadmap
 description: "The milestones in which claude-lens is built, what the first one holds, what each later one brings and has to watch for, and what the tool is not going to do."
 createdAt: 2026-12-25T22:33:31Z
-updatedAt: 2026-12-26T08:23:15Z
+updatedAt: 2026-12-26T08:26:34Z
 ---
 
 # Roadmap
@@ -41,7 +41,7 @@ The table lists what the Commander asked for, how much of it exists and which mi
 | Sessions whose transcripts are gone | All of it, for what was read before | |
 | A professional look with a header, a footer and a logo | A plain header and footer | 2 |
 | Light and dark, color vision and a settings page | Eight sets of provisional colors with a switch | 2 |
-| The auto-compact settings | Nothing | 2, and 3 for a line in the chart of the context |
+| The auto-compact settings | A route that tells them, and no page yet | 2, and 3 for a line in the chart of the context |
 | A server for this computer only, and no calls to the outside | All of it | |
 | API errors | In the history | 3 |
 | Very long sessions with many agents | Figures and series that the server works out in steps | 3 and 5 for what the pages show |
@@ -70,7 +70,7 @@ This milestone brings the visual design, the logo in the header and in the tab o
 
 The settings page holds the theme and the color vision. It also shows three things that the tool does not set:
 
-- **The auto-compact window that applies.** Claude Code keeps it in its settings files, for all models or for a single one, and an environment variable or a flag can override it. Such an override need not show in the files, so the page must not claim more than it knows.
+- **The auto-compact window that applies.** Claude Code keeps it in its settings files, for all models or for a single one, and an environment variable or a flag can override it. Such an override need not show in the files, so the page must not claim more than it knows. [Settings of Claude Code](0020-settings-of-claude-code.md) describes the route that tells it.
 - **The size of the context window.** No row of a transcript holds it. The [catalog of models](0005-pricing.md#the-catalog) has it for each model.
 - **The size of the database.** It is small at the present pace, but nothing limits it. [Session store](0009-session-store.md#size-and-time) has measurements.
 

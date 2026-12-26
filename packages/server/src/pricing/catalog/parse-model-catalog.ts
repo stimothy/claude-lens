@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { InvalidModelCatalogError } from "./invalid-model-catalog-error";
-import { CatalogModel, DatedPrice, ModelCatalog, undatedModelId } from "./model-catalog";
+import { CatalogModel, ClaudeCodeFigures, DatedPrice, ModelCatalog, undatedModelId } from "./model-catalog";
 
 // JavaScript reads a date without a time as midnight UTC.
 const DAY: z.ZodType<Date> = z.iso.date().transform((day: string): Date => new Date(day));
@@ -28,15 +28,24 @@ const DATED_PRICE: z.ZodType<DatedPrice> = z.strictObject({
   }),
 });
 
-const CATALOG_MODEL: z.ZodType<CatalogModel> = z.strictObject({
-  id: z.string().refine(isUndated, "Leave out the date at the end of the ID."),
-  name: z.string().min(1),
-  contextWindowInTokens: z.int().positive(),
-  prices: z
-    .array(DATED_PRICE)
-    .min(1)
-    .refine(areInOrder, "Give the first price no date, and every later price a later date than the one before it."),
+const CLAUDE_CODE_FIGURES: z.ZodType<ClaudeCodeFigures> = z.strictObject({
+  readOn: DAY,
+  defaultAutoCompactWindowInTokens: z.int().positive(),
+  contextWindowWithoutSuffixInTokens: z.int().positive().optional(),
 });
+
+const CATALOG_MODEL: z.ZodType<CatalogModel> = z
+  .strictObject({
+    id: z.string().refine(isUndated, "Leave out the date at the end of the ID."),
+    name: z.string().min(1),
+    contextWindowInTokens: z.int().positive(),
+    claudeCode: CLAUDE_CODE_FIGURES.optional(),
+    prices: z
+      .array(DATED_PRICE)
+      .min(1)
+      .refine(areInOrder, "Give the first price no date, and every later price a later date than the one before it."),
+  })
+  .refine(fitsItsContextWindow, "Give Claude Code no larger window than the model has.");
 
 const MODEL_CATALOG: z.ZodType<ModelCatalog> = z.strictObject({
   source: z.url(),
@@ -60,6 +69,15 @@ export function parseModelCatalog(content: unknown): ModelCatalog {
 
 function isUndated(modelId: string): boolean {
   return undatedModelId(modelId) === modelId;
+}
+
+function fitsItsContextWindow({ contextWindowInTokens, claudeCode }: CatalogModel): boolean {
+  if (claudeCode === undefined) {
+    return true;
+  }
+  const usedWindow: number = claudeCode.contextWindowWithoutSuffixInTokens ?? contextWindowInTokens;
+
+  return usedWindow <= contextWindowInTokens && claudeCode.defaultAutoCompactWindowInTokens <= usedWindow;
 }
 
 function areInOrder(prices: DatedPrice[]): boolean {

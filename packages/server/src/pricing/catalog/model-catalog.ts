@@ -28,6 +28,19 @@ export interface DatedPrice extends ModelPrice {
   multipliers: PriceMultipliers;
 }
 
+/** How Claude Code runs a model when the user has set nothing, as its documentation said on one day. */
+export interface ClaudeCodeFigures {
+  /** The day the documentation was read. A later version of Claude Code can use other figures. */
+  readOn: Date;
+  /** How full the context gets before Claude Code compacts it. */
+  defaultAutoCompactWindowInTokens: number;
+  /**
+   * How much of the model's context window Claude Code uses unless the ID of the model ends in `[1m]`. It is missing for a
+   * model whose whole context window is used anyway.
+   */
+  contextWindowWithoutSuffixInTokens?: number;
+}
+
 /** One of Claude's models, with its prices over time. */
 export interface CatalogModel {
   /** The model's ID as the API uses it, without the date that some IDs end in. */
@@ -36,6 +49,8 @@ export interface CatalogModel {
   name: string;
   /** How much the model can take in at once. */
   contextWindowInTokens: number;
+  /** Missing for a model of which the documentation of Claude Code does not say when it is compacted. */
+  claudeCode?: ClaudeCodeFigures;
   /** Every known price, from the oldest to the newest. There is always at least one. */
   prices: DatedPrice[];
 }

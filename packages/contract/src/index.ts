@@ -17,4 +17,14 @@ export type { MissingPrice, PriceProperty, SessionContext, SessionDetails } from
 export type { SeriesBucket, SeriesFigure, SessionSeries } from "./session-series";
 export type { RunningState, SessionList, SessionModel, SessionSummary } from "./session-summary";
 export type { PriceDoubts, SessionUsage, TokenUsage } from "./session-usage";
+export type {
+  AutoCompactOverview,
+  AutoCompactSwitch,
+  AutoCompactWindowSource,
+  DefaultAutoCompactWindow,
+  HistorySize,
+  ModelAutoCompact,
+  SettingsFileState,
+  SettingsOverview,
+} from "./settings-overview";
 export type { StopAnswer } from "./stop-answer";

@@ -2,6 +2,10 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
 import { BuildOnDisk, readBuildOnDisk } from "./build-on-disk";
+import { SettingsService } from "./claude-settings";
+import { DiskHistoryFiles } from "./claude-settings/files/disk-history-files";
+import { DiskSettingsFile } from "./claude-settings/files/disk-settings-file";
+import { SettingsController } from "./claude-settings/settings-controller";
 import { Configuration, createDataFolder } from "./configuration";
 import { LockPatience, openDatabase, ServerLock } from "./database";
 import { ErrorReport } from "./disclosure";
@@ -25,8 +29,9 @@ import { NodeTranscriptFiles } from "./transcripts/following/files/node-transcri
 import { SYSTEM_CLOCK } from "./transcripts/following/system-clock";
 import { ServerHealth } from "@claude-lens/contract";
 
-// Where Claude Code keeps the transcripts, in its own folder.
+// Where Claude Code keeps the transcripts and the settings of the user, in its own folder.
 const TRANSCRIPT_FOLDER = "projects";
+const SETTINGS_FILE = "settings.json";
 const GRACE_IN_MILLISECONDS = 2000;
 // Longer than a server that stops gives its open requests, so that a server can be started while another one stops.
 const LONGEST_WAIT_FOR_LOCK_IN_MILLISECONDS: number = GRACE_IN_MILLISECONDS + 1000;
@@ -126,6 +131,7 @@ export async function startServer(configuration: Configuration, options: StartOp
         mounts: [
           { path: "/api", routes: new ServerController(health, options.requestStop).routes() },
           ...topics.mounts,
+          { path: "/api/settings", routes: settingsController(configuration, catalog).routes() },
         ],
         pages: new WebAppController(webApp).routes(),
         report: options.report,
@@ -192,6 +198,17 @@ function connectHistory(
       { path: "/api/events", routes: new EventController(events).routes() },
     ],
   };
+}
+
+/** Connects what tells of the settings of Claude Code and of the files of the history. It needs no database. */
+function settingsController({ claudeFolder, databaseFile }: Configuration, catalog: ModelCatalog): SettingsController {
+  return new SettingsController(
+    new SettingsService({
+      settingsFile: new DiskSettingsFile(join(claudeFolder, SETTINGS_FILE)),
+      historyFiles: new DiskHistoryFiles(databaseFile),
+      catalog,
+    }),
+  );
 }
 
 /**
