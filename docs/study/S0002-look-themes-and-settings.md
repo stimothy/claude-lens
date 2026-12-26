@@ -207,7 +207,7 @@ The Commander has answered questions 1 to 6, 10 and 12. Questions 7 and 8 are [Q
 
 **1. What should the drafts be?** Settled by [D0120](../decisions/2026-12-26.md#d0120-the-look-is-drawn-in-three-drafts-called-quiet-instrument-and-bold): the three, "Quiet", "Instrument" and "Bold".
 
-**2. Does the tool bring a font of its own?** Settled by [D0121](../decisions/2026-12-26.md#d0121-each-draft-of-the-look-has-a-font-of-its-own-and-the-pick-decides-which-one-stays): yes, one open-source font. Each draft is drawn in its own, Inter, IBM Plex Sans or Geist, and the font of the picked draft stays.
+**2. Does the tool bring a font of its own?** Settled by [D0121](../decisions/2026-12-26.md#d0121-each-draft-of-the-look-has-a-font-of-its-own-and-the-pick-decides-which-one-stays): yes, one open-source font. "Quiet" is drawn in Inter, "Instrument" in IBM Plex Sans and "Bold" in Geist, and the font of the picked draft stays.
 
 **3. Where do small icons come from?** Settled by [D0122](../decisions/2026-12-26.md#d0122-the-icons-of-the-web-app-come-from-the-package-lucide-react): from the package `lucide-react`.
 
