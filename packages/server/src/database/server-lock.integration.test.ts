@@ -40,7 +40,10 @@ test("a server that starts while another one stops gets the lock once it is free
   });
   onTestFinished((): void => next.release());
 
-  await expect(ServerLock.take(lockFile, { longestWait: 0 })).rejects.toThrow("already runs");
+  const third: Promise<ServerLock> = ServerLock.take(lockFile, {
+    pause: (): Promise<void> => Promise.reject(new Error("A start that is given no wait has waited.")),
+  });
+  await expect(third).rejects.toThrow("already runs");
 });
 
 test("the lock file stays empty and is left behind for the next server", async (): Promise<void> => {

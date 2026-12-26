@@ -3,7 +3,7 @@ id: "0006"
 title: Database and configuration
 description: "Where the tool keeps its files and who may read them, what the user can set, how only one server at a time uses the history, how the server opens its SQLite database, and how migrations bring the tables up to date."
 createdAt: 2026-12-24T08:04:10Z
-updatedAt: 2026-12-26T01:44:44Z
+updatedAt: 2026-12-26T02:06:51Z
 ---
 
 # Database and configuration
@@ -71,7 +71,7 @@ flowchart TD
     commit --> journal["openDatabase turns write-ahead logging on"]
 ```
 
-- **Waiting for a lock.** When another program holds a lock on the database, SQLite waits before it reports an error. While `openDatabase` runs, it waits up to 5 seconds, because nothing else needs the server yet and the other program may be about to end. Each step waits for itself, so a start that meets several locks can take longer. The connection that `openDatabase` returns waits up to 250 milliseconds, because [the whole server stands still](0011-ingestion.md#the-thread-and-the-write-lock) meanwhile. Whatever writes has to repeat its transaction later when it does not get the lock. A caller can name another wait.
+- **Waiting for a lock.** When another program holds a lock on the database, SQLite waits before it reports an error. While `openDatabase` runs, it waits up to 5 seconds, because nothing else needs the server yet and the other program may be about to end. Each step waits for itself, so a start that meets several locks can take longer. The command line works out from these 5 seconds [how long it waits for an answer](0014-command-line.md#finding-the-running-server), as twice as long. The connection that `openDatabase` returns waits up to 250 milliseconds, because [the whole server stands still](0011-ingestion.md#the-thread-and-the-write-lock) meanwhile. Whatever writes has to repeat its transaction later when it does not get the lock. A caller can name another wait.
 - **Write-ahead logging.** SQLite writes changes to a second file first, the log, so another program can read the history while the server writes. While the database is in use, the files `history.db-wal`, which is the log, and `history.db-shm` can therefore stand beside it. The setting is stored in the database file, so it is made only after the version is known to fit.
 - **Moving the log.** SQLite moves the log into the database file after a commit with which the log has reached a certain size, and the server stands still while it does. `openDatabase` sets this size, `wal_autocheckpoint`, to 200 pages of 4 KB instead of the usual 1,000, so that each time takes less. The setting holds for the connection.
 - **Turning write-ahead logging on.** This is the one step for which SQLite does not wait while another connection writes. It matters when two connections create the same database at once, which the lock on the folder rules out for two servers. `openDatabase` therefore waits for the lock with a transaction that changes nothing, and then tries again. It gives up after about 5 seconds in all.

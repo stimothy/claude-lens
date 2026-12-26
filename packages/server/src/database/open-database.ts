@@ -5,8 +5,12 @@ import { knownVersionOf, migrate } from "./migrate";
 import { MIGRATIONS } from "./migrations";
 import { isLocked } from "./sqlite-failure";
 
-// While the database opens, nothing else waits for the server, and another server may be about to end.
-const LOCK_WAIT_IN_MILLISECONDS = 5000;
+/**
+ * How long a step of the opening waits for the lock of another program. Nothing else waits for the server meanwhile, and the
+ * other program may be about to end. Whoever asks a server that starts has to wait longer.
+ */
+export const OPENING_LOCK_WAIT_IN_MILLISECONDS = 5000;
+
 // Afterwards, everything in the process stands still while a write waits for the lock.
 const LATER_LOCK_WAIT_IN_MILLISECONDS = 250;
 // How many pages the log takes before SQLite moves them into the database file. The usual 1000 make that step longer.
@@ -27,7 +31,7 @@ const PAGES_IN_THE_LOG = 200;
 export function openDatabase(databaseFile: string, lockWait: number = LATER_LOCK_WAIT_IN_MILLISECONDS): DatabaseSync {
   refuseNewerDatabase(databaseFile);
 
-  const database = new DatabaseSync(databaseFile, { timeout: LOCK_WAIT_IN_MILLISECONDS });
+  const database = new DatabaseSync(databaseFile, { timeout: OPENING_LOCK_WAIT_IN_MILLISECONDS });
   try {
     // Overwrites what is removed, such as a text that was replaced, instead of leaving it in the file. It stands before
     // the migrations, which can remove something too. It holds for this connection and changes nothing in the file.
@@ -54,7 +58,7 @@ export function openDatabase(databaseFile: string, lockWait: number = LATER_LOCK
  */
 function refuseNewerDatabase(databaseFile: string): void {
   try {
-    const database = new DatabaseSync(databaseFile, { readOnly: true, timeout: LOCK_WAIT_IN_MILLISECONDS });
+    const database = new DatabaseSync(databaseFile, { readOnly: true, timeout: OPENING_LOCK_WAIT_IN_MILLISECONDS });
     try {
       knownVersionOf(database, MIGRATIONS);
     } finally {
@@ -74,7 +78,7 @@ function refuseNewerDatabase(databaseFile: string): void {
  * the lock in its place, and then tries again.
  */
 function turnOnWriteAheadLogging(database: DatabaseSync): void {
-  const giveUpAt: number = performance.now() + LOCK_WAIT_IN_MILLISECONDS;
+  const giveUpAt: number = performance.now() + OPENING_LOCK_WAIT_IN_MILLISECONDS;
   while (!switchesToWriteAheadLogging(database, giveUpAt)) {
     waitForLocksUntil(giveUpAt, database);
     // Waits for those who read as well, because the switch needs the database for itself.
