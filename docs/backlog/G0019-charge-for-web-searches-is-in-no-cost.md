@@ -20,3 +20,5 @@ The review of the list of sessions found that nothing held the missing charge. [
 ## Proposed fix
 
 Add the price of a web search to the model catalog, with its date like every price, and add the charge of the searches to the cost of a call. The BITE has no place for a charge without tokens, so decide first whether the cost may then differ from the BITE times the base price. Then take the mark for web searches off the page.
+
+The mark for web searches is decided in two places of the web app, `packages/web/src/sessions/session-figures.ts` for the list and the facts and `packages/web/src/sessions/details/over-time/doubts-over-time.ts` for the charts and their table, so take it out of both.
