@@ -1,9 +1,10 @@
 import { expect, Mock, test, vi } from "vitest";
 
 import { FiguresService, SeriesRequest } from "./figures-service";
-import { CallPosition, CallRepository, CallSlice, CallSpan } from "./ledger/call-repository";
+import { CallPosition, CallRepository, CallSlice, Conversation } from "./ledger/call-repository";
 import { RecordedCall } from "./ledger/recorded-call";
 import { aRecordedCall, CATALOG } from "./ledger/recorded-call.test-helper";
+import { SessionChange } from "./remembering/session-changes";
 import { SessionFigures } from "./usage-counter";
 import { SeriesBucket, SessionSeries } from "@claude-lens/contract";
 
@@ -12,32 +13,26 @@ const WHOLE_SESSION: SeriesRequest = { from: null, to: null, points: 1000 };
 
 type Ask = (service: FiguresService, signal: AbortSignal) => Promise<unknown>;
 
-/** The calls of one session, handed out two at a time. */
+/** The calls of one conversation, which every session has, in the order of time. They are handed out two at a time. */
 class MadeUpCalls implements CallRepository {
   readonly sliceOf: Mock<CallRepository["sliceOf"]>;
   calls: RecordedCall[];
 
-  constructor(calls: RecordedCall[]) {
+  constructor(calls: RecordedCall[], callsInASlice: number = 2) {
     this.calls = calls;
-    this.sliceOf = vi.fn((_sessionId: string, after: CallPosition | null, until: Date | null): CallSlice => {
+    this.sliceOf = vi.fn((_agentKeys: readonly number[], after: CallPosition | null): CallSlice => {
       const start: number = after?.callKey ?? 0;
-      const end: number = start + 2;
-      const wanted: RecordedCall[] = this.calls.filter(({ time }: RecordedCall): boolean => time <= (until ?? time));
+      const end: number = start + callsInASlice;
 
       return {
-        calls: wanted.slice(start, end),
-        next: end < wanted.length ? { agentKey: 1, time: 0, callKey: end } : null,
+        parts: [{ agentKey: 1, calls: this.calls.slice(start, end) }],
+        next: end < this.calls.length ? { agentKey: 1, time: 0, callKey: end } : null,
       };
     });
   }
 
-  spanOf(): CallSpan | null {
-    const times: Date[] = this.calls
-      .map(({ time }: RecordedCall): Date => time)
-      .sort((one: Date, other: Date): number => +one - +other);
-    const [first, last]: (Date | undefined)[] = [times.at(0), times.at(-1)];
-
-    return first === undefined || last === undefined ? null : { first, last };
+  conversationsOf(): Conversation[] {
+    return [{ agentKey: 1, agentId: null }];
   }
 }
 
@@ -56,10 +51,7 @@ test("the figures of a session cover the calls of every slice, each at its own p
     missingPrices: [{ unknown: "model", calls: 1 }],
   });
   expect(figures.usage.costInDollars).toBeCloseTo((100 * 4 + 100 * 8) / 1_000_000, 12);
-  expect(calls.sliceOf.mock.calls.map(([sessionId]: unknown[]): unknown => sessionId)).toEqual([
-    "session-1",
-    "session-1",
-  ]);
+  expect(calls.sliceOf).toHaveBeenCalledTimes(2);
 });
 
 test("everything else gets its turn after each slice", async (): Promise<void> => {
@@ -83,7 +75,7 @@ test("the sums are remembered until something is saved for the session", async (
 
   calls.calls = [aRecordedCall(), aRecordedCall()];
   const remembered: SessionFigures = await service.sumsOf("session-1", NEVER);
-  service.noteChange(["session-0", "session-1"]);
+  service.noteChanges([changeOf("session-0"), changeOf("session-1")]);
   const fresh: SessionFigures = await service.sumsOf("session-1", NEVER);
 
   expect([remembered.calls, fresh.calls]).toEqual([1, 2]);
@@ -100,7 +92,7 @@ test("sums during which something is saved are not remembered", async (): Promis
   saveOnce.mockImplementationOnce((): void => {
     // It is a call of the first slice, which the running computation has already read.
     calls.calls = [aRecordedCall({ webSearches: 7 }), ...calls.calls.slice(1)];
-    service.noteChange(["session-1"]);
+    service.noteChanges([changeOf("session-1")]);
   });
 
   const half: SessionFigures = await service.sumsOf("session-1", NEVER);
@@ -130,14 +122,50 @@ test.each<[string, Ask]>([
   expect(calls.sliceOf).toHaveBeenCalledTimes(1);
 });
 
-test("a series is worked out anew each time, because it is not remembered", async (): Promise<void> => {
+test("the calls of a session are read once for its sums and every series", async (): Promise<void> => {
   const calls = new MadeUpCalls([aRecordedCall()]);
   const service: FiguresService = serviceFor(calls);
 
   await service.seriesOf("session-1", WHOLE_SESSION, NEVER);
-  await service.seriesOf("session-1", WHOLE_SESSION, NEVER);
+  await service.seriesOf("session-1", { ...WHOLE_SESSION, points: 5 }, NEVER);
+  await service.sumsOf("session-1", NEVER);
 
-  expect(calls.sliceOf).toHaveBeenCalledTimes(2);
+  expect(calls.sliceOf).toHaveBeenCalledTimes(1);
+});
+
+test("the sums of 500 sessions are remembered", async (): Promise<void> => {
+  const calls = new MadeUpCalls([aRecordedCall()]);
+  // No ledger is remembered, so each sum that is worked out reads the calls.
+  const service: FiguresService = serviceFor(calls, undefined, 0);
+  for (let index = 1; index <= 501; index += 1) {
+    await service.sumsOf(`session-${index}`, NEVER);
+  }
+
+  await service.sumsOf("session-2", NEVER);
+  const readsBefore: number = calls.sliceOf.mock.calls.length;
+  await service.sumsOf("session-1", NEVER);
+
+  expect([readsBefore, calls.sliceOf.mock.calls.length]).toEqual([501, 502]);
+});
+
+test("everything else gets its turn while very many calls are counted, and a page that leaves ends that", async (): Promise<void> => {
+  const calls = new MadeUpCalls(Array<RecordedCall>(100_001).fill(aRecordedCall()), Infinity);
+  const page = new AbortController();
+  const giveWay: Mock<() => Promise<void>> = vi.fn((): Promise<void> => Promise.resolve());
+  const service: FiguresService = serviceFor(calls, giveWay);
+
+  await service.seriesOf("session-1", WHOLE_SESSION, NEVER);
+  const turns: number = giveWay.mock.calls.length;
+  giveWay.mockImplementation((): Promise<void> => {
+    page.abort(new Error("The page was closed."));
+
+    return Promise.resolve();
+  });
+
+  // One turn comes after the only slice, and one after each 50,000 calls.
+  expect(turns).toBe(3);
+  await expect(service.seriesOf("session-1", WHOLE_SESSION, page.signal)).rejects.toThrow("The page was closed.");
+  expect(giveWay).toHaveBeenCalledTimes(turns + 1);
 });
 
 test("a session without calls has an empty series, whatever is asked for", async (): Promise<void> => {
@@ -175,7 +203,7 @@ test.each<[string, Partial<SeriesRequest>, [number, number], number]>([
     count: number,
   ): Promise<void> => {
     const calls = new MadeUpCalls(
-      [1000, 5000, 3000].map((time: number): RecordedCall => aRecordedCall({ time: new Date(time) })),
+      [1000, 3000, 5000].map((time: number): RecordedCall => aRecordedCall({ time: new Date(time) })),
     );
 
     const series: SessionSeries = await serviceFor(calls).seriesOf(
@@ -206,6 +234,11 @@ test("the running total of a series counts the calls before it", async (): Promi
 function serviceFor(
   calls: MadeUpCalls,
   giveWay: () => Promise<void> = (): Promise<void> => Promise.resolve(),
+  callsRemembered?: number,
 ): FiguresService {
-  return new FiguresService(calls, CATALOG, giveWay);
+  return new FiguresService(calls, CATALOG, giveWay, callsRemembered);
+}
+
+function changeOf(sessionId: string): SessionChange {
+  return { sessionId, agentIds: new Set([null]) };
 }

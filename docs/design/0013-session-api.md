@@ -1,16 +1,16 @@
 ---
 id: "0013"
 title: Session API
-description: "Which routes tell the pages about sessions and the reading, which events say that something changed, what each answer holds and may leave open, how the figures are worked out, how a running session is recognized, and what a page has to keep to."
+description: "Which routes tell the pages about sessions and the reading, which events say that something changed, what each answer holds and may leave open, how a running session is recognized, and what a page has to keep to."
 createdAt: 2026-12-24T22:16:05Z
-updatedAt: 2026-12-26T20:43:38Z
+updatedAt: 2026-12-26T22:20:40Z
 ---
 
 # Session API
 
 The pages of the web app learn about sessions through routes of the [local server](0012-http-server.md). Three of them tell what the history holds, a fourth tells how the reading of the transcripts goes, and a fifth is a stream of events that says when to ask again. The page with the [list of the sessions](0016-session-pages.md#the-list-of-sessions) asks for the list and for the state of the reading, and the [page of one session](0016-session-pages.md#the-page-of-a-session) for that session as a whole, then for its series, and for the same state. Every page [listens to the events](0015-live-updates.md).
 
-Three topics answer them. In `sessions`, the folder `overview/` holds the controller, the service and the queries over sessions, and `figures/` works out what the calls of a session have used. Both only read the [history](0009-session-store.md). The [ingestion](0011-ingestion.md) tells of itself, and `live` sends the events. `live` knows neither the history nor the ingestion: the start-up code tells it what changed.
+Three topics answer them. In `sessions`, the folder `overview/` holds the controller, the service and the queries over sessions, and `figures/` [works out](0025-figures-of-a-session.md) what the calls of a session have used. Both only read the [history](0009-session-store.md). The [ingestion](0011-ingestion.md) tells of itself, and `live` sends the events. `live` knows neither the history nor the ingestion: the start-up code tells it what changed.
 
 ## The routes
 
@@ -162,31 +162,7 @@ sequenceDiagram
 
 ## How the figures are worked out
 
-A price depends on the catalog, and the history holds none, so the server prices each call when the figures are asked for. A figure therefore always follows the catalog that ships with the server. `FiguresService` reads the calls of a session in slices of 2,000. After each slice it lets everything else run that waits for the thread, such as another request.
-
-What all calls of a session add up to is remembered, for the 500 sessions that were asked for last. Three rules keep a remembered sum right:
-
-- **Each session has a counter.** `SessionService` raises the counters of the sessions that a section names in the same call that saves it, and their sums are forgotten.
-- **A sum is remembered only when the counter stood still** while it was worked out. Something that is saved between two slices could be half in it.
-- **Whoever asks at the same time shares one computation**, but only while the counter is the one that it began with. Later askers wait for a second one, which starts after the first. A session never has more than one that runs and one that waits.
-
-```mermaid
-sequenceDiagram
-    participant First as First page
-    participant Figures as FiguresService
-    participant Saving as SessionService
-    participant Second as Second page
-    First->>Figures: asks for the sums
-    Figures->>Figures: reads and prices the first slice
-    Saving->>Figures: has saved calls of the session, raises the counter
-    Second->>Figures: asks for the sums
-    Figures->>Figures: prices the other slices
-    Figures-->>First: gives the sums and does not remember them
-    Figures->>Figures: starts again for the second page
-    Figures-->>Second: gives the new sums and remembers them
-```
-
-A computation stops after its slice once every page that waits for it has gone. A page that asks at that moment gets a computation of its own and never the failure of the one that stops. The series is neither remembered nor shared.
+The history holds the calls without a price, so the server prices them when figures are asked for. It remembers the priced calls of the sessions that were asked for last. After a saving, it reads again only the conversations that the saving was about. [Figures of a session](0025-figures-of-a-session.md) describes this and what it costs. No answer shows figures from before a saving that was done when the page asked.
 
 **The parts of an answer are read one after the other.** When something is saved in between, an answer can hold the older time of a session beside newer sums. The next answer puts this right.
 
@@ -225,7 +201,7 @@ The [live updates](0015-live-updates.md) of the web app keep to the rules on the
 
 ## What it costs
 
-The measurements come from the built server and histories with made-up calls, on a computer with little other work. "Another request" is the longest wait of one that was sent meanwhile.
+The measurements come from the built server and histories with made-up calls, on a computer with little other work. They were made before the server remembered the priced calls, which changes hardly anything about an answer that is asked for the first time. "Another request" is the longest wait of one that was sent meanwhile.
 
 | What was asked | 305,000 calls in 3,000 sessions, the largest with 5,000 | 2 million calls in 5,000 sessions, the largest with 50,000 | 2 million calls in one of 30 sessions |
 | --- | --- | --- | --- |
@@ -233,19 +209,15 @@ The measurements come from the built server and histories with made-up calls, on
 | The same again | 8 ms | 14 ms | 4 ms |
 | The largest session, for the first time | 0.09 s | 0.56 s | 17.5 s |
 | The same again | 4 ms | 4 ms | 4 ms |
-| Its series | 0.07 s | 0.59 s | 18.1 s |
 | Another request | 0.07 s | 0.08 s | 0.04 s |
 
-Four limits follow from the way the figures are worked out:
+[Figures of a session](0025-figures-of-a-session.md#what-it-costs) has the measurements of one session: its series, and both answers after a saving. A session that is watched while it runs is asked for at each event that names it, at most [once a second](#the-events), and a page asks once more only after an answer. A session that is too large to be remembered is therefore read as fast as the server can answer, and not faster. An event about other sessions makes the page ask for the session as a whole [too](0015-live-updates.md#what-a-page-asks-for). Nothing was saved for it then, so its sums are still remembered and none of its calls is read.
 
-- **A session that is being saved to gains nothing from what is remembered.** Its sums are worked out anew after each saving.
-- **Every request for a series goes through all calls from the start of the session**, also for a short part at its end, because the running totals begin there.
-- **A session that is watched while it runs is gone through again and again.** Each event that names it starts one pass over all its calls for the session as a whole and one for its series. A second page that shows the same session adds a pass for its own series. An event comes at most [once a second](#the-events), and a page asks once more only after an answer, so a large session is read as fast as the server can answer, and not faster. An event about other sessions makes the page ask for the session as a whole [too](0015-live-updates.md#what-a-page-asks-for). Nothing was saved for it then, so its sums are still remembered and its calls are not gone through again.
-- **The list looks at every agent of the history** to find the latest activity, because no index knows it.
+The list looks at every agent of the history to find the latest activity, because no index knows it.
 
 ## How it is tested
 
-The counters, the order of saving and asking, and the controller have unit tests without a database. The queries are tested against a real one, and tests read SQLite's plan for the calls of a session, for the last one of a conversation and for the original of a branch. Integration tests save between two slices, read made-up markers in a temporary folder, and ask a running server for all routes. Others have a running server read the made-up transcripts of a session, of its branch and of a branch of that one. Some of these fail when a text shows in an answer that must not be there, when the server answers nobody else while it works, and when it works on after the page has left. The unit tests of the events and their second move a made-up clock on, one step at a time. Tests with a running server add a row to a made-up transcript, make the missing folder of the transcripts, forbid the reading of a transcript and allow it again, and start a made-up session, and wait each time for the event. Another adds the transcript of an original while its branch is already read, and waits until the server knows it. On a platform that is [not watched](0008-following-transcripts.md#events-and-sweeps), only the next sweep finds what such a test writes, 30 seconds later, so a test that waited in real time would pass on macOS alone. Such a server reads real files, so it can set the timer that holds an event back only after a step of the clock. After a single step, the event would then never come. The clock of these tests, `ServerClock`, therefore goes on step by step until what the test waits for has come, and [the linter](0004-workspace-and-checks.md#import-boundaries) refuses to import the clock with single steps in an integration test. No test measures time.
+The [tests of the figures](0025-figures-of-a-session.md#how-it-is-tested) stand with them. The controller has unit tests without a database. The queries are tested against a real one, and tests read SQLite's plan for the last call of a conversation and for the original of a branch. Integration tests read made-up markers in a temporary folder, and ask a running server for all routes. Others have a running server read the made-up transcripts of a session, of its branch and of a branch of that one. Some of these fail when a text shows in an answer that must not be there, when the server answers nobody else while it works, and when it works on after the page has left. The unit tests of the events and their second move a made-up clock on, one step at a time. Tests with a running server add a row to a made-up transcript, make the missing folder of the transcripts, forbid the reading of a transcript and allow it again, and start a made-up session, and wait each time for the event. Another adds the transcript of an original while its branch is already read, and waits until the server knows it. On a platform that is [not watched](0008-following-transcripts.md#events-and-sweeps), only the next sweep finds what such a test writes, 30 seconds later, so a test that waited in real time would pass on macOS alone. Such a server reads real files, so it can set the timer that holds an event back only after a step of the clock. After a single step, the event would then never come. The clock of these tests, `ServerClock`, therefore goes on step by step until what the test waits for has come, and [the linter](0004-workspace-and-checks.md#import-boundaries) refuses to import the clock with single steps in an integration test. No test measures time.
 
 The checks in CI run all of these tests on Linux. They also run the [tests of the whole flow](0004-workspace-and-checks.md#the-tests-of-the-whole-flow) there, in which pages ask the built server and listen to its events. The markers and transcripts of all these tests are made up, so those that a real Claude Code writes on Linux are untried.
 

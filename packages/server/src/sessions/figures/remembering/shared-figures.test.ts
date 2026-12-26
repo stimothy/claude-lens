@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 
-import { SharedFigures } from "./shared-figures";
+import { SessionChanges } from "./session-changes";
+import { DatedFigures, SharedFigures } from "./shared-figures";
 
 const NEVER: AbortSignal = new AbortController().signal;
 
@@ -8,20 +9,31 @@ const NEVER: AbortSignal = new AbortController().signal;
 interface Run extends PromiseWithResolvers<string> {
   sessionId: string;
   signal: AbortSignal;
+  last: DatedFigures<string> | undefined;
 }
 
 /** Figures that are texts, and every computation of them that was started. */
 class MadeUpFigures {
   readonly runs: Run[] = [];
-  readonly figures: SharedFigures<string>;
+  private readonly changes = new SessionChanges();
+  private readonly figures: SharedFigures<string>;
 
-  constructor(capacity?: number) {
-    this.figures = new SharedFigures((sessionId: string, signal: AbortSignal): Promise<string> => {
-      const run: Run = { sessionId, signal, ...Promise.withResolvers<string>() };
-      this.runs.push(run);
+  /** Has the figures of so many sessions remembered. */
+  constructor(capacity: number = 10) {
+    this.figures = new SharedFigures(
+      (sessionId: string, signal: AbortSignal, last: DatedFigures<string> | undefined): Promise<string> => {
+        const run: Run = { sessionId, signal, last, ...Promise.withResolvers<string>() };
+        this.runs.push(run);
 
-      return run.promise;
-    }, capacity);
+        return run.promise;
+      },
+      this.changes,
+      { capacity, sizeOf: (): number => 1 },
+    );
+  }
+
+  noteChange(sessionId: string): void {
+    this.changes.note({ sessionId, agentIds: new Set([null]) });
   }
 
   ask(sessionId: string = "session-1", signal: AbortSignal = NEVER): Promise<string> {
@@ -64,7 +76,7 @@ test("the figures of a session that has changed are worked out again, and those 
   await madeUp.remember("session-1");
   await madeUp.remember("session-2");
 
-  madeUp.figures.noteChange("session-1");
+  madeUp.noteChange("session-1");
   void madeUp.ask("session-1");
   await madeUp.ask("session-2");
 
@@ -81,11 +93,11 @@ test("all who ask at the same time share one computation", async (): Promise<voi
   expect(madeUp.runs).toHaveLength(1);
 });
 
-test("figures that changed while they were worked out are answered and not remembered", async (): Promise<void> => {
+test("figures that changed while they were worked out are answered and not given to anybody later", async (): Promise<void> => {
   const madeUp = new MadeUpFigures();
 
   const answer: Promise<string> = madeUp.ask();
-  madeUp.figures.noteChange("session-1");
+  madeUp.noteChange("session-1");
   madeUp.run(0).resolve("half");
   const figures: string = await answer;
   void madeUp.ask();
@@ -98,7 +110,7 @@ test("whoever asks after a change waits for the running computation and shares t
   const madeUp = new MadeUpFigures();
 
   const before: Promise<string> = madeUp.ask();
-  madeUp.figures.noteChange("session-1");
+  madeUp.noteChange("session-1");
   const after: Promise<string[]> = Promise.all([madeUp.ask(), madeUp.ask()]);
   await everythingElse();
   const runsMeanwhile: number = madeUp.runs.length;
@@ -117,9 +129,9 @@ test("a change while a computation waits for its start needs no third one", asyn
   const madeUp = new MadeUpFigures();
 
   void madeUp.ask();
-  madeUp.figures.noteChange("session-1");
+  madeUp.noteChange("session-1");
   const second: Promise<string> = madeUp.ask();
-  madeUp.figures.noteChange("session-1");
+  madeUp.noteChange("session-1");
   const third: Promise<string> = madeUp.ask();
   madeUp.run(0).resolve("half");
   await everythingElse();
@@ -134,11 +146,11 @@ test("a change after the waiting computation has started calls for another one",
   const madeUp = new MadeUpFigures();
 
   void madeUp.ask();
-  madeUp.figures.noteChange("session-1");
+  madeUp.noteChange("session-1");
   void madeUp.ask();
   madeUp.run(0).resolve("half");
   await everythingElse();
-  madeUp.figures.noteChange("session-1");
+  madeUp.noteChange("session-1");
   const last: Promise<string> = madeUp.ask();
   madeUp.run(1).resolve("half");
   await everythingElse();
@@ -196,7 +208,7 @@ test("a waiting computation that everybody has left never starts, and one that i
   void madeUp.ask("session-1");
   void madeUp.ask("session-2");
   for (const sessionId of ["session-1", "session-2"]) {
-    madeUp.figures.noteChange(sessionId);
+    madeUp.noteChange(sessionId);
     void madeUp.ask(sessionId, page.signal);
   }
   page.abort();
@@ -214,7 +226,7 @@ test("a failure reaches everybody who waits for it, and nobody who asked after a
   const madeUp = new MadeUpFigures();
 
   const before: Promise<string>[] = [madeUp.ask(), madeUp.ask()];
-  madeUp.figures.noteChange("session-1");
+  madeUp.noteChange("session-1");
   const after: Promise<string> = madeUp.ask();
   madeUp.run(0).reject(new Error("The history is locked."));
   await everythingElse();
@@ -249,17 +261,22 @@ test("the figures that nobody asked for the longest are forgotten when there are
   expect(madeUp.runs.slice(2).map(({ sessionId }: Run): string => sessionId)).toEqual(["session-3", "session-2"]);
 });
 
-test("the figures of 500 sessions are remembered", async (): Promise<void> => {
+test("a computation is handed what is remembered from the last time, with the count of the changes from its start", async (): Promise<void> => {
   const madeUp = new MadeUpFigures();
-  for (let index = 1; index <= 501; index += 1) {
-    await madeUp.remember(`session-${index}`);
-  }
+  await madeUp.remember("session-1");
 
-  await madeUp.ask("session-2");
-  void madeUp.ask("session-1");
+  madeUp.noteChange("session-1");
+  const half: Promise<string> = madeUp.ask();
+  madeUp.noteChange("session-1");
+  madeUp.run(1).resolve("half");
+  await half;
+  void madeUp.ask();
 
-  expect(madeUp.runs).toHaveLength(502);
-  expect(madeUp.runs.at(-1)?.sessionId).toBe("session-1");
+  expect(madeUp.runs.map(({ last }: Run): DatedFigures<string> | undefined => last)).toEqual([
+    undefined,
+    { figures: "figures of session-1", changes: 0 },
+    { figures: "half", changes: 1 },
+  ]);
 });
 
 test("nothing is worked out for an asker who has already left", async (): Promise<void> => {

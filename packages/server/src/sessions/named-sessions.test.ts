@@ -1,7 +1,8 @@
 import { expect, test } from "vitest";
 
 import { FactOwner } from "./fact-owner";
-import { sessionsNamedIn } from "./named-sessions";
+import { SessionChange } from "./figures/remembering/session-changes";
+import { changesNamedIn, sessionsNamedIn } from "./named-sessions";
 import { TranscriptSection } from "./transcript-section";
 import {
   aCall,
@@ -19,6 +20,7 @@ import {
   aTurn,
   aTurnEnd,
   aWorktree,
+  agentOf,
   mainOf,
 } from "./transcript-section.test-helper";
 
@@ -52,4 +54,20 @@ test("a session is named once, however many facts name it", (): void => {
   const sessionIds: string[] = sessionsNamedIn(aSection({ calls: [aCall(), aCall(OTHER), aCall(OTHER)] }));
 
   expect(sessionIds).toEqual(["session-1", "session-2"]);
+});
+
+test("a saving can change the conversations that a row names, and the unknown one of each session that has any", (): void => {
+  const section: TranscriptSection = aSection({
+    calls: [aCall(), aCall({ owner: agentOf("session-1", "agent-1") })],
+    messages: [aMessage({ owner: agentOf("session-2", "agent-2") })],
+    titles: [aTitle({ sessionId: "session-3" })],
+  });
+
+  const changes: SessionChange[] = changesNamedIn(section);
+
+  expect(changes).toEqual([
+    { sessionId: "session-1", agentIds: new Set([null, "agent-1", "<unknown>"]) },
+    { sessionId: "session-2", agentIds: new Set(["agent-2", "<unknown>"]) },
+    { sessionId: "session-3", agentIds: new Set() },
+  ]);
 });

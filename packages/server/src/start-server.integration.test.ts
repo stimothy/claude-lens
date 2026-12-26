@@ -479,7 +479,7 @@ function haveAlmostEndlessSlices(): EndlessSlices {
     count += 1;
     begin.resolve(undefined);
 
-    return { calls: [], next: count < MANY_SLICES ? { agentKey: 1, time: 0, callKey: count } : null };
+    return { parts: [], next: count < MANY_SLICES ? { agentKey: 1, time: 0, callKey: count } : null };
   });
 
   return { slices: (): number => count, hasBegun: begin.promise };

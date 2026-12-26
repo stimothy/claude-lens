@@ -1,5 +1,6 @@
 import { FiguresService } from "./figures/figures-service";
-import { sessionsNamedIn } from "./named-sessions";
+import { SessionChange } from "./figures/remembering/session-changes";
+import { changesNamedIn } from "./named-sessions";
 import { StoredProgress } from "./reading-progress";
 import { SessionRepository } from "./session-repository";
 import { AgentFile } from "./session/agent-start";
@@ -8,13 +9,13 @@ import { TranscriptSection } from "./transcript-section";
 /** Keeps the history of the sessions, for those who read it from the transcripts. */
 export class SessionService {
   private readonly history: SessionRepository;
-  private readonly figures: Pick<FiguresService, "noteChange">;
+  private readonly figures: Pick<FiguresService, "noteChanges">;
 
   /**
    * Takes the port to where the history is kept, and the service whose figures come from it. That one remembers figures,
-   * so it hears of every session together with each saving, whoever saves. A server has one of it.
+   * so it hears of every change together with each saving, whoever saves. A server has one of it.
    */
-  constructor(history: SessionRepository, figures: Pick<FiguresService, "noteChange">) {
+  constructor(history: SessionRepository, figures: Pick<FiguresService, "noteChanges">) {
     this.history = history;
     this.figures = figures;
   }
@@ -28,7 +29,7 @@ export class SessionService {
    */
   save(section: TranscriptSection): void {
     this.history.save(section);
-    this.figures.noteChange(sessionsNamedIn(section));
+    this.figures.noteChanges(changesNamedIn(section));
   }
 
   /**
@@ -40,7 +41,9 @@ export class SessionService {
    */
   saveAgentFiles(files: AgentFile[]): void {
     this.history.saveAgentFiles(files);
-    this.figures.noteChange(files.map(({ sessionId }: AgentFile): string => sessionId));
+    this.figures.noteChanges(
+      files.map(({ sessionId, agentId }: AgentFile): SessionChange => ({ sessionId, agentIds: new Set([agentId]) })),
+    );
   }
 
   /**

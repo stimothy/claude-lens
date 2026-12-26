@@ -1,12 +1,9 @@
-import { CallCost, findModel, ModelCatalog, UnknownProperty } from "../../pricing";
-import { RecordedCall } from "./ledger/recorded-call";
+import { findModel, ModelCatalog, UnknownProperty } from "../../pricing";
+import { LedgerCall } from "./ledger/ledger-call";
 import { MissingPrice, SessionDetails, SessionModel, TokenUsage } from "@claude-lens/contract";
 
 /** The part of what is told about a session that its calls alone decide, so that it holds until something is saved. */
 export type SessionFigures = Pick<SessionDetails, "calls" | "missingPrices" | "models" | "usage">;
-
-/** What a call costs, or what about it has no price. */
-export type CallFigure = { isKnown: true; cost: CallCost } | { isKnown: false; unknown: UnknownProperty };
 
 /** Adds up the calls of a session, which may come in any order. */
 export class UsageCounter {
@@ -31,20 +28,19 @@ export class UsageCounter {
   }
 
   /** Counts one more call. */
-  add({ model, tokens, webSearches, isInDoubt }: RecordedCall, figure: CallFigure): void {
-    raise(this.callsOfModels, model);
-    this.tokens.uncachedInput += tokens.uncachedInput;
-    this.tokens.output += tokens.output;
-    this.tokens.fiveMinuteCacheWrite += tokens.fiveMinuteCacheWrite;
-    this.tokens.oneHourCacheWrite += tokens.oneHourCacheWrite;
-    this.tokens.cacheRead += tokens.cacheRead;
-    this.webSearches += webSearches ?? 0;
-    this.callsInDoubt += Number(isInDoubt);
-    if (figure.isKnown) {
-      this.bite += figure.cost.bite;
-      this.costInDollars += figure.cost.costInDollars;
-    } else {
-      raise(this.callsWithoutPrice, figure.unknown);
+  add(call: LedgerCall): void {
+    raise(this.callsOfModels, call.model);
+    this.tokens.uncachedInput += call.uncachedInput;
+    this.tokens.output += call.output;
+    this.tokens.fiveMinuteCacheWrite += call.fiveMinuteCacheWrite;
+    this.tokens.oneHourCacheWrite += call.oneHourCacheWrite;
+    this.tokens.cacheRead += call.cacheRead;
+    this.bite += call.bite;
+    this.costInDollars += call.costInDollars;
+    this.webSearches += call.webSearches;
+    this.callsInDoubt += Number(call.isInDoubt);
+    if (call.unknown !== null) {
+      raise(this.callsWithoutPrice, call.unknown);
     }
   }
 

@@ -1,10 +1,19 @@
-import { callCost, CallPrice, ModelCatalog, priceCall } from "../../pricing";
-import { CallPosition, CallRepository, CallSlice, CallSpan } from "./ledger/call-repository";
-import { RecordedCall } from "./ledger/recorded-call";
+import { ModelCatalog } from "../../pricing";
+import { CallLedger, LedgerSpan } from "./ledger/call-ledger";
+import { CallRepository } from "./ledger/call-repository";
+import { LedgerCall } from "./ledger/ledger-call";
+import { LedgerService } from "./ledger/ledger-service";
+import { SessionChange, SessionChanges } from "./remembering/session-changes";
 import { SharedFigures } from "./remembering/shared-figures";
-import { SeriesCounter } from "./series-counter";
-import { CallFigure, SessionFigures, UsageCounter } from "./usage-counter";
+import { SeriesCounter, SeriesWindow } from "./series-counter";
+import { SessionFigures, UsageCounter } from "./usage-counter";
 import { SessionSeries } from "@claude-lens/contract";
+
+const SESSIONS_WITH_REMEMBERED_SUMS = 500;
+const CALLS_IN_REMEMBERED_LEDGERS = 500_000;
+
+// They take a few milliseconds.
+const CALLS_COUNTED_IN_ONE_GO = 50_000;
 
 /** Which part of a session a series is asked for. */
 export interface SeriesRequest {
@@ -16,29 +25,39 @@ export interface SeriesRequest {
   points: number;
 }
 
+type SeriesEnds = Pick<SeriesWindow, "from" | "to">;
+
 /** Works out what the calls of a session have used, from the calls in the history and the prices of the catalog. */
 export class FiguresService {
-  private readonly calls: CallRepository;
   private readonly catalog: ModelCatalog;
   private readonly giveWay: () => Promise<void>;
+  private readonly changes = new SessionChanges();
+  private readonly ledgers: LedgerService;
   private readonly sums: SharedFigures<SessionFigures>;
 
   /**
-   * Takes the port to the calls, the prices, and what lets everything else that waits for the thread run in between.
+   * Takes the port to the calls, the prices, and what lets everything else that waits for the thread run in between. A
+   * test can have fewer calls remembered.
    */
-  constructor(calls: CallRepository, catalog: ModelCatalog, giveWay: () => Promise<void>) {
-    this.calls = calls;
+  constructor(
+    calls: CallRepository,
+    catalog: ModelCatalog,
+    giveWay: () => Promise<void>,
+    callsRemembered: number = CALLS_IN_REMEMBERED_LEDGERS,
+  ) {
     this.catalog = catalog;
     this.giveWay = giveWay;
-    this.sums = new SharedFigures((sessionId: string, signal: AbortSignal): Promise<SessionFigures> =>
-      this.sumUp(sessionId, signal),
-    );
+    this.ledgers = new LedgerService({ calls, catalog, giveWay, changes: this.changes }, callsRemembered);
+    this.sums = new SharedFigures(this.sumUp.bind(this), this.changes, {
+      capacity: SESSIONS_WITH_REMEMBERED_SUMS,
+      sizeOf: (): number => 1,
+    });
   }
 
-  /** Forgets the sums of sessions. The service that saves calls it together with each saving. */
-  noteChange(sessionIds: readonly string[]): void {
-    for (const sessionId of sessionIds) {
-      this.sums.noteChange(sessionId);
+  /** Makes what is remembered of sessions out of date. The service that saves calls it together with each saving. */
+  noteChanges(changes: readonly SessionChange[]): void {
+    for (const change of changes) {
+      this.changes.note(change);
     }
   }
 
@@ -53,14 +72,15 @@ export class FiguresService {
   }
 
   /**
-   * Gathers the calls of a session into buckets of time. It goes through the calls from the first one on each time, because
-   * the running totals begin there.
+   * Gathers the calls of a session into buckets of time. Those from before the series are counted too, because the running
+   * totals begin with the first call.
    *
    * @throws the reason of the signal once it is aborted.
    * @throws `HistoryUnavailableError` if the history cannot be read for now.
    */
   async seriesOf(sessionId: string, request: SeriesRequest, signal: AbortSignal): Promise<SessionSeries> {
-    const span: CallSpan | null = this.calls.spanOf(sessionId);
+    const ledger: CallLedger = await this.ledgers.of(sessionId, signal);
+    const { span }: CallLedger = ledger;
     if (span === null) {
       return {
         axis: "time",
@@ -71,56 +91,52 @@ export class FiguresService {
         buckets: [],
       };
     }
-    // A moment that is asked for can lie outside of the calls, and the other end must not be on its wrong side then.
-    const to: Date = request.to ?? later(span.last, request.from ?? span.last);
-    const from: Date = request.from ?? earlier(span.first, to);
+    const { from, to }: SeriesEnds = endsOf(request, span);
     const series = new SeriesCounter({ from, to, points: request.points });
-    await this.priceCalls(sessionId, to, signal, (call: RecordedCall, figure: CallFigure): void =>
-      series.add(call, figure),
-    );
+    await this.countUntil(to.getTime(), ledger, signal, (call: LedgerCall): void => series.add(call));
 
     return series.soFar();
   }
 
   private async sumUp(sessionId: string, signal: AbortSignal): Promise<SessionFigures> {
     const usage = new UsageCounter(this.catalog);
-    await this.priceCalls(sessionId, null, signal, (call: RecordedCall, figure: CallFigure): void =>
-      usage.add(call, figure),
-    );
+    const ledger: CallLedger = await this.ledgers.of(sessionId, signal);
+    await this.countUntil(Infinity, ledger, signal, (call: LedgerCall): void => usage.add(call));
 
     return usage.soFar();
   }
 
-  /** Prices the calls of a session in slices, so that a session with many calls does not hold up everything else. */
-  private async priceCalls(
-    sessionId: string,
-    until: Date | null,
+  /**
+   * Hands over the calls of a ledger up to a moment, one conversation after the other. A ledger with very many calls does
+   * not hold up everything else either.
+   */
+  private async countUntil(
+    last: number,
+    { conversations }: CallLedger,
     signal: AbortSignal,
-    take: (call: RecordedCall, figure: CallFigure) => void,
+    take: (call: LedgerCall) => void,
   ): Promise<void> {
-    let position: CallPosition | null = null;
-    do {
-      signal.throwIfAborted();
-      const { calls, next }: CallSlice = this.calls.sliceOf(sessionId, position, until);
+    let counted = 0;
+    for (const { calls } of conversations) {
       for (const call of calls) {
-        take(call, this.figureOf(call));
+        if (call.time > last) {
+          break;
+        }
+        take(call);
+        counted += 1;
+        if (counted % CALLS_COUNTED_IN_ONE_GO === 0) {
+          await this.giveWay();
+          signal.throwIfAborted();
+        }
       }
-      position = next;
-      await this.giveWay();
-    } while (position !== null);
-  }
-
-  private figureOf(call: RecordedCall): CallFigure {
-    const price: CallPrice = priceCall(this.catalog, call);
-
-    return price.isKnown ? { isKnown: true, cost: callCost(call.tokens, price.price) } : price;
+    }
   }
 }
 
-function earlier(one: Date, other: Date): Date {
-  return one < other ? one : other;
-}
+/** A moment that is asked for can lie outside of the calls, and the other end must not be on its wrong side then. */
+function endsOf({ from, to }: SeriesRequest, { first, last }: LedgerSpan): SeriesEnds {
+  const end: number = to?.getTime() ?? Math.max(last, from?.getTime() ?? last);
+  const start: number = from?.getTime() ?? Math.min(first, end);
 
-function later(one: Date, other: Date): Date {
-  return one > other ? one : other;
+  return { from: new Date(start), to: new Date(end) };
 }

@@ -1,10 +1,12 @@
 import { expect, test } from "vitest";
 
-import { CATALOG, aRecordedCall } from "./ledger/recorded-call.test-helper";
-import { CallFigure, modelOf, UsageCounter } from "./usage-counter";
+import { LedgerCall } from "./ledger/ledger-call";
+import { aLedgerCall } from "./ledger/ledger-call.test-helper";
+import { CATALOG } from "./ledger/recorded-call.test-helper";
+import { modelOf, UsageCounter } from "./usage-counter";
 import { SessionModel } from "@claude-lens/contract";
 
-const COST: CallFigure = { isKnown: true, cost: { bite: 100, costInDollars: 0.5 } };
+const WITHOUT_PRICE: Partial<LedgerCall> = { bite: 0, costInDollars: 0 };
 
 test("a session without calls has used nothing", (): void => {
   const usage = new UsageCounter(CATALOG);
@@ -27,8 +29,8 @@ test("a session without calls has used nothing", (): void => {
 test("the calls of a session are added up, each kind of token on its own", (): void => {
   const usage = new UsageCounter(CATALOG);
 
-  usage.add(aRecordedCall({ tokens: tokens(1), webSearches: 2 }), COST);
-  usage.add(aRecordedCall({ tokens: tokens(10), webSearches: null, isInDoubt: true }), COST);
+  usage.add(aLedgerCall({ ...tokens(1), webSearches: 2 }));
+  usage.add(aLedgerCall({ ...tokens(10), isInDoubt: true }));
 
   expect(usage.soFar()).toMatchObject({
     calls: 2,
@@ -46,10 +48,10 @@ test("the calls of a session are added up, each kind of token on its own", (): v
 test("a call without a price counts with its tokens, and is said to have none", (): void => {
   const usage = new UsageCounter(CATALOG);
 
-  usage.add(aRecordedCall(), COST);
-  usage.add(aRecordedCall({ webSearches: 3, isInDoubt: true }), { isKnown: false, unknown: "serviceTier" });
-  usage.add(aRecordedCall(), { isKnown: false, unknown: "model" });
-  usage.add(aRecordedCall(), { isKnown: false, unknown: "model" });
+  usage.add(aLedgerCall());
+  usage.add(aLedgerCall({ ...WITHOUT_PRICE, webSearches: 3, isInDoubt: true, unknown: "serviceTier" }));
+  usage.add(aLedgerCall({ ...WITHOUT_PRICE, unknown: "model" }));
+  usage.add(aLedgerCall({ ...WITHOUT_PRICE, unknown: "model" }));
 
   expect(usage.soFar()).toMatchObject({
     calls: 4,
@@ -72,7 +74,7 @@ test("the model with the most calls comes first, and equal ones in the order of 
   const usage = new UsageCounter(CATALOG);
 
   for (const model of ["model-c", "model-b", "model-a", "model-c"]) {
-    usage.add(aRecordedCall({ model }), COST);
+    usage.add(aLedgerCall({ model }));
   }
 
   expect(usage.soFar().models.map(({ id }: SessionModel): string => id)).toEqual(["model-c", "model-a", "model-b"]);
@@ -88,7 +90,7 @@ test.each([
   expect(model).toEqual({ id, name });
 });
 
-function tokens(count: number): ReturnType<typeof aRecordedCall>["tokens"] {
+function tokens(count: number): Partial<LedgerCall> {
   return {
     uncachedInput: count,
     output: 2 * count,

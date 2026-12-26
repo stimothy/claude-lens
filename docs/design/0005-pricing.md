@@ -3,12 +3,12 @@ id: "0005"
 title: Pricing
 description: "How BITE and the cost of a call are worked out, what the catalog of models holds, including how Claude Code runs each, how a call gets its price from it, and what is reported instead of guessed."
 createdAt: 2026-12-24T08:05:05Z
-updatedAt: 2026-12-26T09:05:45Z
+updatedAt: 2026-12-26T19:45:00Z
 ---
 
 # Pricing
 
-The topic `pricing` in `packages/server/src/pricing/` tells what a call to the API cost. It holds a catalog of Claude's models with their prices, finds the price that applies to a call, and works out two figures from it: the call's BITE and its cost. The [session API](0013-session-api.md#how-the-figures-are-worked-out) prices the calls of a session with it, [Transcripts](0007-transcripts.md) uses the type of the tokens, and [Settings of Claude Code](0020-settings-of-claude-code.md) uses the models of the catalog.
+The topic `pricing` in `packages/server/src/pricing/` tells what a call to the API cost. It holds a catalog of Claude's models with their prices, finds the price that applies to a call, and works out two figures from it: the call's BITE and its cost. The [ledger of a session](0025-figures-of-a-session.md#the-ledger) prices its calls with it, [Transcripts](0007-transcripts.md) uses the type of the tokens, and [Settings of Claude Code](0020-settings-of-claude-code.md) uses the models of the catalog.
 
 The cost is what the tokens cost at the prices of the API. For somebody with a subscription it is an estimate and not what they paid.
 

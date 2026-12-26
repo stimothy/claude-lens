@@ -3,7 +3,7 @@ id: "0001"
 title: Architecture
 description: "What the project is, the parts it is made of and how they fit together. Start here."
 createdAt: 2026-12-22T21:14:21Z
-updatedAt: 2026-12-26T18:59:17Z
+updatedAt: 2026-12-26T19:55:30Z
 ---
 
 # Architecture
@@ -81,6 +81,6 @@ The tool never looks a price up. A script in `scripts/`, which Claude runs when 
 
 ## What the pages are told
 
-The server answers three questions about the history: which sessions there are, what one of them has done and used, and how that grew over time. It also tells how the reading goes and whether it knows of something in a session that the history lacks. An open page listens to a stream of events, each of which says only what has changed, and asks again for that. It prices the calls when it is asked and remembers the sums of a session until something is saved for it. Whether a session runs now, it reads from the small files that Claude Code writes for its running programs. No answer holds a text of a session but its title. [Session API](0013-session-api.md) explains the routes, the events, the figures and what a page has to keep to.
+The server answers three questions about the history: which sessions there are, what one of them has done and used, and how that grew over time. It also tells how the reading goes and whether it knows of something in a session that the history lacks. An open page listens to a stream of events, each of which says only what has changed, and asks again for that. It prices the calls when it is asked and remembers those of the sessions that were asked for last, so after a saving it reads only what has changed. Whether a session runs now, it reads from the small files that Claude Code writes for its running programs. No answer holds a text of a session but its title. [Session API](0013-session-api.md) explains the routes, the events and what a page has to keep to, and [Figures of a session](0025-figures-of-a-session.md) how the figures are worked out.
 
 The server also tells the auto-compact window of each model, by what the user has set in Claude Code, and how large the history is. The settings file of Claude Code can hold secrets, so the server takes only the settings for this from it and hands on no text of it. [Settings of Claude Code](0020-settings-of-claude-code.md) explains what is read, what follows from it and what stays unknown.
