@@ -3,7 +3,7 @@ id: "0004"
 title: Workspace and checks
 description: "How the monorepo is laid out and built, how its imports resolve, and how the type check, the linter, the formatter, the tests and the coverage mark hold the code to its conventions."
 createdAt: 2026-12-24T06:52:18Z
-updatedAt: 2026-12-26T01:36:10Z
+updatedAt: 2026-12-26T01:46:48Z
 ---
 
 # Workspace and checks
@@ -24,7 +24,7 @@ The project needs Node.js 24.15 or later. The tool itself asks only for version 
 
 ## The build
 
-Each package is built into its folder `dist/`, which Git ignores. The build first removes the old `dist/`, so that no file outlives its source. Vite builds the web app, as [Web app](0010-web-app.md) describes. `npm run build` is the small program [build.mjs](../../build.mjs). It runs the script `build` of every package, and when all of them have succeeded, it saves a hash of the source, with which the command line notices [an old build](0014-command-line.md#an-old-or-a-missing-build).
+Each package is built into its folder `dist/`, which Git ignores. The build first removes the old `dist/`, so that no file outlives its source. Vite builds the web app, as [Web app](0010-web-app.md) describes. `npm run build` is the small program [build.mjs](../../build.mjs). It runs the script `build` of every package, and when all of them have succeeded, it saves a hash of the source, with which the command line notices [an old build](0014-command-line.md#an-old-or-a-missing-build). When one fails, npm goes on with the others, so the lines of the build can end with the success of a later package. The program therefore says in a last line of its own that the build has failed, and ends with code 1.
 
 The TypeScript compiler builds the server and the command line: it turns `src/` into JavaScript, leaves out the tests and their helpers, and copies a JSON file that the code imports.
 

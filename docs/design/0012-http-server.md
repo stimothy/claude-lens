@@ -3,7 +3,7 @@ id: "0012"
 title: HTTP server
 description: "How the local server starts and stops, which requests it answers and which it refuses, what it writes to the terminal, how it serves the web app, and where the later parts of the tool plug in."
 createdAt: 2026-12-24T19:31:29Z
-updatedAt: 2026-12-25T14:49:33Z
+updatedAt: 2026-12-26T01:46:48Z
 ---
 
 # HTTP server
@@ -132,7 +132,7 @@ The terminal can be read by others, and its output is easily copied into a repor
 
 A stop that goes well writes nothing. The first two rows are written in the same turn in which the server begins to answer, so they are there before it can answer a second time. The command line [relies on this](0014-command-line.md#in-the-background).
 
-**The reason** stands on the same line when [the list](#what-is-logged-of-an-error) has the class of the error, such as that of a taken port. The user can do something about such an error, and its message says what. The list also says whether that message is enough. For a failed migration it is not, so the causes follow in their closed form. Any other error follows on the next lines in its closed form.
+**The reason** stands on the same line when [the list](#what-is-logged-of-an-error) has the class of the error, such as that of a taken port. The user can do something about such an error, and its message says what. That of a taken port also names the file of the settings, in fixed words and without the path of the user's home folder. The list also says whether that message is enough. For a failed migration it is not, so the causes follow in their closed form. Any other error follows on the next lines in its closed form.
 
 **The console of Node.js** is led to this place by `NodeProgram`, before the server does anything else. Every method that writes is replaced in the console itself, so that code which has kept the console is led there as well. A test goes through all methods of the real console and fails for one that is on neither the list of those that write nor that of those that do not, such as one that a new version of Node.js brings. The code of the server uses no console, and [the linter](0004-workspace-and-checks.md#the-linter) holds it to that.
 

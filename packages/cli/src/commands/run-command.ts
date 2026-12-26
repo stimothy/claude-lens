@@ -12,12 +12,13 @@ const USAGE = `Usage: claude-lens <command>
 
   start            Run the server in this terminal, until Ctrl and C or claude-lens stop ends it
     --detached     Run it in the background instead, and write what it says to a log file
-    --port <port>  Listen on this port this time, whatever the settings say; 0 takes any free port
+    --port <port>  Listen on this port this time, whatever the file settings.json in the folder .claude-lens
+                   of your home folder says; 0 takes any free port
   stop             Stop the server
   status           Tell whether the server runs, where, and which build of claude-lens it is
   open             Open the page of the server in your browser
 
-  --help           Show this`;
+  -h, --help       Show this`;
 
 /**
  * Does what the words behind `claude-lens` ask for, and tells how that went.
