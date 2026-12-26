@@ -1,13 +1,21 @@
-/* As many columns as fit, all of the same width everywhere, so that they line up without a break point. */
+/*
+ * One column at the side of a page, and more where the facts have the whole width, so that a fact never stands far from its
+ * name.
+ */
 .facts {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
-  gap: var(--distance-tiny) var(--distance-large);
-  margin: var(--distance-tiny) 0 0;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+  column-gap: var(--distance-huge);
+  margin: calc(-1 * var(--distance-small)) 0 0;
 }
 
-.wide {
-  grid-column: 1 / -1;
+.facts > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--distance-large);
+  padding-block: var(--distance-small);
+  border-bottom: 1px solid var(--color-line);
 }
 
 .facts dt {
@@ -16,6 +24,17 @@
 
 .facts dd {
   margin: 0;
+  margin-inline-start: auto;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+/* The place of the facts is the nearest container around them. A large text in a narrow window leaves no room for more. */
+@container (width >= 14rem) {
+  .facts .main dd {
+    font-size: var(--font-size-figure);
+    font-weight: 600;
+  }
 }
 
 /* Only a text may break anywhere. A number that lacks the room would be cut in two and look like two numbers. */
@@ -24,6 +43,7 @@
 }
 
 .doubt {
-  margin: var(--distance-tiny) 0 0;
+  margin: var(--distance-medium) 0 0;
   color: var(--color-warning);
+  font-size: var(--font-size-small);
 }

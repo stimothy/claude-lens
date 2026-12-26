@@ -1,15 +1,15 @@
-import { Link } from "react-router";
-
 import { seriesOfSession, ServerAnswers, ShownAnswer, useSessionDetails } from "../../api";
-import { Formats } from "../../figures";
+import { Formats, MeaningLink } from "../../figures";
 import { Page } from "../../frame";
 import { Connection, LiveUpdates, useConnection } from "../../live";
+import { Panel } from "../../look";
 import { ReadingNotices } from "../../reading";
 import { AnswerNotices } from "../answer-notices";
-import { NEWEST_SESSIONS } from "../places";
 import { runningNow } from "../running-now";
 import { titleOf } from "../session-figures";
+import { RunningMark } from "../session-marks";
 import { shortIdOf, WORDING } from "../wording";
+import styles from "./details-of-session.module.css";
 import { FactsOfSession } from "./facts-of-session";
 import { GrowthOfSession } from "./over-time/growth-of-session";
 import { TableOfTokens } from "./table-of-tokens";
@@ -39,10 +39,11 @@ export function DetailsOfSession({ id, server, live, formats }: DetailsOfSession
 
   return (
     // A browser keeps the names of its tabs in its history and may copy that elsewhere, so the title stays in the page.
-    <Page title={answer ? titleOf(answer) : WORDING.session} tabName={shortIdOf(id)}>
-      <p>
-        <Link to={NEWEST_SESSIONS}>{WORDING.allSessions}</Link>
-      </p>
+    <Page
+      title={answer ? titleOf(answer) : WORDING.session}
+      tabName={shortIdOf(id)}
+      beside={answer && <RunningMark running={runningNow(answer, failure, connection)} />}
+    >
       <ReadingNotices server={server} live={live} formats={formats} withFiles={false} />
       <AnswerNotices
         state={stateOf(answer)}
@@ -52,18 +53,28 @@ export function DetailsOfSession({ id, server, live, formats }: DetailsOfSession
         askAgain={askForAllAgain}
       />
       {answer && (
-        <>
-          <FactsOfSession session={answer} running={runningNow(answer, failure, connection)} formats={formats} />
-          <GrowthOfSession
-            id={id}
-            session={answer}
-            failureOfSession={failure}
-            server={server}
-            connection={connection}
-            formats={formats}
-          />
-          <TableOfTokens session={answer} formats={formats} />
-        </>
+        <div className={styles.place}>
+          <div className={styles.parts}>
+            <Panel title={WORDING.facts} beside={<MeaningLink />}>
+              <FactsOfSession session={answer} formats={formats} />
+            </Panel>
+            <div>
+              <Panel title={WORDING.overTime}>
+                <GrowthOfSession
+                  id={id}
+                  session={answer}
+                  failureOfSession={failure}
+                  server={server}
+                  connection={connection}
+                  formats={formats}
+                />
+              </Panel>
+              <Panel title={WORDING.tokens}>
+                <TableOfTokens session={answer} formats={formats} />
+              </Panel>
+            </div>
+          </div>
+        </div>
       )}
     </Page>
   );

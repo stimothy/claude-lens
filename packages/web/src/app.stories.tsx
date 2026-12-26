@@ -200,7 +200,9 @@ async function goToASessionAndBack({ canvas, mount }: StoryContext<AppProps>): P
   // Nothing shows the list now, so the news waits for it.
   server.gate.askForNews(SESSION_LISTS);
   await expect(api.asked).toHaveLength(1);
-  await userEvent.click(canvas.getByRole("link", { name: "All sessions" }));
+  // The name of the tool is the way back, because the page itself has no link to the list.
+  await expect(within(canvas.getByRole("main")).queryByRole("link", { name: /sessions/i })).toBeNull();
+  await userEvent.click(canvas.getByRole("link", { name: "claude-lens" }));
   await waitFor((): Promise<void> => expect(api.asked).toEqual([NEWEST, NEWEST]));
   api.answer(aList([aSession({ title: "Newer" })]));
 

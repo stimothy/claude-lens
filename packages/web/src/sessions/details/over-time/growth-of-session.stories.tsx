@@ -35,7 +35,7 @@ const HOUR_IN_MILLISECONDS = 3_600_000;
 /**
  * Charts that arrive after the facts. What stands below them keeps its place. Each draws its own total: level while nothing
  * happens, and rising at the end of the stretch in which calls were answered. The Tab key passes the charts by and reaches
- * the table with the same figures, which begins folded.
+ * the line that unfolds a table with the same figures and says how many rows it has.
  */
 export const Growth: StoryObj<typeof GrowthOfSession> = { play: expectGrowthAndTable };
 
@@ -123,12 +123,12 @@ async function expectGrowthAndTable({
   // The simulated key passes by an image also when a real one would stop there, so the attribute is looked for too.
   await expect(canvasElement.querySelector('[tabindex]:not([tabindex="-1"])')).toBeNull();
   await userEvent.tab();
-  await expect(canvas.getByText("The same as a table")).toHaveFocus();
-  await expect(canvas.getByRole("table")).not.toBeVisible();
+  await expect(canvas.getByText("The same as a table, 2 rows")).toHaveFocus();
+  await expect(canvas.queryByRole("table")).toBeNull();
   await expect(await rowsOfTable(canvas)).toEqual([
     ["Until", "Calls", "BITE so far", "Cost so far"],
-    ["11:05 AM", "2", "1K", "$0.005"],
-    ["1:05 PM", "4", "1.5K", "$0.008"],
+    ["11:05 AM", "2", "1,000", "$0.005"],
+    ["1:05 PM", "4", "1,500", "$0.008"],
   ]);
 }
 
@@ -148,8 +148,8 @@ async function expectEveryReason({ canvas, canvasElement, mount }: StoryContext<
       "calls up to there have no sure price.",
   ]);
   await expect((await rowsOfTable(canvas)).slice(1)).toEqual([
-    ["11:05 AM", "1", "at least 1K", "at least $0.005"],
-    ["12:05 PM", "1", "at least 3.2K", "at least $0.01"],
+    ["11:05 AM", "1", "at least 1,009", "at least $0.005"],
+    ["12:05 PM", "1", "at least 3,200", "at least $0.01"],
   ]);
 }
 
@@ -170,8 +170,8 @@ async function expectDoubtInCostAlone({
     .map((chart: HTMLElement): number => chart.querySelectorAll(DASHED_LINE).length);
   await expect(dashedLines).toEqual([0, 1]);
   await expect((await rowsOfTable(canvas)).slice(1)).toEqual([
-    ["10:06 AM", "1", "20K", "at least $0.10"],
-    ["10:07 AM", "1", "30K", "at least $0.15"],
+    ["10:06 AM", "1", "20,000", "at least $0.10"],
+    ["10:07 AM", "1", "30,000", "at least $0.15"],
   ]);
 }
 
@@ -204,8 +204,8 @@ async function expectSureStart({ canvas, canvasElement, mount }: StoryContext<Gr
     "Dashed: at least this much, because calls up to there have no sure price.",
   ]);
   await expect((await rowsOfTable(canvas)).slice(1)).toEqual([
-    ["11:05 AM", "1", "1K", "< $0.01"],
-    ["12:05 PM", "1", "at least 2K", "at least $0.01"],
+    ["11:05 AM", "1", "1,000", "< $0.01"],
+    ["12:05 PM", "1", "at least 2,000", "at least $0.01"],
   ]);
 }
 
@@ -457,8 +457,8 @@ function namesOfCharts(canvas: StoryContext<GrowthOfSessionProps>["canvas"]): (s
 }
 
 async function rowsOfTable(canvas: StoryContext<GrowthOfSessionProps>["canvas"]): Promise<string[][]> {
-  await userEvent.click(canvas.getByText("The same as a table"));
-  await expect(canvas.getByRole("table")).toBeVisible();
+  await userEvent.click(canvas.getByText(/^The same as a table, /));
+  await expect(await canvas.findByRole("table")).toBeVisible();
 
   return canvas
     .getAllByRole("row")

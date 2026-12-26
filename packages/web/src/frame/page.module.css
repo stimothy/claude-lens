@@ -1,0 +1,13 @@
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--distance-medium);
+  margin-bottom: var(--distance-small);
+}
+
+/* A long word is broken instead of making the heading wider than the page. */
+.head > h1:first-child {
+  min-width: 0;
+  margin: 0;
+}

@@ -1,39 +1,31 @@
-import { Formats, MeaningLink } from "../../figures";
+import { Formats } from "../../figures";
 import { Doubts, Fact, Facts, Figure, Moment, TextFact } from "../session-facts";
 import { biteOf, costOf, doubtsOf, modelsOf, projectOf } from "../session-figures";
-import { RunningMark } from "../session-marks";
 import { WORDING } from "../wording";
-import { RunningState, SessionDetails } from "@claude-lens/contract";
+import { SessionDetails } from "@claude-lens/contract";
 
 /** What the facts need from the page. */
 export interface FactsOfSessionProps {
   /** The session as the server told of it. */
   session: SessionDetails;
-  /** Whether it runs, as far as the page still knows. */
-  running: RunningState;
   /** Writes the figures and the times. */
   formats: Formats;
 }
 
 /** What is known of a session. This is the one place that decides on what its page shows of it and in which order. */
-export function FactsOfSession({ session, running, formats }: FactsOfSessionProps): React.ReactElement {
+export function FactsOfSession({ session, formats }: FactsOfSessionProps): React.ReactElement {
   return (
     <>
-      <RunningMark running={running} />
       <Facts>
-        <TextFact name={WORDING.project} isWide>
-          {projectOf(session)}
-        </TextFact>
-        <TextFact name={WORDING.sessionId} isWide>
-          {session.id}
-        </TextFact>
-        <Fact name={WORDING.cost}>
+        <Fact name={WORDING.cost} isMain>
           <Figure figure={costOf(session, formats)} />
         </Fact>
-        <Fact name={WORDING.bite}>
+        <Fact name={WORDING.bite} isMain>
           <Figure figure={biteOf(session, formats)} />
         </Fact>
         <Fact name={WORDING.contextAtLastCall}>{contextOf(session, formats)}</Fact>
+        <Fact name={WORDING.calls}>{formats.count(session.calls)}</Fact>
+        <Fact name={WORDING.agents}>{formats.count(session.agents)}</Fact>
         <Fact name={WORDING.started}>
           <Moment moment={session.startedAt} formats={formats} />
         </Fact>
@@ -42,13 +34,10 @@ export function FactsOfSession({ session, running, formats }: FactsOfSessionProp
         </Fact>
         <Fact name={WORDING.startToLastActivity}>{durationOf(session, formats)}</Fact>
         <TextFact name={WORDING.models}>{modelsOf(session)}</TextFact>
-        <Fact name={WORDING.calls}>{formats.count(session.calls)}</Fact>
-        <Fact name={WORDING.agents}>{formats.count(session.agents)}</Fact>
+        <TextFact name={WORDING.project}>{projectOf(session)}</TextFact>
+        <TextFact name={WORDING.sessionId}>{session.id}</TextFact>
       </Facts>
       <Doubts doubts={[...doubtsOf(session, formats, session.missingPrices), ...missingRowsOf(session, formats)]} />
-      <p>
-        <MeaningLink />
-      </p>
     </>
   );
 }

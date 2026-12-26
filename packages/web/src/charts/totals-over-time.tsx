@@ -12,6 +12,7 @@ const TIME_AXIS = 30;
 const SIZES: Record<string, string> = { "--space-above": `${SPACE_ABOVE}px`, "--time-axis": `${TIME_AXIS}px` };
 
 const AXIS_COLOR = "var(--color-border)";
+const GRID_COLOR = "var(--color-line)";
 const LINE_WIDTH = 2;
 // Under this name the library looks for a label, to learn how large its letters are and which labels have room.
 const LABEL_OF_LIBRARY = "recharts-cartesian-axis-tick-value";
@@ -106,7 +107,7 @@ function TotalOverTime({ window, chart, timeLabels }: TotalOverTimeProps): React
           margin={{ top: SPACE_ABOVE, right: LINE_WIDTH / 2, bottom: 0, left: LINE_WIDTH / 2 }}
           accessibilityLayer={false}
         >
-          <CartesianGrid verticalValues={[window.from]} stroke={AXIS_COLOR} />
+          <CartesianGrid verticalValues={[window.from]} stroke={GRID_COLOR} />
           <XAxis
             dataKey="time"
             type="number"

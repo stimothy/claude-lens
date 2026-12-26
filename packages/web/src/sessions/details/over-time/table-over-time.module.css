@@ -1,13 +1,23 @@
 /* The place that the table stands in. The table takes its form from the width of this place. */
 .place {
+  margin-top: var(--distance-small);
   container-type: inline-size;
 }
 
-.table {
-  margin-top: var(--distance-small);
+.place summary {
+  color: var(--color-text-muted);
 }
 
-/* Each row takes two lines, and each figure ends at the end of its half: the time beside the calls, and below them the totals. */
+.table {
+  max-width: none;
+  margin-top: var(--distance-small);
+  font-size: var(--font-size-small);
+}
+
+/*
+ * Each row takes two lines, and each figure ends at the end of its half: the calls beside the time, and below them the
+ * totals. A total that is longer than its half leaves no room for the other one, so the two then stand on two lines.
+ */
 @container (width < 30rem) {
   .table,
   .table thead,
@@ -16,7 +26,17 @@
   }
 
   .table tr {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .table th,
+  .table td {
+    box-sizing: border-box;
+    flex: 0 0 50%;
+  }
+
+  .table tr > :last-child {
+    margin-inline-start: auto;
   }
 }

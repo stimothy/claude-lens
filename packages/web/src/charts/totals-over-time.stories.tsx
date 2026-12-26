@@ -5,7 +5,7 @@ import { Formats } from "../figures";
 import { ThemeChoice } from "../theme";
 import { inEverySet, SHAPE_COLORS, shownColors, TEXT_COLORS } from "../theme/theme-colors.test-helper";
 import { TotalPoint } from "./chart-rows";
-import { Corner, cornersOf, DASHED_LINE, GRID_LINE, LINE } from "./drawing.test-helper";
+import { Corner, cornersOf, DASHED_LINE, GRID, GRID_LINE, LINE } from "./drawing.test-helper";
 import { TotalsOverTime, TotalsOverTimeProps } from "./totals-over-time";
 
 const START: number = Date.parse("2026-12-24T10:05:00.000Z");
@@ -193,7 +193,8 @@ function problemsOf(element: Element): string[] {
   }
   if (element instanceof SVGGeometryElement) {
     const colors: string[] = [fill, stroke].filter((shown: string): boolean => shown !== "none");
-    problems.push(...foreignColors(colors, SHAPE_COLORS));
+    // The lines of the grid only guide the eye, so the theme holds their color to no contrast. No other shape may have it.
+    problems.push(...foreignColors(colors, element.closest(GRID) ? ["line"] : SHAPE_COLORS));
   } else if (hasTextOfItsOwn(element)) {
     problems.push(...foreignColors([element instanceof SVGElement ? fill : color], TEXT_COLORS));
   }

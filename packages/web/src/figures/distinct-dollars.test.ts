@@ -6,6 +6,8 @@ import { Formats } from "./formats";
 const AMERICAN = new Formats("en-US", "UTC");
 const COLUMNS = 500;
 const ROWS = 6;
+// As many as the table beside the charts of a session can have.
+const MOST_ROWS = 500;
 
 test.each<[string, number[], string[]]>([
   ["amounts that differ in their cents", [6.6, 12.9, 112.276], ["$6.60", "$12.90", "$112.28"]],
@@ -81,6 +83,18 @@ test.each<[string, KnownTotal[], string[]]>([
     expect(AMERICAN.dollarsInColumn(totals)).toEqual(expected);
   },
 );
+
+test("a long column that grows by a hundredth of a cent in each row tells all of them apart", (): void => {
+  const totals: KnownTotal[] = Array.from({ length: MOST_ROWS }, (_: unknown, row: number): KnownTotal => ({
+    amount: (row + 1) / 10_000,
+    isLeast: false,
+  }));
+
+  const texts: string[] = AMERICAN.dollarsInColumn(totals);
+
+  expect(texts.slice(-3)).toEqual(["$0.0498", "$0.0499", "$0.05"]);
+  expect(new Set(texts).size).toBe(MOST_ROWS);
+});
 
 test("in a made-up column, no total falls and no two different ones read the same", (): void => {
   const nextShare: () => number = madeUpShares();

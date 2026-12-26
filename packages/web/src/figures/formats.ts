@@ -84,9 +84,12 @@ export class Formats {
     return this.leastShortFormat.format(amount);
   }
 
-  /** Writes the large numbers of a column. When one is a least one, all are rounded down, so that none seems to fall. */
-  shortInColumn(totals: KnownTotal[]): string[] {
-    const format: Intl.NumberFormat = hasLeastTotal(totals) ? this.leastShortFormat : this.shortFormat;
+  /**
+   * Writes the counts of a column, each with every digit. When one is a least one, all are rounded down, so that none seems to
+   * fall.
+   */
+  countsInColumn(totals: KnownTotal[]): string[] {
+    const format: Intl.NumberFormat = hasLeastTotal(totals) ? this.leastCountFormat : this.countFormat;
 
     return totals.map(({ amount }: KnownTotal): string => format.format(amount));
   }

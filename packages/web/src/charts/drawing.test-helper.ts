@@ -2,6 +2,8 @@
 export const LINE = ".recharts-line-curve[d]";
 /** The same for a line that is dashed. */
 export const DASHED_LINE: string = `${LINE}[stroke-dasharray]`;
+/** What holds all lines behind a chart. */
+export const GRID = ".recharts-cartesian-grid";
 /** The lines behind a chart, one at each amount of its axis. */
 export const GRID_LINE = ".recharts-cartesian-grid-horizontal line";
 

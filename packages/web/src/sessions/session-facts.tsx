@@ -15,8 +15,8 @@ export interface FactProps {
   name: string;
   /** The fact itself. */
   children: React.ReactNode;
-  /** Whether the fact has a row of its own, as a long text needs. */
-  isWide?: boolean;
+  /** Whether it is one of the few figures that matter most. */
+  isMain?: boolean;
 }
 
 /** What a figure needs. */
@@ -39,15 +39,15 @@ export interface DoubtsProps {
   doubts: string[];
 }
 
-/** Facts beside each other, as many in a row as fit. */
+/** Facts below each other, in as many columns as have room. */
 export function Facts({ children }: FactsProps): React.ReactElement {
   return <dl className={styles.facts}>{children}</dl>;
 }
 
-/** One fact under its name. */
-export function Fact({ name, children, isWide = false }: FactProps): React.ReactElement {
+/** One fact at the end of the line on which its name stands, or below the name when both do not fit on it. */
+export function Fact({ name, children, isMain = false }: FactProps): React.ReactElement {
   return (
-    <div className={isWide ? styles.wide : undefined}>
+    <div className={isMain ? styles.main : undefined}>
       <dt>{name}</dt>
       <dd>{children}</dd>
     </div>
@@ -55,9 +55,9 @@ export function Fact({ name, children, isWide = false }: FactProps): React.React
 }
 
 /** A fact whose text can be longer than its column and then breaks anywhere. No figure may do so. */
-export function TextFact({ name, children, isWide }: FactProps): React.ReactElement {
+export function TextFact({ name, children }: FactProps): React.ReactElement {
   return (
-    <Fact name={name} isWide={isWide}>
+    <Fact name={name}>
       <span className={styles.text}>{children}</span>
     </Fact>
   );

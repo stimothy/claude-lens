@@ -65,8 +65,7 @@ export function GrowthOfSession(props: GrowthOfSessionProps): React.ReactElement
   }, [server, id, isNotFound]);
 
   return (
-    <section>
-      <h2 className={styles.heading}>{WORDING.overTime}</h2>
+    <>
       <div className={keepsSpace ? styles.awaited : undefined}>
         <AnswerNotices
           state={stateOf(isAwaited, stateOfAnswer, failureOfSession)}
@@ -90,7 +89,7 @@ export function GrowthOfSession(props: GrowthOfSessionProps): React.ReactElement
           formats={formats}
         />
       )}
-    </section>
+    </>
   );
 }
 

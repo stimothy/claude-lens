@@ -32,6 +32,7 @@
 .note {
   margin: var(--distance-tiny) 0 0;
   color: var(--color-text-muted);
+  font-size: var(--font-size-small);
 }
 
 /*
@@ -40,7 +41,7 @@
  */
 .drawing {
   grid-template-rows: 100%;
-  height: 200px;
+  height: var(--chart-height);
   font-size: var(--font-size-small);
 }
 
