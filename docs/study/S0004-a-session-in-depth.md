@@ -3,7 +3,7 @@ id: "S0004"
 title: A session in depth
 description: "How the third milestone shows one session call by call: charts that share one window over time, calls or turns, a table of the calls, the compactions with what each saved, the API errors, the background requests, the initial prompt and the recaps."
 createdAt: 2026-12-26T19:00:33Z
-updatedAt: 2026-12-26T20:31:57Z
+updatedAt: 2026-12-26T20:41:40Z
 ---
 
 # A session in depth
@@ -122,7 +122,7 @@ Because the order is the same, a window on one axis is a window on the others. A
 
 **The turns are numbered by their rank**, as [Session store](../design/0009-session-store.md#turns) asks, so a rewind leaves no gap. Calls from before the first turn stand before number 1.
 
-**A call stands in the turn that had begun last before it was answered**, whichever turn started its agent. [D0057](../decisions/2026-12-24.md#d0057-a-turn-is-claude-codes-own-turn-and-a-queued-message-starts-none) left this open, and [D0153](../decisions/2026-12-26.md#d0153-on-the-axis-of-turns-a-call-stands-in-the-turn-that-had-begun-last-before-it) settles it. The rule goes by time for every call, compaction and error of every conversation, the main one included, and not by the turn that the history stores with a row. A call that is answered between two turns stays in the turn before, so a turn gains calls until the next prompt, and only the newest turn can still grow. The other rule would put more than half of the agents' calls before calls that came earlier, a window on turns would be none on time, and a turn long past could gain cost hours later. The chart and the table of the calls say "during turn N" and carry the sentence of the decision, because a turn here also holds the calls of agents that an earlier turn started. The decision lists the tests that change 3 needs.
+**A call stands in the highest-ranked turn that had begun before it was answered**, whichever turn started its agent. That is the turn that had begun last wherever the starts of the turns rise with their ranks. [D0057](../decisions/2026-12-24.md#d0057-a-turn-is-claude-codes-own-turn-and-a-queued-message-starts-none) left this open, and [D0153](../decisions/2026-12-26.md#d0153-on-the-axis-of-turns-a-call-stands-in-the-turn-that-had-begun-last-before-it) settles it. The rule goes by time for every call, compaction and error of every conversation, the main one included, and not by the turn that the history stores with a row. A call that is answered between two turns stays in the turn before, so a turn gains calls until the next prompt, and only the newest turn can still grow. The other rule would put more than half of the agents' calls before calls that came earlier, a window on turns would be none on time, and a turn long past could gain cost hours later. The chart and the table of the calls say "during turn N" and carry the sentence of the decision, because a turn here also holds the calls of agents that an earlier turn started. The decision lists the tests that change 3 needs.
 
 **The page holds the window** as an axis, a start and an end. An end that is left open follows a running session. A window with a set end stays where it is, and the rail shows that the session has grown. The window is not in the address, so loading the page anew shows the whole session.
 

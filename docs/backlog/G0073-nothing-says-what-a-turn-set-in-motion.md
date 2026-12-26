@@ -15,9 +15,9 @@ A person who asks what one of their turns cost gets no answer for a session with
 
 ## Details
 
-The decision D0153 puts every call in the turn of the main conversation that had begun last before the call was answered, because only that keeps one order on the axes of time, calls and turns. It leaves out what a turn set in motion: which turn started an agent, and what the agents that a turn started cost together.
+The decision D0153 puts every call in the highest-ranked turn of the main conversation that had begun before the call was answered, which is the turn that had begun last wherever the starts of the turns rise with their ranks. Only that keeps one order on the axes of time, calls and turns. It leaves out what a turn set in motion: which turn started an agent, and what the agents that a turn started cost together.
 
-The history has what this needs after a transcript is gone. An agent names the tool call that started it, the tool call names its call, and the call has its turn. Two things make the figure less plain than it sounds. An agent gets later prompts from its parent, so the work for a later message belongs to another turn than the one that started the agent. And an agent can be started in a turn that was rewound later.
+The history has what this needs after a transcript is gone, where it knows the launch: an agent names the tool call that started it, the tool call names its call, and the call has its turn. It does not know every launch. An agent can lack the tool call that started it, and a tool call can lack its call, so for some agents the turn stays unknown and the page has to say so. Two more things make the figure less plain than it sounds. An agent gets later prompts from its parent, so the work for a later message belongs to another turn than the one that started the agent. And an agent can be started in a turn that was rewound later.
 
 ## Proposed fix
 
