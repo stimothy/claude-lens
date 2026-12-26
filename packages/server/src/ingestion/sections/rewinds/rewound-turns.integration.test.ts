@@ -35,7 +35,20 @@ const VERSION_WITHOUT_THE_RULE = 3;
 
 const CASES_OF_SEVERAL_FILES: RewindCase[] = REWIND_CASES.filter(({ files }: RewindCase): boolean => files.length > 1);
 
-type Read = (store: Store, files: Transcript[]) => void;
+const STOPS: RewindStop[] = REWIND_CASES.flatMap((rewind: RewindCase): RewindStop[] =>
+  rewind.files[0].lines.slice(1).map((_line: string, index: number): RewindStop => ({ ...rewind, stop: index + 1 })),
+);
+
+const HISTORIES_OF_WHOLE_FILES = new Map<RewindCase["files"], History>();
+
+type Read = (store: Store, files: RewindCase["files"]) => void;
+
+type History = Record<string, string[]>;
+
+interface RewindStop extends RewindCase {
+  /** After how many rows of the first file the reading stops. */
+  stop: number;
+}
 
 interface RewindReading extends RewindCase {
   reading: string;
@@ -56,39 +69,26 @@ test.each([
     readWhole(store, files.toReversed()),
   ),
 ])("$about gives the same history to a reading that $reading", (rewind: RewindReading): void => {
-  const whole: Store = historyAfter(rewind, readWhole);
+  const store: Store = historyAfter(rewind, rewind.read);
 
-  const other: Store = historyAfter(rewind, rewind.read);
-
-  expect(namedContentsOf(other)).toEqual(namedContentsOf(whole));
+  expect(namedContentsOf(store)).toEqual(historyOfWhole(rewind));
 });
 
-test.each(REWIND_CASES)(
-  "$about gives the same history after a stop between any two rows",
-  (rewind: RewindCase): void => {
-    const [stopped, ...others]: RewindCase["files"] = rewind.files;
-    const whole: Record<string, string[]> = namedContentsOf(historyAfter(rewind, readWhole));
+// Each stop is a test of its own, because all of them together can reach the time limit of one test on a busy machine.
+test.each(STOPS)("$about gives the same history after a stop after row $stop", (rewind: RewindStop): void => {
+  const store: Store = historyAfter(rewind, readWithStopAt(rewind.stop));
 
-    for (let stop = 1; stop < stopped.lines.length; stop += 1) {
-      const store: Store = historyAfter(rewind, (into: Store): void => readAroundOthers(into, stopped, stop, others));
+  expect(namedContentsOf(store)).toEqual(historyOfWhole(rewind));
+});
 
-      expect({ stop, history: namedContentsOf(store) }).toEqual({ stop, history: whole });
-    }
-  },
-);
+test.each(STOPS)(
+  "$about, stored by the version before the rule, is mended by a new reading that stops after row $stop",
+  (rewind: RewindStop): void => {
+    const store: Store = historyAfter(rewind, readWithoutTheRule);
 
-test.each(REWIND_CASES)(
-  "$about, stored by the version before the rule, is mended by a new reading, wherever that one stops",
-  (rewind: RewindCase): void => {
-    const [stopped, ...others]: RewindCase["files"] = rewind.files;
-    const expected: ExpectedTurn[] = [...rewind.leftFromBefore, ...rewind.turns].toSorted(byNumber);
+    readWithStopAt(rewind.stop)(store, rewind.files);
 
-    for (let stop = 1; stop < stopped.lines.length; stop += 1) {
-      const store: Store = historyAfter(rewind, readWithoutTheRule);
-      readAroundOthers(store, stopped, stop, others);
-
-      expect({ stop, turns: turnsIn(store, rewind) }).toEqual({ stop, turns: expected });
-    }
+    expect(turnsIn(store, rewind)).toEqual([...rewind.leftFromBefore, ...rewind.turns].toSorted(byNumber));
   },
 );
 
@@ -109,6 +109,19 @@ test("a branch has a turn 1 and an initial prompt only after a rewind to the fir
   ]);
 });
 
+/** What a reading of whole files leaves. It is worked out once for the same files. */
+function historyOfWhole(rewind: RewindCase): History {
+  const known: History | undefined = HISTORIES_OF_WHOLE_FILES.get(rewind.files);
+  if (known !== undefined) {
+    return known;
+  }
+
+  const history: History = namedContentsOf(historyAfter(rewind, readWhole));
+  HISTORIES_OF_WHOLE_FILES.set(rewind.files, history);
+
+  return history;
+}
+
 function historyAfter({ files }: RewindCase, read: Read): Store {
   const store: Store = emptyStore();
   read(store, files);
@@ -118,6 +131,12 @@ function historyAfter({ files }: RewindCase, read: Read): Store {
 
 function withReading(cases: RewindCase[], reading: string, read: Read): RewindReading[] {
   return cases.map((rewind: RewindCase): RewindReading => ({ ...rewind, reading, read }));
+}
+
+/** Reads the first file up to a row, then the others as a whole and then the rest of the first one. */
+function readWithStopAt(stop: number): Read {
+  return (store: Store, [stopped, ...others]: RewindCase["files"]): void =>
+    readAroundOthers(store, stopped, stop, others);
 }
 
 function readTwice(store: Store, files: Transcript[]): void {
