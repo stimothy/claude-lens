@@ -1,5 +1,5 @@
 import type { Meta, StoryContext, StoryObj } from "@storybook/react-vite";
-import { expect, waitFor } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { LiveUpdatesInMemory } from "../live/live-updates-in-memory.test-helper";
 import { ConnectionNotice, ConnectionNoticeProps } from "./connection-notice";
@@ -18,11 +18,17 @@ async function expectEveryConnection({ canvas, mount }: StoryContext<ConnectionN
 
   live.become("lost");
   await waitFor((): Promise<void> =>
-    expect(notice).toHaveTextContent("If claude-lens was stopped, start it again. This page then goes on by itself."),
+    expect(notice).toHaveTextContent(
+      /^This page gets no updates at the moment, so what it shows can be out of date\. If claude-lens was stopped, start it again with claude-lens start\. This page then goes on by itself\.$/,
+    ),
   );
+  await expect(within(notice).getByRole("code")).toHaveTextContent(/^claude-lens start$/);
   live.become("open");
   await waitFor((): Promise<void> => expect(notice).toBeEmptyDOMElement());
   live.become("stopped");
 
-  await waitFor((): Promise<void> => expect(notice).toHaveTextContent("claude-lens has stopped."));
+  await waitFor((): Promise<void> =>
+    expect(notice).toHaveTextContent(/^claude-lens has stopped\. Start it again with claude-lens start to go on\.$/),
+  );
+  await expect(within(notice).getByRole("code")).toHaveTextContent(/^claude-lens start$/);
 }

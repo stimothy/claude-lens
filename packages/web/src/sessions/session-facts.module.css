@@ -35,3 +35,11 @@
   margin: 0.25rem 0 0;
   color: var(--color-warning);
 }
+
+.meaning {
+  margin: 1rem 0;
+}
+
+.meaning p {
+  margin: 0.5rem 0 0;
+}

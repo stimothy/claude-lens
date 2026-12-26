@@ -119,6 +119,7 @@ async function expectEveryFact({ canvas, mount }: StoryContext<SessionPageProps>
     "API calls: 1,160",
     "Agents: 3",
   ]);
+  await expect(canvas.getByText("What BITE and Cost mean")).toBeVisible();
   for (const text of ["/home/ada/work/shop", ID]) {
     const fact: HTMLElement | null = canvas.getByText(text).closest("div");
     await expect(fact?.offsetWidth).toBe(fact?.parentElement?.offsetWidth);
@@ -506,7 +507,10 @@ async function expectReadingWithoutFiles({ canvas, mount }: StoryContext<Session
   await expect(await canvas.findByText(/^The transcripts are still being read/)).toBeVisible();
   await userEvent.click(canvas.getByText(/^1 problem with telling the pages of a change/));
   await expect(canvas.getByText(/^The last one: MadeUpError MADE_UP/)).toBeVisible();
-  await expect(canvas.getAllByRole("group")).toHaveLength(1);
+  const unfolding: HTMLElement[] = canvas.getAllByRole("group");
+  await expect(unfolding).toHaveLength(2);
+  await expect(unfolding[0]).toHaveTextContent(/^1 problem with telling the pages of a change/);
+  await expect(unfolding[1]).toHaveTextContent(/^What BITE and Cost mean/);
 }
 
 async function showPage(mount: StoryContext<SessionPageProps>["mount"]): Promise<ShownPage> {

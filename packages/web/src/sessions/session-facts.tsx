@@ -96,3 +96,14 @@ export function Doubts({ doubts }: DoubtsProps): React.ReactElement {
     </>
   );
 }
+
+/** One line that unfolds to what the BITE and the cost are, for whoever does not know them. It begins folded. */
+export function MeaningOfFigures(): React.ReactElement {
+  return (
+    <details className={styles.meaning}>
+      <summary>{WORDING.meaningOfFigures.line}</summary>
+      <p>{WORDING.meaningOfFigures.bite}</p>
+      <p>{WORDING.meaningOfFigures.cost}</p>
+    </details>
+  );
+}

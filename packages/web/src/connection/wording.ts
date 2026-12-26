@@ -1,7 +1,13 @@
 /** Every text about the connection to the server and the stop. This is the one place to change them. */
 export const WORDING = {
-  lost: "This page gets no updates at the moment, so what it shows can be out of date. If claude-lens was stopped, start it again. This page then goes on by itself.",
-  stopped: "claude-lens has stopped. Start it again to go on.",
+  // Each notice is one sentence or more around the command, which is shown as one.
+  lost: {
+    beforeCommand:
+      "This page gets no updates at the moment, so what it shows can be out of date. If claude-lens was stopped, start it again with ",
+    afterCommand: ". This page then goes on by itself.",
+  },
+  stopped: { beforeCommand: "claude-lens has stopped. Start it again with ", afterCommand: " to go on." },
+  startCommand: "claude-lens start",
 
   stop: "Stop claude-lens",
   question: "Stop claude-lens?",

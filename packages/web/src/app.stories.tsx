@@ -100,7 +100,8 @@ async function walkThroughByKeyboard({ canvas, mount }: StoryContext<AppProps>):
   const links: HTMLElement[] = ["claude-lens", "First", "Second", "Older sessions"].map((name: string): HTMLElement =>
     canvas.getByRole("link", { name }),
   );
-  for (const next of [skip, ...links.slice(0, 1), theme, colors, stop, ...links.slice(1)]) {
+  const meaning: HTMLElement = canvas.getByText("What BITE and Cost mean");
+  for (const next of [skip, ...links.slice(0, 1), theme, colors, stop, meaning, ...links.slice(1)]) {
     await userEvent.tab();
     await expect(next).toHaveFocus();
     await expect(getComputedStyle(next)).toMatchObject({ clipPath: "none", outlineStyle: "solid" });
@@ -329,7 +330,9 @@ async function stopTheServer({ canvas, mount }: StoryContext<AppProps>): Promise
   await userEvent.click(canvas.getByRole("button", { name: "Stop" }));
   api.stops.answer({ stopping: true });
 
-  await expect(await canvas.findByText("claude-lens has stopped. Start it again to go on.")).toBeVisible();
+  await expect(await canvas.findByText(/^claude-lens has stopped/)).toHaveTextContent(
+    "claude-lens has stopped. Start it again with claude-lens start to go on.",
+  );
   await expect(canvas.queryByRole("dialog")).toBeNull();
   await expect(canvas.getByRole("listitem")).toHaveTextContent("Not known whether it runs");
   await expect(live.connection).toBe("stopped");

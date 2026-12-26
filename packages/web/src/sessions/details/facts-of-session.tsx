@@ -1,5 +1,5 @@
 import { Formats } from "../../figures";
-import { Doubts, Fact, Facts, Moment, RunningMark, TextFact } from "../session-facts";
+import { Doubts, Fact, Facts, MeaningOfFigures, Moment, RunningMark, TextFact } from "../session-facts";
 import { biteOf, costOf, doubtsOf, modelsOf, projectOf } from "../session-figures";
 import { WORDING } from "../wording";
 import { RunningState, SessionDetails } from "@claude-lens/contract";
@@ -41,6 +41,7 @@ export function FactsOfSession({ session, running, formats }: FactsOfSessionProp
         <Fact name={WORDING.agents}>{formats.count(session.agents)}</Fact>
       </Facts>
       <Doubts doubts={[...doubtsOf(session, formats, session.missingPrices), ...missingRowsOf(session, formats)]} />
+      <MeaningOfFigures />
     </>
   );
 }

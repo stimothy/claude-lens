@@ -3,12 +3,18 @@ id: "0016"
 title: Session pages
 description: "What the pages of the web app show of the sessions, what they say of what is not known, and what they do when the server gives no answer."
 createdAt: 2026-12-25T05:44:33Z
-updatedAt: 2026-12-25T13:41:09Z
+updatedAt: 2026-12-26T05:55:18Z
 ---
 
 # Session pages
 
-The topic `sessions` of the [web app](0010-web-app.md) holds two pages: the list of the sessions, and the page behind each entry, which shows what is known of one session. The code of each stands in a folder of its own, `list/` and `details/`. What both show in the same way stands beside these folders, so that a session never says one thing in the list and another on its page: the title, the cost and the BITE, the reasons to doubt them, whether the session runs, and the notices when the server gives no answer.
+The topic `sessions` of the [web app](0010-web-app.md) holds two pages: the list of the sessions, and the page behind each entry, which shows what is known of one session. The code of each stands in a folder of its own, `list/` and `details/`. What both show in the same way stands beside these folders, so that a session never says one thing in the list and another on its page: the title, the cost and the BITE, the reasons to doubt them, [what the two figures mean](#what-the-two-figures-mean), whether the session runs, and the notices when the server gives no answer.
+
+## What the two figures mean
+
+BITE is a word that nobody knows from elsewhere, and somebody with a subscription could take the cost for money that was paid. Both pages therefore hold the line "What BITE and Cost mean". It begins folded and unfolds to one text for each figure: how [BITE](0005-pricing.md#bite-and-cost) weights the tokens, and that the cost follows the prices of the API, leaves out the charge for web searches and is only an estimate for somebody with a subscription. It is a native `details` element, so it works with the keyboard and with touch.
+
+The line stands beside the figures and moves none of them far. In the list it stands once, between the notices and the first session, and only while the list shows a session. On the page of a session it stands below the facts and the reasons to doubt them, so it moves only the charts and what follows when it unfolds.
 
 ## The list of sessions
 
@@ -46,6 +52,7 @@ The address `/sessions/:id` holds the ID that Claude Code gave the session. The 
 - the start, the last activity and **the time between the two**. Pauses are in it, and it is not the time that the session worked. While a session runs it does not tick, but follows the last activity. It is written with its largest unit and the next smaller one, such as "2 hr 53 min", and rounded down;
 - the models, the number of API calls and the number of agents that the session has started;
 - the reasons to doubt the figures, one sentence each;
+- [what the two figures mean](#what-the-two-figures-mean), in a line that unfolds;
 - [how the BITE and the cost grew](#how-a-session-grew), as two charts;
 - a table of the tokens by kind, for all calls and for the last call of the main conversation.
 
@@ -124,4 +131,4 @@ While a newer answer for the charts is only on its way, the amount above a chart
 
 ## Where the look stands
 
-The look of both pages is provisional, and each part of it stands in one place: an entry of the list in `list/session-entry.tsx`, the facts of a single session in `details/facts-of-session.tsx`, its tokens in `details/table-of-tokens.tsx`, its growth in `details/over-time/`, the charts in `charts/totals-over-time.tsx`, the look of the facts on both pages in `session-facts.module.css`, every text in `wording.ts`, the size of a part of the list in `list/list-of-sessions.tsx`, and the formats in `figures/formats.ts`. Amounts and times follow the language and the time zone of the browser. The texts of the app are English.
+The look of both pages is provisional, and each part of it stands in one place: an entry of the list in `list/session-entry.tsx`, the facts of a single session in `details/facts-of-session.tsx`, its tokens in `details/table-of-tokens.tsx`, its growth in `details/over-time/`, the charts in `charts/totals-over-time.tsx`, the look of the facts on both pages and of the line on the two figures in `session-facts.module.css`, every text in `wording.ts`, the size of a part of the list in `list/list-of-sessions.tsx`, and the formats in `figures/formats.ts`. Amounts and times follow the language and the time zone of the browser. The texts of the app are English.
