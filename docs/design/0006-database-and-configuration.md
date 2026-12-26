@@ -3,7 +3,7 @@ id: "0006"
 title: Database and configuration
 description: "Where the tool keeps its files and who may read them, what the user can set, how only one server at a time uses the history, how the server opens its SQLite database, how migrations bring the tables up to date, and how a copy from before a migration is made, kept and put back."
 createdAt: 2026-12-24T08:04:10Z
-updatedAt: 2026-12-26T11:52:42Z
+updatedAt: 2026-12-26T12:19:22Z
 ---
 
 # Database and configuration
@@ -159,7 +159,7 @@ SQLite would write into an empty file that already has the name, and a renamed f
 
 #### Which copies are kept
 
-The newest two confirmed copies are kept. Once the migrations after a new copy have succeeded, `DatabaseBackup` gives it its final name and removes every older confirmed one but the newest before it. While the migrations run there are therefore three copies, each about as large as the database. When the migrations fail and are undone, it removes the copy that it has just made, because the database is what it was, and the confirmed copies stay. Otherwise each new try would leave a copy.
+The newest two confirmed copies are kept. Once the migrations after a new copy have succeeded, `DatabaseBackup` gives it its final name and removes every older confirmed one but the newest before it. When the migrations fail and are undone, it removes the copy that it has just made, because the database is what it was, and the confirmed copies stay. Otherwise each new try would leave a copy.
 
 **A server that is killed can leave an unfinished or an unconfirmed copy.** The next start puts this in order as soon as it knows the version of the database, also when there is nothing to migrate:
 
@@ -167,11 +167,30 @@ The newest two confirmed copies are kept. Once the migrations after a new copy h
 2. It removes what is unfinished, with the journal that SQLite leaves beside it.
 3. If there is something to migrate, it makes a new copy. Once that has passed its check, it removes every other unconfirmed copy, whatever its version.
 
-An unconfirmed copy at the version of the database stays until the third step, because the migrations after it were undone and the new copy holds at least the same. So three copies stay after a killed start, two confirmed and one unconfirmed, however many starts are killed in a row. The next start has four for a moment, until the new one is checked, and two in the end. A kill between the renaming and the removal leaves three confirmed copies, until the next copy is confirmed.
+An unconfirmed copy at the version of the database stays until the third step. The migrations after it were undone, so as long as the database is still the same history, the new copy holds at least the same. [What is not caught](#what-is-not-caught) tells when it is not.
+
+**How many copies there can be.** Each is about as large as the database. With two confirmed copies to begin with, these are the most:
+
+| What happened | Files that stay | Files at once in the next start that migrates |
+| --- | --- | --- |
+| No start was killed | 2 | 3 |
+| One start was killed while it made or checked the copy | 3, one of them unfinished | 3 |
+| One start was killed while it migrated | 3, one of them unconfirmed | 4 |
+| Any number of starts were killed in these ways | 4: two confirmed, one unconfirmed and one unfinished | 4 |
+
+There is one exception. A start that is killed in the instant between a renaming and the removals right after it leaves one more file each time, without a fixed limit.
+
+**How long they stay** depends on the kind:
+
+- An unfinished copy goes at the next start that can read the version of the database and knows it, also one of an older version of the tool that makes copies.
+- An unconfirmed copy goes when the next start that has something to migrate has checked its new copy. A start that has nothing to migrate leaves it, or confirms it when its migrations had succeeded.
+- Confirmed copies beyond the newest two go when the next copy is confirmed.
+
+Whatever was left, an update of the tables that goes well ends with at most two copies.
 
 **Unconfirmed copies do not count among the two**, because starts that are killed would otherwise fill both places with the same state and push out the copies from before earlier migrations. No confirmed copy is removed for having the same version as a new one either. It can hold another history: after [the way back](#the-way-back), or when an older version of the tool has begun a new history, the database reaches the same version again.
 
-`DatabaseBackup` renames and removes only files in `backups` whose whole name has one of the three forms, and nothing else that lies there. A copy that cannot be removed or renamed is written to the terminal or the log, and the start goes on. One that cannot be renamed stays unconfirmed, no older one goes for it, and the line about the copy gives the name that it has. The next start tries again.
+`DatabaseBackup` renames and removes only files in `backups` whose whole name has one of the three forms, and nothing else that lies there. A copy that cannot be removed or renamed is written to the terminal or the log, and the start goes on. One that cannot be renamed stays unconfirmed, no older one goes for it, and the line about the copy gives the name that it has. The same holds when another file has the final name already, which only a person can have put there. It is not replaced, and the report names that file as what is in the way.
 
 The copies can be deleted by hand at any time, one by one or with the folder `backups`. The history does not need them.
 
@@ -181,8 +200,8 @@ A person puts a copy back, because no command does. It takes these steps:
 
 1. Stop the server with `claude-lens stop`.
 2. Move `history.db` into a new folder inside the data folder, together with `history.db-wal`, `history.db-shm` and `history.db-journal`, whichever are there. **They belong together.** If one of them stayed, SQLite would replay it into the copy. That can bring the wrong migration back without an error, or leave a database that cannot be read. If one were deleted, the rows that a killed server saved last could be lost, because they stand only in the log. The new folder lies inside the data folder because that alone [keeps other users out](#who-may-read-it).
-3. Copy the file from `backups` into the data folder and name it `history.db`. A copy whose name ends in `.unconfirmed` is as good for this as any other, and one that ends in `.unfinished` is not. Copy the file rather than move it, so that it stays in `backups`.
-4. Go back to the version of claude-lens that was used before the update, install and build it, and start it. The version that made the copy would migrate the database in the same wrong way again. The [README](../../README.md#going-back-to-a-copy) has the commands for this, and for the return to the newest version once it is corrected.
+3. Copy the file from `backups` into the data folder and name it `history.db`. A copy whose name ends in `.unconfirmed` is as good for this as any other, and one that ends in `.unfinished` is not. Copy the file rather than move it, so that it stays in `backups`. Whoever takes another one than the unconfirmed copy [saves that one first](#what-is-not-caught).
+4. Go back to the version of claude-lens that was used before the update, install and build it, and start it. The version that made the copy would migrate the database in the same wrong way again. The [README](../../README.md#going-back-to-a-copy) has the commands for all of this, and for the return to the newest version once it is corrected.
 
 The folder with the old files holds the same kinds of text as the history. It can be deleted when nobody needs it any more.
 
@@ -202,6 +221,7 @@ SQLite can change a table only in a few ways. For any other change, a migration 
 - **A change of the version while a connection is open.** The version is checked only when the database is opened. What keeps a newer server from migrating the database under an older one is [the lock on the folder](#one-server-at-a-time) alone, so a program that opens the database for writing without it can do harm.
 - **A migration that is wrong but does not fail.** The transaction protects against a failure and not against a mistake in the SQL. The tool does not notice the mistake. A person does, and has [the way back](#the-way-back) as long as the copy is kept.
 - **A way back right after a kill between the migrations and the renaming.** When the server is killed exactly then, the copy is still unconfirmed although its migrations have succeeded. The next start of the same version of the tool confirms it. If a person goes [back](#the-way-back) to a copy of that version before any such start, the database is at the version of the unconfirmed copy again, so nothing tells that its migrations had succeeded. The copy then stays unconfirmed, and the next new copy removes it.
+- **An unconfirmed copy that is the only good copy of an old history.** A start that is killed during its migration leaves such a copy. If a new history is then begun at the same version, or an older copy is put back, the database is no longer the history that the unconfirmed copy holds. Nothing tells the tool so, and the next update removes that copy once its own new copy is checked, even if the migrations of that update then fail. After a killed start, a person who wants to do either of the two therefore first copies the unconfirmed file out of `backups` to another place inside `.claude-lens`, under a name such as `copy-before-the-update.db`. The tool never touches it there.
 - **A full disk and Windows.** Neither was tried with a copy. A disk that is full should end the start like any other failed copy.
 
 ## How it is tested

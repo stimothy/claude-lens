@@ -310,7 +310,7 @@ test.each<[string, Migration[], string[]]>([
   },
 );
 
-test("an unconfirmed copy never replaces a file that has its final name already", (): void => {
+test("a file that has the final name of an unconfirmed copy is not replaced, and is named as what is in the way", (): void => {
   const report: Mock<ErrorReport> = vi.fn();
   const shelf: Shelf = shelfWith({ report });
   leaveCopies(shelf.plan.folder, NAME);
@@ -321,6 +321,13 @@ test("an unconfirmed copy never replaces a file that has its final name already"
   expect(readdirSync(shelf.plan.folder)).toEqual([NAME, UNCONFIRMED]);
   expect(statSync(join(shelf.plan.folder, NAME)).size).toBe(0);
   expect(report).toHaveBeenCalledTimes(1);
+  const error: unknown = report.mock.calls[0]?.[0];
+  expect(error).toMatchObject({
+    name: "BackupFolderError",
+    message: `${NAME} in the folder backups of .claude-lens is in the way of a copy that should get this name. Move it elsewhere.`,
+  });
+  // The words of a refused start would be untrue here, because the server goes on.
+  expect(error).not.toHaveProperty("cause");
 });
 
 test("a start that has nothing to migrate leaves an unconfirmed copy of the same version as it is", (): void => {

@@ -107,17 +107,21 @@ export class DatabaseBackup {
 
   /**
    * Gives an unconfirmed copy its final name, and then removes all other confirmed ones but the newest before it. When it
-   * cannot be renamed, it does not count yet, so no other one goes for it.
+   * cannot get that name, it does not count yet, so no other one goes for it.
    *
    * @returns the name that the copy has now.
    */
   private confirm(name: string): string {
     const unconfirmedName: string = unconfirmedNameOf(name);
+    if (this.isTaken(name)) {
+      this.plan.report(new BackupFolderError("inTheWay", name));
+
+      return unconfirmedName;
+    }
     try {
-      this.refuseTakenNames(name);
       renameSync(this.pathOf(unconfirmedName), this.pathOf(name));
     } catch (error: unknown) {
-      this.plan.report(new BackupFolderError("rename", unconfirmedName, error));
+      this.plan.report(new BackupFolderError("notRenamed", unconfirmedName, { cause: error }));
 
       return unconfirmedName;
     }
@@ -127,14 +131,18 @@ export class DatabaseBackup {
   }
 
   /**
-   * Looks before anything is written, because SQLite writes into a file that is empty, and a renamed file replaces any.
+   * Looks before a copy is made, because SQLite writes into a file that is empty, and a renamed file replaces any.
    *
    * @throws {@link BackupError} if a file has one of the names.
    */
   private refuseTakenNames(...names: string[]): void {
-    if (names.some((name: string): boolean => existsSync(this.pathOf(name)))) {
+    if (names.some((name: string): boolean => this.isTaken(name))) {
       throw new BackupError("nameTaken");
     }
+  }
+
+  private isTaken(name: string): boolean {
+    return existsSync(this.pathOf(name));
   }
 
   private copyTo(name: string): void {
@@ -173,7 +181,7 @@ export class DatabaseBackup {
     try {
       rmSync(this.pathOf(name), { force: true });
     } catch (error: unknown) {
-      this.plan.report(new BackupFolderError("remove", name, error));
+      this.plan.report(new BackupFolderError("notRemoved", name, { cause: error }));
     }
   }
 
@@ -182,7 +190,7 @@ export class DatabaseBackup {
     try {
       return this.readFileNames();
     } catch (error: unknown) {
-      this.plan.report(new BackupFolderError("remove", "What is no longer needed", error));
+      this.plan.report(new BackupFolderError("notRemoved", "What is no longer needed", { cause: error }));
 
       return [];
     }

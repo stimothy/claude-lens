@@ -39,34 +39,39 @@ To update, stop the server first, because no command works while the tool is bei
 
 Besides figures, names and paths, the history keeps four kinds of text from your sessions: the first prompt of each session, its titles, its recaps and the descriptions of its agents. They stay there after Claude Code has deleted its own transcript of the session. On macOS and Linux, claude-lens closes the folder `.claude-lens` to every other user of the computer.
 
-After an update, claude-lens sometimes has to change how its history is stored. It copies the history before that into the folder `backups` in `.claude-lens`, says where the copy is, and keeps the newest two copies. If claude-lens is killed meanwhile, a third one can stay until the next start that goes well, with a name that ends in `.unconfirmed`. Each is about as large as the history itself, and still holds the four kinds of text as they were on its day, also those that the history has replaced or erased since. The first start after such an update can take half a minute or longer when the history is large. You can delete the copies, or the whole folder `backups`, whenever you like.
+After an update, claude-lens sometimes has to change how its history is stored. It copies the history before that into the folder `backups` in `.claude-lens`, says where the copy is, and keeps the newest two copies. If claude-lens is killed meanwhile, more can stay, as a rule at most two whose names end in `.unconfirmed` or `.unfinished`, until it has changed the history once without an interruption. Each is about as large as the history itself, and still holds the four kinds of text as they were on its day, also those that the history has replaced or erased since. The first start after such an update can take half a minute or longer when the history is large. You can delete the copies, or the whole folder `backups`, whenever you like.
 
 ### Going back to a copy
 
-If the history turns out to be damaged after an update, you can go back to a copy. The commands are those for macOS and Linux.
+If the history turns out to be damaged after an update, you can go back to a copy. The commands are those for macOS and Linux, in the shells zsh and bash.
 
 1. Stop the server with `claude-lens stop`.
-2. Move `history.db` into a new folder inside `.claude-lens`, together with the files `history.db-wal`, `history.db-shm` and `history.db-journal`, whichever are there. Delete none of them, because `history.db-wal` can hold what was saved last. Leave none of them behind either, because SQLite would mix it into the copy and could damage it. Outside of `.claude-lens`, other users of the computer could read them.
-3. Copy the file from `backups` to `.claude-lens` and name it `history.db`. A copy whose name ends in `.unconfirmed` is as good as any other, but take none that ends in `.unfinished`. Copy it rather than move it, so that it stays in `backups`:
+2. Move `history.db` into a new folder inside `.claude-lens`, together with the files `history.db-wal`, `history.db-shm` and `history.db-journal`, whichever are there. Delete none of them, because `history.db-wal` can hold what was saved last. Leave none of them behind either, because SQLite would mix it into the copy and could damage it. Outside of `.claude-lens`, other users of the computer could read them. These commands do it, and name the new folder after the time:
 
    ```sh
    cd ~/.claude-lens
-   mkdir set-aside && mv history.db* set-aside/
-   cp backups/<name of the copy> history.db
+   aside=set-aside-$(date +%Y-%m-%dT%H-%M-%S)
+   mkdir "$aside" && mv history.db* "$aside"/
    ```
 
-4. Go back to the version of claude-lens that you had before the update, because the newer one would change the copy in the same way. In your checkout, `git reflog --date=iso` lists what you had there and when, the newest first. Find the line of the `pull` that brought the update. The line below it begins with the commit from before:
+3. Choose a copy in `backups`. Its name tells when it was made, in UTC. One whose name ends in `.unconfirmed` is as good as any other, but take none that ends in `.unfinished`. If you take another one although there is one that ends in `.unconfirmed`, first copy that one into the new folder too, because the next update removes it from `backups`.
+4. Copy the file to `.claude-lens` and name it `history.db`, with its name in place of `NAME_OF_THE_COPY`. Copy it rather than move it, so that it stays in `backups`:
 
    ```sh
-   git reflog --date=iso
-   git switch --detach <commit>
-   npm ci --ignore-scripts
-   npm run build
+   cd ~/.claude-lens
+   cp -n backups/NAME_OF_THE_COPY history.db
    ```
 
-5. Start the server again.
+   If the name was wrong, enter the last command again with the right one. It never replaces a `history.db` that is still there, and does not always say so. If anything else goes wrong, begin again with step 2, which moves what is there into another new folder.
+5. Go back to the version of claude-lens that you had before the update, because the newer one would change the copy in the same way. In your checkout, `git reflog --date=iso` lists what you had there and when, the newest first. Find the line of the `pull` that brought the update. The line below it begins with the commit from before. Put it in place of `COMMIT`:
 
-Once a corrected version is out, stop the server, run `git switch master`, and update as usual. You can delete the folder `set-aside` when you no longer need it. It holds the same kinds of text as the history. [The way back](docs/design/0006-database-and-configuration.md#the-way-back) explains what you can lose.
+   ```sh
+   git switch --detach COMMIT && npm ci --ignore-scripts && npm run build
+   ```
+
+6. Start the server again, but only if the last command went through. Otherwise the newer version is still there.
+
+Once a corrected version is out, stop the server, run `git switch master`, and update as usual. You can delete the folders whose names begin with `set-aside-` when you no longer need them. They hold the same kinds of text as the history. [The way back](docs/design/0006-database-and-configuration.md#the-way-back) explains what you can lose.
 
 ### Removing the history
 
