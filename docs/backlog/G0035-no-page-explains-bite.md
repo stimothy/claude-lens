@@ -7,7 +7,7 @@ foundBy: Recruit
 createdAt: 2026-12-25T23:39:52Z
 ---
 
-# BITE is explained nowhere that a user looks
+# No page explains BITE
 
 ## Impact
 

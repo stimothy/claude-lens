@@ -21,4 +21,4 @@ The pages show "Cost" with an amount such as "$36.10", and above the chart "Cost
 
 ## Proposed fix
 
-In the web app, show one short line, such as "Cost is what the tokens cost at API prices, not what a subscription pays." It belongs together with the line of [G0035](G0035-bite-is-explained-nowhere-a-user-looks.md), and its words are the Commander's to change.
+In the web app, show one short line, such as "Cost is what the tokens cost at API prices, not what a subscription pays." It belongs together with the line of [G0035](G0035-no-page-explains-bite.md), and its words are the Commander's to change.
