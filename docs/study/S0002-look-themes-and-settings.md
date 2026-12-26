@@ -3,7 +3,7 @@ id: "S0002"
 title: Look, themes and settings
 description: "How the second milestone brings the visual design, the logo, the final colors in eight sets and a page for the settings, starting with drafts from which the Commander picks."
 createdAt: 2026-12-26T06:38:54Z
-updatedAt: 2026-12-26T07:09:48Z
+updatedAt: 2026-12-26T07:57:36Z
 ---
 
 # Look, themes and settings
@@ -114,7 +114,7 @@ Where a draft shows an option that needs more than style, such as a table for th
 
 The distances, corners and font sizes become named values in one file beside the theme, as the colors are. A small topic `look` holds the pieces that every page shares: the button, the field with a list, the box of a notice and the common rules of a table. This changes nothing that a user sees, needs no pick, and makes the final look a matter of few files. It closes G0043.
 
-A font of its own would need a file in the project, and an icon library a package. Both are the Commander's to allow, so questions 2 and 3 ask before the drafts are drawn.
+A font of its own needs files in the project, and an icon library a package. The Commander has allowed both: each draft is drawn in an open-source font of its own, of which the picked one stays ([D0121](../decisions/2026-12-26.md#d0121-each-draft-of-the-look-has-a-font-of-its-own-and-the-pick-decides-which-one-stays)), and the icons come from `lucide-react` ([D0122](../decisions/2026-12-26.md#d0122-the-icons-of-the-web-app-come-from-the-package-lucide-react)).
 
 ### The logo and the tab
 
@@ -199,57 +199,23 @@ flowchart TD
 
 ## Questions
 
-The Commander's come first, in the order in which they are needed. The first six can be answered in one line, such as "1A, 2A, 3A, 4A, 5A, 6A", and 7 and 8 once the pictures are there. The priorities take the start of this milestone as the current work.
+The Commander's come first, in the order in which they are needed. Questions 7 and 8 can be answered once the pictures are there. The priorities take the start of this milestone as the current work.
 
-All of them are logged. Questions 1 to 3 are [Q0015](../questions/Q0015-drafts-of-the-look-and-what-they-may-use.md), and question 6 is [Q0016](../questions/Q0016-what-is-read-of-the-settings-of-claude-code.md). Questions 4 and 5 answer points of [Q0012](../questions/Q0012-look-of-the-list-of-sessions.md) and [Q0013](../questions/Q0013-look-of-the-page-of-a-session.md), and add no question of their own. Questions 7 and 8 are [Q0017](../questions/Q0017-which-draft-and-which-logo.md). Questions 9, 10 and 12 are [Q0018](../questions/Q0018-where-a-choice-on-the-settings-page-is-kept.md), [Q0019](../questions/Q0019-default-auto-compact-window-in-the-catalog.md) and [Q0021](../questions/Q0021-whether-the-drafts-of-the-look-are-merged.md), and question 11 is settled. Question 13 is small to undo, so the Forgemaster of change 7 decides it and reports it.
+The Commander has answered questions 1 to 6, 10 and 12. Questions 7 and 8 are [Q0017](../questions/Q0017-which-draft-and-which-logo.md), and question 9 is [Q0018](../questions/Q0018-where-a-choice-on-the-settings-page-is-kept.md). Question 13 is small to undo, so the Forgemaster of change 7 decides it and reports it.
 
 ### Before the drafts, for the Commander
 
-**1. What should the drafts be?** R1, P2. Change 5 needs to know what to draw, and a draft in a direction that the Commander dislikes is wasted.
+**1. What should the drafts be?** Settled by [D0120](../decisions/2026-12-26.md#d0120-the-look-is-drawn-in-three-drafts-called-quiet-instrument-and-bold): the three, "Quiet", "Instrument" and "Bold".
 
-- **A. The three above:** Quiet, Instrument and Bold. They differ in layout as well as color, so the choice tells much about taste.
-- **B. Only two of them,** which the Commander names. It is quicker, with less to choose from.
-- **C. The three, and one follows a product whose look the Commander likes,** which they name. It is the surest way to a look that pleases.
+**2. Does the tool bring a font of its own?** Settled by [D0121](../decisions/2026-12-26.md#d0121-each-draft-of-the-look-has-a-font-of-its-own-and-the-pick-decides-which-one-stays): yes, one open-source font. Each draft is drawn in its own, Inter, IBM Plex Sans or Geist, and the font of the picked draft stays.
 
-Recommendation: A, or C if a product comes to mind.
+**3. Where do small icons come from?** Settled by [D0122](../decisions/2026-12-26.md#d0122-the-icons-of-the-web-app-come-from-the-package-lucide-react): from the package `lucide-react`.
 
-**2. Does the tool bring a font of its own?** R1, P2. The font decides much of a look, so the drafts must be drawn in the right one. Any new font is the Commander's to allow.
+**4. Do the points on behavior stay as they are built?** Settled by [D0124](../decisions/2026-12-26.md#d0124-the-behavior-of-the-list-and-of-the-page-of-a-session-stays-as-it-is-built): all stay.
 
-- **A. No, the system's font,** as today. Nothing is added, and text looks native. The pages look slightly different on each system, and the drafts differ less in character. A font can still come later.
-- **B. Yes, one open-source font as files in the project.** The tool looks the same everywhere and more like a product of its own. It costs a download, its license text in the repository and a somewhat slower first view. The Quartermaster would name the font and its license for a second yes.
-- **C. Only in one draft,** to see whether it is worth it. The download happens for the drafts alone, and the pick decides.
+**5. What is the tab of a session called?** Settled by [D0125](../decisions/2026-12-26.md#d0125-the-tab-of-a-session-is-named-by-the-first-eight-characters-of-its-id): the first eight characters of the session ID, as built.
 
-Recommendation: A. The effect can be judged on real pages later, and nothing has to be undone then.
-
-**3. Where do small icons come from,** such as one for the settings or for light and dark? R1, P2.
-
-- **A. The project draws the few that it needs,** in the way of the logo. This fits up to about ten simple icons.
-- **B. A package of icons, such as `lucide-react`.** They are drawn by designers and match each other, for one more dependency to keep up to date.
-- **C. No icons, only words.** This is the clearest for everyone and takes the most room in a narrow header.
-
-Recommendation: A.
-
-**4. Do the points on behavior stay as they are built?** R1, P3. This answers eleven points of Q0012 and Q0013 at once, and changes 8 and 9 need it. As built, the list comes in pages of 50, is always in the true order, changes at once and without a sign, and shows the start and the last activity but no ID and no length. The button that stops the server asks first. After a stop, a page keeps its figures and goes on by itself when claude-lens is started again. "Try again" shows no sign while it asks. While a page is cut off, each session says "Not known whether it runs". The page of a session names the time from the start to the last activity, pauses included.
-
-- **A. All stay.** Nothing has shown that one of them is wrong.
-- **B. All but the ones that the Commander names,** such as "4B: Q0012 11B".
-
-Recommendation: A.
-
-**5. What is the tab of a session called?** R1, because it is about privacy, and P3. This is point 3 of Q0013. A browser keeps the names of tabs in its history, and may copy them to the servers of its maker.
-
-- **A. The first eight characters of the session ID,** as today. Nothing of a session leaves the page.
-- **B. The title of the session.** Tabs are easier to tell apart, and the browser's history then says what each session was about.
-
-Recommendation: A.
-
-**6. What may the tool read of Claude Code's settings?** R1, because the file can hold secrets, and P2. Change 4 needs it. The answers are readable for any program on this computer, as all answers of the server are.
-
-- **A. The fields on auto-compact in the user's own settings file,** and nothing else of it. The page then says what the user has set, and that a project, an administrator, a flag or a variable can override it.
-- **B. Also the settings files of each project and of an administrator.** This is right in more cases. The tool would then open files in every project folder that the history names, outside the folder of Claude Code.
-- **C. Nothing.** The page shows only the context window of each model, and leaves the wish about auto-compact unmet.
-
-Recommendation: A.
+**6. What may the tool read of Claude Code's settings?** Settled by [D0123](../decisions/2026-12-26.md#d0123-the-server-reads-only-the-auto-compact-fields-of-the-users-own-settings-file-of-claude-code): the fields on auto-compact in the user's own settings file, read by code of the server, and nothing else.
 
 ### With the drafts, for the Commander
 
@@ -271,11 +237,11 @@ The Quartermaster adds its recommendation when they exist.
 
 **9. Where is a choice on the page for the settings kept?** R3, P3. Change 10 needs it. The options are **A.** the browser, as today, with open tabs that follow each other, **B.** the tool's settings file, and **C.** both. [The page for the settings](#the-page-for-the-settings) has what each costs. Recommendation: A. It confirms D0116, needs no route that changes something, and leaves the user's file to the user. If the tool later gets a setting that the server itself needs, such as the one of [D0028](../decisions/2026-12-24.md#d0028-the-browser-opens-when-no-page-is-open), the writing of the file is decided there.
 
-**10. Does the tool know the window that Claude Code uses when nothing is set?** R3, P3. Change 4 needs it. The notes of the first study say 400,000 tokens for current models with a context window of 1 million. **A.** The catalog holds this figure for each model for which Claude's documentation gives one, and the page says "Claude Code's default" with the day it was read. It can be out of date after an update of Claude Code. **B.** The page says only that nothing is set. That is never wrong, and tells most users nothing. Recommendation: A, because the third milestone draws this window as a line in a chart. A model without a figure says that the default is not known. The script that updates the prices, which waits as a draft, must keep the new field.
+**10. Does the tool know the window that Claude Code uses when nothing is set?** Settled by [D0132](../decisions/2026-12-26.md#d0132-the-catalog-of-models-holds-the-auto-compact-window-that-claude-code-uses-by-default): the catalog holds it, and the page shows it as the default of Claude Code with the day it was read.
 
 **11. How is it checked that colors can be told apart?** Settled by [D0119](../decisions/2026-12-26.md#d0119-a-test-holds-that-the-colors-of-a-set-can-be-told-apart): a test fails below a distance of 15, as [The colors](#the-colors) describes.
 
-**12. Are the drafts merged?** R3, P2. Change 5 needs it. **A.** They stay on a branch that is deleted after the pick. The Commander then looks at them in a folder that the Quartermaster prepares. **B.** They are merged as stories and removed later. The Commander finds them in the normal checkout, for three times the review and an exception in the test on colors, which only the Commander could allow. Recommendation: A.
+**12. Are the drafts merged?** Settled by [D0131](../decisions/2026-12-26.md#d0131-the-drafts-of-the-look-stay-on-a-branch-that-is-never-merged): no, they stay on a branch that is deleted after the pick.
 
 **13. In which files does the icon of the tab come?** R5, P3. Change 7 needs it. **A.** An SVG and a PNG made from it with the project's browser, for browsers that show no SVG there. **B.** The SVG alone. Recommendation: A. If a browser needs a new attribute such as `type` to choose between the two, it is added to the list of the check knowingly.
 
