@@ -10,6 +10,7 @@ import configuration from "./vitest.config.mjs";
 // either fails in every run or is not needed.
 const LOADED_PACKAGES = [
   "@tanstack/react-query",
+  "lucide-react",
   "react",
   "react-dom",
   "react-dom/client",

@@ -1,18 +1,21 @@
 .frame {
   display: flex;
   flex-direction: column;
-  min-height: 100vh;
+  /* As high as the window with the address bar that a phone shows and hides, below which 100vh would reach. */
+  min-height: 100dvh;
   /* Breaks a word or an address that is longer than its line, which would otherwise widen the whole page. "anywhere" would
      also let the columns of a table shrink to one letter and so cut its numbers in two. */
   overflow-wrap: break-word;
 }
 
 .skip {
-  position: absolute;
-  padding: var(--distance-small) var(--distance-large);
+  position: fixed;
+  inset: 0 auto auto 0;
+  z-index: 2;
+  padding: var(--distance-medium) var(--distance-large);
   border: 0;
-  background: var(--color-action);
-  color: var(--color-action-text);
+  background: var(--color-bar);
+  color: var(--color-bar-text);
   font: inherit;
 }
 
@@ -22,34 +25,71 @@
 
 .header,
 .footer {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--distance-small) var(--distance-large);
-  padding: var(--distance-medium) var(--distance-large);
-  background: var(--color-surface);
+  position: sticky;
+  z-index: 1;
 }
 
-.tools {
+.header {
+  top: 0;
+}
+
+.bar {
   display: flex;
+  /* Only a large text in a narrow window needs a second line. */
   flex-wrap: wrap;
-  align-items: center;
-  gap: var(--distance-small) var(--distance-large);
+  align-items: stretch;
+  min-height: var(--bar-height);
+  padding-inline: var(--distance-page);
+  background: var(--color-bar);
+  color: var(--color-bar-text);
+}
+
+/* The color of the focus is too dark for the bar in the light themes. What opens from the bar stands on the page, so this
+   names only what stands on the bar itself. */
+.bar > :focus-visible,
+.skip:focus-visible {
+  outline-color: var(--color-bar-mark);
+  outline-offset: -3px;
+}
+
+/* What stands on the bar is always in view. Without this, the room that the page leaves for the bar would count for it too,
+   and the page would move with each Tab. What opens from the bar is left out, because it can scroll in itself. */
+.bar > * {
+  scroll-margin-top: calc(-1 * var(--room-for-header));
 }
 
 .home {
-  /* A line of text alone is too low for a finger to hit. */
-  padding-block: var(--distance-tiny);
-  color: var(--color-text);
-  font-weight: bold;
+  display: flex;
+  align-items: center;
+  gap: var(--distance-small);
+  min-height: 2.25rem;
+  margin-inline: calc(-1 * var(--distance-small)) auto;
+  /* Room for the outline of the focus, which stands inside the link. */
+  padding-inline: var(--distance-small);
+  color: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
 }
 
 .content {
   flex: 1;
-  padding: var(--distance-large);
+  padding: var(--distance-between-parts) var(--distance-page);
 }
 
 .footer {
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--distance-large);
+  min-height: 1.75rem;
+  padding-inline: var(--distance-page);
+  border-top: 1px solid var(--color-border);
+  background: var(--color-surface);
   color: var(--color-text-muted);
+  font-size: var(--font-size-tiny);
+  /* A little narrower, so that both texts stand on one line in a window 320 pixels wide. */
+  font-stretch: 90%;
 }

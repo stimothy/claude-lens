@@ -1,5 +1,15 @@
+.field {
+  display: grid;
+  gap: var(--distance-tiny);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}
+
 .list {
-  margin-inline-start: var(--distance-small);
+  width: 100%;
+  /* As narrow as its place, also where the longest option is wider than that. */
+  min-width: 0;
+  min-height: 2rem;
   padding: var(--distance-tiny) var(--distance-small);
   border: 1px solid var(--color-border);
   border-radius: var(--corner);

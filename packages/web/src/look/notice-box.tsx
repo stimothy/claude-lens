@@ -1,18 +1,23 @@
+import { CircleX } from "lucide-react";
+
 import styles from "./notice-box.module.css";
 
 /** What the box needs from the part of the page that it stands in. */
 export interface NoticeBoxProps {
-  /** What the notice says, or `null` while there is nothing to say. */
-  children: React.ReactNode;
+  /** Says what has failed. */
+  text: string;
+  /** What the user can do about it, such as a button. */
+  children?: React.ReactNode;
 }
 
-/**
- * A box around a notice, which a screen reader reads out when it appears. Render it also while there is nothing to say: it
- * then shows nothing and takes no room, but only a box that is there already is read out once it says something.
- */
-export function NoticeBox({ children }: NoticeBoxProps): React.ReactElement {
+/** A box that says that something has failed. A screen reader reads it out as soon as it appears. */
+export function NoticeBox({ text, children }: NoticeBoxProps): React.ReactElement {
   return (
-    <div role="status" className={styles.box}>
+    <div role="alert" className={styles.box}>
+      <p className={styles.text}>
+        <CircleX aria-hidden="true" />
+        <span>{text}</span>
+      </p>
       {children}
     </div>
   );

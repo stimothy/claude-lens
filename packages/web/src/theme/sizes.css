@@ -1,5 +1,6 @@
 /*
- * The only place that writes a distance, a corner or a font size as a figure.
+ * The only place that writes a distance, a corner or a font size as a figure. A height that more than one style sheet has to
+ * know stands here too.
  */
 :root {
   /* The scale for the space around and between things. */
@@ -31,6 +32,9 @@
   --font-size-title: 1.25rem;
   /* Beside a text of any size, because the letters of a font for code look larger. */
   --font-size-code: 0.95em;
+
+  /* The least height of the bar at the top. A large text makes the bar higher. */
+  --bar-height: 2.75rem;
 }
 
 /* A narrow window has no room to spare at its sides. */

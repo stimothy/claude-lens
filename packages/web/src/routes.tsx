@@ -2,12 +2,13 @@ import { RouteObject } from "react-router";
 
 import { ConnectionNotice, StopButton } from "./connection";
 import { framedRoutes } from "./frame";
+import { ReadingLine } from "./reading";
 import { SessionPage, SessionsPage, SessionsPageProps } from "./sessions";
 import { ThemeChoices } from "./theme";
 
 /** What the pages and their frame need from the code that starts the app. */
 export interface AppRoutesProps extends SessionsPageProps {
-  /** Keeps what the user chooses in the theme switch. */
+  /** Keeps what the user chooses in the theme menu. */
   themeChoices: ThemeChoices;
 }
 
@@ -22,6 +23,7 @@ export function appRoutes({ themeChoices, server, live, formats }: AppRoutesProp
       themeChoices,
       actions: <StopButton server={server} live={live} />,
       notice: <ConnectionNotice live={live} />,
+      state: <ReadingLine server={server} live={live} />,
     },
   );
 }

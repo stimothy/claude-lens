@@ -102,4 +102,4 @@ To remove the history, stop the server with `claude-lens stop` first, and then d
 
 ## License
 
-This project is available under the [MIT license](LICENSE). The font of its pages, IBM Plex Sans, is under a license of its own, the [SIL Open Font License 1.1](packages/web/src/theme/font/license.txt).
+This project is available under the [MIT license](LICENSE). The font of its pages, IBM Plex Sans, is under a license of its own, the [SIL Open Font License 1.1](packages/web/src/theme/font/license.txt). The icons come from [Lucide](https://lucide.dev) under the ISC license, and some of them, which Lucide took from [Feather](https://feathericons.com), under the MIT license.

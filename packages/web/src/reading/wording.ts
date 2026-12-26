@@ -1,17 +1,28 @@
-import { AgentFileProblem, FollowingProblemKind, ReadingActivity } from "@claude-lens/contract";
+import { ReadingStanding } from "./standing-of-reading";
+import { AgentFileProblem, FollowingProblemKind } from "@claude-lens/contract";
 
 /** Every text about the reading of the transcripts. This is the one place to change them. */
 export const WORDING = {
-  activity: {
+  title: "State of the reading",
+  standing: {
     following: null,
+    missingFolder: "There is no folder .claude/projects in your home folder yet. claude-lens goes on looking for it.",
+    notKnown: "Whether the transcripts are read at the moment is not known.",
     paused:
       "Reading is paused, because the history cannot be saved at the moment. It is tried again by itself, and the figures can be behind.",
     reading: "The transcripts are still being read, so sessions can be missing and figures can still grow.",
     stopped: "The transcripts are not being read at the moment, so the figures can be behind.",
-  } satisfies Record<ReadingActivity, string | null>,
-  missingFolder: "There is no folder .claude/projects in your home folder yet. claude-lens goes on looking for it.",
+  } satisfies Record<ReadingStanding, string | null>,
+  // For the line at the bottom, in which each of them has to stand beside another text in a narrow window.
+  inShort: {
+    following: "Transcripts up to date",
+    missingFolder: "No transcripts folder",
+    notKnown: "Reading not known",
+    paused: "Reading paused",
+    reading: "Reading transcripts",
+    stopped: "Reading stopped",
+  } satisfies Record<ReadingStanding, string>,
   reason: (failure: string): string => `The reason: ${failure}`,
-  notKnown: "Whether the transcripts are read at the moment is not known.",
 
   filesSetAside: (files: string, isOne: boolean): string =>
     isOne

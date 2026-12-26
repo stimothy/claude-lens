@@ -70,7 +70,7 @@ export const UnknownCalls: StoryObj<typeof GrowthOfSession> = { play: expectQues
 export const Failures: StoryObj<typeof GrowthOfSession> = { play: expectChartsToStay };
 
 /**
- * A page that is cut off, which the notice above every page says. The charts speak of nothing as now, whether a request has
+ * A page that is cut off, which the notice in the header says. The charts speak of nothing as now, whether a request has
  * failed or not, and only what holds for them is said here.
  */
 export const FailureWhileCutOff: StoryObj<typeof GrowthOfSession> = { play: expectOnlyWordOfCharts };

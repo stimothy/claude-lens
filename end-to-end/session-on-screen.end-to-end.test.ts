@@ -6,10 +6,22 @@ import { FlowArguments, test } from "./whole-flow.test-helper";
 
 const NARROW_WIDTH = 320;
 const WIDE_WIDTH = 1200;
+// What a window 1280 pixels wide and 600 high has left at a zoom of 400%, together with the narrow width.
+const LOW_HEIGHT = 150;
+const LOW_HEIGHT_FOR_LARGE_TEXT = 250;
+// The browser places an element at a fraction of a pixel, which can lie outside the window.
+const NEARLY_ALL = 0.95;
 const WHY_DASHED = "Dashed: at least this much, because calls up to there have no sure price.";
 
 /** How a line is drawn: solid where the total is sure, and dashed where it can have been higher. */
 type Line = "solid" | "dashed";
+
+/** A file of the icon of the tab, as the browser has loaded it. */
+interface IconOfTab {
+  server: string;
+  path: string;
+  sides: [number, number];
+}
 
 test("what a transcript holds reaches the screen, also what is added later", async ({
   context,
@@ -34,16 +46,63 @@ test("what a transcript holds reaches the screen, also what is added later", asy
     await expect.poll((): Promise<string[]> => page.evaluate(fontsOfPage)).toEqual(["IBM Plex Sans: loaded"]);
   });
 
+  await test.step("the tab has the icon that the app brings, in both of its files", async (): Promise<void> => {
+    // The browser of the tests shows no tab and so asks for no icon. An image is held to the same rule of the policy.
+    expect(await page.evaluate(iconsOfTab)).toEqual([
+      { server: server.address, path: expect.stringMatching(/^\/assets\/tab-icon-[\w-]+\.png$/), sides: [32, 32] },
+      { server: server.address, path: expect.stringMatching(/^\/assets\/tab-icon-[\w-]+\.svg$/), sides: [32, 32] },
+    ]);
+  });
+
   await test.step("its link leads to its page", async (): Promise<void> => {
-    await page.getByLabel("Theme").selectOption("dark");
+    await page.getByRole("button", { name: "Theme and colors" }).click();
+    await page.getByRole("combobox", { name: "Theme" }).selectOption("dark");
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("combobox", { name: "Theme" })).toBeHidden();
     await listed(page).getByRole("link").click();
     await expect(page).toHaveURL(`${server.address}/sessions/${rolls.id}`);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Rolls");
     await expect(page.getByText("Cost so far: $8.00")).toBeVisible();
   });
 
+  await test.step("every choice of the theme can be reached in a low window, also with a large text", async (): Promise<void> => {
+    await page.setViewportSize({ width: NARROW_WIDTH, height: LOW_HEIGHT });
+    await expectEveryChoiceInView(page);
+    // The menu leaves its button free, so that a press there closes it again.
+    await page.getByRole("button", { name: "Theme and colors" }).click();
+    await expect(page.getByRole("combobox", { name: "Theme" })).toBeHidden();
+    // The bar then has two lines and leaves the menu next to no room below it.
+    await page.setViewportSize({ width: NARROW_WIDTH, height: LOW_HEIGHT_FOR_LARGE_TEXT });
+    await page.evaluate((): void => void (document.documentElement.style.fontSize = "32px"));
+    await expectEveryChoiceInView(page);
+    await page.keyboard.press("Escape");
+    await page.evaluate((): void => void (document.documentElement.style.fontSize = ""));
+  });
+
+  await test.step("so can they in a browser that cannot place the menu by its button", async (): Promise<void> => {
+    const older: Page = await context.newPage();
+    await older.setViewportSize({ width: NARROW_WIDTH, height: LOW_HEIGHT });
+    await older.goto(server.address);
+    expect(await older.evaluate(applyRulesForOlderBrowser)).toBe(1);
+    for (const size of ["16px", "24px", "32px"]) {
+      await older.evaluate((text: string): void => void (document.documentElement.style.fontSize = text), size);
+      await expectEveryChoiceInView(older);
+      await expect(older.locator("[popover]"), `the menu at a text of ${size}`).toBeInViewport({ ratio: 1 });
+      await older.keyboard.press("Escape");
+    }
+    await older.close();
+  });
+
   await test.step("its solid lines are drawn in a wide and in a narrow window", async (): Promise<void> => {
     await expectChartsInBothWindows(page, [["solid"], ["solid"]]);
+  });
+
+  await test.step("the header and the footer stay in view in the middle of the long page", async (): Promise<void> => {
+    await page.evaluate((): void => window.scrollTo(0, document.documentElement.scrollHeight / 2));
+    await expect.poll((): Promise<number> => page.evaluate((): number => window.scrollY)).toBeGreaterThan(0);
+    for (const bar of [page.getByRole("banner"), page.getByRole("contentinfo")]) {
+      await expect(bar).toBeInViewport({ ratio: NEARLY_ALL });
+    }
   });
 
   const list: Page = await context.newPage();
@@ -83,6 +142,18 @@ test("what a transcript holds reaches the screen, also what is added later", asy
   });
 });
 
+/** Opens the menu of the theme, goes through it with the Tab key and expects to see each choice. */
+async function expectEveryChoiceInView(page: Page): Promise<void> {
+  // With the largest text in the lowest window, the footer lies over the button, where only the keyboard reaches it.
+  await page.getByRole("button", { name: "Theme and colors" }).press("Enter");
+  for (const name of ["Theme", "Colors"]) {
+    const choice: Locator = page.getByRole("combobox", { name });
+    await page.keyboard.press("Tab");
+    await expect(choice).toBeFocused();
+    await expect(choice).toBeInViewport({ ratio: NEARLY_ALL });
+  }
+}
+
 /**
  * Expects that a page draws the BITE and the cost of its session with these lines, first in a wide window and then in a
  * narrow one, which it leaves so. A chart library that writes a style into the page in one of these states breaks its policy.
@@ -104,6 +175,44 @@ async function expectChartsInBothWindows(page: Page, lines: Line[][]): Promise<v
 /** Runs in the page. Tells the fonts that its styles bring, and what has become of the file of each. */
 function fontsOfPage(): string[] {
   return [...document.fonts].map(({ family, status }: FontFace): string => `${family}: ${status}`);
+}
+
+/**
+ * Runs in the page. Has the browser apply what the style sheets hold for a browser that does not know position-area, and
+ * nothing of what such a browser would drop. It tells how many rules these are.
+ */
+function applyRulesForOlderBrowser(): number {
+  let applied: number = 0;
+  for (const sheet of document.styleSheets) {
+    const rules: CSSRule[] = [...sheet.cssRules]
+      .filter((rule: CSSRule): rule is CSSSupportsRule => rule instanceof CSSSupportsRule)
+      .filter(({ conditionText }: CSSSupportsRule): boolean => /^not \(position-area/.test(conditionText))
+      .flatMap(({ cssRules }: CSSSupportsRule): CSSRule[] => [...cssRules]);
+    for (const { cssText } of rules) {
+      const selector: string = cssText.slice(0, cssText.indexOf("{"));
+      sheet.insertRule(`${selector} { position-area: none; position-try-fallbacks: none; }`, sheet.cssRules.length);
+      sheet.insertRule(cssText, sheet.cssRules.length);
+      applied += 1;
+    }
+  }
+
+  return applied;
+}
+
+/** Runs in the page. Loads each icon that the page names for its tab, and tells where it comes from and how large it is. */
+async function iconsOfTab(): Promise<IconOfTab[]> {
+  const icons: HTMLLinkElement[] = [...document.querySelectorAll<HTMLLinkElement>("link[rel=icon]")];
+
+  return Promise.all(
+    icons.map(async ({ href }: HTMLLinkElement): Promise<IconOfTab> => {
+      const { origin, pathname }: URL = new URL(href);
+      const image = new Image();
+      image.src = href;
+      await image.decode();
+
+      return { server: origin, path: pathname, sides: [image.naturalWidth, image.naturalHeight] };
+    }),
+  );
 }
 
 /** Runs in the page. Tells of each chart whether its drawing is wider than the one width and narrower than the other. */

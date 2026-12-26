@@ -1,0 +1,31 @@
+.button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--distance-small);
+  min-width: 2.25rem;
+  min-height: 2.25rem;
+  padding: 0 var(--distance-medium);
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: var(--font-size-small);
+}
+
+.button:hover {
+  color: var(--color-bar-mark);
+}
+
+/* The icon grows with the text. */
+.button svg {
+  flex: none;
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+@media (width < 40rem) {
+  .word {
+    display: none;
+  }
+}

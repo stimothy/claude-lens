@@ -1,8 +1,9 @@
+import { Power } from "lucide-react";
 import { RefObject, useId, useRef } from "react";
 
 import { NoAnswerError, ServerAnswers, StopWish, useStop } from "../api";
 import { LiveUpdates } from "../live";
-import { Button } from "../look";
+import { BarButton, Button } from "../look";
 import styles from "./stop-button.module.css";
 import { WORDING } from "./wording";
 
@@ -14,7 +15,10 @@ export interface StopButtonProps {
   live: LiveUpdates;
 }
 
-/** Stops the server after a question. When the server does not agree, the question stays open and says so. */
+/**
+ * A button for the bar at the top that stops the server after a question. When the server does not agree, the question stays
+ * open and says so.
+ */
 export function StopButton({ server, live }: StopButtonProps): React.ReactElement {
   const dialog: RefObject<HTMLDialogElement | null> = useRef<HTMLDialogElement>(null);
   const keepRunning: RefObject<HTMLButtonElement | null> = useRef<HTMLButtonElement>(null);
@@ -33,7 +37,7 @@ export function StopButton({ server, live }: StopButtonProps): React.ReactElemen
 
   return (
     <>
-      <Button onClick={ask}>{WORDING.stop}</Button>
+      <BarButton name={WORDING.stop} icon={<Power aria-hidden="true" />} word={WORDING.stopWord} onClick={ask} />
       <dialog ref={dialog} className={styles.dialog} aria-labelledby={questionId}>
         <h2 id={questionId}>{WORDING.question}</h2>
         <p>{WORDING.consequence}</p>

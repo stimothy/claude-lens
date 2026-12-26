@@ -1,6 +1,6 @@
 import type { Meta, StoryContext, StoryObj } from "@storybook/react-vite";
 import { createMemoryRouter, DataRouter, RouteObject } from "react-router";
-import { expect, userEvent, waitFor } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 
 import {
   DETAILS_OF_SESSIONS,
@@ -28,6 +28,8 @@ import { SessionSummary } from "@claude-lens/contract";
 
 // In CSS pixels. The accessibility check asks for the same, but not of a field that stands inside its label.
 const LEAST_SIZE_FOR_TOUCH = 24;
+// 40rem at the usual size of text.
+const LEAST_WIDTH_FOR_WORDS = 640;
 const NEWEST: SessionListPlace = { before: null, limit: 50 };
 
 /** The first page in its frame. The Tab key reaches everything in it, and the first button leads past the header. */
@@ -54,7 +56,7 @@ export const LiveSession: StoryObj<typeof App> = { play: followOneSession };
 
 /**
  * What the server says of a change reaches the list, also when it comes during a request. When the stream is lost, a notice
- * stands above the page, and once it is open again, the page asks for everything.
+ * stands in the header, and once it is open again, the page asks for everything.
  */
 export const LiveList: StoryObj<typeof App> = { play: followTheServer };
 
@@ -86,30 +88,43 @@ async function walkThroughByKeyboard({ canvas, mount }: StoryContext<AppProps>):
   const api = new ApiInMemory();
   await mount(<App router={routerAt("/", routesTo(api, themeChoices))} />);
   api.answer(aList([aSession({ title: "First" }), aSession({ id: "second", title: "Second" })], "a-place"));
+  api.readings.answer(aReading());
   await canvas.findByRole("link", { name: "Second" });
   const skip: HTMLElement = canvas.getByRole("button", { name: "Skip to the content" });
-  const theme: HTMLElement = canvas.getByRole("combobox", { name: "Theme" });
-  const colors: HTMLElement = canvas.getByRole("combobox", { name: "Colors" });
+  const menu: HTMLElement = canvas.getByRole("button", { name: "Theme and colors" });
   const stop: HTMLElement = canvas.getByRole("button", { name: "Stop claude-lens" });
   await expect(canvas.getByRole("heading", { level: 1 })).toHaveTextContent("Sessions");
   await expect(document.head).toContainHTML("<title>Sessions - claude-lens</title>");
   await expect(canvas.getByRole("banner")).toBeVisible();
-  await expect(canvas.getByRole("contentinfo")).toBeVisible();
+  await waitFor((): Promise<void> =>
+    expect(canvas.getByRole("contentinfo")).toHaveTextContent(/^Transcripts up to date ?Runs only on this computer$/),
+  );
   await expect(getComputedStyle(skip).clipPath).not.toBe("none");
 
   const links: HTMLElement[] = ["claude-lens", "First", "Second", "Older sessions"].map((name: string): HTMLElement =>
     canvas.getByRole("link", { name }),
   );
   const meaning: HTMLElement = canvas.getByText("What BITE and Cost mean");
-  for (const next of [skip, ...links.slice(0, 1), theme, colors, stop, meaning, ...links.slice(1)]) {
+  for (const next of [skip, ...links.slice(0, 1), menu, stop, meaning, ...links.slice(1)]) {
     await userEvent.tab();
     await expect(next).toHaveFocus();
     await expect(getComputedStyle(next)).toMatchObject({ clipPath: "none", outlineStyle: "solid" });
   }
   await userEvent.tab();
   await expect(canvas.getByRole("main")).not.toHaveFocus();
+  await expect(links[0]?.querySelector("svg")).toBeVisible();
+  await expect(within(stop).getByText("Stop").offsetWidth > 0).toBe(window.innerWidth >= LEAST_WIDTH_FOR_WORDS);
+  menu.focus();
+  await userEvent.keyboard("{Enter}");
+  const theme: HTMLElement = canvas.getByRole("combobox", { name: "Theme" });
+  const colors: HTMLElement = canvas.getByRole("combobox", { name: "Colors" });
+  for (const next of [theme, colors]) {
+    await userEvent.tab();
+    await expect(next).toHaveFocus();
+    await expect(shorterSideOf(next)).toBeGreaterThanOrEqual(LEAST_SIZE_FOR_TOUCH);
+  }
   // The accessibility check asks the same of the links in the page, which may instead have enough room around them.
-  for (const pressed of [skip, ...links.slice(0, 1), theme, colors, stop]) {
+  for (const pressed of [skip, ...links.slice(0, 1), menu, stop]) {
     await expect(shorterSideOf(pressed)).toBeGreaterThanOrEqual(LEAST_SIZE_FOR_TOUCH);
   }
 
@@ -302,7 +317,7 @@ async function followTheServer({ canvas, mount }: StoryContext<AppProps>): Promi
   await expect(api.inFlight).toBe(0);
 
   live.become("lost");
-  await expect(await canvas.findByText(/^This page gets no updates at the moment/)).toBeVisible();
+  await expect(await canvas.findByText(/^No updates, so this page can be out of date/)).toBeVisible();
   await expect(canvas.getByText("Not known whether it runs")).toBeVisible();
   live.become("open");
   live.send({ kind: "everything" });
@@ -310,7 +325,7 @@ async function followTheServer({ canvas, mount }: StoryContext<AppProps>): Promi
   api.answer(aList([aSession({ title: "Third" })]));
 
   await expect(await canvas.findByRole("link", { name: "Third" })).toBeVisible();
-  await expect(canvas.queryByText(/^This page gets no updates/)).toBeNull();
+  await expect(canvas.queryByText(/^No updates/)).toBeNull();
   // The state of the reading was asked for at the start, and everything includes it.
   api.readings.answer(
     aReading({ filesSetAside: anExcerpt([{ sessionId: "made-up", agentId: null, failure: aFailure() }]) }),
@@ -412,6 +427,7 @@ async function expectMistakeOfReadingToShow({ canvas, mount }: StoryContext<AppP
   api.readings.fail(new TypeError("This request fails on purpose."));
 
   await expect(await canvas.findByRole("heading", { level: 1, name: "Something went wrong" })).toBeVisible();
+  await expect(canvas.getByRole("contentinfo")).toHaveTextContent("Reading not known");
 }
 
 function shorterSideOf(element: HTMLElement): number {

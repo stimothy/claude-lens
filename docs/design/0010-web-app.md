@@ -3,14 +3,14 @@ id: "0010"
 title: Web app
 description: "How the web app is laid out and built, what its frame gives every page, how it asks the server, how it fits a narrow screen, how its theme works and which font it brings, how it draws charts, and how it is kept from loading anything from outside."
 createdAt: 2026-12-24T11:24:00Z
-updatedAt: 2026-12-26T11:15:34Z
+updatedAt: 2026-12-26T14:33:23Z
 ---
 
 # Web app
 
-The package `packages/web` holds the pages in which a user sees their sessions. So far these are a frame, with a header, a footer and a theme that can be switched, and in it two [pages](0016-session-pages.md): the list of the sessions, and what is known of a single one. Both [update by themselves](0015-live-updates.md). The app is written in React and built with Vite into files that the [local server](0012-http-server.md) serves.
+The package `packages/web` holds the pages in which a user sees their sessions. So far these are a [frame](0023-frame-of-the-web-app.md), with a header and a footer that stay in view and a theme that can be switched, and in it two [pages](0016-session-pages.md): the list of the sessions, and what is known of a single one. Both [update by themselves](0015-live-updates.md). The app is written in React and built with Vite into files that the [local server](0012-http-server.md) serves.
 
-Its colors, its type and its sizes are those of the look that the Commander has picked, the draft called Instrument ([D0141](../decisions/2026-12-26.md#d0141-the-tool-gets-the-look-of-the-draft-instrument-with-its-logo-and-two-charts)). The frame and the pages still have the plain layout from before the pick, and there is no logo yet.
+Its colors, its type, its sizes, its frame, its logo and its notices are those of the look that the Commander has picked, the draft called Instrument ([D0141](../decisions/2026-12-26.md#d0141-the-tool-gets-the-look-of-the-draft-instrument-with-its-logo-and-two-charts)). The two pages still have the plain layout from before the pick.
 
 ## How the code is laid out
 
@@ -19,8 +19,8 @@ Each folder in `src/` is a topic, as in the server, and other topics reach it on
 | Place | What it holds |
 | --- | --- |
 | `src/look/` | The [pieces that the pages share](#the-shared-pieces), such as the button |
-| `src/theme/` | The colors, [the font](#the-font), the [named sizes](#the-named-sizes), the choice of the user and the switch for it |
-| `src/frame/` | What stands around every page, and the pages for an unknown address and for a failure |
+| `src/theme/` | The colors, [the font](#the-font), the [named sizes](#the-named-sizes), the choice of the user, and the switch for it with the menu that holds it |
+| `src/frame/` | [What stands around every page](0023-frame-of-the-web-app.md) with [the logo](0023-frame-of-the-web-app.md#the-logo-and-the-icon-of-the-tab), and the pages for an unknown address and for a failure |
 | `src/figures/` | How amounts, counts and times are written |
 | `src/charts/` | How totals over time are [drawn](#charts) |
 | `src/api/` | What the app asks the server, how it checks the answers and [when it asks](#asking-the-server) |
@@ -30,7 +30,9 @@ Each folder in `src/` is a topic, as in the server, and other topics reach it on
 | `src/first-script.ts` | What runs before the app, as [The first script](#the-first-script) explains |
 | `.storybook/` | The configuration of Storybook, and what the component tests load before the stories: the [warm-up](0018-stories-and-component-tests.md#the-warm-up) and the check that everything [fits into the window](0018-stories-and-component-tests.md#both-widths) |
 | `src/window-fit.stories.tsx` | The stories that test this check |
+| `src/bars.stories.tsx` | The stories of the header and the footer around the whole app |
 | `vite.config.mjs`, `page-head.mjs`, `content-security-policy.mjs` | The build |
+| `make-tab-icon.mjs` | Makes [the icon of the tab](0023-frame-of-the-web-app.md#the-logo-and-the-icon-of-the-tab) as a PNG, by hand and not in the build |
 
 A topic may import only the topics above it in the list `WEB_TOPICS`: the pages stand in the frame, and the frame knows no page. The topic `look` stands first, so every other one can use it and it knows none of them. The web app imports nothing from the server and no module of Node.js. The two share only the types of the answers, which stand in `packages/contract`. [Import boundaries](0004-workspace-and-checks.md#import-boundaries) describes how this is checked.
 
@@ -38,25 +40,19 @@ The compiler options differ from those of the server in three points. The code r
 
 ## The frame
 
-React Router decides by the address which page is shown. The addresses are real paths and not fragments after a `#`.
-
-`framedRoutes` in the topic `frame` takes the pages and puts them into the frame. The frame stays when a page fails: an error page takes the place of the page, and the browser's console holds the error. An address that belongs to no page gets a page that says so.
-
-The frame also takes what every page shows without knowing it: the actions at the end of the header, such as the button that stops the server, and the notice above the page. `routes.tsx` hands them in.
-
-To add a page, write a component in the folder of its topic and give it an address in `routes.tsx`. The component renders exactly one `Page`, which takes the title and sets both the main heading and the title of the browser's tab. A page whose title does not belong into the browser's history hands in another name for the tab with `tabName`. The file `index.html` holds no title, because the browser would show that one instead.
-
-A new page begins at its top, and "Back" leads to the place in the page that the user had left. React Router does this, with its component `ScrollRestoration` in the frame. It keeps the places in the browser's `sessionStorage`, which belongs to one tab and ends with it. A page that asks the server anew shows its older answer meanwhile, so the place is there at once. After the page is loaded anew no answer is held, so the page begins at its top.
+React Router decides by the address which page is shown. The addresses are real paths and not fragments after a `#`. `framedRoutes` in the topic `frame` puts every page between a header and a footer that stay in view while the page scrolls. [Frame of the web app](0023-frame-of-the-web-app.md) explains them, the logo, the icon of the tab and the small icons, and how a page is added.
 
 ## Narrow screens
 
 Every page works in a window that is 320 CSS pixels wide, on a phone as well as beside other windows on a monitor. Nothing scrolls sideways and nothing is cut off, neither at that width nor at any above it. A box inside a page does not scroll sideways either.
 
-The styles are written for the narrow window first. What stands side by side moves onto more lines when it lacks the room, so the frame needs no break point. A part of a page that does need two forms, such as the [table of the tokens](0016-session-pages.md#the-page-of-a-session), takes its form from the width of its own place, with a container query, and not from that of the window. A story can then give it a place on each side of the break point, which it cannot do with the window. `index.html` tells a phone to show the page as wide as its screen.
+The styles are written for the narrow window first. What stands side by side moves onto more lines when it lacks the room, so the frame needs no break point for its layout. Only the word "Stop" in the bar and the space at the sides of a page follow the width of the window. A part of a page that does need two forms, such as the [table of the tokens](0016-session-pages.md#the-page-of-a-session), takes its form from the width of its own place, with a container query, and not from that of the window. A story can then give it a place on each side of the break point, which it cannot do with the window. `index.html` tells a phone to show the page as wide as its screen.
 
 The frame breaks a word or an address in a running text when it is longer than its line. A table cell, an item of a flex or grid row, an item that is centered in a flex column, an `inline-block`, a `fieldset` and a button are different: they never get narrower than their longest word, so that a number in a table is not cut in two. Where such an element holds a long address, the check fails until its own style lets the address break. An item of a row needs `min-width: 0`, and each of the others needs `overflow-wrap: anywhere`.
 
 The app brings [a font of its own](#the-font), so a text is about as wide on one computer as on another. A letter that this font lacks, such as a Japanese one in the title of a session, comes from a font of the user's system, and so does a command that the user is to type. What fits must therefore have room to spare.
+
+**A large text** needs more room in the same window. With a text size of 24 pixels in a window 320 pixels wide, the bar still holds the logo, the name and both buttons on one line in the font of the app, and is 66 pixels high. In a wider font it takes a second line. The choices of the theme are in a menu at every size, which is never wider than the window. The footer takes two lines. The notice of a page that gets no updates takes seven, so that the header is then 271 pixels high and leaves little of a small screen. A story draws the frame at this size with the notice and the open menu. No story draws the other parts of a page at another size of text than the usual one.
 
 Every story is held to this, as [Both widths](0018-stories-and-component-tests.md#both-widths) and [A wide font](0018-stories-and-component-tests.md#a-wide-font) explain, so a new page needs no test of its own for it. It needs a story that shows it.
 
@@ -114,7 +110,7 @@ All colors stand in [theme.css](../../packages/web/src/theme/theme.css) as CSS c
 | `success`, `warning`, `error` | A state, such as that of a running session, which a word always says as well |
 | `series-1` to `series-5` | The lines of the charts |
 
-The colors `tint`, `line`, `bar`, `bar-text`, `bar-mark` and `series-3` to `series-5` are not used by any page yet. They wait for the parts of the picked look that are still to be built, and for the charts of the third milestone. An error is red by default and for tritan vision. For protan and deutan vision it is brown, because no red could be told apart there.
+The colors `tint` and `series-3` to `series-5` are not used by any page yet. They wait for the parts of the picked look that are still to be built, and for the charts of the third milestone. An error is red by default and for tritan vision. For protan and deutan vision it is brown, because no red could be told apart there.
 
 There are eight sets of colors. Each is a theme, light or dark, combined with the default colors or with those for one of three types of color blindness: protan, deutan or tritan. Two attributes on the root element of the page choose the set:
 
@@ -133,13 +129,13 @@ The test looks at the code and does not run it, so some colors get past it and a
 
 - a color that is put together while the app runs, such as `"r" + "ed"`;
 - a color that a library brings itself. For the charts, [their story](#charts) sees it, because it looks at what the browser shows;
-- a color in `index.html` or in an image, which the test does not read;
+- a color in `index.html` or in an image, which the test does not read. For the icon of the tab, [a test of its own](0023-frame-of-the-web-app.md#the-logo-and-the-icon-of-the-tab) does;
 - a name of the system's colors that is also an ordinary word, such as `Canvas` or `Menu`, where the nearest name around it asks for no color, or where there is none. An example is `AXIS_COLORS = { dark: "Canvas" }`. The name of a function does not count for what is handed to it, and neither does another text that is handed over with it, as in `setProperty("color", "Canvas")` and `setAttribute("stroke", "canvas")`;
 - a name of a color in a string with a word that the test does not know from the values of properties, where the nearest name around it asks for no color, or where there is none. Examples are the variables `tone = "red !important"` and `sky = "radial-gradient(circle, red, blue)"`.
 
 Every color of the theme stands in one of four blocks of [theme.css](../../packages/web/src/theme/theme.css), one for the default colors and one for each type of color blindness. The test in the [next section](#colors-that-can-be-told-apart) refuses one anywhere else, such as inside `@media`. A color there would be shown only at times, and neither that test nor the story that measures the contrast would see it.
 
-The function `light-dark()` needs Chrome 123, Firefox 120 or Safari 17.5. These versions are therefore the oldest that the app supports, which is a choice of the product and the Commander's to change. The build is told so in `cssTarget`. Without it, Vite would rewrite the pairs for older browsers, and the page would ship other styles than the ones that the stories test.
+The oldest browsers that the app supports are Chrome 123, Firefox 125 and Safari 17.5, which is a choice of the product and the Commander's to change. Chrome and Safari need these versions for the function `light-dark()`. Firefox has that function since version 120, but by what is known it has the native popover of the [menu of the theme](0023-frame-of-the-web-app.md#the-header-and-the-footer) only since 125. Without the popover, the menu would always stand open. The build is told the three versions in `cssTarget`. Without it, Vite would rewrite the pairs for older browsers, and the page would ship other styles than the ones that the stories test.
 
 ### Colors that can be told apart
 
@@ -182,13 +178,15 @@ The distances, the corners and the font sizes have names like the colors. They s
 
 The text is 15 pixels large at the usual size of text, and so are the names of facts, such as "Cost" above an amount. Small labels, so far only the heads of table columns, are 13, with the name `--font-size-tiny`. Every font size is one pixel larger than in the picked draft, so that the text is easier to read. With this text, the list of the draft, with its seven sessions, still fits into a window of 1200 by 900 pixels, and so does its page of a session, which has one chart. With the two charts that the app gets instead, each 200 pixels high as they are today, that page is 33 pixels too high. The change that builds the page of a session therefore makes the charts low enough for the page to fit. A few of the names wait for the parts of the look that are still to be built, as some of the colors do.
 
+`--bar-height` is the one height among the names. It is the least height of the bar at the top, and a browser that cannot place the menu of the bar [by its button](0023-frame-of-the-web-app.md#the-header-and-the-footer) needs it too.
+
 No other style sheet writes such a size as a figure. The test [named-sizes.test.mjs](../../named-sizes.test.mjs) looks at each `font-size`, `font`, `border-radius`, `margin`, `padding` and `gap`, with their longhands. It allows a name in `var(...)` without a value to fall back on, `0`, `auto`, `inherit`, a percentage, and a `calc(...)` over these. A length in any unit is a figure, also one that follows the text, such as `0.5lh`. The amounts of a chart need just that one, so it has the name `--distance-half-line`.
 
 Other measures stand where they are used: the width of a border, how wide or high something is, and the width at which a table changes its form. The test also misses a figure that another style sheet first puts into a custom property of its own, one in a property whose name is written with an escape, and one that a component sets through `style`. These are left to the review. It does not know which names there are either. A misspelled one is caught only once the app is built, by [the check of the built page](#what-the-check-of-the-built-page-refuses).
 
 ### How the choice is kept
 
-The switch in the header changes the two attributes at once and keeps the choice for the next visit. It keeps it through the port `ThemeChoices`, for which the start-up code picks the adapter `LocalStorageThemeChoices`. That one uses the browser's `localStorage`, under the names `claude-lens.theme` and `claude-lens.color-vision`. A stored value that the app does not know counts as no choice. The port saves the theme and the color set apart, and the adapter writes only the one that changed. A choice in one tab of the browser therefore never takes back one that was made in another, even when both save at the same moment. A tab that is open already shows the other choice after it is loaded anew.
+The switch in the menu of the header changes the two attributes at once and keeps the choice for the next visit. It keeps it through the port `ThemeChoices`, for which the start-up code picks the adapter `LocalStorageThemeChoices`. That one uses the browser's `localStorage`, under the names `claude-lens.theme` and `claude-lens.color-vision`. A stored value that the app does not know counts as no choice. The port saves the theme and the color set apart, and the adapter writes only the one that changed. A choice in one tab of the browser therefore never takes back one that was made in another, even when both save at the same moment. A tab that is open already shows the other choice after it is loaded anew.
 
 The browser keeps such a choice for one address, and the browser alone keeps it ([D0139](../decisions/2026-12-26.md#d0139-the-browser-keeps-a-choice-of-the-look-and-open-tabs-follow-it)). When the tool runs on another port, the choice starts anew, so it never lasts for a server that is started with `--port 0`. Another browser has a choice of its own, also the default browser of the system when the tool opens the page there. A browser can drop what it keeps: in a private window, when it is set to clear on quit, and possibly after some days without a visit, which nobody has checked for this address. A setting that the server has to know cannot be kept this way, and the place of the look is weighed again when the first one is built.
 
@@ -216,9 +214,11 @@ The script is written in TypeScript in `src/first-script.ts` and uses the same c
 
 The topic `look` holds what looks the same on every page, so that a change of the look is made once:
 
-- **`Button`** is what the user presses. Only the first button of the frame has a look of its own, because it lies over the header and shows only while it has the focus.
-- **`ChoiceField`** is a label with a native list, such as that of the themes. It shows the choice that it is given and keeps none itself.
-- **`NoticeBox`** is the box around the notice of a lost or a stopped server. It stays in the page while it is empty and takes no room then, because a screen reader reads out only what changes in a place that it knows already. The other notices are plain text and have no box.
+- **`Button`** is what the user presses on a page. Only the first button of the frame has a look of its own, because it lies over the header and shows only while it has the focus.
+- **`BarButton`** is what the user presses in the bar at the top: an icon with a name, and with a word beside it where there is room.
+- **`ChoiceField`** is a label above a native list, such as that of the themes. It shows the choice that it is given and keeps none itself.
+- **`Panel`** is a part of a page with a thin frame and a heading, such as that for the state of the reading. While it has nothing to show it takes no room, but what is in it stays in the page, because a screen reader reads out only what changes in a place that it knows already.
+- **`NoticeBox`** is the box that says that something has failed, with what the user can do about it. A screen reader reads it out when it appears.
 - **`tableStyles`** are the rules that the tables share. They are a style sheet and no component, because the tables hold different things and only look alike. A table takes the class `table` from there and adds one of its own, with [its form for a narrow place](#narrow-screens).
 
 A piece that has states of its own has a story. The others are seen in the stories of the pages.
@@ -242,7 +242,7 @@ A story draws both kinds of line in all eight sets of the theme. It fails when t
 
 ## Nothing from outside
 
-The app loads nothing from another address: no font, script, style or image. The font that it needs [is its own](#the-font). Three things hold it to this.
+The app loads nothing from another address: no font, script, style or image. The font and the icons that it needs are its own. Three things hold it to this.
 
 - **The page forbids it.** The build writes a content security policy into the head of `index.html`, above everything that the page loads. It allows only files from the address of the page itself.
 - **The build leaves nothing written into the code.** Vite would turn a small image into text inside a style or a script, which the policy refuses. `assetsInlineLimit` turns this off.
@@ -253,12 +253,13 @@ The app loads nothing from another address: no font, script, style or image. The
 The check knows the few things that the page needs and refuses everything else, so nobody has to foresee what could go wrong. [built-page.mjs](../../built-page.mjs) holds the list. A page passes when all of these hold:
 
 - **It starts as the build writes it:** with the opening of the document, the whole policy as the project wrote it, and the first script in the form for which the browser waits. Nothing but white space stands above or between them, and only the characters that HTML counts as such. A browser would ignore a policy in a comment or in the body, and one further down would not hold for what stands above it.
-- **Below that, it holds only known elements with known attributes,** and every script has a `src` and nothing but white space between its tags. A browser reads no element there, so an element that the page needs could otherwise be missing without being noticed. A script or a style written into the page fails, and so do a `style` attribute, an attribute that runs code, such as `onclick`, and a `<meta>` that sends the browser to another address, which the policy would not stop. An element or an attribute that the page newly needs is added to the list knowingly.
+- **Below that, it holds only known elements with known attributes,** and every script has a `src` and nothing but white space between its tags. A browser reads no element there, so an element that the page needs could otherwise be missing without being noticed. A script or a style written into the page fails, and so do a `style` attribute, an attribute that runs code, such as `onclick`, and a `<meta>` that sends the browser to another address, which the policy would not stop. An element or an attribute that the page newly needs is added to the list knowingly, as `type` and `sizes` were for the icon of the tab.
 - **It tells a phone how wide it is,** with the one `<meta name="viewport">` that the check knows. Without it, a phone lays the page out for a wide screen and shows it small. Any other `<meta>` with a name fails, also one that would keep the user from zooming.
+- **It names [the icon of the tab](0023-frame-of-the-web-app.md#the-logo-and-the-icon-of-the-tab) twice,** as an SVG and as a PNG, each with its type.
 - **Every address names a file of the build.** In the page, these are the attributes `src` and `href`. In the styles, they are every `url()` and every quoted text that holds `/`, `\` or `:`, wherever it stands, such as in `@import` or `image-set()`. No address of another server can be written without one of these three characters. A file that is named without them in `image-set()`, and is missing, is not noticed. There, an address that starts with `#` may stand too, because it points into the page itself.
 - **The styles hold nothing that the check cannot read.** It refuses a backslash outside a quoted text, because CSS reads `u\72l(` as `url(` and an escape could so hide an address. It refuses a quote without its partner and a `url()` whose bare address holds a quote, a space or a parenthesis, because what follows would be read wrongly. A comment may hold all of these. The check does not learn the spellings but refuses them all, and the build writes none today.
 - **The pairs of the theme were not rewritten.**
-- **Every name that the styles use has a value.** For each `var(--...)`, one of the built style sheets has to give the name a value, also when there is another value to fall back on. A browser would drop the whole value without a word, so a misspelled distance would be 0. The check also fails when the app no longer loads `sizes.css` or `theme.css`. Only `--space-above` and `--time-axis` are left out, because the charts set them while the page runs. A name in a component, such as the color of an axis, is not checked.
+- **Every name that the styles use has a value.** For each `var(--...)`, one of the built style sheets has to give the name a value, also when there is another value to fall back on. A browser would drop the whole value without a word, so a misspelled distance would be 0. The check also fails when the app no longer loads `sizes.css` or `theme.css`. Only `--space-above` and `--time-axis`, which the charts set while the page runs, and `--room-for-header`, which [the frame](0023-frame-of-the-web-app.md#the-header-and-the-footer) sets then, are left out. A name in a component, such as the color of an axis, is not checked.
 
 The check does not look for addresses in the scripts, because the texts of React's error messages hold some that nothing loads. There, the policy alone is the guard.
 
@@ -288,10 +289,10 @@ When the user goes to another page of the app, or to another part of a list, the
 
 Everything in the frame that is pressed is at least 24 by 24 CSS pixels large, which a story measures, so that a finger can hit it. For every story, the accessibility check asks the same of what is pressed, or enough room around it, as WCAG 2.2 does. It does not ask it of a link inside a text or of a field inside its label, so the size of such a field is left to its own story.
 
-The switch is made of two native `select` elements with labels, so the browser makes them work with the keyboard. A story checks that the Tab key reaches the first button, the link, both fields and the button that stops the server in this order, and then the line that explains the figures and the links of the list. The question before a stop is a native `dialog`, so the browser keeps the focus inside it and closes it with Escape. How a native field answers the other keys is the browser's to test, and the simulated keys of a story do not reach it. Where a story has to show that a key works on what the browser itself unfolds, it presses a key of the test browser with [real-keyboard.test-helper.ts](../../packages/web/src/sessions/real-keyboard.test-helper.ts). Storybook's interface has no such keyboard, so there such a story fails when it presses the key.
+The theme switch is made of two native `select` elements with labels, in a menu that is a native `popover`. The browser so makes them work with the keyboard, closes the menu with Escape and tells a screen reader whether it is open. A story checks that the Tab key reaches the first button, the link, the button of the menu and the button that stops the server in this order, and then the line that explains the figures and the links of the list. While the menu is open, its two fields come right after its button. The question before a stop is a native `dialog`, so the browser keeps the focus inside it and closes it with Escape. How a native field answers the other keys is the browser's to test, and the simulated keys of a story do not reach it. Where a story has to show that a key works on what the browser itself unfolds, it presses a key of the test browser with [real-keyboard.test-helper.ts](../../packages/web/src/sessions/real-keyboard.test-helper.ts). Storybook's interface has no such keyboard, so there such a story fails when it presses the key.
 
-A story shows every color of the theme in all eight sets and measures the contrast from what the browser shows. It fails when `theme.css` holds a color that it does not know, and when a choice does not show the light or the dark half that it should. Text needs 4.5 to 1 on the page, on a panel and on its tint. The border, the outline of the focus and the series of a chart need 3 to 1 on the page and on a panel. What stands on the bar at the top or on a filled button needs 4.5 to 1 there. Only `line` is held to no contrast, because nothing is lost when it is not seen. The story also fails when two sets are the same. It does not look inside a block such as `@media`. It does not have to, because another test [refuses a color of the theme there](#the-theme).
+A story shows every color of the theme in all eight sets and measures the contrast from what the browser shows. It fails when `theme.css` holds a color that it does not know, and when a choice does not show the light or the dark half that it should. Text needs 4.5 to 1 on the page, on a panel and on its tint. The border, the outline of the focus and the series of a chart need 3 to 1 on the page and on a panel, and [another story](0023-frame-of-the-web-app.md) looks at the outline itself, also on the bar. What stands on the bar at the top or on a filled button needs 4.5 to 1 there. Only `line` is held to no contrast, because nothing is lost when it is not seen. The story also fails when two sets are the same. It does not look inside a block such as `@media`. It does not have to, because another test [refuses a color of the theme there](#the-theme).
 
-A screen reader is told of a notice when it appears and not again with every attempt that fails. It is not told when the list changes. The mark of a running session is a word beside its dot, so it does not depend on the color. After "Try again" has worked, the button is gone and the browser decides where the focus goes. No test uses a screen reader, or a browser other than Chromium.
+A screen reader is told of a notice when it appears and not again with every attempt that fails. It is not told when the list changes, nor when the line in the footer does, because what there is to explain of the reading stands in a notice too. The mark of a running session is a word beside its dot, so it does not depend on the color. After "Try again" has worked, the button is gone and the browser decides where the focus goes. No test uses a screen reader, or a browser other than Chromium.
 
 A test works out [whether the colors of a set can be told apart](#colors-that-can-be-told-apart) by the people it is made for. It simulates their color vision, and no such person has looked at the colors.

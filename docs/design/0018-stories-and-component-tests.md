@@ -3,7 +3,7 @@ id: "0018"
 title: Stories and component tests
 description: "What a story of the web app has to pass as a component test, at which widths and in which font it is drawn, which packages and which browser these tests need, and what Storybook sends and loads."
 createdAt: 2026-12-26T06:55:51Z
-updatedAt: 2026-12-26T10:47:02Z
+updatedAt: 2026-12-26T11:56:57Z
 ---
 
 # Stories and component tests
@@ -32,6 +32,8 @@ Every story runs twice on one page, and both runs have to pass. State that is ma
 
 In the first run of a story the window is 1200 pixels wide, and in the second one 320. The whole story runs at both widths, with its `play` function and the accessibility check, so **a `play` function has to work at both.** The message of a failure names the width of the window. An error that both runs share is printed once, with the width of the first, and is marked `(initial run, 1st repeat)`. A failure in the second run alone comes either from the narrow window or from something that the first run left behind.
 
+**A large text** is a state like any other. The story `LargeText` in [bars.stories.tsx](../../packages/web/src/bars.stories.tsx) gives the root element a font size of 24 pixels, as a user can in the settings of the browser, and draws the [frame](0023-frame-of-the-web-app.md) at both widths. It differs from the real setting in one point: a `rem` in a media query keeps its 16 pixels.
+
 At the end of each run, the check first makes sure that the window has the width of that run. Then it looks at every element of the page and refuses three things:
 
 - an element whose content is wider than itself, such as a text that does not break or a box that scrolls sideways;
@@ -48,7 +50,7 @@ The check does not notice these, which are left to the review:
 - what is cut off at the left or at the top of its box, or lies above the window;
 - something fixed that is higher than the window, or a `body` that does not scroll although its content is higher;
 - a width of `100vw`, which is too wide where the scroll bar takes room, as it does not in the tests;
-- one thing that lies over another;
+- one thing that lies over another. For what gets the focus below the header and the footer, [a story of its own](0023-frame-of-the-web-app.md) goes through a long page with the Tab key, down and back up;
 - what fits at 320 and at 1200 pixels but not at a width between them, which takes a break point. A story that gives a part [a place of its own width](0010-web-app.md#narrow-screens) holds this for that part;
 - what a story shows only for a while, such as a menu that its `play` function closes again. A story that ends with the menu open shows it to the check;
 - what appears only after the story has ended, so the `play` function of a story that loads something has to wait for it.

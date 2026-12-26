@@ -11,9 +11,10 @@ import { ReadingNotices, ReadingNoticesProps } from "./reading-notices";
 import { FollowingProblem, ReadingState } from "@claude-lens/contract";
 
 const LONG_NAME: string = "a".repeat(200);
+const PANEL = "State of the reading";
 const SINCE: string = aFailure().time;
 
-/** What the reading does, one state after the other. Once it has caught up, nothing shows. */
+/** What the reading does, one state after the other, in a panel. Once it has caught up, nothing shows and takes room. */
 export const EveryActivity: StoryObj<typeof ReadingNotices> = { play: expectEveryActivity };
 
 /** Everything that can be wrong with the files, unfolded, with the longest names. */
@@ -43,13 +44,15 @@ interface Reading {
 
 export default { component: ReadingNotices } satisfies Meta<typeof ReadingNotices>;
 
-async function expectEveryActivity({ canvas, mount }: StoryContext<ReadingNoticesProps>): Promise<void> {
+async function expectEveryActivity({ canvas, canvasElement, mount }: StoryContext<ReadingNoticesProps>): Promise<void> {
   const { answerWith }: Reading = await showReading(mount);
   const state: HTMLElement = canvas.getByRole("status");
   await expect(state).toBeEmptyDOMElement();
+  await expectNoPanel(canvas, canvasElement);
 
   await answerWith(aReading({ activity: "stopped" }));
   await waitFor((): Promise<void> => expect(state).toHaveTextContent("are not being read at the moment"));
+  await expect(canvas.getByRole("region", { name: PANEL })).toContainElement(state);
   await answerWith(aReading({ activity: "reading" }));
   await waitFor((): Promise<void> =>
     expect(state).toHaveTextContent("are still being read, so sessions can be missing"),
@@ -61,7 +64,7 @@ async function expectEveryActivity({ canvas, mount }: StoryContext<ReadingNotice
   await answerWith(aReading());
 
   await waitFor((): Promise<void> => expect(state).toBeEmptyDOMElement());
-  await expect(canvas.queryByRole("group")).toBeNull();
+  await expectNoPanel(canvas, canvasElement);
 }
 
 async function expectEveryProblem({ canvas, mount }: StoryContext<ReadingNoticesProps>): Promise<void> {
@@ -132,7 +135,9 @@ async function expectCutList({ canvas, mount }: StoryContext<ReadingNoticesProps
       agentFileProblems: anExcerpt([{ kind: "unknownPart", name: "color", files: 2 }]),
     }),
   );
-  await userEvent.click(await canvas.findByText("1,234 problems with following the transcripts."));
+  const problems: HTMLElement = await canvas.findByText("1,234 problems with following the transcripts.");
+  await expect(canvas.getByRole("region", { name: PANEL })).toContainElement(problems);
+  await userEvent.click(problems);
 
   await expect(await canvas.findByText("Only the first 2 are shown.")).toBeVisible();
   await expect(
@@ -145,11 +150,11 @@ async function expectLastFailure({ canvas, mount }: StoryContext<ReadingNoticesP
   const { answerWith }: Reading = await showReading(mount);
 
   await answerWith(aReading({ noticeFailure: { failure: aFailure({ code: null }), count: 1 } }));
-  await expect(
-    await canvas.findByText(
-      "1 problem with telling the pages of a change, so a page can be out of date until it is loaded anew.",
-    ),
-  ).toBeVisible();
+  const problem: HTMLElement = await canvas.findByText(
+    "1 problem with telling the pages of a change, so a page can be out of date until it is loaded anew.",
+  );
+  await expect(problem).toBeVisible();
+  await expect(canvas.getByRole("region", { name: PANEL })).toContainElement(problem);
   await answerWith(aReading({ noticeFailure: { failure: aFailure({ errorClass: LONG_NAME }), count: 1234 } }));
   await userEvent.click(await canvas.findByText(/^1,234 problems with telling the pages of a change/));
 
@@ -163,14 +168,14 @@ async function expectLastFailure({ canvas, mount }: StoryContext<ReadingNoticesP
   await waitFor((): Promise<void> => expect(canvas.queryByRole("group")).toBeNull());
 }
 
-async function expectNothing({ canvas, mount }: StoryContext<ReadingNoticesProps>): Promise<void> {
+async function expectNothing({ canvas, canvasElement, mount }: StoryContext<ReadingNoticesProps>): Promise<void> {
   const { answerWith, server }: Reading = await showReading(mount);
 
   await answerWith(aReading({ problems: anExcerpt([aProblem({ kind: "notWatched" })]) }));
   await waitFor((): Promise<void> => expect(server.client.getQueryData(READING_STATE_KEY)).toBeDefined());
 
-  await expect(canvas.queryByRole("group")).toBeNull();
   await expect(canvas.getByRole("status")).toBeEmptyDOMElement();
+  await expectNoPanel(canvas, canvasElement);
 }
 
 async function expectMissingFolder({ canvas, mount }: StoryContext<ReadingNoticesProps>): Promise<void> {
@@ -216,6 +221,16 @@ async function expectNoOldState({ canvas, mount }: StoryContext<ReadingNoticesPr
 
   await waitFor((): Promise<void> => expect(state).toHaveTextContent("is not known"));
   await expect(canvas.getByText("1 problem with the small files about agents.")).toBeVisible();
+}
+
+async function expectNoPanel(
+  canvas: StoryContext<ReadingNoticesProps>["canvas"],
+  canvasElement: HTMLElement,
+): Promise<void> {
+  await expect(canvas.queryByRole("region")).toBeNull();
+  await expect(canvas.queryByRole("heading")).toBeNull();
+  await expect(canvas.queryByRole("group")).toBeNull();
+  await expect(canvasElement.scrollHeight).toBe(0);
 }
 
 async function showReading(mount: StoryContext<ReadingNoticesProps>["mount"]): Promise<Reading> {

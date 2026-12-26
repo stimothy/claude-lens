@@ -14,7 +14,7 @@ export interface ChoiceFieldProps<Value extends string> {
   onChoose: (value: Value) => void;
 }
 
-/** A label with a list, from which the user chooses one option. */
+/** A label above a list, from which the user chooses one option. */
 export function ChoiceField<Value extends string>(props: ChoiceFieldProps<Value>): React.ReactElement {
   const { label, options, optionLabels, value, onChoose }: ChoiceFieldProps<Value> = props;
 
@@ -26,7 +26,7 @@ export function ChoiceField<Value extends string>(props: ChoiceFieldProps<Value>
   }
 
   return (
-    <label>
+    <label className={styles.field}>
       {label}
       <select className={styles.list} value={value} onChange={chooseSelected}>
         {options.map((option: Value): React.ReactElement => (
