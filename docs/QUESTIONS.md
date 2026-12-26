@@ -19,8 +19,4 @@ A question's priority says how urgently it needs an answer, and the priorities a
 | ID | Area | Question | Rank | Priority | Raised By | Created At |
 | --- | --- | --- | --- | --- | --- | --- |
 | [Q0003](questions/Q0003-cost-of-a-tool-call.md) | Product | What does a tool call cost when one API call holds several tool calls? | R3 | P4 | Scout | 2026-12-24T06:25:00Z |
-| [Q0012](questions/Q0012-look-of-the-list-of-sessions.md) | Product | How does the list of sessions look and behave? | R1 | P3 | Forgemaster | 2026-12-24T21:28:39Z |
-| [Q0013](questions/Q0013-look-of-the-page-of-a-session.md) | Product | How does the page of a session look and behave? | R1 | P3 | Forgemaster | 2026-12-25T06:22:15Z |
-| [Q0017](questions/Q0017-which-draft-and-which-logo.md) | Product | Which of the drafts of the look does the tool get, and which logo? | R1 | P3 | Scout | 2026-12-26T06:50:38Z |
 | [Q0024](questions/Q0024-history-saved-before-copies-and-rewinds-were-mended.md) | Database | What happens to history that was saved before copies and rewinds were mended: is it started afresh once, moved by a rule, or left as it is? | R2 | P4 | Forgemaster | 2026-12-26T08:38:48Z |
-| [Q0025](questions/Q0025-how-long-a-copy-of-the-database-from-before-a-migration-is-kept.md) | Security | How long does the tool keep a copy of the database that it makes before a migration, given that the copy holds texts that the history has since replaced or erased? | R1 | P3 | Proofmaster | 2026-12-26T10:08:57Z |
