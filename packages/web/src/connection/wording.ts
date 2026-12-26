@@ -1,6 +1,6 @@
 /** Every text about the connection to the server and the stop. This is the one place to change them. */
 export const WORDING = {
-  // Each notice is one sentence or more around the command, which is shown as one.
+  // The command stands inside each notice, and the page shows it as code.
   lost: {
     beforeCommand:
       "This page gets no updates at the moment, so what it shows can be out of date. If claude-lens was stopped, start it again with ",

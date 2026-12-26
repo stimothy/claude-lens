@@ -119,7 +119,12 @@ async function expectEveryFact({ canvas, mount }: StoryContext<SessionPageProps>
     "API calls: 1,160",
     "Agents: 3",
   ]);
-  await expect(canvas.getByText("What BITE and Cost mean")).toBeVisible();
+  const meaning: HTMLElement = canvas.getByText("What BITE and Cost mean");
+  await expect(meaning).toBeVisible();
+  // Stands below the last fact, so that unfolding it moves none of them.
+  await expect(meaning.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+    canvas.getByText("Agents").getBoundingClientRect().bottom,
+  );
   for (const text of ["/home/ada/work/shop", ID]) {
     const fact: HTMLElement | null = canvas.getByText(text).closest("div");
     await expect(fact?.offsetWidth).toBe(fact?.parentElement?.offsetWidth);

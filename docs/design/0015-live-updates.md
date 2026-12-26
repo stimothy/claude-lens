@@ -3,7 +3,7 @@ id: "0015"
 title: Live updates
 description: "How the pages of a browser share one stream of events, what each event makes a page ask for, what a page says when it has lost the server or has stopped it, and how it shows the state of the reading."
 createdAt: 2026-12-25T03:39:37Z
-updatedAt: 2026-12-26T05:55:18Z
+updatedAt: 2026-12-26T06:18:11Z
 ---
 
 # Live updates
@@ -93,7 +93,7 @@ A page is cut off from the server when the stream is lost or when the server was
 
 A page of another browser, or one whose server was stopped in another way, only sees that the stream is gone. Its notice therefore names both possibilities.
 
-Both notices name the command that starts the server again, `claude-lens start`, and show it as code. They leave out `--detached`, because the shorter form is right however the server was started.
+Both notices name the command that starts the server again, `claude-lens start`, and show it as code. They leave out `--detached`, because an open page goes on in the same way after a start in the terminal and after one in the background. The command uses the port of the [settings](0006-database-and-configuration.md#the-settings), so the page goes on by itself only when its own address has that port. After a start with `--port`, or when the setting has changed since, it goes on once the server is started with `--port` and the port in the address of the page.
 
 ## The state of the reading
 
