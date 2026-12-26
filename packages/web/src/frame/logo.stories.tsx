@@ -5,14 +5,14 @@ import { Logo, LogoProps } from "./logo";
 
 // In pixels of the file, and in steps of one color channel from 0 to 255.
 const SIDE_OF_ICON = 32;
-const LARGEST_MEAN_DIFFERENCE = 4;
+const LARGEST_DIFFERENCE = 64;
 
 /** The logo where the name of the tool does not stand beside it. A screen reader reads its name instead. */
 export const OnItsOwn: StoryObj<typeof Logo> = { args: { name: "claude-lens" }, play: expectNamedImage };
 
 /**
- * The two files of the icon of the tab, which show the same. Each computer draws an edge a little differently, but an icon
- * that was not made anew after a change of the logo differs far more.
+ * The two files of the icon of the tab, which show the same. Each computer can draw an edge a little differently, but where
+ * an icon was not made anew after a change of the logo, single pixels differ far more.
  */
 export const IconOfTheTab: StoryObj<typeof Logo> = { play: compareTheFiles };
 
@@ -30,8 +30,7 @@ async function compareTheFiles(): Promise<void> {
   const differences: number[] = Array.from(drawn, (channel: number, index: number): number =>
     Math.abs(channel - (made[index] ?? 0)),
   );
-  const sum: number = differences.reduce((total: number, difference: number): number => total + difference, 0);
-  await expect(sum / differences.length).toBeLessThan(LARGEST_MEAN_DIFFERENCE);
+  await expect(Math.max(...differences)).toBeLessThan(LARGEST_DIFFERENCE);
 }
 
 async function pixelsOf(file: URL): Promise<Uint8ClampedArray> {
