@@ -263,7 +263,7 @@ test("a database that is refused during the opening keeps its settings", (): voi
 });
 
 function openUntilTheTestEnds(databaseFile: string, lockWait?: number): DatabaseSync {
-  const database: DatabaseSync = openDatabase(databaseFile, lockWait);
+  const database: DatabaseSync = openDatabase(databaseFile, lockWait === undefined ? {} : { lockWait });
   onTestFinished((): void => database.close());
 
   return database;

@@ -42,6 +42,7 @@ export function optionsOfTheTest(): StartOptions {
     requestStop: (): void => undefined,
     onFailure: (error: unknown): void => expect.unreachable(`The reading failed: ${String(error)}`),
     report: (error: unknown): void => expect.unreachable(`The server reported an error: ${String(error)}`),
+    say: (message: string): void => expect.unreachable(`The server said something: ${message}`),
     webAppFolder: builtWebApp(),
     lockPatience: { longestWait: 0 },
   };

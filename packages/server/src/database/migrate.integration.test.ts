@@ -3,6 +3,7 @@ import { DatabaseSync, SQLOutputValue } from "node:sqlite";
 import { expect, onTestFinished, test } from "vitest";
 
 import { temporaryFolder } from "../configuration/temporary-folder.test-helper";
+import { aBackupOf } from "./backup/database-backup.test-helper";
 import { migrate } from "./migrate";
 import { Migration } from "./migration";
 import { MigrationError } from "./migration-error";
@@ -31,7 +32,7 @@ test("migrations run in their order, and each runs only once", (): void => {
   const database: DatabaseSync = emptyDatabase();
 
   migrate(database, [CREATE_PARCELS]);
-  migrate(database, [CREATE_PARCELS, CREATE_LABELS]);
+  migrate(database, [CREATE_PARCELS, CREATE_LABELS], aBackupOf(database));
   migrate(database, [CREATE_PARCELS, CREATE_LABELS]);
 
   expect(versionOf(database)).toBe(2);
@@ -43,7 +44,7 @@ test("a migration that fails undoes every migration that ran with it", (): void 
   const database: DatabaseSync = emptyDatabase();
   migrate(database, [CREATE_PARCELS]);
 
-  expect((): void => migrate(database, [CREATE_PARCELS, CREATE_LABELS, FAILS_HALFWAY])).toThrow(
+  expect((): void => migrate(database, [CREATE_PARCELS, CREATE_LABELS, FAILS_HALFWAY], aBackupOf(database))).toThrow(
     migrationErrorCausedBy("no such table: missing", "Migration 3 (fail halfway) failed."),
   );
 
@@ -58,7 +59,7 @@ test("a migration that ends the transaction as it fails is reported like any oth
     sql: "INSERT OR ROLLBACK INTO parcel VALUES (1);",
   };
 
-  expect((): void => migrate(database, [CREATE_PARCELS, endsTheTransaction])).toThrow(
+  expect((): void => migrate(database, [CREATE_PARCELS, endsTheTransaction], aBackupOf(database))).toThrow(
     migrationErrorCausedBy("UNIQUE constraint failed: parcel.id", "Migration 2 (insert a parcel twice) failed."),
   );
 });
@@ -104,7 +105,7 @@ test("a table can be rebuilt without losing the rows that refer to it", (): void
   };
   migrate(database, [CREATE_PARCELS, CREATE_LABELS]);
 
-  migrate(database, [CREATE_PARCELS, CREATE_LABELS, rebuildParcels]);
+  migrate(database, [CREATE_PARCELS, CREATE_LABELS, rebuildParcels], aBackupOf(database));
 
   expect(idsIn(database, "label")).toEqual([1]);
 });
@@ -114,7 +115,9 @@ test("a migration that leaves a row referring to nothing is undone", (): void =>
   const loseParcels: Migration = { description: "lose the parcels", sql: "DELETE FROM parcel;" };
   migrate(database, [CREATE_PARCELS, CREATE_LABELS]);
 
-  expect((): void => migrate(database, [CREATE_PARCELS, CREATE_LABELS, loseParcels])).toThrow(MigrationError);
+  expect((): void => migrate(database, [CREATE_PARCELS, CREATE_LABELS, loseParcels], aBackupOf(database))).toThrow(
+    MigrationError,
+  );
 
   expect(versionOf(database)).toBe(2);
   expect(idsIn(database, "parcel")).toEqual([1]);

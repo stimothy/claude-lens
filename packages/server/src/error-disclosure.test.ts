@@ -11,6 +11,8 @@ test("exactly these errors are known to quote nothing of a session", (): void =>
   const names: string[] = QUIET_ERRORS.map(({ errorClass }: QuietError): string => errorClass.name);
 
   expect(names).toEqual([
+    "BackupError",
+    "BackupFolderError",
     "ConfigurationError",
     "DatabaseNewerThanCodeError",
     "HistoryRefusalError",
@@ -25,12 +27,12 @@ test("exactly these errors are known to quote nothing of a session", (): void =>
   ]);
 });
 
-test("only a failed migration and a file that cannot be written are told with their causes", (): void => {
+test("only a failed copy, a failed migration and a file that cannot be written are told with their causes", (): void => {
   const names: string[] = QUIET_ERRORS.filter(({ needsCauses }: QuietError): boolean => needsCauses).map(
     ({ errorClass }: QuietError): string => errorClass.name,
   );
 
-  expect(names).toEqual(["MigrationError", "ServerFileError"]);
+  expect(names).toEqual(["BackupError", "MigrationError", "ServerFileError"]);
 });
 
 test.each<[string, Error, RegExp]>([

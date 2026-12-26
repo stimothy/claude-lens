@@ -3,6 +3,7 @@ import { DatabaseSync } from "node:sqlite";
 import { expect, onTestFinished, test } from "vitest";
 
 import { temporaryFolder } from "../configuration/temporary-folder.test-helper";
+import { aBackupOf } from "./backup/database-backup.test-helper";
 import { migrate } from "./migrate";
 import { MIGRATIONS } from "./migrations";
 
@@ -20,7 +21,7 @@ test("the second migration keeps what the tables of the first one hold", (): voi
   `);
   const [session, call]: unknown[] = [firstOf(database, "session"), firstOf(database, "api_call")];
 
-  migrate(database, MIGRATIONS.slice(0, 2));
+  migrate(database, MIGRATIONS.slice(0, 2), aBackupOf(database));
 
   expect(firstOf(database, "session")).toEqual(session);
   expect(firstOf(database, "api_call")).toEqual({ ...(call as object), skill: null });

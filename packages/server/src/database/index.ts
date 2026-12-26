@@ -1,3 +1,5 @@
+export { BackupError } from "./backup/backup-error";
+export { BackupFolderError } from "./backup/backup-folder-error";
 export { DatabaseNewerThanCodeError } from "./database-newer-than-code-error";
 export { MigrationError } from "./migration-error";
 export { openDatabase, OPENING_LOCK_WAIT_IN_MILLISECONDS } from "./open-database";

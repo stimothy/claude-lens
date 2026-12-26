@@ -3,7 +3,7 @@ id: "0009"
 title: Session store
 description: "Which tables hold the history of the sessions and what each value means, how saving the same thing again changes nothing, and what the queries over the history have to watch for."
 createdAt: 2026-12-24T10:15:28Z
-updatedAt: 2026-12-26T12:09:33Z
+updatedAt: 2026-12-26T12:47:32Z
 ---
 
 # Session store
@@ -121,7 +121,7 @@ The history keeps four kinds of text of a session, and nothing else that the use
 
 Each is replaced when its row, or the small file of the agent, is read again, also by nothing: when a reader holds a text back that an earlier one gave, the stored text is erased. A small file that lacks a description is something else. It takes none away, and `undefined` stands for it where `null` stands for a text that is held back.
 
-**The bytes of a replaced or erased text are overwritten.** They are gone from the database file once SQLite has moved the log into it. The log itself can hold them for longer, and in rare cases a copy stays in the file. [What is removed](0006-database-and-configuration.md#what-is-removed) says when.
+**The bytes of a replaced or erased text are overwritten.** They are gone from the database file once SQLite has moved the log into it. The log itself can hold them for longer, in rare cases a copy stays in the file, and the copies of the database from before a migration keep them. [What is removed](0006-database-and-configuration.md#what-is-removed) says when.
 
 ### The initial prompt
 

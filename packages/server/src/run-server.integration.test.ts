@@ -1,6 +1,7 @@
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { connect, Socket } from "node:net";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, expect, MockInstance, onTestFinished, test, vi } from "vitest";
 
 import { temporaryFolder } from "./configuration/temporary-folder.test-helper";
@@ -11,6 +12,8 @@ import {
   ServerAlreadyRunningError,
   ServerLock,
 } from "./database";
+import { migrate } from "./database/migrate";
+import { MIGRATIONS } from "./database/migrations";
 import { NodeHttpServer } from "./http-server";
 import { builtWebApp } from "./http-server/web-app/built-web-app.test-helper";
 import { IngestionService } from "./ingestion";
@@ -34,14 +37,14 @@ class MadeUpProgram implements Program {
   readonly warned: string[] = [];
   /** What its clock shows, in milliseconds. It stands still unless a test moves it. */
   time = 7000;
-  private readonly firstWords: PromiseWithResolvers<string> = Promise.withResolvers<string>();
+  private readonly listening: PromiseWithResolvers<string> = Promise.withResolvers<string>();
   private signalListener: () => void = (): void => undefined;
   /** Stands in for an error that nothing in the program catches. */
   uncaught: (error: unknown) => void = (): void => undefined;
 
   /** Gives the address that the server tells once it listens. */
   async address(): Promise<string> {
-    return /http:\S+/.exec(await this.firstWords.promise)?.[0] ?? "";
+    return /http:\S+/.exec(await this.listening.promise)?.[0] ?? "";
   }
 
   exit(code: number): void {
@@ -62,7 +65,9 @@ class MadeUpProgram implements Program {
 
   say(message: string): void {
     this.said.push(message);
-    this.firstWords.resolve(message);
+    if (message.includes("http:")) {
+      this.listening.resolve(message);
+    }
   }
 
   signal(): void {
@@ -182,6 +187,67 @@ test("a setting with a wrong value ends the start in one line and makes nothing"
   expect(program.said).toEqual([]);
   expect(program.exits).toEqual([1]);
   expect(existsSync(join(homeFolder, ".claude-lens", "server.lock"))).toBe(false);
+});
+
+test("a server that changes the tables of the history says first where the copy from before is", async (): Promise<void> => {
+  const homeFolder: string = homeFolderWithOldHistory();
+  const program = new MadeUpProgram();
+
+  const run: Promise<void> = runServer(homeFolder, optionsWith(program));
+  const address: string = await program.address();
+  program.signal();
+  await run;
+
+  const copies: string[] = readdirSync(join(homeFolder, ".claude-lens", "backups"));
+  expect(copies).toEqual([expect.stringMatching(/^history-at-version-1-20\d\d-.*Z\.db$/)]);
+  expect(program.said).toEqual([
+    "claude-lens has brought its history up to date, and keeps a copy from before in " +
+      join(homeFolder, ".claude-lens", "backups", String(copies[0])),
+    `claude-lens listens on ${address}`,
+  ]);
+  expect(program.warned).toEqual([]);
+  expect(program.reported).toEqual([]);
+});
+
+test("a start that cannot copy the history ends in words that quote no path, and changes nothing", async (): Promise<void> => {
+  const homeFolder: string = homeFolderWithOldHistory();
+  writeFileSync(join(homeFolder, ".claude-lens", "backups"), "a file of the user");
+  const databaseBefore: Buffer = readFileSync(join(homeFolder, ".claude-lens", "history.db"));
+  const program = new MadeUpProgram();
+
+  await runServer(homeFolder, optionsWith(program));
+
+  expect(program.said).toEqual([]);
+  expect(program.warned).toEqual([
+    expect.stringMatching(
+      /^claude-lens cannot start\. The history has to be copied before .*\nCaused by Error \(code EEXIST\): <withheld>\n {4}at /,
+    ),
+  ]);
+  expect(program.warned.join("")).not.toContain(homeFolder);
+  expect(program.reported).toEqual([]);
+  expect(program.exits).toEqual([1]);
+  expect(readFileSync(join(homeFolder, ".claude-lens", "history.db")).equals(databaseBefore)).toBe(true);
+  await expectLockToBeFree(homeFolder);
+});
+
+test("copies of the history that cannot be removed are reported, and the server goes on", async (): Promise<void> => {
+  const homeFolder: string = temporaryFolder();
+  const backups: string = join(homeFolder, ".claude-lens", "backups");
+  mkdirSync(backups, { recursive: true });
+  // Nobody can tell what lies in it. The user of the tests has to be an ordinary one for that.
+  chmodSync(backups, 0o000);
+  onTestFinished((): void => chmodSync(backups, 0o700));
+  const program = new MadeUpProgram();
+
+  const run: Promise<void> = runServer(homeFolder, optionsWith(program));
+  const answer: Response = await fetch(`${await program.address()}/api/health`);
+  program.signal();
+  await run;
+
+  expect(answer.status).toBe(200);
+  expect(program.reported).toEqual([expect.objectContaining({ name: "BackupFolderError" })]);
+  expect(program.warned).toEqual([]);
+  expect(program.exits).toEqual([0]);
 });
 
 test.each<[Error]>([
@@ -462,6 +528,17 @@ test("a stop that takes too long is given up", async (): Promise<void> => {
 
 function optionsWith(program: Program): RunOptions {
   return { port: 0, program, webAppFolder: builtWebApp() };
+}
+
+/** Leaves the history of an older version of the tool, with which the next start has something to migrate. */
+function homeFolderWithOldHistory(): string {
+  const homeFolder: string = temporaryFolder();
+  mkdirSync(join(homeFolder, ".claude-lens"));
+  const database = new DatabaseSync(join(homeFolder, ".claude-lens", "history.db"));
+  migrate(database, MIGRATIONS.slice(0, 1));
+  database.close();
+
+  return homeFolder;
 }
 
 function homeFolderWithSettings(settings: string): string {
