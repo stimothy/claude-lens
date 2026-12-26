@@ -5,12 +5,13 @@ import { expect, onTestFinished, test } from "vitest";
 import { temporaryFolder } from "../configuration/temporary-folder.test-helper";
 import { ServerLock } from "./server-lock";
 
-test("a lock that a server holds is refused to a second one, which first waits for three seconds", async (): Promise<void> => {
+test("a lock that a server holds is refused to a second one, which first waits as long as it is told to", async (): Promise<void> => {
   const lockFile: string = join(temporaryFolder(), "server.lock");
   await takeUntilTheTestEnds(lockFile);
   let waited = 0;
 
   const second: Promise<ServerLock> = ServerLock.take(lockFile, {
+    longestWait: 700,
     pause: (milliseconds: number): Promise<void> => {
       waited += milliseconds;
 
@@ -22,7 +23,7 @@ test("a lock that a server holds is refused to a second one, which first waits f
     name: "ServerAlreadyRunningError",
     message: "Another claude-lens server already runs and keeps its history in the same folder.",
   });
-  expect(waited).toBe(3000);
+  expect(waited).toBe(700);
 });
 
 test("a server that starts while another one stops gets the lock once it is free", async (): Promise<void> => {

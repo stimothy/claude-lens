@@ -10,7 +10,7 @@ import {
 } from "./made-up-surroundings.test-helper";
 import { runCommand } from "./run-command";
 import { ServerHealth } from "@claude-lens/contract";
-import { ServerFile } from "@claude-lens/server";
+import { LONGEST_STOP_IN_MILLISECONDS, ServerFile } from "@claude-lens/server";
 
 const SILENT: Finding = { state: "silent", file: SERVER_FILE };
 const SILENCE: string =
@@ -196,7 +196,7 @@ test("a stop asks the server and waits until it has ended", async (): Promise<vo
   expect(code).toBe(0);
 });
 
-test("a stop is given up after twelve seconds", async (): Promise<void> => {
+test("a stop is given up two seconds after the server gives it up itself", async (): Promise<void> => {
   const servers = new MadeUpServers(aRunningServer());
   servers.hasEnded.mockResolvedValue(false);
   const surroundings = new MadeUpSurroundings(servers);
@@ -204,7 +204,7 @@ test("a stop is given up after twelve seconds", async (): Promise<void> => {
 
   const code: number = await runCommand(["stop"], surroundings);
 
-  expect(surroundings.time - begin).toBe(12_000);
+  expect(surroundings.time - begin).toBe(LONGEST_STOP_IN_MILLISECONDS + 2000);
   expect(surroundings.lines).toEqual([["warn", "claude-lens did not stop in time (process 4711)."]]);
   expect(code).toBe(1);
 });

@@ -412,6 +412,30 @@ test("open requests have two seconds to finish unless a stop says otherwise", as
   expect(stop).toHaveBeenCalledExactlyOnceWith(2000);
 });
 
+test("a start waits for the lock a second longer than a stop gives open requests", async (): Promise<void> => {
+  const configuration: Configuration = configurationOfTheTest();
+  const stop: MockInstance<NodeHttpServer["stop"]> = vi.spyOn(NodeHttpServer.prototype, "stop");
+  await (await startServer(configuration, optionsOfTheTest())).stop();
+  const grace: number | undefined = stop.mock.calls[0]?.[0];
+  const lock: ServerLock = await ServerLock.take(configuration.lockFile);
+  onTestFinished((): void => lock.release());
+  let waited = 0;
+
+  const start: Promise<RunningServer> = startServer(configuration, {
+    ...optionsOfTheTest(),
+    lockPatience: {
+      pause: (milliseconds: number): Promise<void> => {
+        waited += milliseconds;
+
+        return Promise.resolve();
+      },
+    },
+  });
+
+  await expect(start).rejects.toMatchObject({ name: "ServerAlreadyRunningError" });
+  expect(waited).toBe(Number(grace) + 1000);
+});
+
 test("a stop while a start waits for the lock ends it before it takes the port", async (): Promise<void> => {
   const configuration: Configuration = configurationOfTheTest();
   const stop = new AbortController();

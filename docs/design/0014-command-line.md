@@ -78,7 +78,7 @@ The page is opened by a program of the system: `open` on macOS, `rundll32` with 
 
 ### Stopping
 
-`stop` asks the server through its [API](0012-http-server.md#health-and-stop) and never sends a signal to a process. It then waits up to 12 seconds, which is longer than the 10 after which the server gives up a stop itself. There is no way to force a stop: a server that does not answer is named with its process ID, and the person decides what to do about it.
+`stop` asks the server through its [API](0012-http-server.md#health-and-stop) and never sends a signal to a process. It then waits up to 12 seconds, which is longer than the 10 after which the server gives up a stop itself. The command works its wait out from the limit that `packages/server` exports, as 2 seconds more, so the two change together. There is no way to force a stop: a server that does not answer is named with its process ID, and the person decides what to do about it.
 
 None of `stop`, `status` and `open` reads the settings, so a mistake in `settings.json` keeps nobody from using them.
 

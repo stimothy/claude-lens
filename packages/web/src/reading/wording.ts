@@ -32,7 +32,7 @@ export const WORDING = {
   problem: {
     agentFileTooLong: "The small file about an agent is too long to be read.",
     notAFile: "Something that is no file stands in the place of one, and is not read.",
-    notWatched: "The system does not tell of changes, so they are found within 30 seconds.",
+    notWatched: "The system does not tell of changes, so they are found a little later.",
     symbolicLink: "A link stands where a transcript or a folder can be, and is not followed.",
     unknownFile: "A file stands where no transcript is expected, and is not read.",
     unreadableFile: "A file cannot be opened.",
