@@ -3,7 +3,7 @@ id: "S0002"
 title: Look, themes and settings
 description: "How the second milestone brings the visual design, the logo, the final colors in eight sets and a page for the settings, starting with drafts from which the Commander picks."
 createdAt: 2026-12-26T06:38:54Z
-updatedAt: 2026-12-26T06:55:51Z
+updatedAt: 2026-12-26T07:03:42Z
 ---
 
 # Look, themes and settings
@@ -57,7 +57,7 @@ This study chooses no look. Taste is the Commander's alone, and [D0030](../decis
 
 **The settings.** The tool's [settings file](../design/0006-database-and-configuration.md#the-settings) holds only the port. The user writes it by hand, the tool never does, and a wrong value stops the start. The theme is kept in the browser's `localStorage` ([D0116](../decisions/2026-12-25.md#d0116-the-web-app-is-one-page-with-real-paths-and-the-linter-lists-its-topics)). The [catalog of models](../design/0005-pricing.md#the-catalog) has the size of the context window of all 23 models, and no route tells it. Nothing reads the settings files of Claude Code.
 
-These documents become untrue with the work and change with it: [Web app](../design/0010-web-app.md), [Session pages](../design/0016-session-pages.md), [Live updates](../design/0015-live-updates.md), [HTTP server](../design/0012-http-server.md), [Session API](../design/0013-session-api.md), [Pricing](../design/0005-pricing.md), [Architecture](../design/0001-architecture.md), the roadmap, `CLAUDE.md` and `README.md`.
+These documents become untrue with the work and change with it: [Web app](../design/0010-web-app.md), [Stories and component tests](../design/0018-stories-and-component-tests.md), [Session pages](../design/0016-session-pages.md), [Live updates](../design/0015-live-updates.md), [HTTP server](../design/0012-http-server.md), [Session API](../design/0013-session-api.md), [Pricing](../design/0005-pricing.md), [Architecture](../design/0001-architecture.md), the roadmap, `CLAUDE.md` and `README.md`.
 
 ## Approach
 
