@@ -26,4 +26,4 @@ A real branched session showed it, as the [study](../study/S0003-copies-and-rewi
 
 ## Proposed fix
 
-The first change of the study gives a copied row to the session it was copied from, and lets it add and never change. That needs no migration. The row of the branch point needs one, which waits for gap [G0003](G0003-no-backup-before-a-migration.md). Question Q0024 asks what happens to history that is stored wrongly already.
+The first change of the study builds [D0136](../decisions/2026-12-26.md#d0136-a-branched-session-shows-only-its-own-calls-and-a-copied-row-belongs-to-the-session-it-was-copied-from): a copied row belongs to the session it was copied from, and gives nothing that is known by its place in a file. That needs no migration. The row of the branch point needs one, which waits for gap [G0003](G0003-no-backup-before-a-migration.md). Question Q0024 asks what happens to history that is stored wrongly already.

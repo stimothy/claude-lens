@@ -3,7 +3,7 @@ id: "S0003"
 title: Copies and rewinds in the history
 description: "What Claude Code really writes for a rewind, a branched session and an agent that starts an agent, what the history gets wrong for them today, and the two changes that mend it without a migration."
 createdAt: 2026-12-26T08:38:48Z
-updatedAt: 2026-12-26T08:59:28Z
+updatedAt: 2026-12-26T09:08:20Z
 ---
 
 # Copies and rewinds in the history
@@ -67,7 +67,7 @@ There are two changes. Neither needs a migration, and both raise `READER_VERSION
 
 | Change | What it does | Where | Needs |
 | --- | --- | --- | --- |
-| 1. `fix:` Copies of a transcript | Builds D0136: the owner by `forkedFrom`, what a copy gives, the shared condition for agents. A forwarded prompt is no message and no start. The reader knows the new names and `system/local_command`. Made-up transcripts in the real shape, also a branch of a branch in both shapes, read in both orders and cut between any two rows, leave the same tables. Closes G0010 and G0055, and logs the limits that stay as gaps | Topics `transcripts`, `ingestion` and `sessions`, their design documents | Nothing |
+| 1. `fix:` Copies of a transcript | Builds D0136: the owner by `forkedFrom`, what a copy gives, the shared condition for agents. A forwarded prompt is no message and no start. The reader knows the new names and `system/local_command`. Made-up transcripts of a session and its branch in the real shape, read in both orders and cut between any two rows, leave the same tables. A made-up branch of a branch is read in both shapes too: where its copies name the first original the tables are the same, and where they name the session between, which is the known limit, the tests write down what each order leaves. Closes G0010 and G0055, and logs the limits that stay as gaps | Topics `transcripts`, `ingestion` and `sessions`, their design documents | Nothing |
 | 2. `fix:` Turns after a rewind | Builds D0137, after the one check on real transcripts that it names. Goes on counting when the index comes back, also when the reading goes on in the middle of a file. Closes G0005 and removes this study | Topics `ingestion` and `sessions`, their design documents | 1 |
 
 Change 2 needs change 1, because the two number a copied prompt differently. Neither touches the web app or the routes: the figures that the pages show become right, and nothing new is shown.
