@@ -16,6 +16,7 @@ An item's priority reflects how important it is and how much it affects the proj
 
 | ID | Area | Defect | Priority | Found By | Created At |
 | --- | --- | --- | --- | --- | --- |
+| [B0004](backlog/B0004-a-rewind-that-a-command-follows-is-missed.md) | Database | A rewind of the last turn is missed when a command such as `/model` stands between the rewind and the new prompt, so the calls of two turns stand in one and every later turn has a number that is one too low. | C3 | Raider | 2026-12-26T13:17:58Z |
 
 ## Gaps
 
@@ -55,5 +56,5 @@ An item's priority reflects how important it is and how much it affects the proj
 | [G0059](backlog/G0059-a-branch-of-a-branch-can-give-calls-to-the-session-between.md) | Database | When the copies in a branch of a branch name the session between and not the first original, the order in which the files are read decides which of the two gets the copied calls and a start. | C3 | Forgemaster | 2026-12-26T10:08:57Z |
 | [G0060](backlog/G0060-a-session-known-only-from-copies-is-not-said-to-be-incomplete.md) | Product | When only a branch was read and never its original, the original is listed with the copied calls alone, without a turn, a title or an initial prompt, and no answer says that most of it is missing. | C3 | Forgemaster | 2026-12-26T10:08:57Z |
 | [G0061](backlog/G0061-problems-in-the-copies-of-a-branch-count-for-the-branch.md) | Database | A reading problem in an agent file that was copied into the folder of a branch counts for the branch, an unknown row among the copies of its main transcript counts for both sessions, and the row of the branch point stays with the branch. | C4 | Forgemaster | 2026-12-26T10:08:57Z |
-| [G0063](backlog/G0063-a-stored-progress-that-cannot-be-read-stops-the-whole-reading.md) | Database | A stored progress of a file that cannot be read back stops the reading of every session at every new try, not only the reading of that file. | C3 | Assayer | 2026-12-26T12:11:49Z |
 | [G0064](backlog/G0064-a-wrong-migration-runs-again-on-a-copy-that-is-put-back.md) | Database | A merged migration that destroys rows destroys them again in a copy that is put back, before any later correction runs, and a merged migration is never changed. | C3 | Forgemaster | 2026-12-26T12:47:52Z |
+| [G0065](backlog/G0065-nothing-explains-the-figures-of-a-branch-or-a-rewind.md) | Product | Neither the README nor a page says that a branched session shows only what was done in it, that the calls of rewound turns still count, or that a session is a branch and of which one, so right figures can look as if calls were missing. | C3 | Recruit | 2026-12-26T13:17:58Z |

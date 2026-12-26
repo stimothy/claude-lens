@@ -19,4 +19,4 @@ A branch holds copies of the rows on the active chain of its original, and each 
 
 ## Proposed fix
 
-Store or work out that a session is known only from copies, and let the answers and the pages say so, as they do for an incomplete session. Working it out needs no migration: such a session has no row that is not a copy.
+Store or work out that a session is known only from copies, and let the answers and the pages say so, as they do for an incomplete session. Working it out needs no migration: such a session has no row that is not a copy. That test alone would miss a session whose branch also holds the files of its agents, because Claude Code copies these files without the mark of a copy. This was followed in the documents and not built.
