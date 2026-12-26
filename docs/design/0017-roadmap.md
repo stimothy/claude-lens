@@ -3,7 +3,7 @@ id: "0017"
 title: Roadmap
 description: "The milestones in which claude-lens is built, what the first one holds, what each later one brings and has to watch for, and what the tool is not going to do."
 createdAt: 2026-12-25T22:33:31Z
-updatedAt: 2026-12-26T08:26:34Z
+updatedAt: 2026-12-26T09:38:47Z
 ---
 
 # Roadmap
@@ -74,7 +74,7 @@ The settings page holds the theme and the color vision. It also shows three thin
 - **The size of the context window.** No row of a transcript holds it. The [catalog of models](0005-pricing.md#the-catalog) has it for each model.
 - **The size of the database.** It is small at the present pace, but nothing limits it. [Session store](0009-session-store.md#size-and-time) has measurements.
 
-The tool never writes its own [settings file](0006-database-and-configuration.md#the-settings) so far, and the browser [keeps the theme](0010-web-app.md#how-the-choice-is-kept). The study decides where a choice on the page is kept. The settings of Claude Code are only read, never changed.
+The tool never writes its own [settings file](0006-database-and-configuration.md#the-settings) so far, and the browser [keeps the theme](0010-web-app.md#how-the-choice-is-kept). A choice on the page is kept by the browser alone, and open tabs follow it ([D0139](../decisions/2026-12-26.md#d0139-the-browser-keeps-a-choice-of-the-look-and-open-tabs-follow-it)). The settings of Claude Code are only read, never changed.
 
 ### 3. A session in depth
 
