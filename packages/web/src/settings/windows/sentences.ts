@@ -47,12 +47,18 @@ export function sentencesOnSettings(
   ].filter((sentence: string | false): sentence is string => sentence !== false);
 }
 
-/** Tells whether Claude Code compacts a little before a window is full, which it does unless the settings say otherwise. */
+/**
+ * Tells whether Claude Code is known to compact a little before a window is full. It does so unless the settings say otherwise,
+ * and of a file that is in doubt or cannot be read, nobody knows what it sets.
+ */
 export function compactsNearTheEnd({
+  file,
   turnedOffBy,
   percentageOfWindow,
-}: Pick<AutoCompactOverview, "turnedOffBy" | "percentageOfWindow">): boolean {
-  return turnedOffBy.length === 0 && percentageOfWindow === null;
+}: Pick<AutoCompactOverview, "file" | "turnedOffBy" | "percentageOfWindow">): boolean {
+  const isKnownWhatIsSet: boolean = file !== "doubtful" && file !== "unreadable";
+
+  return isKnownWhatIsSet && turnedOffBy.length === 0 && percentageOfWindow === null;
 }
 
 /** Names the models of which the page shows their own context window, because nobody knows how much Claude Code uses of it. */

@@ -166,6 +166,7 @@ async function showManyModels({ canvas, mount }: Context): Promise<void> {
   await expect(await canvas.findAllByRole("rowheader")).toHaveLength(MANY_MODELS);
   await expect(canvas.getByText(/^CLAUDE_AUTOCOMPACT_PCT_OVERRIDE is 80%/)).toBeVisible();
   await expect(canvas.queryByText(/a little before a window is full/)).toBeNull();
+  await expect(canvas.getByText(/^The defaults were read in the documentation/)).toBeVisible();
   // A number that is cut in two would look like two numbers.
   for (const cell of canvas.getAllByText(/^[\d,]+$/)) {
     await expect(linesOf(cell), cell.outerHTML).toBe(1);

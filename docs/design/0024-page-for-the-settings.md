@@ -3,7 +3,7 @@ id: "0024"
 title: Page for the settings
 description: "What the page for the settings shows and sets, how a choice of the look is kept and reaches the other open pages, what the page says of the settings file of Claude Code, and when it asks for that."
 createdAt: 2026-12-26T15:51:49Z
-updatedAt: 2026-12-26T16:45:58Z
+updatedAt: 2026-12-26T17:11:34Z
 ---
 
 # Page for the settings
@@ -84,7 +84,7 @@ Further sentences appear only when the settings hold what they are about: what t
 
 The page works out no moment from the percentage, because [it does not count for every model](0020-settings-of-claude-code.md#when-the-percentage-applies).
 
-**The page does not claim more than it knows.** Its part is headed "By your settings of Claude Code". One sentence below the table says where the tool looks and names [what can lead to another window](0020-settings-of-claude-code.md#what-the-route-cannot-know). A second one says that Claude Code compacts a little before a window is full, unless a setting says otherwise. A third names the models that the documentation of Claude Code does not mention, because the context window there can be smaller than the one shown. No text of the settings file is ever shown, and no path beyond the two fixed names of folders.
+**The page does not claim more than it knows.** Its part is headed "By your settings of Claude Code". One sentence below the table says where the tool looks and names [what can lead to another window](0020-settings-of-claude-code.md#what-the-route-cannot-know). A second one says that Claude Code compacts a little before a window is full. It is left out when a setting says otherwise, and also while it is not known what the file sets, because the file is in doubt or could not be read. A third names the models that the documentation of Claude Code does not mention, because the context window there can be smaller than the one shown. No text of the settings file is ever shown, and no path beyond the two fixed names of folders.
 
 ## When it asks
 

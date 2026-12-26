@@ -76,6 +76,19 @@ test("Claude Code compacts near the end of a window, unless a percentage moves t
   expect(compactsNearTheEnd(anOverview({ percentageOfWindow: 80 }))).toBe(false);
 });
 
+test.each<[SettingsFileState, boolean]>([
+  ["missing", true],
+  ["notJson", true],
+  ["otherShape", true],
+  ["doubtful", false],
+  ["unreadable", false],
+])(
+  "of a file that is %s, that Claude Code compacts near the end of a window is said: %s",
+  (file: SettingsFileState, isSaid: boolean): void => {
+    expect(compactsNearTheEnd(anOverview({ file }))).toBe(isSaid);
+  },
+);
+
 test("the assumed context window counts for every model without compaction, but can be more than a row shows", (): void => {
   const overview: AutoCompactOverview = anOverview({
     turnedOffBy: ["autoCompactEnabled", "DISABLE_COMPACT"],

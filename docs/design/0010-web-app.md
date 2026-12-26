@@ -3,7 +3,7 @@ id: "0010"
 title: Web app
 description: "How the web app is laid out and built, what its frame gives every page, how it asks the server, how it fits a narrow screen, how its theme works and which font it brings, how it draws charts, and how it is kept from loading anything from outside."
 createdAt: 2026-12-24T11:24:00Z
-updatedAt: 2026-12-26T16:45:58Z
+updatedAt: 2026-12-26T17:11:34Z
 ---
 
 # Web app
@@ -161,7 +161,7 @@ A set for color blindness also has to hold as it is, for those who have a milder
 
 **A state is not held apart from plain text.** The word stays readable when "Running" looks like the text around it, and only emphasis is lost. A color of a state that is drawn into a chart one day joins the first group.
 
-The calculation has limits. It cannot say whether real people with each type of color vision see what it says, and it looks at no form between the full one and none. It compares two colors as large areas, and thin lines are harder to tell apart. There is room for more lines than five: by a calculation with an earlier set, five that keep the needed contrast can be at least 24 apart in every set, and six at least 21. The default colors are not held to any type of color blindness: with deutan vision, their success, warning and error look nearly the same in the light theme. No color may therefore be the only sign of anything.
+The calculation has limits. It cannot say whether real people with each type of color vision see what it says, and it looks at no form between the full one and none. It compares two colors as large areas, and thin lines are harder to tell apart. There is room for more lines than five: by a calculation with an earlier set, five that keep the needed contrast can be at least 24 apart in every set, and six at least 21. The default colors are not held to any type of color blindness: with deutan vision, their success, warning and error look nearly the same in the light theme. No color may therefore be the only sign of anything. A chart with several lines has to write the name of each beside it, and not only in a legend, as the one with five kinds of token in the [third milestone](0017-roadmap.md#3-a-session-in-depth) will.
 
 ### The font
 
@@ -225,7 +225,6 @@ A piece that has states of its own has a story. The others are seen in the stori
 The component `TotalsOverTime` draws totals that only grow, each in a chart of its own below the others, over the same stretch of time. It keeps to these rules:
 
 - **A total rises only where something was added.** The line is a stair without a gap, so a pause is level. It is solid as far as the total is sure, and dashed from the moment on at which it can have been higher.
-- **A line has its name beside it,** and not only in a legend, which matters once a chart draws several lines, as the [third milestone](0017-roadmap.md#3-a-session-in-depth) does with five kinds of token.
 - **No two labels of an axis say the same.** The amounts are at most five round steps from 0 up. The times stand at equal distances, and name the day, the second or the year only when they need it to differ. In an hour that comes twice because the clocks go back, they also name the time zone, such as "1:30 AM EDT" and "1:30 AM EST". They are fewer when the stretch is too short for five. When even its two ends read alike, only the first one stands there.
 - **No width is worked out from a number of characters.** The amounts are ordinary text in the first column of a grid that all charts share, so the browser makes this column as wide as the longest of them, in whatever language and font. The axes of time therefore stay in line. The library measures how much room the times have.
 - **A time that lacks the room is left out.** It has to stand at least 6 pixels from the next one. In a narrow window some of the times between the two ends go in this way. The last one always stays. The first one goes too when the two ends do not fit beside each other, as with a large text in a window 320 pixels wide when the session went on over midnight and both name their day. The start of the session is among its facts.
