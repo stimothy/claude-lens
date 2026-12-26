@@ -3,7 +3,7 @@ id: "0015"
 title: Live updates
 description: "How the pages of a browser share one stream of events, what each event makes a page ask for, what a page says when it has lost the server or has stopped it, and how it shows the state of the reading."
 createdAt: 2026-12-25T03:39:37Z
-updatedAt: 2026-12-25T23:59:39Z
+updatedAt: 2026-12-26T00:21:57Z
 ---
 
 # Live updates
@@ -113,13 +113,13 @@ All of this is provisional. The texts stand in `connection/wording.ts` and `read
 
 The rules of the sharing have unit tests with a made-up browser of several pages, whose clock the test moves on. They hold that a page never has two requests for the lock. Stories run two and three such pages with the lock and the channel of the real Chromium and a made-up stream. Stories of the whole app send news, lose the connection and stop the server.
 
-A story cannot hold several real pages or a real server. The [tests of the whole flow](0004-workspace-and-checks.md#the-tests-of-the-whole-flow) do, with the start-up code in `main.tsx` that connects the parts. Three pages of the built app share the real stream of the running server, and all of them hear its news, such as that a session has begun. They go on when their leader hangs, when it goes on after that and when it is closed, and also when the server is stopped and started again. The test also tells the leader, in place of the browser, that nobody sees it. When a session then ends, the other pages show it, and the leader does not ask for the list until it is told that it is seen again.
+A story cannot hold several real pages or a real server. The [tests of the whole flow](0004-workspace-and-checks.md#the-tests-of-the-whole-flow) do, with the start-up code in `main.tsx` that connects the parts. Three pages of the built app share the real stream of the running server, and all of them hear its news, such as that a session has begun. They go on when their leader hangs, when it goes on after that and when it is closed, and also when the server is stopped and started again. The test also tells the leader, in place of the browser, that nobody sees it. When a session then ends, or the server is started again and a new stream opens, the other pages show what is new, and the leader asks for nothing until it is told that it is seen again.
 
 These are not tested:
 
 - a leader that crashes;
 - a leader that the browser itself freezes. The test puts one that hangs in its place, because Chromium's headless shell cannot be told to freeze a page. The debugger of the browser holds this page: none of its code runs until the debugger lets go, while its stream stays open. What the browser does itself when it freezes a page, or goes on with it, does not happen;
-- that the start-up code has a page that nobody sees say no hello to the leader, and ask for nothing when a stream opens. Only unit tests hold these two rules, and they do not run the start-up code;
+- that the start-up code has a page that nobody sees say no hello to the leader. Only a unit test holds this rule, and it does not run the start-up code;
 - the events `resume` and `pageshow` of a real browser, which only unit tests send;
 - browsers other than Chromium.
 

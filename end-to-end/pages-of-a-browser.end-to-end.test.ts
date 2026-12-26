@@ -33,18 +33,10 @@ test("the pages of a browser share one stream and go on without their leader", a
     // The leader passes news on and decides about itself in the same turn, so it has asked, if it does, before another page
     // can show them. It does not look for a leader when it is seen, so nothing else than being seen has it ask then.
     const leader: Page = await streams.leader();
-    const asked: string[] = [];
-    await tellWhetherItIsHidden(leader, true);
-    leader.on("request", (request: Request): void => {
-      if (asksForTheList(request)) {
-        asked.push(request.url());
-      }
-    });
+    const asked: string[] = await hide(leader);
     rolls.end();
     await expectRunning(allBut(leader), false);
-    // The page answers in order, so the test has heard of all that it asked for until now.
-    expect(await leader.evaluate((): boolean => document.hidden)).toBe(true);
-    expect(asked, "requests for the list by the page that nobody sees").toEqual([]);
+    await expectNothingAsked(leader, asked);
     await tellWhetherItIsHidden(leader, false);
     await expectRunning([leader], false);
     rolls.begin();
@@ -81,8 +73,10 @@ test("the pages of a browser share one stream and go on without their leader", a
     await expectRunning(context.pages(), true);
   });
 
+  const lastLeader: Page = await streams.leader();
+
   await test.step("all of them hear of a stop in a page that does not lead", async (): Promise<void> => {
-    const page: Page = allBut(await streams.leader())[0] as Page;
+    const page: Page = allBut(lastLeader)[0] as Page;
     await page.getByRole("button", { name: "Stop claude-lens" }).click();
     await page.getByRole("button", { name: "Stop", exact: true }).click();
     for (const stopped of context.pages()) {
@@ -91,16 +85,19 @@ test("the pages of a browser share one stream and go on without their leader", a
     expect(await server.ended).toBe(0);
   });
 
-  await test.step("they go on after a new start, also with a session whose transcript is gone", async (): Promise<void> => {
+  await test.step("they go on after a new start, also with a session whose transcript is gone, and a hidden one once it is seen", async (): Promise<void> => {
+    // It leads on without a server. When its new stream opens, it tells the others and decides about itself in the same turn,
+    // and the others ask for nothing before that.
+    const asked: string[] = await hide(lastLeader);
     rolls.removeTranscript();
     const bread = new MadeUpSession(home.folder, 3, "Bread");
     bread.addCalls(MODEL_WITH_A_PRICE);
     const newServer: RunningCommand = await home.start(Number(new URL(server.address).port));
     expect(newServer.address).toBe(server.address);
-    for (const page of context.pages()) {
-      await expect(listed(page, "Bread")).toContainText("$4.00");
-      await expect(listed(page, "Rolls")).toContainText("$4.00");
-    }
+    await expectCosts(allBut(lastLeader), ["Bread", "Rolls"]);
+    await expectNothingAsked(lastLeader, asked);
+    await tellWhetherItIsHidden(lastLeader, false);
+    await expectCosts([lastLeader], ["Bread", "Rolls"]);
     await streams.leader();
   });
 });
@@ -115,14 +112,39 @@ async function expectRunning(pages: Page[], runs: boolean): Promise<void> {
   }
 }
 
+async function expectCosts(pages: Page[], titles: string[]): Promise<void> {
+  for (const page of pages) {
+    for (const title of titles) {
+      await expect(listed(page, title)).toContainText("$4.00");
+    }
+  }
+}
+
+/** Has a page take itself for one that nobody sees. The list that it returns grows with each path that the page asks for. */
+async function hide(page: Page): Promise<string[]> {
+  const asked: string[] = [];
+  await tellWhetherItIsHidden(page, true);
+  page.on("request", (request: Request): void => {
+    const { pathname }: URL = new URL(request.url());
+    // A leader opens the stream of all pages, whether or not somebody sees it.
+    if (pathname !== "/api/events") {
+      asked.push(pathname);
+    }
+  });
+
+  return asked;
+}
+
+async function expectNothingAsked(hidden: Page, asked: string[]): Promise<void> {
+  // The page answers in order, so the test has heard of all that it asked for until now.
+  expect(await hidden.evaluate((): boolean => document.hidden)).toBe(true);
+  expect(asked, "what the page that nobody sees asked for").toEqual([]);
+}
+
 /** Has a page take itself for one that nobody sees, or that is seen again, and sends it the event of the browser for it. */
 async function tellWhetherItIsHidden(page: Page, isHidden: boolean): Promise<void> {
   await page.evaluate((hidden: boolean): void => {
     Object.defineProperty(document, "hidden", { configurable: true, value: hidden });
     document.dispatchEvent(new Event("visibilitychange"));
   }, isHidden);
-}
-
-function asksForTheList(request: Request): boolean {
-  return new URL(request.url()).pathname === "/api/sessions";
 }
