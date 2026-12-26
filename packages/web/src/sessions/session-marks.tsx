@@ -1,5 +1,6 @@
-import { FocusEvent, RefObject, useId, useRef } from "react";
+import { RefObject, useId } from "react";
 
+import { usePopoverClosedElsewhere } from "../look";
 import styles from "./session-marks.module.css";
 import { WORDING } from "./wording";
 import { RunningState } from "@claude-lens/contract";
@@ -24,28 +25,21 @@ export function RunningMark({ running }: RunningMarkProps): React.ReactElement |
 
 /**
  * Says in a word that rows of a session are missing. It is a button that shows the explanation, because a finger cannot point
- * at a word and the keyboard cannot either. The browser closes the explanation with Escape and when the user presses
- * elsewhere. It also closes when the focus moves elsewhere, because it could then cover what has the focus.
+ * at a word and the keyboard cannot either. The explanation closes with Escape, and when the user presses
+ * or moves the focus elsewhere.
  */
 export function IncompleteMark(): React.ReactElement {
   const id: string = useId();
-  const explanation: RefObject<HTMLDivElement | null> = useRef<HTMLDivElement>(null);
-  // Nothing gets the focus when only the window loses it, and the explanation then stays.
-  function closeWhenLeft({ currentTarget, relatedTarget }: FocusEvent): void {
-    if (relatedTarget !== null && !currentTarget.contains(relatedTarget)) {
-      explanation.current?.hidePopover();
-    }
-  }
+  const explanation: RefObject<HTMLDivElement | null> = usePopoverClosedElsewhere();
 
   return (
-    <span onBlur={closeWhenLeft}>
+    <>
       <button type="button" className={styles.explained} popoverTarget={id}>
         <span className={`${styles.mark} ${styles.incomplete}`}>{WORDING.incompleteMark}</span>
       </button>
-      {/* It can take the focus, so that a press on its text, such as to copy it, does not count as one elsewhere. */}
-      <div ref={explanation} id={id} popover="auto" tabIndex={-1} className={styles.explanation}>
+      <div ref={explanation} id={id} popover="auto" className={styles.explanation}>
         {WORDING.incomplete}
       </div>
-    </span>
+    </>
   );
 }

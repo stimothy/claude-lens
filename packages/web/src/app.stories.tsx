@@ -21,6 +21,7 @@ import { Formats } from "./figures";
 import { framedRoutes, Page } from "./frame";
 import { askAtNews } from "./live/ask-at-news";
 import { LiveUpdatesInMemory } from "./live/live-updates-in-memory.test-helper";
+import { pressOnRealKeyboard, pressWithRealMouse } from "./look/real-input.test-helper";
 import { appRoutes } from "./routes";
 import { ThemeChoices } from "./theme";
 import { ThemeChoicesInMemory } from "./theme/theme-choices.test-helper";
@@ -43,6 +44,12 @@ export const WayToASession: StoryObj<typeof App> = { play: goToASessionAndBack }
 
 /** The way from the list to what its two main figures mean, and back. That page shows no session and asks for none. */
 export const WayToTheMeaning: StoryObj<typeof App> = { play: goToTheMeaningAndBack };
+
+/**
+ * The explanation of a session of which something is missing, in the real frame and with the real mouse and keyboard. It
+ * stays while the user is at it, and closes with Escape and as soon as the focus is elsewhere, wherever it was before.
+ */
+export const ExplanationInTheFrame: StoryObj<typeof App> = { play: openAndCloseTheExplanation };
 
 /** "Back" while the first request is still in flight. The list waits for it and asks once more only after a change. */
 export const BackDuringARequest: StoryObj<typeof App> = { play: comeBackDuringARequest };
@@ -221,6 +228,35 @@ async function goToTheMeaningAndBack({ canvas, mount }: StoryContext<AppProps>):
 
   await expect(await canvas.findByRole("link", { name: "Newest" })).toBeVisible();
   await waitFor((): Promise<void> => expect(api.asked).toHaveLength(2));
+}
+
+async function openAndCloseTheExplanation({ canvas, mount }: StoryContext<AppProps>): Promise<void> {
+  const api = new ApiInMemory();
+  await mount(<App router={routerAt("/", routesTo(api))} />);
+  api.answer(aList([aSession({ title: "First", isIncomplete: true })]));
+  const mark: HTMLElement = await canvas.findByRole("button", { name: "Incomplete" });
+  const explanation: HTMLElement = canvas.getByText(/^Incomplete: a part of this session/);
+
+  await pressWithRealMouse(mark);
+  await expect(explanation).toBeVisible();
+  // Only the window loses the focus, so nothing else gets it.
+  mark.blur();
+  await expect(explanation).toBeVisible();
+  // The browser gives the focus to the part of the page that holds the text.
+  await pressWithRealMouse(explanation);
+  await expect(canvas.getByRole("main")).toHaveFocus();
+  await expect(explanation).toBeVisible();
+  mark.focus();
+  await expect(explanation).toBeVisible();
+  await pressOnRealKeyboard("{Escape}");
+  await expect(explanation).not.toBeVisible();
+
+  // A browser may leave the focus where it is when a button is pressed with the mouse.
+  mark.blur();
+  mark.click();
+  await expect(explanation).toBeVisible();
+  canvas.getByRole("link", { name: "First" }).focus();
+  await expect(explanation).not.toBeVisible();
 }
 
 async function comeBackDuringARequest({ canvas, mount }: StoryContext<AppProps>): Promise<void> {

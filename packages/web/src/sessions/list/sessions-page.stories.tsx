@@ -206,9 +206,6 @@ async function explainMissingRows({ canvas, mount }: StoryContext<SessionsPagePr
 
   await userEvent.click(mark);
   await expect(explanation).toBeVisible();
-  // A press on the text, such as to copy it, is not one elsewhere.
-  await userEvent.click(explanation);
-  await expect(explanation).toBeVisible();
 }
 
 async function expectNoSessions({ canvas, mount }: StoryContext<SessionsPageProps>): Promise<void> {
