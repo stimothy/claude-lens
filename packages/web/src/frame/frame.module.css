@@ -52,6 +52,12 @@
   outline-offset: -3px;
 }
 
+/* What stands on the bar is always in view. Without this, the room that the page leaves for the bar would count for it too,
+   and the page would move with each Tab. What opens from the bar is left out, because it can scroll in itself. */
+.bar > * {
+  scroll-margin-top: calc(-1 * var(--room-for-header));
+}
+
 .home {
   display: flex;
   align-items: center;

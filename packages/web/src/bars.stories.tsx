@@ -21,6 +21,7 @@ const SEEN_AS_A_SHAPE = 3;
 const PIXELS_BELOW_THE_HEADER = 10;
 const PIXELS_ABOVE_THE_FOOTER = 10;
 const PIXELS_OUT_OF_VIEW = 300;
+const PIXELS_SCROLLED = 500;
 // Far more than a window is high, so that the page can be scrolled in both directions.
 const LONGER_THAN_A_WINDOW = 40;
 
@@ -35,6 +36,15 @@ export const BetweenTheBars: StoryObj<typeof App> = { play: walkDownAndUp };
  * comes back into view, but not when the user has scrolled it away.
  */
 export const BarThatGrows: StoryObj<typeof App> = { play: growTheBars };
+
+/**
+ * A page at its very top, which a header that grows pushes down. What has the focus would come to rest behind the footer and
+ * comes back into view. What stood below the window before leaves the page at its top.
+ */
+export const PagePushedDown: StoryObj<typeof App> = { play: pushThePageDown };
+
+/** What stands on the bar is always in view, so the page stays where it is when the Tab key reaches it. */
+export const BarOverAScrolledPage: StoryObj<typeof App> = { play: goThroughTheBar };
 
 /**
  * What has the focus is outlined so that it can be seen, in every set of colors: on the bar at the top, where the color of
@@ -117,6 +127,60 @@ async function growTheBars({ canvas, mount }: StoryContext<AppProps>): Promise<v
   window.scrollTo(0, 0);
 }
 
+async function pushThePageDown({ canvas, mount }: StoryContext<AppProps>): Promise<void> {
+  const live: LiveUpdatesInMemory = await showLongList(canvas, mount, LONGER_THAN_A_WINDOW);
+  const footer: HTMLElement = canvas.getByRole("contentinfo");
+  const link: HTMLElement = canvas.getByRole("link", { name: "Session 2" });
+  const farLink: HTMLElement = canvas.getByRole("link", { name: `Session ${LONGER_THAN_A_WINDOW - 1}` });
+  footer.style.minHeight = `${window.innerHeight - link.getBoundingClientRect().bottom - PIXELS_ABOVE_THE_FOOTER}px`;
+  await twoFrames();
+  link.focus({ preventScroll: true });
+  await expect(window.scrollY).toBe(0);
+  await expectFocusBetweenTheBars(canvas);
+
+  live.become("lost");
+  await findNoticeInHeader(canvas);
+  await twoFrames();
+  await expectFocusBetweenTheBars(canvas);
+
+  live.become("open");
+  await waitFor((): Promise<void> => expect(canvas.queryByText(/^No updates/)).toBeNull());
+  window.scrollTo(0, 0);
+  farLink.focus({ preventScroll: true });
+  live.become("lost");
+  await findNoticeInHeader(canvas);
+  await twoFrames();
+  await expect(farLink).toHaveFocus();
+  await expect(window.scrollY).toBe(0);
+}
+
+async function goThroughTheBar({ canvas, mount }: StoryContext<AppProps>): Promise<void> {
+  const live: LiveUpdatesInMemory = await showLongList(canvas, mount, LONGER_THAN_A_WINDOW);
+  await expectBarToLeaveThePage(canvas);
+
+  live.become("lost");
+  await findNoticeInHeader(canvas);
+
+  await expectBarToLeaveThePage(canvas);
+}
+
+async function expectBarToLeaveThePage(canvas: Canvas): Promise<void> {
+  window.scrollTo(0, PIXELS_SCROLLED);
+  canvas.getByRole("button", { name: "Skip to the content" }).focus();
+  await expect(window.scrollY).toBe(PIXELS_SCROLLED);
+  for (const next of [
+    canvas.getByRole("link", { name: "claude-lens" }),
+    canvas.getByRole("button", { name: "Theme and colors" }),
+    canvas.getByRole("button", { name: "Stop claude-lens" }),
+  ]) {
+    await userEvent.tab();
+    await expect(next).toHaveFocus();
+    await expect(window.scrollY, next.ariaLabel ?? next.textContent).toBe(PIXELS_SCROLLED);
+  }
+  // The accessibility check that follows counts a link that is half behind a bar as too small to press.
+  window.scrollTo(0, 0);
+}
+
 async function expectOutlinesToBeSeen({ canvas, mount }: StoryContext<AppProps>): Promise<void> {
   await showApp(mount, "/no/such/page", new ApiInMemory(), new LiveUpdatesInMemory());
   const bar: Element = canvas.getByRole("link", { name: "claude-lens" }).parentElement ?? document.body;
@@ -159,6 +223,7 @@ async function openTheMenu({ canvas, mount }: StoryContext<AppProps>): Promise<v
   const live: LiveUpdatesInMemory = await showLongList(canvas, mount);
   live.become("lost");
   await findNoticeInHeader(canvas);
+  await expectBarToLeaveThePage(canvas);
   const button: HTMLElement = canvas.getByRole("button", { name: "Theme and colors" });
 
   await userEvent.click(button);
