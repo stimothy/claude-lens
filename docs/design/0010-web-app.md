@@ -3,7 +3,7 @@ id: "0010"
 title: Web app
 description: "How the web app is laid out and built, what its frame gives every page, how it asks the server, how it fits a narrow screen, how its theme works and which font it brings, how it draws charts, and how it is kept from loading anything from outside."
 createdAt: 2026-12-24T11:24:00Z
-updatedAt: 2026-12-26T14:01:39Z
+updatedAt: 2026-12-26T14:33:23Z
 ---
 
 # Web app
@@ -135,7 +135,7 @@ The test looks at the code and does not run it, so some colors get past it and a
 
 Every color of the theme stands in one of four blocks of [theme.css](../../packages/web/src/theme/theme.css), one for the default colors and one for each type of color blindness. The test in the [next section](#colors-that-can-be-told-apart) refuses one anywhere else, such as inside `@media`. A color there would be shown only at times, and neither that test nor the story that measures the contrast would see it.
 
-The function `light-dark()` needs Chrome 123, Firefox 120 or Safari 17.5. These versions are therefore the oldest that the app supports, which is a choice of the product and the Commander's to change. The build is told so in `cssTarget`. Without it, Vite would rewrite the pairs for older browsers, and the page would ship other styles than the ones that the stories test.
+The oldest browsers that the app supports are Chrome 123, Firefox 125 and Safari 17.5, which is a choice of the product and the Commander's to change. Chrome and Safari need these versions for the function `light-dark()`. Firefox has that function since version 120, but by what is known it has the native popover of the [menu of the theme](0023-frame-of-the-web-app.md#the-header-and-the-footer) only since 125. Without the popover, the menu would always stand open. The build is told the three versions in `cssTarget`. Without it, Vite would rewrite the pairs for older browsers, and the page would ship other styles than the ones that the stories test.
 
 ### Colors that can be told apart
 
