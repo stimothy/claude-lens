@@ -2,17 +2,22 @@ import { ESLint } from "eslint";
 import typescript from "typescript-eslint";
 import { expect, test } from "vitest";
 
-import { networkRules } from "./eslint.network.mjs";
+import { networkRules, storageEventRules } from "./eslint.network.mjs";
 
 const COMPONENT = "packages/web/src/sessions/session-list.tsx";
 const ADAPTER = "packages/web/src/api/http-api.ts";
 const LEADER_LOCK = "packages/web/src/live/browser/browser-leader-lock.ts";
 const PAGE_CHANNEL = "packages/web/src/live/browser/browser-page-channel.ts";
 const EVENT_SOURCE = "packages/web/src/live/browser/browser-event-source.ts";
+const THEME_CHOICES = "packages/web/src/theme/local-storage-theme-choices.ts";
 
 const linter = new ESLint({
   overrideConfigFile: true,
-  overrideConfig: [{ files: ["**/*.{ts,tsx}"], languageOptions: { parser: typescript.parser } }, networkRules],
+  overrideConfig: [
+    { files: ["**/*.{ts,tsx}"], languageOptions: { parser: typescript.parser } },
+    networkRules,
+    storageEventRules,
+  ],
 });
 
 // The first run loads the parser and prepares the rules. It happens here and not in a test, because a test has a time
@@ -63,12 +68,37 @@ test.each([
 });
 
 test.each([
+  [COMPONENT, 'window.addEventListener("storage", listen);'],
+  [COMPONENT, "addEventListener(`storage`, listen);"],
+  [COMPONENT, 'const CHANGE = "storage"; window.addEventListener(CHANGE, listen);'],
+  [COMPONENT, "window.onstorage = listen;"],
+  [COMPONENT, "onstorage = listen;"],
+  [PAGE_CHANNEL, 'window.addEventListener("storage", listen);'],
+  ["packages/web/src/theme/theme-switch.stories.tsx", 'window.dispatchEvent(new Event("storage"));'],
+  ["packages/web/src/first-script.ts", 'window.addEventListener("storage", listen);'],
+])("%s may not hear of another page by: %s", async (file, code) => {
+  const refusals = await refusalsOf(file, code);
+
+  expect(refusals).toEqual([expect.stringContaining("Only the adapter of ThemeChoices listens to the storage event")]);
+});
+
+test("the adapter of the theme may listen to the storage event and to nothing else of another page", async () => {
+  const refusals = await refusalsOf(
+    THEME_CHOICES,
+    'window.addEventListener("storage", listen); new BroadcastChannel("theme");',
+  );
+
+  expect(refusals).toEqual([expect.stringContaining("through the ports Api and LiveUpdates")]);
+});
+
+test.each([
   [ADAPTER, "const send = (address: string): Promise<Response> => fetch(address);"],
   [LEADER_LOCK, "navigator.locks.request(name, run);"],
   [PAGE_CHANNEL, "new BroadcastChannel(name);"],
   [EVENT_SOURCE, 'new EventSource("/api/events");'],
   [COMPONENT, "api.sessions(place); queryClient.fetchQuery(question); document.hidden; navigator.language;"],
-  ["packages/server/src/http-server/node-http-server.ts", 'new Worker("worker.js");'],
+  [COMPONENT, 'localStorage.getItem("storage of bread"); const storage = 1;'],
+  ["packages/server/src/http-server/node-http-server.ts", 'new Worker("worker.js"); emitter.on("storage", listen);'],
 ])("%s may hold: %s", async (file, code) => {
   const refusals = await refusalsOf(file, code);
 

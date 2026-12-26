@@ -51,6 +51,7 @@ test("the web app reaches the server only through its adapters", () => {
     2,
     ...networkRules.rules["no-restricted-globals"].slice(1),
   ]);
+  expect(component.rules["web-app/no-storage-event"]).toEqual([2]);
 });
 
 test.each([

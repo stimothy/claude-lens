@@ -1,9 +1,9 @@
 import { expect, test } from "vitest";
 
 import {
+  followSavedChoice,
   readShownChoice,
   showChoice,
-  showSavedChoice,
   ThemeChoice,
   ThemedElement,
   toThemeChoice,
@@ -32,12 +32,18 @@ test.each<[ThemeChoice, DOMStringMap]>([
   expect(readShownChoice(page)).toEqual(choice);
 });
 
-test("the page starts with the choice of an earlier visit", (): void => {
+test("the page starts with the choice of an earlier visit and follows one of another page", (): void => {
   const page: ThemedElement = { dataset: {} };
+  const choices = new ThemeChoicesInMemory({ theme: "dark", colorVision: "tritan" });
 
-  showSavedChoice(page, new ThemeChoicesInMemory({ theme: "dark", colorVision: "tritan" }));
+  const stop: () => void = followSavedChoice(page, choices);
 
   expect(page.dataset).toEqual({ theme: "dark", colorVision: "tritan" });
+  choices.chooseElsewhere({ theme: "light", colorVision: "default" });
+  expect(page.dataset).toEqual({ theme: "light" });
+  stop();
+  choices.chooseElsewhere({ theme: "dark", colorVision: "protan" });
+  expect(page.dataset).toEqual({ theme: "light" });
 });
 
 test.each([null, undefined, "", "blue", "Dark", "dark\n"])(

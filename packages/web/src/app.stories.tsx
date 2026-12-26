@@ -16,6 +16,7 @@ import { heldAnswers } from "./api/server-answers.test-helper";
 import { aDetailedSession } from "./api/session-details.test-helper";
 import { aList, anotherUsage, aSession } from "./api/session-list.test-helper";
 import { aSeries } from "./api/session-series.test-helper";
+import { someSettings } from "./api/settings-overview.test-helper";
 import { App, AppProps } from "./app";
 import { DASHED_LINE } from "./charts/drawing.test-helper";
 import { Formats } from "./figures";
@@ -25,6 +26,7 @@ import { LiveUpdatesInMemory } from "./live/live-updates-in-memory.test-helper";
 import { pressOnRealKeyboard, pressWithRealMouse } from "./look/real-input.test-helper";
 import { appRoutes } from "./routes";
 import { ThemeChoices } from "./theme";
+import { followSavedChoice } from "./theme/theme-choice";
 import { ThemeChoicesInMemory } from "./theme/theme-choices.test-helper";
 import { SessionSummary } from "@claude-lens/contract";
 
@@ -54,6 +56,18 @@ export const SessionInView: StoryObj<typeof App> = { play: expectSessionInView }
 
 /** The way from the list to what its two main figures mean, and back. That page shows no session and asks for none. */
 export const WayToTheMeaning: StoryObj<typeof App> = { play: goToTheMeaningAndBack };
+
+/**
+ * The way to the settings through the header and back. The settings are asked for whenever they begin to be shown, and no
+ * event of the server has them asked for: only what has a page ask for everything does.
+ */
+export const WayToTheSettings: StoryObj<typeof App> = { play: goToTheSettingsAndBack };
+
+/**
+ * The page for the settings and the menu in the header show the same choice, whichever of the two it was made in, and also one
+ * that another page of the browser keeps.
+ */
+export const LookInTwoPlaces: StoryObj<typeof App> = { play: chooseInBothPlaces };
 
 /**
  * The explanation of a session of which something is missing, in the real frame and with the real mouse and keyboard. It
@@ -124,7 +138,12 @@ async function walkThroughByKeyboard({ canvas, mount }: StoryContext<AppProps>):
   const links: HTMLElement[] = ["claude-lens", "What BITE and Cost mean", "First", "Second", "Older sessions"].map(
     (name: string): HTMLElement => canvas.getByRole("link", { name }),
   );
-  for (const next of [skip, ...links.slice(0, 1), menu, stop, ...links.slice(1)]) {
+  const pages: HTMLElement[] = within(canvas.getByRole("navigation", { name: "Pages" })).getAllByRole("link");
+  // The name of the tool leads to the sessions too, so a narrow window leaves out the link beside it.
+  await expect(pages.map(({ ariaLabel }: HTMLElement): string | null => ariaLabel)).toEqual(
+    window.innerWidth >= LEAST_WIDTH_FOR_WORDS ? ["Sessions", "Settings"] : ["Settings"],
+  );
+  for (const next of [skip, ...links.slice(0, 1), ...pages, menu, stop, ...links.slice(1)]) {
     await userEvent.tab();
     await expect(next).toHaveFocus();
     await expect(getComputedStyle(next)).toMatchObject({ clipPath: "none", outlineStyle: "solid" });
@@ -143,7 +162,7 @@ async function walkThroughByKeyboard({ canvas, mount }: StoryContext<AppProps>):
     await expect(shorterSideOf(next)).toBeGreaterThanOrEqual(LEAST_SIZE_FOR_TOUCH);
   }
   // The accessibility check asks the same of the links in the page, which may instead have enough room around them.
-  for (const pressed of [skip, ...links.slice(0, 1), menu, stop]) {
+  for (const pressed of [skip, ...links.slice(0, 1), ...pages, menu, stop]) {
     await expect(shorterSideOf(pressed)).toBeGreaterThanOrEqual(LEAST_SIZE_FOR_TOUCH);
   }
 
@@ -277,6 +296,68 @@ async function goToTheMeaningAndBack({ canvas, mount }: StoryContext<AppProps>):
 
   await expect(await canvas.findByRole("link", { name: "Newest" })).toBeVisible();
   await waitFor((): Promise<void> => expect(api.asked).toHaveLength(2));
+}
+
+async function goToTheSettingsAndBack({ canvas, mount }: StoryContext<AppProps>): Promise<void> {
+  const api = new ApiInMemory();
+  const live = new LiveUpdatesInMemory();
+  const server: ServerAnswers = heldAnswers(api);
+  askAtNews(live, server.gate, { hidden: false });
+  const router: DataRouter = routerAt("/", routesTo(api, new ThemeChoicesInMemory(), server, live));
+  await mount(<App router={router} />);
+  api.answer(aList([aSession({ title: "Newest" })]));
+  await canvas.findByRole("link", { name: "Newest" });
+  const settings: HTMLElement = canvas.getByRole("link", { name: "Settings" });
+  await expect(settings).not.toHaveAttribute("aria-current");
+  await expect(api.settingsRequests.asked).toHaveLength(0);
+
+  await userEvent.click(settings);
+  await expect(await canvas.findByRole("heading", { level: 1, name: "Settings" })).toBeVisible();
+  await expect(router.state.location.pathname).toBe("/settings");
+  await expect(canvas.getByRole("main")).toHaveFocus();
+  await expect(settings).toHaveAttribute("aria-current", "page");
+  await waitFor((): Promise<void> => expect(api.settingsRequests.asked).toHaveLength(1));
+  api.settingsRequests.answer(someSettings());
+  api.readings.answer(aReading());
+  await canvas.findByRole("region", { name: "History" });
+
+  live.send({ kind: "sessions", sessionIds: null });
+  live.send({ kind: "running" });
+  live.send({ kind: "reading" });
+  await waitFor((): Promise<void> => expect(api.readings.asked.length).toBeGreaterThan(1));
+  await expect(api.settingsRequests.asked).toHaveLength(1);
+  live.send({ kind: "everything" });
+  await waitFor((): Promise<void> => expect(api.settingsRequests.asked).toHaveLength(2));
+  // One that comes during a request leads to no second one beside it.
+  live.send({ kind: "everything" });
+  await expect(api.settingsRequests.inFlight).toBe(1);
+  api.settingsRequests.answer(someSettings({ history: { databaseInBytes: 1_340_000_000 } }));
+  await expect(await canvas.findByText(/^1\.34\sGB$/)).toBeVisible();
+
+  await userEvent.click(canvas.getByRole("link", { name: "claude-lens" }));
+  await expect(await canvas.findByRole("heading", { level: 1, name: "Sessions" })).toBeVisible();
+}
+
+async function chooseInBothPlaces({ canvas, mount }: StoryContext<AppProps>): Promise<void> {
+  const themeChoices = new ThemeChoicesInMemory();
+  await mount(<App router={routerAt("/settings", routesTo(new ApiInMemory(), themeChoices))} />);
+
+  await userEvent.click(canvas.getByRole("radio", { name: "Dark" }));
+  await userEvent.click(canvas.getByRole("button", { name: "Theme and colors" }));
+  await expect(canvas.getByRole("combobox", { name: "Theme" })).toHaveDisplayValue("Dark");
+  await userEvent.selectOptions(canvas.getByRole("combobox", { name: "Colors" }), "Tritan (weak blue)");
+
+  await expect(canvas.getByRole("radio", { name: "Tritan (weak blue)" })).toBeChecked();
+  await expect(themeChoices.load()).toEqual({ theme: "dark", colorVision: "tritan" });
+
+  const stop: () => void = followSavedChoice(document.documentElement, themeChoices);
+  themeChoices.chooseElsewhere({ theme: "light", colorVision: "protan" });
+
+  await waitFor((): Promise<void> => expect(canvas.getByRole("radio", { name: "Light" })).toBeChecked());
+  await expect(canvas.getByRole("radio", { name: "Protan (weak red)" })).toBeChecked();
+  await expect(canvas.getByRole("combobox", { name: "Theme" })).toHaveDisplayValue("Light");
+  await expect(document.documentElement).toHaveAttribute("data-theme", "light");
+  stop();
 }
 
 async function openAndCloseTheExplanation({ canvas, mount }: StoryContext<AppProps>): Promise<void> {

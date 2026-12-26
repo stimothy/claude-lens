@@ -1,4 +1,4 @@
-// Keeps the ways in which a page can reach a server or another page in the adapters of the web app, as
+// Keeps the ways in which a page can reach a server or hear of another page in the adapters of the web app, as
 // docs/design/0010-web-app.md describes. It stops an accident and not an author who means to get around it: what stops a
 // page from reaching another address is its content security policy.
 
@@ -28,6 +28,39 @@ const GLOBAL_OBJECTS = ["globalThis", "self", "window"];
 // Refused on every object, because the navigator can be reached through others.
 const WAYS_OUT_OF_THE_NAVIGATOR = ["locks", "sendBeacon", "serviceWorker"];
 
+// The event with which the browser tells a page that another one has written to the storage that they share.
+const STORAGE_EVENT = "storage";
+// Follows a choice of the theme that another page has made. This is the one exception to the port LiveUpdates.
+const THEME_ADAPTER = [
+  "packages/web/src/theme/local-storage-theme-choices.ts",
+  "packages/web/src/theme/local-storage-theme-choices.test.ts",
+];
+
+const noStorageEvent = {
+  meta: {
+    type: "problem",
+    schema: [],
+    messages: {
+      storageEvent:
+        "Only the adapter of ThemeChoices listens to the storage event. Everything else hears of the other pages through the port LiveUpdates.",
+    },
+  },
+  create(context) {
+    const refuse = (node, text, refused) => {
+      if (text === refused) {
+        context.report({ node, messageId: "storageEvent" });
+      }
+    };
+
+    // The name of the event is refused as a text wherever it stands, because it can reach a listener through a constant.
+    return {
+      Literal: (node) => refuse(node, node.value, STORAGE_EVENT),
+      TemplateElement: (node) => refuse(node, node.value.cooked, STORAGE_EVENT),
+      Identifier: (node) => refuse(node, node.name, `on${STORAGE_EVENT}`),
+    };
+  },
+};
+
 /** Refuses the ways out of a page everywhere in the web app but in its adapters, also in stories and tests. */
 export const networkRules = {
   files: ["packages/web/**/*.{ts,tsx}"],
@@ -42,4 +75,12 @@ export const networkRules = {
       ...WAYS_OUT_OF_THE_NAVIGATOR.map((property) => ({ property, message: THROUGH_THE_PORTS })),
     ],
   },
+};
+
+/** Refuses the storage event everywhere in the web app but in the adapter that follows a choice of the theme. */
+export const storageEventRules = {
+  files: ["packages/web/**/*.{ts,tsx}"],
+  ignores: THEME_ADAPTER,
+  plugins: { "web-app": { rules: { "no-storage-event": noStorageEvent } } },
+  rules: { "web-app/no-storage-event": "error" },
 };

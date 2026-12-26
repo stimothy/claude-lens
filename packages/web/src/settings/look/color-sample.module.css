@@ -1,0 +1,58 @@
+.title {
+  margin: 0 0 var(--distance-tiny);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}
+
+.sample {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--distance-tiny) var(--distance-large);
+}
+
+.success {
+  color: var(--color-success);
+}
+
+.warning {
+  color: var(--color-warning);
+}
+
+.error {
+  color: var(--color-error);
+}
+
+.link {
+  color: var(--color-action);
+  text-decoration: underline;
+}
+
+/* One line for each color that the lines of a chart can have, in their order. */
+.lines {
+  display: flex;
+  gap: var(--distance-tiny);
+}
+
+.lines i {
+  width: 1.75rem;
+  height: 0.25rem;
+  border-radius: var(--corner);
+  background: var(--color-series-1);
+}
+
+.lines i:nth-child(2) {
+  background: var(--color-series-2);
+}
+
+.lines i:nth-child(3) {
+  background: var(--color-series-3);
+}
+
+.lines i:nth-child(4) {
+  background: var(--color-series-4);
+}
+
+.lines i:nth-child(5) {
+  background: var(--color-series-5);
+}

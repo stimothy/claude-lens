@@ -1,0 +1,12 @@
+/* The look needs more room than the size of the history beside it. The panels keep their own distance from what follows. */
+.first {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  column-gap: var(--distance-between-parts);
+}
+
+@media (width < 56rem) {
+  .first {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

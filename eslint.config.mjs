@@ -9,7 +9,7 @@ import typescript from "typescript-eslint";
 import { boundaryRules, boundarySettings } from "./eslint.boundaries.mjs";
 import { onlyTypes } from "./eslint.contract.mjs";
 import { flowHelperSyntax, flowImportRules, flowSyntax, flowTestSyntax } from "./eslint.end-to-end.mjs";
-import { networkRules } from "./eslint.network.mjs";
+import { networkRules, storageEventRules } from "./eslint.network.mjs";
 import { everyStoryIsATest } from "./eslint.stories.mjs";
 import { transactionRules } from "./eslint.transactions.mjs";
 
@@ -298,6 +298,7 @@ export default defineConfig([
     extends: [reactHooks.configs.flat.recommended],
   },
   networkRules,
+  storageEventRules,
   flowImportRules,
   {
     files: ["end-to-end/**/*.{ts,tsx}"],

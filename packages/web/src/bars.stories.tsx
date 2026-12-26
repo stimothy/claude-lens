@@ -23,6 +23,8 @@ const PIXELS_BELOW_THE_HEADER = 10;
 const PIXELS_ABOVE_THE_FOOTER = 10;
 const PIXELS_OUT_OF_VIEW = 300;
 const PIXELS_SCROLLED = 500;
+// The name, the link to the settings, the menu and the button that stops the server.
+const THINGS_ON_A_NARROW_BAR = 4;
 // Enough sessions to be longer than what the bars leave of a wide window, and no more, because a long list is slow to draw.
 const LONGER_THAN_THE_VIEW = 20;
 // Far more than a window is high, so that the page can be scrolled in both directions.
@@ -63,6 +65,12 @@ export const LargeText: StoryObj<typeof App> = { beforeEach: enlargeText("24px")
 
 /** The same with a text so large that the bar has two lines in the narrow window, and the button stands on the second. */
 export const TextTwiceAsLarge: StoryObj<typeof App> = { beforeEach: enlargeText("32px"), play: openTheMenu };
+
+/**
+ * The first page and the one for the settings with a large text. Everything on the bar stays inside the window, also on a page
+ * whose link is marked.
+ */
+export const BarInLargeText: StoryObj<typeof App> = { beforeEach: enlargeText("24px"), play: expectBarInsideTheWindow };
 
 /** The menu of the theme closes when the keyboard leaves it in either direction, and the focus stays where the user put it. */
 export const MenuLeftByKeyboard: StoryObj<typeof App> = { play: leaveTheMenu };
@@ -173,6 +181,7 @@ async function expectBarToLeaveThePage(canvas: Canvas): Promise<void> {
   await expect(window.scrollY).toBe(PIXELS_SCROLLED);
   for (const next of [
     canvas.getByRole("link", { name: "claude-lens" }),
+    ...linksToPages(canvas),
     canvas.getByRole("button", { name: "Theme and colors" }),
     canvas.getByRole("button", { name: "Stop claude-lens" }),
   ]) {
@@ -190,7 +199,8 @@ async function expectOutlinesToBeSeen({ canvas, mount }: StoryContext<AppProps>)
   const skip: HTMLElement = canvas.getByRole("button", { name: "Skip to the content" });
   const menu: HTMLElement = canvas.getByRole("button", { name: "Theme and colors" });
   const stop: HTMLElement = canvas.getByRole("button", { name: "Stop claude-lens" });
-  const onTheBar: HTMLElement[] = [skip, canvas.getByRole("link", { name: "claude-lens" }), menu, stop];
+  const name: HTMLElement = canvas.getByRole("link", { name: "claude-lens" });
+  const onTheBar: HTMLElement[] = [skip, name, ...linksToPages(canvas), menu, stop];
   // A key before the first focus has the browser outline what gets the focus.
   await userEvent.tab();
 
@@ -227,6 +237,36 @@ async function openTheMenu({ canvas, mount }: StoryContext<AppProps>): Promise<v
   await expect(bottom).toBeLessThanOrEqual(window.innerHeight);
 }
 
+async function expectBarInsideTheWindow({ canvas, mount }: StoryContext<AppProps>): Promise<void> {
+  const api = new ApiInMemory();
+  await showApp(mount, "/", api, new LiveUpdatesInMemory());
+  await expectBarToFit(canvas);
+
+  await userEvent.click(canvas.getByRole("link", { name: "Settings" }));
+  await canvas.findByRole("heading", { level: 1, name: "Settings" });
+
+  await expect(canvas.getByRole("link", { name: "Settings" })).toHaveAttribute("aria-current", "page");
+  await expectBarToFit(canvas);
+}
+
+async function expectBarToFit(canvas: Canvas): Promise<void> {
+  const all: HTMLElement[] = [...canvas.getByRole("banner").querySelectorAll<HTMLElement>("a, button")].filter(
+    (element: HTMLElement): boolean => element.checkVisibility(),
+  );
+  await expect(all.length).toBeGreaterThanOrEqual(THINGS_ON_A_NARROW_BAR);
+
+  for (const element of all) {
+    const { left, right }: DOMRect = element.getBoundingClientRect();
+    await expect(left, element.outerHTML).toBeGreaterThanOrEqual(0);
+    await expect(right, element.outerHTML).toBeLessThanOrEqual(document.documentElement.clientWidth);
+  }
+}
+
+// A narrow window leaves out the one to the sessions, because the name of the tool leads there too.
+function linksToPages(canvas: Canvas): HTMLElement[] {
+  return within(canvas.getByRole("navigation", { name: "Pages" })).getAllByRole("link");
+}
+
 async function leaveTheMenu({ canvas, mount }: StoryContext<AppProps>): Promise<void> {
   await showApp(mount, "/no/such/page", new ApiInMemory(), new LiveUpdatesInMemory());
   const button: HTMLElement = canvas.getByRole("button", { name: "Theme and colors" });
@@ -239,7 +279,7 @@ async function leaveTheMenu({ canvas, mount }: StoryContext<AppProps>): Promise<
   await expect(button).toHaveFocus();
   await expect(theme).toBeVisible();
   await userEvent.tab({ shift: true });
-  await expect(canvas.getByRole("link", { name: "claude-lens" })).toHaveFocus();
+  await expect(canvas.getByRole("link", { name: "Settings" })).toHaveFocus();
   await expect(theme).not.toBeVisible();
 
   await userEvent.click(button);

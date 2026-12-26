@@ -4,6 +4,7 @@ import { READING_STATE } from "./answers/reading-state-schema";
 import { SESSION_DETAILS } from "./answers/session-details-schema";
 import { SESSION_LIST } from "./answers/session-list-schema";
 import { SESSION_SERIES } from "./answers/session-series-schema";
+import { SETTINGS_OVERVIEW } from "./answers/settings-overview-schema";
 import { STOP_ANSWER } from "./answers/stop-answer-schema";
 import { z } from "./answers/zod";
 import { Api, SeriesQuestion, SessionListPlace } from "./api";
@@ -14,7 +15,14 @@ import {
   UnexpectedAnswerError,
   UnknownPlaceError,
 } from "./api-errors";
-import { ReadingState, SessionDetails, SessionList, SessionSeries, StopAnswer } from "@claude-lens/contract";
+import {
+  ReadingState,
+  SessionDetails,
+  SessionList,
+  SessionSeries,
+  SettingsOverview,
+  StopAnswer,
+} from "@claude-lens/contract";
 
 const GOOD = 200;
 const AGREED = 202;
@@ -68,6 +76,11 @@ export class HttpApi implements Api {
   /** @inheritDoc */
   async reading(): Promise<ReadingState> {
     return goodContentOf(await this.receive("/api/reading"), READING_STATE);
+  }
+
+  /** @inheritDoc */
+  async settings(): Promise<SettingsOverview> {
+    return goodContentOf(await this.receive("/api/settings"), SETTINGS_OVERVIEW);
   }
 
   /** @inheritDoc */

@@ -1,0 +1,55 @@
+/* The place that the table stands in. The table takes its form from the width of this place. */
+.place {
+  container-type: inline-size;
+}
+
+.table {
+  max-width: none;
+}
+
+.table td:last-child,
+.table th:last-child {
+  padding-inline-start: var(--distance-huge);
+  text-align: start;
+}
+
+.default {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-tiny);
+}
+
+/* The head has the same two lines as each row, so it still says what stands where. */
+@container (width < 34rem) {
+  .table,
+  .table thead,
+  .table tbody {
+    display: block;
+  }
+
+  .table tr {
+    display: grid;
+    /* Each row shares its room as it needs. The first column keeps to the start and the second to the end, so the rows still
+       line up. */
+    grid-template-columns: auto auto;
+    gap: 0 var(--distance-small);
+    padding-block: var(--distance-tiny);
+  }
+
+  /* As specific as the rules for the wide form. */
+  .table tr > :nth-child(n) {
+    padding: 0;
+  }
+
+  .table tr > :nth-child(1),
+  .table tr > :nth-child(4) {
+    grid-row: 1;
+  }
+
+  .table tr > :nth-child(2) {
+    text-align: start;
+  }
+
+  .table tr > :last-child {
+    text-align: end;
+  }
+}

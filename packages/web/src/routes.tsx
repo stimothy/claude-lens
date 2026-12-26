@@ -2,14 +2,15 @@ import { RouteObject } from "react-router";
 
 import { ConnectionNotice, StopButton } from "./connection";
 import { ADDRESS_OF_MEANING, MeaningPage } from "./figures";
-import { framedRoutes } from "./frame";
+import { ADDRESS_OF_SETTINGS, framedRoutes } from "./frame";
 import { ReadingLine } from "./reading";
 import { SessionPage, SessionsPage, SessionsPageProps } from "./sessions";
+import { SettingsPage } from "./settings";
 import { ThemeChoices } from "./theme";
 
 /** What the pages and their frame need from the code that starts the app. */
 export interface AppRoutesProps extends SessionsPageProps {
-  /** Keeps what the user chooses in the theme menu. */
+  /** Keeps the theme and the color set that the user chooses. */
   themeChoices: ThemeChoices;
 }
 
@@ -20,6 +21,10 @@ export function appRoutes({ themeChoices, server, live, formats }: AppRoutesProp
       { index: true, element: <SessionsPage server={server} live={live} formats={formats} /> },
       { path: "sessions/:id", element: <SessionPage server={server} live={live} formats={formats} /> },
       { path: ADDRESS_OF_MEANING, element: <MeaningPage /> },
+      {
+        path: ADDRESS_OF_SETTINGS,
+        element: <SettingsPage server={server} live={live} formats={formats} themeChoices={themeChoices} />,
+      },
     ],
     {
       themeChoices,

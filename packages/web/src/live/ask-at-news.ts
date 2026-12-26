@@ -15,7 +15,8 @@ import { LiveUpdates, News } from "./live-updates";
 
 /**
  * Has a page ask again for what the server says has changed. A page that nobody sees asks for nothing, because it asks for
- * everything once it is seen.
+ * everything once it is seen. No event tells of the settings of Claude Code or of the size of the history, so the page for
+ * the settings asks for them only when it is shown and with everything else.
  */
 export function askAtNews(
   live: Pick<LiveUpdates, "onNews">,

@@ -38,6 +38,17 @@ test.each([{}, { "claude-lens.theme": "sepia", "claude-lens.color-vision": "" }]
   },
 );
 
+test("the first script has the page follow a choice that another page keeps, before the app has started", () => {
+  const stored = { "claude-lens.theme": "dark" };
+  const listeners = {};
+  const shown = shownByFirstScript(stored, listeners);
+
+  Object.assign(stored, { "claude-lens.theme": "light", "claude-lens.color-vision": "protan" });
+  listeners.storage();
+
+  expect(shown).toEqual({ theme: "light", colorVision: "protan" });
+});
+
 test("a small image stays a file, because the policy refuses one that is written into the code", () => {
   expect(asset(/^image-.*\.svg$/)).toBe(SMALL_IMAGE);
   expect(asset(/^index-.*\.js$/)).toMatch(/["'`]\/assets\/image-[\w-]+\.svg["'`]/);
@@ -48,10 +59,12 @@ test("the pairs of the theme ship as they are written, and not rewritten for old
   expect(asset(/^index-.*\.css$/)).toContain("light-dark(#000001,#000002)");
 });
 
-function shownByFirstScript(stored) {
+function shownByFirstScript(stored, listeners = {}) {
   const document = { documentElement: { dataset: {} } };
+  const localStorage = { getItem: (key) => stored[key] ?? null };
+  const window = { addEventListener: (name, listener) => void (listeners[name] = listener) };
 
-  runInNewContext(asset(/^first-.*\.js$/), { document, localStorage: { getItem: (key) => stored[key] ?? null } });
+  runInNewContext(asset(/^first-.*\.js$/), { document, localStorage, window });
 
   return document.documentElement.dataset;
 }
