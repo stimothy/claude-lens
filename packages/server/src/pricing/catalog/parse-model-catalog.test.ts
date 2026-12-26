@@ -10,6 +10,11 @@ const LARGE_PROMPT: LargePromptPrice = {
   abovePromptTokens: 100_000,
   baseInputPriceInDollarsPerMillionTokens: 20,
 };
+const CLAUDE_CODE: Record<string, unknown> = {
+  readOn: "2020-06-02",
+  defaultAutoCompactWindowInTokens: 150_000,
+  contextWindowWithoutSuffixInTokens: 180_000,
+};
 // A price and a model as the file has them, before anything has checked them.
 const PRICE: Record<string, unknown> = {
   appliesFrom: null,
@@ -22,6 +27,7 @@ const MODEL: Record<string, unknown> = {
   id: "claude-example-1",
   name: "Example 1",
   contextWindowInTokens: 200_000,
+  claudeCode: CLAUDE_CODE,
   prices: [PRICE],
 };
 
@@ -33,7 +39,13 @@ test("the content of a catalog file becomes a catalog whose dates start at midni
   expect(catalog).toEqual({
     source: "https://example.com/prices",
     readOn: new Date("2020-06-01T00:00:00.000Z"),
-    models: [{ ...MODEL, prices: [PRICE, { ...PRICE, appliesFrom: new Date("2020-04-01T00:00:00.000Z") }] }],
+    models: [
+      {
+        ...MODEL,
+        claudeCode: { ...CLAUDE_CODE, readOn: new Date("2020-06-02T00:00:00.000Z") },
+        prices: [PRICE, { ...PRICE, appliesFrom: new Date("2020-04-01T00:00:00.000Z") }],
+      },
+    ],
   });
 });
 
@@ -64,6 +76,16 @@ test.each([
   ["lacks a ratio", contentWithPrices({ ...PRICE, ratios: { output: 5 } })],
   ["misspells a property that may be missing", contentWithPrices({ ...PRICE, largePromt: LARGE_PROMPT })],
   ["misspells a multiplier", contentWithPrices({ ...PRICE, multipliers: { fastmode: 2 } })],
+  ["says nothing of the day on which a figure of Claude Code was read", contentWithClaudeCode({ readOn: undefined })],
+  ["misspells a figure of Claude Code", contentWithClaudeCode({ defaultWindowInTokens: 150_000 })],
+  [
+    "lets Claude Code compact beyond the context window",
+    contentWithClaudeCode({ defaultAutoCompactWindowInTokens: 200_001 }),
+  ],
+  [
+    "gives a model a larger context window in Claude Code than it has",
+    contentWithClaudeCode({ contextWindowWithoutSuffixInTokens: 200_001 }),
+  ],
   ["has text for a number", catalogContent({ ...MODEL, contextWindowInTokens: "200000" })],
 ])("a catalog file that %s is refused", (_mistake: string, content: unknown): void => {
   expect((): ModelCatalog => parseModelCatalog(content)).toThrow(InvalidModelCatalogError);
@@ -81,4 +103,8 @@ function catalogContent(...models: unknown[]): Record<string, unknown> {
 
 function contentWithPrices(...prices: unknown[]): unknown {
   return catalogContent({ ...MODEL, prices });
+}
+
+function contentWithClaudeCode(changes: Record<string, unknown>): unknown {
+  return catalogContent({ ...MODEL, claudeCode: { ...CLAUDE_CODE, ...changes } });
 }

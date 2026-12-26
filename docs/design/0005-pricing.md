@@ -1,14 +1,14 @@
 ---
 id: "0005"
 title: Pricing
-description: "How BITE and the cost of a call are worked out, what the catalog of models holds, how a call gets its price from it, and what is reported instead of guessed."
+description: "How BITE and the cost of a call are worked out, what the catalog of models holds, including how Claude Code runs each, how a call gets its price from it, and what is reported instead of guessed."
 createdAt: 2026-12-24T08:05:05Z
-updatedAt: 2026-12-26T08:18:12Z
+updatedAt: 2026-12-26T08:26:34Z
 ---
 
 # Pricing
 
-The topic `pricing` in `packages/server/src/pricing/` tells what a call to the API cost. It holds a catalog of Claude's models with their prices, finds the price that applies to a call, and works out two figures from it: the call's BITE and its cost. The [session API](0013-session-api.md#how-the-figures-are-worked-out) prices the calls of a session with it, and [Transcripts](0007-transcripts.md) uses the type of the tokens.
+The topic `pricing` in `packages/server/src/pricing/` tells what a call to the API cost. It holds a catalog of Claude's models with their prices, finds the price that applies to a call, and works out two figures from it: the call's BITE and its cost. The [session API](0013-session-api.md#how-the-figures-are-worked-out) prices the calls of a session with it, [Transcripts](0007-transcripts.md) uses the type of the tokens, and [Settings of Claude Code](0019-settings-of-claude-code.md) uses the models of the catalog.
 
 The cost is what the tokens cost at the prices of the API. For somebody with a subscription it is an estimate and not what they paid.
 
@@ -34,13 +34,17 @@ The cost covers tokens only. A charge that comes without tokens, such as the one
 
 ## The catalog
 
-The catalog is a JSON file, [claude-models.json](../../packages/server/src/pricing/catalog/claude-models.json), so that [a script](0019-updating-the-prices.md) can write it and a person can read what changed. At its top it names the page the prices come from and the day that page was last read. Below that, it lists every model with its ID, its name, the size of its context window and its prices. This is one of them:
+The catalog is a JSON file, [claude-models.json](../../packages/server/src/pricing/catalog/claude-models.json), so that [a script](0019-updating-the-prices.md) can write it and a person can read what changed. At its top it names the page the prices come from and the day that page was last read. Below that, it lists every model with its ID, its name, the size of its context window, [what Claude Code does with it](#what-claude-code-does-with-a-model) and its prices. This is one of them:
 
 ```json
 {
   "id": "claude-haiku-5-5",
   "name": "Haiku 5.5",
   "contextWindowInTokens": 1000000,
+  "claudeCode": {
+    "readOn": "2026-12-26",
+    "defaultAutoCompactWindowInTokens": 400000
+  },
   "prices": [
     {
       "appliesFrom": null,
@@ -73,6 +77,20 @@ A price holds everything that decides what the model charges:
 
 The large prompt price and the multipliers change the base price and leave the ratios alone. BITE therefore stays comparable between a call in fast mode and one without it, and only the cost differs.
 
+### What Claude Code does with a model
+
+Claude Code compacts a conversation when its context has grown to the auto-compact window. The part `claudeCode` of a model holds the window that it uses when the user has set none, and the day this was read in [its documentation](https://code.claude.com/docs/en/model-config.md#default-auto-compact-thresholds). [D0132](../decisions/2026-12-26.md#d0132-the-catalog-of-models-holds-the-auto-compact-window-that-claude-code-uses-by-default) decides that the catalog holds it. No price depends on it.
+
+On 2026-12-26, the documentation named three cases:
+
+- **400,000 tokens** for the models that Claude Code runs with a million tokens of context by itself. It names "the Fable models, Sonnet 5 and later, Haiku 5.5, and Opus 4.7 and later".
+- **200,000 tokens** for Opus 4.6 and Sonnet 4.6. Claude Code uses only that much of their context window, unless the ID of the model ends in `[1m]`. `contextWindowWithoutSuffixInTokens` says so, and only these two have it.
+- **The whole context window** for every other model, which is 200,000 tokens for all of them.
+
+The documentation does not name the Mythos models. They have a million tokens of context, but nothing says whether Claude Code compacts them at 400,000. They therefore have no part `claudeCode`, which means that the default is not known.
+
+The figures have no history. When one changes, replace it and its day: it says what Claude Code does now, and nothing that is past is worked out from it.
+
 ### Prices over time
 
 A model has a list of prices from the oldest to the newest, and a call gets the one that applied at its time. A new price begins at midnight UTC of the day in `appliesFrom` and holds until the next one begins. The first price has `null` there and reaches back as far as the model does, so a known model has a price for every moment.
@@ -98,6 +116,7 @@ The catalog is checked with the package zod when it is read, and a file that bre
 
 - Every property is there and has the right type, and there is none that the catalog does not know, so a misspelled one is found.
 - Every price, ratio, multiplier and number of tokens is above zero.
+- Claude Code uses no more of a model than its context window, and compacts it by default within what it uses.
 - Every model is listed once, under an ID without a date, and has at least one price.
 - The first price has no date, and every later one has a later date than the one before it.
 

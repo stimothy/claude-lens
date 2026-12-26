@@ -6,6 +6,10 @@
       "id": "claude-fable-5-2",
       "name": "Fable 5.2",
       "contextWindowInTokens": 1000000,
+      "claudeCode": {
+        "readOn": "2026-12-26",
+        "defaultAutoCompactWindowInTokens": 400000
+      },
       "prices": [
         {
           "appliesFrom": null,
@@ -28,6 +32,10 @@
       "id": "claude-fable-5-1",
       "name": "Fable 5.1",
       "contextWindowInTokens": 1000000,
+      "claudeCode": {
+        "readOn": "2026-12-26",
+        "defaultAutoCompactWindowInTokens": 400000
+      },
       "prices": [
         {
           "appliesFrom": null,
@@ -49,6 +57,10 @@
       "id": "claude-fable-5",
       "name": "Fable 5",
       "contextWindowInTokens": 1000000,
+      "claudeCode": {
+        "readOn": "2026-12-26",
+        "defaultAutoCompactWindowInTokens": 400000
+      },
       "prices": [
         {
           "appliesFrom": null,
@@ -134,6 +146,10 @@
       "id": "claude-opus-5-6",
       "name": "Opus 5.6",
       "contextWindowInTokens": 1000000,
+      "claudeCode": {
+        "readOn": "2026-12-26",
+        "defaultAutoCompactWindowInTokens": 400000
+      },
       "prices": [
         {
           "appliesFrom": null,
@@ -156,6 +172,10 @@
       "id": "claude-opus-5-5",
       "name": "Opus 5.5",
       "contextWindowInTokens": 1000000,
+      "claudeCode": {
+        "readOn": "2026-12-26",
+        "defaultAutoCompactWindowInTokens": 400000
+      },
       "prices": [
         {
           "appliesFrom": null,
@@ -178,6 +198,10 @@
       "id": "claude-opus-5",
       "name": "Opus 5",
       "contextWindowInTokens": 1000000,
+      "claudeCode": {
+        "readOn": "2026-12-26",
+        "defaultAutoCompactWindowInTokens": 400000
+      },
       "prices": [
         {
           "appliesFrom": null,
@@ -200,6 +224,10 @@
       "id": "claude-opus-4-8",
       "name": "Opus 4.8",
       "contextWindowInTokens": 1000000,
+      "claudeCode": {
+        "readOn": "2026-12-26",
+        "defaultAutoCompactWindowInTokens": 400000
+      },
       "prices": [
         {
           "appliesFrom": null,
@@ -221,6 +249,10 @@
       "id": "claude-opus-4-7",
       "name": "Opus 4.7",
       "contextWindowInTokens": 1000000,
+      "claudeCode": {
+        "readOn": "2026-12-26",
+        "defaultAutoCompactWindowInTokens": 400000
+      },
       "prices": [
         {
           "appliesFrom": null,
@@ -242,6 +274,11 @@
       "id": "claude-opus-4-6",
       "name": "Opus 4.6",
       "contextWindowInTokens": 1000000,
+      "claudeCode": {
+        "readOn": "2026-12-26",
+        "defaultAutoCompactWindowInTokens": 200000,
+        "contextWindowWithoutSuffixInTokens": 200000
+      },
       "prices": [
         {
           "appliesFrom": null,
@@ -263,6 +300,10 @@
       "id": "claude-opus-4-5",
       "name": "Opus 4.5",
       "contextWindowInTokens": 200000,
+      "claudeCode": {
+        "readOn": "2026-12-26",
+        "defaultAutoCompactWindowInTokens": 200000
+      },
       "prices": [
         {
           "appliesFrom": null,
@@ -283,6 +324,10 @@
       "id": "claude-opus-4-1",
       "name": "Opus 4.1",
       "contextWindowInTokens": 200000,
+      "claudeCode": {
+        "readOn": "2026-12-26",
+        "defaultAutoCompactWindowInTokens": 200000
+      },
       "prices": [
         {
           "appliesFrom": null,
@@ -303,6 +348,10 @@
       "id": "claude-opus-4",
       "name": "Opus 4",
       "contextWindowInTokens": 200000,
+      "claudeCode": {
+        "readOn": "2026-12-26",
+        "defaultAutoCompactWindowInTokens": 200000
+      },
       "prices": [
         {
           "appliesFrom": null,
@@ -323,6 +372,10 @@
       "id": "claude-sonnet-5-6",
       "name": "Sonnet 5.6",
       "contextWindowInTokens": 1000000,
+      "claudeCode": {
+        "readOn": "2026-12-26",
+        "defaultAutoCompactWindowInTokens": 400000
+      },
       "prices": [
         {
           "appliesFrom": null,
@@ -344,6 +397,10 @@
       "id": "claude-sonnet-5-5",
       "name": "Sonnet 5.5",
       "contextWindowInTokens": 1000000,
+      "claudeCode": {
+        "readOn": "2026-12-26",
+        "defaultAutoCompactWindowInTokens": 400000
+      },
       "prices": [
         {
           "appliesFrom": null,
@@ -365,6 +422,10 @@
       "id": "claude-sonnet-5",
       "name": "Sonnet 5",
       "contextWindowInTokens": 1000000,
+      "claudeCode": {
+        "readOn": "2026-12-26",
+        "defaultAutoCompactWindowInTokens": 400000
+      },
       "prices": [
         {
           "appliesFrom": null,
@@ -386,6 +447,11 @@
       "id": "claude-sonnet-4-6",
       "name": "Sonnet 4.6",
       "contextWindowInTokens": 1000000,
+      "claudeCode": {
+        "readOn": "2026-12-26",
+        "defaultAutoCompactWindowInTokens": 200000,
+        "contextWindowWithoutSuffixInTokens": 200000
+      },
       "prices": [
         {
           "appliesFrom": null,
@@ -407,6 +473,10 @@
       "id": "claude-sonnet-4-5",
       "name": "Sonnet 4.5",
       "contextWindowInTokens": 200000,
+      "claudeCode": {
+        "readOn": "2026-12-26",
+        "defaultAutoCompactWindowInTokens": 200000
+      },
       "prices": [
         {
           "appliesFrom": null,
@@ -427,6 +497,10 @@
       "id": "claude-sonnet-4",
       "name": "Sonnet 4",
       "contextWindowInTokens": 200000,
+      "claudeCode": {
+        "readOn": "2026-12-26",
+        "defaultAutoCompactWindowInTokens": 200000
+      },
       "prices": [
         {
           "appliesFrom": null,
@@ -447,6 +521,10 @@
       "id": "claude-haiku-5-5",
       "name": "Haiku 5.5",
       "contextWindowInTokens": 1000000,
+      "claudeCode": {
+        "readOn": "2026-12-26",
+        "defaultAutoCompactWindowInTokens": 400000
+      },
       "prices": [
         {
           "appliesFrom": null,
@@ -472,6 +550,10 @@
       "id": "claude-haiku-4-5",
       "name": "Haiku 4.5",
       "contextWindowInTokens": 200000,
+      "claudeCode": {
+        "readOn": "2026-12-26",
+        "defaultAutoCompactWindowInTokens": 200000
+      },
       "prices": [
         {
           "appliesFrom": null,

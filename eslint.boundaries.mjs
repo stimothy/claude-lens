@@ -12,6 +12,8 @@ const SERVER_TOPICS = [
   "http-server",
   "database",
   "pricing",
+  // Reads a file that can hold secrets, so it stands where it can reach little.
+  "claude-settings",
   // The history knows nothing of the transcripts: ingestion turns what they say into what the sessions keep.
   "sessions",
   "transcripts",
