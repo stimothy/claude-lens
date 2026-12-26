@@ -5,6 +5,14 @@ import { MissingPrice, PriceDoubts, SessionModel, SessionSummary } from "@claude
 /** A figure of a session that grows with its calls. */
 export type GrowingFigure = "bite" | "costInDollars";
 
+/** A figure of a session as a page writes it. */
+export interface WrittenFigure {
+  /** The amount, or a word when nobody knows it. */
+  text: string;
+  /** Whether the figure can be higher. Its amount is then rounded down, and a sign or a word before it has to say so. */
+  isLeast: boolean;
+}
+
 /**
  * The title of a session, or a name that is made from its ID. Neither Claude Code nor the server holds a title of nothing
  * but spaces back, and a link needs a text.
@@ -25,34 +33,40 @@ export function modelsOf({ models }: SessionSummary): string {
   return names.size === 0 ? WORDING.noneYet : [...names].join(", ");
 }
 
-/** What a session has cost, with "at least" when it can have cost more. */
-export function costOf(session: SessionSummary, formats: Formats): string {
+/** What a session has cost. */
+export function costOf(session: SessionSummary, formats: Formats): WrittenFigure {
   const { costInDollars, webSearches }: SessionSummary["usage"] = session.usage;
   if (hasNoPriceAtAll(session)) {
-    return WORDING.unknown;
+    return { text: WORDING.unknown, isLeast: false };
   }
 
   // The charge for a web search comes without tokens, so the server leaves it out of the cost, but the BITE is whole.
-  return textOfTotal("costInDollars", costInDollars, isLeastFigure(session) || webSearches > 0, formats);
+  const isLeast: boolean = isLeastFigure(session) || webSearches > 0;
+
+  return { text: dollarsOf(costInDollars, isLeast, formats), isLeast };
 }
 
-/** The BITE of a session, with "at least" when it can be higher. */
-export function biteOf(session: SessionSummary, formats: Formats): string {
+/** The BITE of a session, with every digit. */
+export function biteOf(session: SessionSummary, formats: Formats): WrittenFigure {
   const { bite }: SessionSummary["usage"] = session.usage;
   if (hasNoPriceAtAll(session)) {
-    return WORDING.unknown;
+    return { text: WORDING.unknown, isLeast: false };
   }
 
-  return textOfTotal("bite", bite, isLeastFigure(session), formats);
+  const isLeast: boolean = isLeastFigure(session);
+
+  return { text: isLeast ? formats.countRoundedDown(bite) : formats.count(bite), isLeast };
 }
 
-/** Writes the total of a figure, with "at least" and never rounded up when it can be higher. */
+/** Writes the total of a figure for a sentence, the BITE short, with "at least" and never rounded up when it can be higher. */
 export function textOfTotal(figure: GrowingFigure, total: number, isLeast: boolean, formats: Formats): string {
   if (figure === "bite") {
     return isLeast ? WORDING.atLeast(formats.shortRoundedDown(total)) : formats.short(total);
   }
 
-  return isLeast ? WORDING.atLeast(formats.dollarsRoundedDown(total)) : formats.dollars(total);
+  const cost: string = dollarsOf(total, isLeast, formats);
+
+  return isLeast ? WORDING.atLeast(cost) : cost;
 }
 
 /** Whether one of the calls that are counted has no sure price, so that both of their totals can be higher. */
@@ -93,6 +107,10 @@ export function doubtsOf(session: SessionSummary, formats: Formats, missingPrice
   }
 
   return doubts;
+}
+
+function dollarsOf(amount: number, isLeast: boolean, formats: Formats): string {
+  return isLeast ? formats.dollarsRoundedDown(amount) : formats.dollars(amount);
 }
 
 function reasonsOf(missingPrices: MissingPrice[], formats: Formats): string[] {

@@ -103,7 +103,7 @@ test("the pages of a browser share one stream and go on without their leader", a
 });
 
 function listed(page: Page, title: string): Locator {
-  return page.getByRole("listitem").filter({ hasText: title });
+  return page.getByRole("row").filter({ hasText: title });
 }
 
 async function expectRunning(pages: Page[], runs: boolean): Promise<void> {

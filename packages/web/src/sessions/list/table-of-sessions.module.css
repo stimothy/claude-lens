@@ -1,0 +1,162 @@
+/* The place that the table stands in. The table takes its form from the width of this place. */
+.place {
+  container-type: inline-size;
+}
+
+.table {
+  max-width: none;
+}
+
+.table th,
+.table td {
+  padding-block: var(--distance-small);
+  vertical-align: baseline;
+}
+
+.table td,
+.table th + th {
+  padding-inline-start: var(--distance-huge);
+}
+
+.table .models,
+.table th:nth-child(2) {
+  text-align: start;
+}
+
+.table tbody tr:hover {
+  background: var(--color-tint);
+}
+
+/* These texts break anywhere, so a long one beside them would squeeze their columns to a few letters. */
+.session {
+  min-width: 14rem;
+}
+
+.models div {
+  min-width: 8rem;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--distance-small);
+}
+
+.head a {
+  min-width: 0;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.head a:hover {
+  text-decoration: underline;
+}
+
+.head a,
+.project,
+.models {
+  overflow-wrap: anywhere;
+}
+
+.project {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-tiny);
+}
+
+.table .models,
+.table .moment {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+  font-stretch: 92%;
+}
+
+/* A number that is cut in two would look like two numbers. */
+.figure,
+.moment {
+  white-space: nowrap;
+}
+
+/*
+ * The title takes a line of its own, with the project and the models below it. Cost and BITE share a line, each beside its
+ * name in one half. One that is longer than its half takes the whole line.
+ */
+@container (width < 60rem) {
+  .table,
+  .table tbody {
+    display: block;
+  }
+
+  .table thead {
+    display: none;
+  }
+
+  .table tr {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--distance-large);
+    padding-block: var(--distance-medium);
+  }
+
+  .table tbody tr:first-child {
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  .table tbody tr:last-child {
+    padding-bottom: 0;
+  }
+
+  .table tbody th,
+  .table td {
+    box-sizing: border-box;
+    flex: 1 1 100%;
+    padding: 0;
+  }
+
+  .table .figure {
+    flex-basis: calc(50% - var(--distance-large) / 2);
+  }
+
+  .session,
+  .models div {
+    min-width: 0;
+  }
+
+  .table .models {
+    padding-bottom: var(--distance-tiny);
+  }
+
+  .figure,
+  .moment {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0 var(--distance-small);
+  }
+
+  /* A time is made of several words, and a large text leaves no room for all of them on one line. */
+  .moment {
+    white-space: normal;
+  }
+
+  .figure::before,
+  .moment::before {
+    color: var(--color-text-muted);
+    content: attr(data-name);
+    font-size: var(--font-size-tiny);
+  }
+}
+
+/* Where a block is wide, a figure at its end would stand far from its name. It follows the name instead, two on a line. */
+@container (36rem <= width < 60rem) {
+  .figure,
+  .moment {
+    justify-content: flex-start;
+  }
+
+  .table .moment {
+    flex-basis: calc(50% - var(--distance-large) / 2);
+  }
+}

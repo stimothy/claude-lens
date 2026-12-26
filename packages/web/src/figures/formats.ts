@@ -3,6 +3,7 @@ import { DistinctMoments } from "./distinct-moments";
 
 const DOLLARS: Intl.NumberFormatOptions = { style: "currency", currency: "USD" };
 const SHORT: Intl.NumberFormatOptions = { notation: "compact", maximumSignificantDigits: 3 };
+const WHOLE: Intl.NumberFormatOptions = { maximumFractionDigits: 0 };
 const ROUNDED_DOWN: Intl.NumberFormatOptions = { roundingMode: "floor" };
 const DURATION: Intl.NumberFormatOptions = { style: "unit", unitDisplay: "short" };
 const MINUTE_IN_MILLISECONDS = 60_000;
@@ -17,6 +18,7 @@ export class Formats {
   private readonly shortFormat: Intl.NumberFormat;
   private readonly leastShortFormat: Intl.NumberFormat;
   private readonly countFormat: Intl.NumberFormat;
+  private readonly leastCountFormat: Intl.NumberFormat;
   private readonly momentFormat: Intl.DateTimeFormat;
   private readonly distinctMoments: DistinctMoments;
   private readonly dayFormat: Intl.NumberFormat;
@@ -30,7 +32,8 @@ export class Formats {
     this.shortDollarFormat = new Intl.NumberFormat(locale, { ...DOLLARS, ...SHORT });
     this.shortFormat = new Intl.NumberFormat(locale, SHORT);
     this.leastShortFormat = new Intl.NumberFormat(locale, { ...SHORT, ...ROUNDED_DOWN });
-    this.countFormat = new Intl.NumberFormat(locale);
+    this.countFormat = new Intl.NumberFormat(locale, WHOLE);
+    this.leastCountFormat = new Intl.NumberFormat(locale, { ...WHOLE, ...ROUNDED_DOWN });
     this.momentFormat = new Intl.DateTimeFormat(locale, { ...MOMENT, timeZone });
     this.distinctMoments = new DistinctMoments(locale, timeZone);
     // Intl.DurationFormat would do this alone, but the oldest browsers that the app supports do not have it.
@@ -42,12 +45,15 @@ export class Formats {
 
   /** Writes US dollars to the cent, and says of anything between nothing and a cent that it is less than one. */
   dollars(amount: number): string {
-    return this.distinctDollars.inCents({ amount, isLeast: false });
+    return this.distinctDollars.alone({ amount, isLeast: false });
   }
 
-  /** Writes US dollars of which there are at least this many, so the text never says more. */
+  /**
+   * Writes US dollars of which there are at least this many, so the text never says more. Below a cent it has as many digits
+   * as tell it from nothing, because "at least nothing" is true of everything.
+   */
   dollarsRoundedDown(amount: number): string {
-    return this.distinctDollars.inCents({ amount, isLeast: true });
+    return this.distinctDollars.alone({ amount, isLeast: true });
   }
 
   /**
@@ -68,6 +74,11 @@ export class Formats {
     return this.shortFormat.format(amount);
   }
 
+  /** Writes how many there are at least of something, with every digit, so the text never says more. */
+  countRoundedDown(amount: number): string {
+    return this.leastCountFormat.format(amount);
+  }
+
   /** Writes a large number of which there are at least this many, so the text never says more. */
   shortRoundedDown(amount: number): string {
     return this.leastShortFormat.format(amount);
@@ -80,7 +91,7 @@ export class Formats {
     return totals.map(({ amount }: KnownTotal): string => format.format(amount));
   }
 
-  /** Writes how many there are of something, with every digit. */
+  /** Writes how many there are of something, with every digit. A part of one is rounded. */
   count(amount: number): string {
     return this.countFormat.format(amount);
   }

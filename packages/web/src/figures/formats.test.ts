@@ -18,11 +18,19 @@ test.each([
 });
 
 test.each([
-  [0.0099, "$0.00"],
+  [0, "$0.00"],
+  [0.0049, "$0.004"],
+  [0.0099, "$0.009"],
+  [0.000_049, "$0.00004"],
+  [0.000_000_005, "$0.000000005"],
+  [0.0149, "$0.01"],
   [12.478, "$12.47"],
-])("at least %d dollars are never rounded up: %s", (amount: number, text: string): void => {
-  expect(AMERICAN.dollarsRoundedDown(amount)).toBe(text);
-});
+])(
+  "at least %d dollars are never rounded up, and below a cent never to nothing: %s",
+  (amount: number, text: string): void => {
+    expect(AMERICAN.dollarsRoundedDown(amount)).toBe(text);
+  },
+);
 
 test.each([
   [0, "0"],
@@ -65,8 +73,9 @@ test.each([
   expect(AMERICAN.shortDollars(amount)).toBe(text);
 });
 
-test("a count keeps every digit", (): void => {
-  expect(AMERICAN.count(12_345)).toBe("12,345");
+test("a count keeps every digit and shows no part of one, and a least one is never rounded up", (): void => {
+  expect(AMERICAN.count(2_512_340.6)).toBe("2,512,341");
+  expect(AMERICAN.countRoundedDown(2_512_340.6)).toBe("2,512,340");
 });
 
 test.each([
@@ -94,11 +103,13 @@ test("everything follows the language and the time zone", (): void => {
     GERMAN.dollars(12.478),
     GERMAN.dollars(0.001),
     GERMAN.dollarsRoundedDown(12.478),
+    GERMAN.dollarsRoundedDown(0.0049),
     GERMAN.short(2_500_000),
     GERMAN.shortRoundedDown(2_500_000),
     GERMAN.shortDollars(2_500_000),
     ...GERMAN.dollarsInColumn([{ amount: 6.6, isLeast: false }]),
     GERMAN.count(12_345),
+    GERMAN.countRoundedDown(12_345),
     GERMAN.duration(94_000_000),
     GERMAN.duration(1000),
   ].map(withPlainSpaces);
@@ -109,10 +120,12 @@ test("everything follows the language and the time zone", (): void => {
     "12,48 $",
     "< 0,01 $",
     "12,47 $",
+    "0,004 $",
     "2,5 Mio.",
     "2,5 Mio.",
     "2,5 Mio. $",
     "6,60 $",
+    "12.345",
     "12.345",
     "1 Tg., 2 Std.",
     "< 1 Min.",

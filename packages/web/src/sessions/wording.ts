@@ -6,6 +6,7 @@ const ENGLISH_LIST = new Intl.ListFormat("en-US", { type: "conjunction" });
 /** Every text of the list of sessions and of the page behind each entry. This is the one place to change them. */
 export const WORDING = {
   list: "Sessions",
+  lastActiveFirst: "Last active first",
   partsOfTheList: "Parts of the list",
   olderSessions: "Older sessions",
   newestSessions: "Newest sessions",
@@ -18,16 +19,13 @@ export const WORDING = {
 
   cost: "Cost",
   bite: "BITE",
-  meaningOfFigures: {
-    line: "What BITE and Cost mean",
-    bite: "BITE stands for Base Input Token Equivalent. It counts every token by its price relative to a token of uncached input, so sessions can be compared whatever their model.",
-    cost: "Cost is what the tokens cost at the prices of the API, without the charge for web searches. With a subscription it is an estimate and not what you paid.",
-  },
   models: "Models",
   noneYet: "None yet",
   started: "Started",
   lastActive: "Last active",
   atLeast: (figure: string): string => `at least ${figure}`,
+  leastSign: { sign: "≥", name: "at least" },
+  incompleteMark: "Incomplete",
   incomplete: "Incomplete: a part of this session could not be read or saved, so its figures can be too low.",
   someWithoutPrice: (calls: string, isOne: boolean): string =>
     `${calls} ${isOne ? "call has" : "calls have"} no known price, so the cost and the BITE are higher than shown.`,

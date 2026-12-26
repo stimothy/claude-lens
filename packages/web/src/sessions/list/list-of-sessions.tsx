@@ -1,16 +1,16 @@
 import { Link } from "react-router";
 
 import { ServerAnswers, ShownAnswer, useSessionList } from "../../api";
-import { Formats } from "../../figures";
+import { Formats, MeaningLink } from "../../figures";
 import { Connection, LiveUpdates, useConnection } from "../../live";
+import { Panel } from "../../look";
 import { AnswerNotices } from "../answer-notices";
 import { addressOfOlderSessions, NEWEST_SESSIONS } from "../places";
 import { runningNow } from "../running-now";
-import { MeaningOfFigures } from "../session-facts";
 import { WORDING } from "../wording";
 import styles from "./list-of-sessions.module.css";
-import { SessionEntry } from "./session-entry";
-import { SessionList, SessionSummary } from "@claude-lens/contract";
+import { TableOfSessions } from "./table-of-sessions";
+import { RunningState, SessionList, SessionSummary } from "@claude-lens/contract";
 
 const SESSIONS_AT_ONCE = 50;
 
@@ -44,19 +44,13 @@ export function ListOfSessions({ before, server, live, formats }: ListOfSessions
         askAgain={askAgain}
       />
       {answer !== undefined && answer.sessions.length > 0 && (
-        <>
-          <MeaningOfFigures />
-          <ul className={styles.list}>
-            {answer.sessions.map((session: SessionSummary): React.ReactElement => (
-              <SessionEntry
-                key={session.id}
-                session={session}
-                running={runningNow(session, failure, connection)}
-                formats={formats}
-              />
-            ))}
-          </ul>
-        </>
+        <Panel title={WORDING.lastActiveFirst} beside={<MeaningLink />}>
+          <TableOfSessions
+            sessions={answer.sessions}
+            runningNow={(session: SessionSummary): RunningState => runningNow(session, failure, connection)}
+            formats={formats}
+          />
+        </Panel>
       )}
       {answer !== undefined && (before !== null || answer.next !== null) && (
         <nav aria-label={WORDING.partsOfTheList} className={styles.parts}>

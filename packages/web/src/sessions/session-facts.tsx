@@ -1,13 +1,7 @@
 import { Formats } from "../figures";
 import styles from "./session-facts.module.css";
+import { WrittenFigure } from "./session-figures";
 import { WORDING } from "./wording";
-import { RunningState } from "@claude-lens/contract";
-
-/** What the mark of a running session needs. */
-export interface RunningMarkProps {
-  /** Whether the session runs, as far as the page still knows. */
-  running: RunningState;
-}
 
 /** What a group of facts needs. */
 export interface FactsProps {
@@ -25,6 +19,12 @@ export interface FactProps {
   isWide?: boolean;
 }
 
+/** What a figure needs. */
+export interface FigureProps {
+  /** The figure as {@link costOf} or {@link biteOf} writes it. */
+  figure: WrittenFigure;
+}
+
 /** What a time needs. */
 export interface MomentProps {
   /** The time in the form of ISO 8601, or `null` when nobody knows it. */
@@ -37,22 +37,6 @@ export interface MomentProps {
 export interface DoubtsProps {
   /** One sentence for each reason to doubt a figure, no two of them alike. */
   doubts: string[];
-}
-
-/** Says that a session runs or that nobody knows. Nothing shows for one that does not run. */
-export function RunningMark({ running }: RunningMarkProps): React.ReactElement | null {
-  switch (running) {
-    case "running":
-      return (
-        <span className={styles.running}>
-          <span aria-hidden="true">●</span> {WORDING.running}
-        </span>
-      );
-    case "unknown":
-      return <span className={styles.perhapsRunning}>{WORDING.perhapsRunning}</span>;
-    case "notRunning":
-      return null;
-  }
 }
 
 /** Facts beside each other, as many in a row as fit. */
@@ -79,6 +63,24 @@ export function TextFact({ name, children, isWide }: FactProps): React.ReactElem
   );
 }
 
+/**
+ * A figure of a session, with a sign before one that can be higher. The sign is short, so the figures of a column stay in
+ * line, and a screen reader reads out words for it.
+ */
+export function Figure({ figure: { text, isLeast } }: FigureProps): React.ReactElement {
+  return isLeast ? (
+    <>
+      <span role="img" aria-label={WORDING.leastSign.name}>
+        {WORDING.leastSign.sign}
+      </span>
+      {/* No line may break here, because the sign would then stand alone. */}
+      {`\u00a0${text}`}
+    </>
+  ) : (
+    <>{text}</>
+  );
+}
+
 /** A time, or a word when it is not known. */
 export function Moment({ moment, formats }: MomentProps): React.ReactElement {
   return moment === null ? <>{WORDING.unknown}</> : <time dateTime={moment}>{formats.moment(moment)}</time>;
@@ -94,16 +96,5 @@ export function Doubts({ doubts }: DoubtsProps): React.ReactElement {
         </p>
       ))}
     </>
-  );
-}
-
-/** One line that unfolds to what the BITE and the cost are, for whoever does not know them. It begins folded. */
-export function MeaningOfFigures(): React.ReactElement {
-  return (
-    <details className={styles.meaning}>
-      <summary>{WORDING.meaningOfFigures.line}</summary>
-      <p>{WORDING.meaningOfFigures.bite}</p>
-      <p>{WORDING.meaningOfFigures.cost}</p>
-    </details>
   );
 }

@@ -32,7 +32,7 @@ test("what a transcript holds reaches the screen, also what is added later", asy
   rolls.addCalls(MODEL_WITH_A_PRICE, MODEL_WITH_A_PRICE);
   const bread = new MadeUpSession(home.folder, 2, "Bread");
   bread.addCallsWithWebSearches(MODEL_WITH_A_PRICE, MODEL_WITH_A_PRICE);
-  const listed = (anyPage: Page): Locator => anyPage.getByRole("listitem").filter({ hasText: "Rolls" });
+  const listed = (anyPage: Page): Locator => anyPage.getByRole("row").filter({ hasText: "Rolls" });
 
   const server: RunningCommand = await test.step("the server starts", (): Promise<RunningCommand> => home.start());
 
@@ -114,7 +114,7 @@ test("what a transcript holds reaches the screen, also what is added later", asy
   await test.step("two more calls arrive on both pages", async (): Promise<void> => {
     rolls.addCalls(MODEL_WITH_A_PRICE, MODEL_WITHOUT_A_PRICE);
     await expect(page.getByText("Cost so far: at least $12.00")).toBeVisible();
-    await expect(listed(list)).toContainText("at least $12.00");
+    await expect(listed(list)).toContainText("≥ $12.00");
     // Until the answers for the session and for its calls agree, the charts can give another reason for their dashes.
     await expect(page.getByText(WHY_DASHED, { exact: true })).toHaveCount(2);
     await expect(page.getByText(/not understood|not fully/)).toHaveCount(0);
@@ -139,6 +139,34 @@ test("what a transcript holds reaches the screen, also what is added later", asy
     await list.getByRole("link", { name: "Bread" }).click();
     await expect(list.getByText("Cost so far: at least $8.00")).toBeVisible();
     await expectChartsInBothWindows(list, [["solid"], ["dashed"]]);
+  });
+
+  await test.step("the page of what the figures mean has an address of its own, also after it is loaded anew", async (): Promise<void> => {
+    const meaning: Locator = list.getByRole("heading", { level: 1, name: "What BITE and Cost mean" });
+    await list.goto(`${server.address}/figures`);
+    await expect(meaning).toBeVisible();
+    await list.reload();
+    await expect(meaning).toBeVisible();
+  });
+});
+
+test.describe("in a browser with another language and another time zone", (): void => {
+  test.use({ locale: "de-DE", timezoneId: "Asia/Tokyo" });
+
+  test("the list writes the times and the figures as that browser does", async ({
+    home,
+    page,
+  }: FlowArguments): Promise<void> => {
+    const rolls = new MadeUpSession(home.folder, 1, "Rolls");
+    rolls.addCalls(MODEL_WITH_A_PRICE);
+    const server: RunningCommand = await home.start();
+
+    await page.goto(server.address);
+
+    const row: Locator = page.getByRole("row").filter({ hasText: "Rolls" });
+    // The rows of the transcript are from the minutes after 10:00 in UTC.
+    await expect(row).toContainText("15.01.2026, 19:01");
+    await expect(row).toContainText("1.000.000");
   });
 });
 

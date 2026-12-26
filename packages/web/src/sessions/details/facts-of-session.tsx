@@ -1,6 +1,7 @@
-import { Formats } from "../../figures";
-import { Doubts, Fact, Facts, MeaningOfFigures, Moment, RunningMark, TextFact } from "../session-facts";
+import { Formats, MeaningLink } from "../../figures";
+import { Doubts, Fact, Facts, Figure, Moment, TextFact } from "../session-facts";
 import { biteOf, costOf, doubtsOf, modelsOf, projectOf } from "../session-figures";
+import { RunningMark } from "../session-marks";
 import { WORDING } from "../wording";
 import { RunningState, SessionDetails } from "@claude-lens/contract";
 
@@ -26,8 +27,12 @@ export function FactsOfSession({ session, running, formats }: FactsOfSessionProp
         <TextFact name={WORDING.sessionId} isWide>
           {session.id}
         </TextFact>
-        <Fact name={WORDING.cost}>{costOf(session, formats)}</Fact>
-        <Fact name={WORDING.bite}>{biteOf(session, formats)}</Fact>
+        <Fact name={WORDING.cost}>
+          <Figure figure={costOf(session, formats)} />
+        </Fact>
+        <Fact name={WORDING.bite}>
+          <Figure figure={biteOf(session, formats)} />
+        </Fact>
         <Fact name={WORDING.contextAtLastCall}>{contextOf(session, formats)}</Fact>
         <Fact name={WORDING.started}>
           <Moment moment={session.startedAt} formats={formats} />
@@ -41,7 +46,9 @@ export function FactsOfSession({ session, running, formats }: FactsOfSessionProp
         <Fact name={WORDING.agents}>{formats.count(session.agents)}</Fact>
       </Facts>
       <Doubts doubts={[...doubtsOf(session, formats, session.missingPrices), ...missingRowsOf(session, formats)]} />
-      <MeaningOfFigures />
+      <p>
+        <MeaningLink />
+      </p>
     </>
   );
 }

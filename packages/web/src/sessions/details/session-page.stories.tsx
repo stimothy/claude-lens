@@ -110,7 +110,7 @@ async function expectEveryFact({ canvas, mount }: StoryContext<SessionPageProps>
     "Project: /home/ada/work/shop",
     `Session ID: ${ID}`,
     "Cost: $12.48",
-    "BITE: 2.5M",
+    "BITE: 2,500,000",
     "Context at the last call: 112,485 tokens",
     "Started: Dec 24, 2026, 10:05 AM",
     "Last active: Dec 24, 2026, 12:58 PM",
@@ -119,12 +119,7 @@ async function expectEveryFact({ canvas, mount }: StoryContext<SessionPageProps>
     "API calls: 1,160",
     "Agents: 3",
   ]);
-  const meaning: HTMLElement = canvas.getByText("What BITE and Cost mean");
-  await expect(meaning).toBeVisible();
-  // Stands below the last fact, so that unfolding it moves none of them.
-  await expect(meaning.getBoundingClientRect().top).toBeGreaterThanOrEqual(
-    canvas.getByText("Agents").getBoundingClientRect().bottom,
-  );
+  await expect(canvas.getByRole("link", { name: "What BITE and Cost mean" })).toHaveAttribute("href", "/figures");
   for (const text of ["/home/ada/work/shop", ID]) {
     const fact: HTMLElement | null = canvas.getByText(text).closest("div");
     await expect(fact?.offsetWidth).toBe(fact?.parentElement?.offsetWidth);
@@ -160,8 +155,8 @@ async function expectEveryDoubt({ canvas, mount }: StoryContext<SessionPageProps
       rowsNotUnderstood: 1234,
     }),
   );
-  await waitFor((): Promise<void> => expect(factsOf(canvas)).toContain("Cost: at least $9.67"));
-  await expect(factsOf(canvas)).toContain("BITE: at least 2.17M");
+  await waitFor((): Promise<void> => expect(factsOf(canvas)).toContain("Cost: ≥ $9.67"));
+  await expect(factsOf(canvas)).toContain("BITE: ≥ 2,178,000");
   await expect(doubtsOf(canvas)).toEqual([
     "Incomplete: a part of this session could not be read or saved, so its figures can be too low.",
     "14 calls have no known price, so the cost and the BITE are higher than shown. The price list does not know the model of 5 calls, the speed of 4 calls, the place of processing of 3 calls, and the service tier of 2 calls.",
@@ -208,7 +203,7 @@ async function expectNoFigures({ canvas, mount }: StoryContext<SessionPageProps>
   await answerWith(page, aDetailedSession({ rowsNotUnderstood: 3 }));
 
   await waitFor((): Promise<void> => expect(factsOf(canvas)).toContain("Cost: $12.48"));
-  await expect(factsOf(canvas)).toContain("BITE: 2.5M");
+  await expect(factsOf(canvas)).toContain("BITE: 2,500,000");
 }
 
 async function expectUnknownFacts({ canvas, mount }: StoryContext<SessionPageProps>): Promise<void> {
@@ -303,7 +298,7 @@ async function showLongTexts({ canvas, mount }: StoryContext<SessionPageProps>):
 
   await expect(await canvas.findByRole("heading", { level: 1, name: LONG_WORD })).toBeVisible();
   // A number that lacks the room has to fail the check that follows instead of being cut in two.
-  for (const figure of ["at least $1,234,567.89", "at least 1.23T", "12,345,678 tokens", "1,096 days 12 hr"]) {
+  for (const figure of ["$1,234,567.89", "1,234,567,890,123", "12,345,678 tokens", "1,096 days 12 hr"]) {
     await expect(getComputedStyle(canvas.getByText(figure)).overflowWrap).not.toBe("anywhere");
   }
   for (const cell of canvas.getAllByRole("cell")) {
@@ -513,9 +508,8 @@ async function expectReadingWithoutFiles({ canvas, mount }: StoryContext<Session
   await userEvent.click(canvas.getByText(/^1 problem with telling the pages of a change/));
   await expect(canvas.getByText(/^The last one: MadeUpError MADE_UP/)).toBeVisible();
   const unfolding: HTMLElement[] = canvas.getAllByRole("group");
-  await expect(unfolding).toHaveLength(2);
+  await expect(unfolding).toHaveLength(1);
   await expect(unfolding[0]).toHaveTextContent(/^1 problem with telling the pages of a change/);
-  await expect(unfolding[1]).toHaveTextContent(/^What BITE and Cost mean/);
 }
 
 async function showPage(mount: StoryContext<SessionPageProps>["mount"]): Promise<ShownPage> {
@@ -553,7 +547,9 @@ function stateOfPage(canvas: StoryContext["canvas"]): HTMLElement {
 function factsOf(canvas: StoryContext["canvas"]): string[] {
   return canvas
     .queryAllByRole("term")
-    .map((term: HTMLElement): string => `${term.textContent}: ${term.nextElementSibling?.textContent}`);
+    .map((term: HTMLElement): string =>
+      `${term.textContent}: ${term.nextElementSibling?.textContent}`.replace(/\s/g, " "),
+    );
 }
 
 function rowsOf(canvas: StoryContext["canvas"]): string[][] {
@@ -566,7 +562,8 @@ function rowsOf(canvas: StoryContext["canvas"]): string[][] {
 function doubtsOf(canvas: StoryContext["canvas"]): string[] {
   const doubts: string[] = [];
   let next: Element | null | undefined = canvas.getAllByRole("term")[0]?.closest("dl")?.nextElementSibling;
-  while (next?.tagName === "P") {
+  // The link below them stands in a paragraph too.
+  while (next?.tagName === "P" && next.querySelector("a") === null) {
     doubts.push(next.textContent);
     next = next.nextElementSibling;
   }

@@ -3,7 +3,7 @@ id: "0004"
 title: Workspace and checks
 description: "How the monorepo is laid out and built, how its imports resolve, and how the type check, the linter, the formatter, the tests and the coverage mark hold the code to its conventions, the Python scripts included."
 createdAt: 2026-12-24T06:52:18Z
-updatedAt: 2026-12-26T13:01:22Z
+updatedAt: 2026-12-26T13:40:33Z
 ---
 
 # Workspace and checks
@@ -193,9 +193,9 @@ These are left to the review.
 
 ### The tests of the whole flow
 
-These tests use claude-lens as a person does. They write made-up transcripts as Claude Code does, start the built command and open its pages in a real browser, the same one that the component tests use. The test runner of Playwright runs them, with the configuration [playwright.config.mjs](../../playwright.config.mjs). There are two:
+These tests use claude-lens as a person does. They write made-up transcripts as Claude Code does, start the built command and open its pages in a real browser, the same one that the component tests use. The test runner of Playwright runs them, with the configuration [playwright.config.mjs](../../playwright.config.mjs). They stand in two files:
 
-- [session-on-screen](../../end-to-end/session-on-screen.end-to-end.test.ts) follows one session from its transcript to the list, to its own page and to the charts there. It adds calls while two pages are open, and expects both to show them. It also expects the [font of the app](0010-web-app.md#the-font) and the [icon of the tab](0023-frame-of-the-web-app.md#the-logo-and-the-icon-of-the-tab) to be loaded from the server, a header and a footer that stay in view in the middle of a long page, a menu whose choices can all be reached in a low window, a real path in the address, a choice of theme that holds after the page is loaded anew, and charts that draw each kind of line in a wide and in a narrow window.
+- [session-on-screen](../../end-to-end/session-on-screen.end-to-end.test.ts) follows one session from its transcript to the list, to its own page and to the charts there. It adds calls while two pages are open, and expects both to show them. It also expects the [font of the app](0010-web-app.md#the-font) and the [icon of the tab](0023-frame-of-the-web-app.md#the-logo-and-the-icon-of-the-tab) to be loaded from the server, a header and a footer that stay in view in the middle of a long page, a menu whose choices can all be reached in a low window, a real path in the address, a choice of theme that holds after the page is loaded anew, and charts that draw each kind of line in a wide and in a narrow window. It ends on the page of [what the figures mean](0016-session-pages.md#what-the-two-figures-mean), which it opens by its address and loads anew. A second test in this file opens the list in a browser with another language and another time zone, and expects the times and the figures to follow both.
 - [pages-of-a-browser](../../end-to-end/pages-of-a-browser.end-to-end.test.ts) opens three pages and expects them to [share one stream](0015-live-updates.md) and all to show a session that begins while they are open. It holds the leader up and later closes it, stops the server from a page that does not lead, removes a transcript and starts the server again. The pages have to go on by themselves each time. Twice it tells the leader that nobody sees it, while a session ends and while the server starts again, and expects it to ask for nothing until it is seen again.
 
 A test never counts how many streams were ever opened, and never assumes which page leads. A page that hears nothing of the leader for 2 seconds takes its place, and a busy computer can cause that at any moment. It looks which page has an open stream instead, and waits until there is exactly one. One that the server has not answered yet is not open, and the test does not name a page as the leader while there is such a one.

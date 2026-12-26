@@ -3,14 +3,14 @@ id: "0010"
 title: Web app
 description: "How the web app is laid out and built, what its frame gives every page, how it asks the server, how it fits a narrow screen, how its theme works and which font it brings, how it draws charts, and how it is kept from loading anything from outside."
 createdAt: 2026-12-24T11:24:00Z
-updatedAt: 2026-12-26T14:33:23Z
+updatedAt: 2026-12-26T15:01:19Z
 ---
 
 # Web app
 
-The package `packages/web` holds the pages in which a user sees their sessions. So far these are a [frame](0023-frame-of-the-web-app.md), with a header and a footer that stay in view and a theme that can be switched, and in it two [pages](0016-session-pages.md): the list of the sessions, and what is known of a single one. Both [update by themselves](0015-live-updates.md). The app is written in React and built with Vite into files that the [local server](0012-http-server.md) serves.
+The package `packages/web` holds the pages in which a user sees their sessions. So far these are a [frame](0023-frame-of-the-web-app.md), with a header and a footer that stay in view and a theme that can be switched, and in it three [pages](0016-session-pages.md): the list of the sessions, what is known of a single one, and what the two main figures mean. The first two [update by themselves](0015-live-updates.md). The app is written in React and built with Vite into files that the [local server](0012-http-server.md) serves.
 
-Its colors, its type, its sizes, its frame, its logo and its notices are those of the look that the Commander has picked, the draft called Instrument ([D0141](../decisions/2026-12-26.md#d0141-the-tool-gets-the-look-of-the-draft-instrument-with-its-logo-and-two-charts)). The two pages still have the plain layout from before the pick.
+Its colors, its type, its sizes, its frame, its logo, its notices, its list of the sessions and its page of what the figures mean are those of the look that the Commander has picked, the draft called Instrument ([D0141](../decisions/2026-12-26.md#d0141-the-tool-gets-the-look-of-the-draft-instrument-with-its-logo-and-two-charts)). The page of a session still has the plain layout from before the pick.
 
 ## How the code is laid out
 
@@ -21,7 +21,7 @@ Each folder in `src/` is a topic, as in the server, and other topics reach it on
 | `src/look/` | The [pieces that the pages share](#the-shared-pieces), such as the button |
 | `src/theme/` | The colors, [the font](#the-font), the [named sizes](#the-named-sizes), the choice of the user, and the switch for it with the menu that holds it |
 | `src/frame/` | [What stands around every page](0023-frame-of-the-web-app.md) with [the logo](0023-frame-of-the-web-app.md#the-logo-and-the-icon-of-the-tab), and the pages for an unknown address and for a failure |
-| `src/figures/` | How amounts, counts and times are written |
+| `src/figures/` | How amounts, counts and times are written, and in `meaning/` the page that says [what the two main figures mean](0016-session-pages.md#what-the-two-figures-mean) |
 | `src/charts/` | How totals over time are [drawn](#charts) |
 | `src/api/` | What the app asks the server, how it checks the answers and [when it asks](#asking-the-server) |
 | `src/live/`, `connection/`, `reading/` | The [live updates](0015-live-updates.md), the notice of a lost server with the stop button, and the state of the reading |
@@ -52,7 +52,7 @@ The frame breaks a word or an address in a running text when it is longer than i
 
 The app brings [a font of its own](#the-font), so a text is about as wide on one computer as on another. A letter that this font lacks, such as a Japanese one in the title of a session, comes from a font of the user's system, and so does a command that the user is to type. What fits must therefore have room to spare.
 
-**A large text** needs more room in the same window. With a text size of 24 pixels in a window 320 pixels wide, the bar still holds the logo, the name and both buttons on one line in the font of the app, and is 66 pixels high. In a wider font it takes a second line. The choices of the theme are in a menu at every size, which is never wider than the window. The footer takes two lines. The notice of a page that gets no updates takes seven, so that the header is then 271 pixels high and leaves little of a small screen. A story draws the frame at this size with the notice and the open menu. No story draws the other parts of a page at another size of text than the usual one.
+**A large text** needs more room in the same window. With a text size of 24 pixels in a window 320 pixels wide, the bar still holds the logo, the name and both buttons on one line in the font of the app, and is 66 pixels high. In a wider font it takes a second line. The choices of the theme are in a menu at every size, which is never wider than the window. The footer takes two lines. The notice of a page that gets no updates takes seven, so that the header is then 271 pixels high and leaves little of a small screen. A story draws the frame at this size with the notice and the open menu, and another one the [list of the sessions](0016-session-pages.md#the-list-of-sessions) with its longest texts. No story draws the other parts of a page at another size of text than the usual one.
 
 Every story is held to this, as [Both widths](0018-stories-and-component-tests.md#both-widths) and [A wide font](0018-stories-and-component-tests.md#a-wide-font) explain, so a new page needs no test of its own for it. It needs a story that shows it.
 
@@ -110,7 +110,7 @@ All colors stand in [theme.css](../../packages/web/src/theme/theme.css) as CSS c
 | `success`, `warning`, `error` | A state, such as that of a running session, which a word always says as well |
 | `series-1` to `series-5` | The lines of the charts |
 
-The colors `tint` and `series-3` to `series-5` are not used by any page yet. They wait for the parts of the picked look that are still to be built, and for the charts of the third milestone. An error is red by default and for tritan vision. For protan and deutan vision it is brown, because no red could be told apart there.
+The colors `series-3` to `series-5` are not used by any page yet. They wait for the charts of the third milestone. An error is red by default and for tritan vision. For protan and deutan vision it is brown, because no red could be told apart there.
 
 There are eight sets of colors. Each is a theme, light or dark, combined with the default colors or with those for one of three types of color blindness: protan, deutan or tritan. Two attributes on the root element of the page choose the set:
 
@@ -176,7 +176,7 @@ How plain elements look, such as a heading, a link and the outline of the focus,
 
 The distances, the corners and the font sizes have names like the colors. They stand in [sizes.css](../../packages/web/src/theme/sizes.css) beside the colors. Five distances make a scale for the space around and between things, from `--distance-tiny` to `--distance-huge`. A distance beside the scale is named after the one place that it is for, such as `--distance-list-indent`.
 
-The text is 15 pixels large at the usual size of text, and so are the names of facts, such as "Cost" above an amount. Small labels, so far only the heads of table columns, are 13, with the name `--font-size-tiny`. Every font size is one pixel larger than in the picked draft, so that the text is easier to read. With this text, the list of the draft, with its seven sessions, still fits into a window of 1200 by 900 pixels, and so does its page of a session, which has one chart. With the two charts that the app gets instead, each 200 pixels high as they are today, that page is 33 pixels too high. The change that builds the page of a session therefore makes the charts low enough for the page to fit. A few of the names wait for the parts of the look that are still to be built, as some of the colors do.
+The text is 15 pixels large at the usual size of text, and so are the names of facts, such as "Cost" above an amount. Small labels, such as the heads of table columns, the marks beside a title and the path of a project in the list, are 13, with the name `--font-size-tiny`. Every font size is one pixel larger than in the picked draft, so that the text is easier to read. With this text, a list of seven sessions, as in the draft, still fits into a window of 1200 by 900 pixels, and so does the draft's page of a session, which has one chart. With the two charts that the app gets instead, each 200 pixels high as they are today, that page is 33 pixels too high. The change that builds the page of a session therefore makes the charts low enough for the page to fit. A few of the names wait for the parts of the look that are still to be built, as some of the colors do.
 
 `--bar-height` is the one height among the names. It is the least height of the bar at the top, and a browser that cannot place the menu of the bar [by its button](0023-frame-of-the-web-app.md#the-header-and-the-footer) needs it too.
 
@@ -217,7 +217,7 @@ The topic `look` holds what looks the same on every page, so that a change of th
 - **`Button`** is what the user presses on a page. Only the first button of the frame has a look of its own, because it lies over the header and shows only while it has the focus.
 - **`BarButton`** is what the user presses in the bar at the top: an icon with a name, and with a word beside it where there is room.
 - **`ChoiceField`** is a label above a native list, such as that of the themes. It shows the choice that it is given and keeps none itself.
-- **`Panel`** is a part of a page with a thin frame and a heading, such as that for the state of the reading. While it has nothing to show it takes no room, but what is in it stays in the page, because a screen reader reads out only what changes in a place that it knows already.
+- **`Panel`** is a part of a page with a thin frame and a heading, such as that for the state of the reading. Something small can stand beside the heading, such as a link. While a panel has nothing to show it takes no room, but what is in it stays in the page, because a screen reader reads out only what changes in a place that it knows already.
 - **`NoticeBox`** is the box that says that something has failed, with what the user can do about it. A screen reader reads it out when it appears.
 - **`tableStyles`** are the rules that the tables share. They are a style sheet and no component, because the tables hold different things and only look alike. A table takes the class `table` from there and adds one of its own, with [its form for a narrow place](#narrow-screens).
 
@@ -289,7 +289,7 @@ When the user goes to another page of the app, or to another part of a list, the
 
 Everything in the frame that is pressed is at least 24 by 24 CSS pixels large, which a story measures, so that a finger can hit it. For every story, the accessibility check asks the same of what is pressed, or enough room around it, as WCAG 2.2 does. It does not ask it of a link inside a text or of a field inside its label, so the size of such a field is left to its own story.
 
-The theme switch is made of two native `select` elements with labels, in a menu that is a native `popover`. The browser so makes them work with the keyboard, closes the menu with Escape and tells a screen reader whether it is open. A story checks that the Tab key reaches the first button, the link, the button of the menu and the button that stops the server in this order, and then the line that explains the figures and the links of the list. While the menu is open, its two fields come right after its button. The question before a stop is a native `dialog`, so the browser keeps the focus inside it and closes it with Escape. How a native field answers the other keys is the browser's to test, and the simulated keys of a story do not reach it. Where a story has to show that a key works on what the browser itself unfolds, it presses a key of the test browser with [real-keyboard.test-helper.ts](../../packages/web/src/sessions/real-keyboard.test-helper.ts). Storybook's interface has no such keyboard, so there such a story fails when it presses the key.
+The theme switch is made of two native `select` elements with labels, in a menu that is a native `popover`. The browser so makes them work with the keyboard, closes the menu with Escape and tells a screen reader whether it is open. A story checks that the Tab key reaches the first button, the link, the button of the menu and the button that stops the server in this order, and then the link to what the figures mean and those of the list. While the menu is open, its two fields come right after its button. The question before a stop is a native `dialog`, so the browser keeps the focus inside it and closes it with Escape. How a native field answers the other keys is the browser's to test, and the simulated keys of a story do not reach it.
 
 A story shows every color of the theme in all eight sets and measures the contrast from what the browser shows. It fails when `theme.css` holds a color that it does not know, and when a choice does not show the light or the dark half that it should. Text needs 4.5 to 1 on the page, on a panel and on its tint. The border, the outline of the focus and the series of a chart need 3 to 1 on the page and on a panel, and [another story](0023-frame-of-the-web-app.md) looks at the outline itself, also on the bar. What stands on the bar at the top or on a filled button needs 4.5 to 1 there. Only `line` is held to no contrast, because nothing is lost when it is not seen. The story also fails when two sets are the same. It does not look inside a block such as `@media`. It does not have to, because another test [refuses a color of the theme there](#the-theme).
 
