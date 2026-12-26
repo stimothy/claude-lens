@@ -11,3 +11,7 @@ indent_size = 2
 # Two trailing spaces are a line break in Markdown.
 [*.md]
 trim_trailing_whitespace = false
+
+# The formatter of the Python scripts uses the four spaces that are customary there.
+[*.py]
+indent_size = 4

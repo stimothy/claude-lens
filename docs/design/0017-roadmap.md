@@ -3,7 +3,7 @@ id: "0017"
 title: Roadmap
 description: "The milestones in which claude-lens is built, what the first one holds, what each later one brings and has to watch for, and what the tool is not going to do."
 createdAt: 2026-12-25T22:33:31Z
-updatedAt: 2026-12-26T07:57:36Z
+updatedAt: 2026-12-26T08:23:15Z
 ---
 
 # Roadmap
@@ -52,7 +52,7 @@ The table lists what the Commander asked for, how much of it exists and which mi
 | The initial prompt and the recaps | In the history | 3 |
 | Tool and skill calls, their cost and how many share an API call | In the history, without a cost | 7 |
 | The 5-hour, weekly and Fable limits and their reset | Nothing | 4 |
-| Scripts that update prices and models | Nothing | [A change of its own](#the-price-script) |
+| Scripts that update prices and models | All of it, in [one script](#the-price-script) | |
 | Storybook, and Playwright for whole flows | Both | |
 | Claude judges the sessions | Nothing | [Out of scope](#out-of-scope) |
 
@@ -139,7 +139,7 @@ This milestone lets Claude read the session data without spending many tokens on
 
 ### The price script
 
-A script that brings the [catalog of models](0005-pricing.md#the-catalog) up to date belongs to no milestone, because it touches only the folder `scripts` and the catalog. It is not part of the repository yet. The tool never runs it. Claude does, outside the tool: the script reads Claude's pages on prices and models, writes the catalog and prints what changed, and Claude checks the result and opens a pull request. [D0012](../decisions/2026-12-24.md#d0012-maintenance-scripts-may-be-bash-or-python) lets it be written in Python, and [D0031](../decisions/2026-12-24.md#d0031-ruff-and-coverage-check-the-python-scripts) names the tools that check it. Its checks use the Python that is already on the machine ([D0126](../decisions/2026-12-26.md#d0126-the-checks-of-the-python-scripts-use-the-python-that-is-already-on-the-machine)), `mypy` checks its types ([D0128](../decisions/2026-12-26.md#d0128-mypy-checks-the-types-of-the-python-scripts-as-a-required-check-of-its-own)), and its lint, its format check and its type check are required checks of their own ([D0127](../decisions/2026-12-26.md#d0127-script-lint-and-script-format-are-required-checks-of-their-own)).
+The script that brings the [catalog of models](0005-pricing.md#the-catalog) up to date belongs to no milestone, because it touches only the folder `scripts` and the catalog. It is built, and [Updating the prices](0019-updating-the-prices.md) explains it. The tool never runs it. Claude does, outside the tool, when a person asks for it: the script reads Claude's pages on prices and models, reports what is different and writes the catalog only when it is told to. Claude checks the result, which goes through a pull request. [D0012](../decisions/2026-12-24.md#d0012-maintenance-scripts-may-be-bash-or-python) lets it be written in Python, and [D0031](../decisions/2026-12-24.md#d0031-ruff-and-coverage-check-the-python-scripts) names the tools that check it. Its checks use the Python that is already on the machine ([D0126](../decisions/2026-12-26.md#d0126-the-checks-of-the-python-scripts-use-the-python-that-is-already-on-the-machine)), `mypy` checks its types ([D0128](../decisions/2026-12-26.md#d0128-mypy-checks-the-types-of-the-python-scripts-as-a-required-check-of-its-own)), and its lint, its format check and its type check are required checks of their own ([D0127](../decisions/2026-12-26.md#d0127-script-lint-and-script-format-are-required-checks-of-their-own)).
 
 ## What can be lost until the fourth milestone
 

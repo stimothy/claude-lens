@@ -31,7 +31,13 @@
     "browser:install": "playwright install --only-shell chromium",
     "lint:md": "markdownlint-cli2",
     "lint:md:fix": "markdownlint-cli2 --fix",
-    "test:scripts": "scripts/wait-for-pr.test.sh"
+    "scripts:install": "python3 scripts/checks/install_tools.py",
+    "test:scripts": "scripts/wait-for-pr.test.sh && scripts/.venv/bin/coverage run --rcfile scripts/pyproject.toml scripts/checks/run_tests.py && scripts/.venv/bin/coverage report --rcfile scripts/pyproject.toml",
+    "lint:scripts": "scripts/.venv/bin/ruff check --config scripts/pyproject.toml --ignore-noqa scripts",
+    "lint:scripts:fix": "npm run lint:scripts -- --fix",
+    "format:scripts": "scripts/.venv/bin/ruff format --config scripts/pyproject.toml --check scripts",
+    "format:scripts:fix": "scripts/.venv/bin/ruff format --config scripts/pyproject.toml scripts",
+    "typecheck:scripts": "scripts/.venv/bin/mypy --config-file scripts/pyproject.toml scripts"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

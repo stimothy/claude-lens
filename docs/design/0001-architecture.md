@@ -76,6 +76,8 @@ When something fails, it holds up as little as it can. A row that cannot be read
 
 The topic `pricing` works out two figures for one API call. Its **BITE**, the Base Input Token Equivalent, weights each token by its price relative to the model's base input price, which makes calls comparable whatever their model. Its cost is the BITE multiplied by that base price. The prices come from a catalog of Claude's models that is part of the code and dates each price, so that a call gets the price of its own time. A call whose price the catalog does not know is reported and never guessed. [Pricing](0005-pricing.md) explains the figures, the catalog and the lookup.
 
+The tool never looks a price up. A script in `scripts/`, which Claude runs when a person asks for it, compares the catalog with Claude's documentation and brings it up to date. It is no part of the tool. [Updating the prices](0019-updating-the-prices.md) explains it.
+
 ## What the pages are told
 
 The server answers three questions about the history: which sessions there are, what one of them has done and used, and how that grew over time. It also tells how the reading goes and whether it knows of something in a session that the history lacks. An open page listens to a stream of events, each of which says only what has changed, and asks again for that. It prices the calls when it is asked and remembers the sums of a session until something is saved for it. Whether a session runs now, it reads from the small files that Claude Code writes for its running programs. No answer holds a text of a session but its title. [Session API](0013-session-api.md) explains the routes, the events, the figures and what a page has to keep to.

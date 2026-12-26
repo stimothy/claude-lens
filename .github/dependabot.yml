@@ -14,3 +14,10 @@ updates:
     groups:
       actions-minor-and-patch:
         update-types: [minor, patch]
+  - package-ecosystem: pip
+    directory: /scripts
+    schedule:
+      interval: weekly
+    groups:
+      pip-minor-and-patch:
+        update-types: [minor, patch]
