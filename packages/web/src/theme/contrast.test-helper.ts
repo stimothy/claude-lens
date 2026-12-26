@@ -15,6 +15,13 @@ export function contrastOf(color: string, background: string): number {
   return (Math.max(...luminances) + 0.05) / (Math.min(...luminances) + 0.05);
 }
 
+/** Works out how much light a channel of a written color gives, from 0 for none to 1 for all, out of its 0 to 255. */
+export function linearShare(channel: number): number {
+  const share: number = channel / 255;
+
+  return share <= 0.04045 ? share / 12.92 : ((share + 0.055) / 1.055) ** 2.4;
+}
+
 function parsed(text: string): Color {
   const parts: RegExpExecArray | null = /^rgb\((\d+), (\d+), (\d+)\)$/.exec(text);
   if (parts === null) {
@@ -25,11 +32,5 @@ function parsed(text: string): Color {
 }
 
 function luminanceOf({ red, green, blue }: Color): number {
-  return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue);
-}
-
-function linear(channel: number): number {
-  const share: number = channel / 255;
-
-  return share <= 0.04045 ? share / 12.92 : ((share + 0.055) / 1.055) ** 2.4;
+  return 0.2126 * linearShare(red) + 0.7152 * linearShare(green) + 0.0722 * linearShare(blue);
 }

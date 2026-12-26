@@ -3,7 +3,7 @@ id: "0010"
 title: Web app
 description: "How the web app is laid out and built, what its frame gives every page, how it asks the server, how it fits a narrow screen, how its theme works, how it draws charts, and how it is kept from loading anything from outside."
 createdAt: 2026-12-24T11:24:00Z
-updatedAt: 2026-12-26T06:55:51Z
+updatedAt: 2026-12-26T07:23:10Z
 ---
 
 # Web app
@@ -112,11 +112,45 @@ There are eight sets of colors. Each is a theme, light or dark, combined with th
 
 Every color is written as a pair, `light-dark(light, dark)`, so none can lack one of its two halves. A set for color blindness replaces only the colors that differ, and every other one comes from the default.
 
-No other style sheet may name a color. The test [theme-colors.test.mjs](../../theme-colors.test.mjs) refuses a color in the theme that is not a pair, and any color in the other style sheets, whether it is written as a number, with a function or by its name, such as `red`. The names of the system's colors, such as `CanvasText`, count too, and so does `transparent`: it is a color of its own and can hide a text, so a style sheet that needs it has to take it from the theme. The theme holds only pairs so far, so the test has to learn of it there first. `currentColor` is allowed on purpose. It names no color but takes the one that the theme gave the element, as icons and borders need.
+No other style sheet and no code may name a color. The test [theme-colors.test.mjs](../../theme-colors.test.mjs) refuses a color in the theme that is not a pair, and any color in the other style sheets, whether it is written as a number, with a function or by its name, such as `red`. A name that is written with an escape, such as `C\61nvas`, counts as the name that it stands for. The names of the system's colors, such as `CanvasText`, count too, and so does `transparent`: it is a color of its own and can hide a text, so a style sheet that needs it has to take it from the theme. The theme holds only pairs so far, so the test has to learn of it there first. `currentColor` is allowed on purpose. It names no color but takes the one that the theme gave the element, as icons and borders need.
 
-The test reads only style sheets, and does not know a name that is written with an escape, such as `C\61nvas`. Neither does it see a color that is given to a component in a `.tsx` file, as the chart library takes it. The colors of the charts are therefore checked by [their story](#charts), which looks at what the browser shows. A color in any other component is left to the review.
+The same test reads every string in the `.ts` and `.tsx` files of the app and its stories, because a component can be handed a color there. It leaves out the unit tests and the test helpers, whose colors are made up. A number or a function for a color is refused in any string. A name is refused where a color is asked for, such as in the attribute `stroke` or in a variable named `AXIS_COLOR`, and in a string that can only be the value of a property, such as `1px solid red`. A sentence may speak of a red dot. A string that is nothing but such a name, such as a label "Orange", is refused as well, because nothing tells it from a color.
+
+The test looks at the code and does not run it, so four things are left to the review:
+
+- a color that is put together while the app runs, such as `"r" + "ed"`;
+- a color that a library brings itself. For the charts, [their story](#charts) sees it, because it looks at what the browser shows;
+- a color in `index.html` or in an image, which the test does not read;
+- a name of the system's colors that is also an ordinary word, such as `Canvas` or `Menu`, where nothing beside it says that a color is asked for.
+
+Every color of the theme stands in one of four blocks of [theme.css](../../packages/web/src/theme/theme.css), one for the default colors and one for each type of color blindness. The test in the [next section](#colors-that-can-be-told-apart) refuses one anywhere else, such as inside `@media`. A color there would be shown only at times, and neither that test nor the story that measures the contrast would see it.
 
 The function `light-dark()` needs Chrome 123, Firefox 120 or Safari 17.5. These versions are therefore the oldest that the app supports, which is a choice of the product and the Commander's to change. The build is told so in `cssTarget`. Without it, Vite would rewrite the pairs for older browsers, and the page would ship other styles than the ones that the stories test.
+
+### Colors that can be told apart
+
+Some colors have to be told from each other, such as those of two lines in a chart. The test [theme-told-apart.test.mjs](../../theme-told-apart.test.mjs) works out how far apart they look to the people a set is for, and fails when two of a group are closer than 15. There are two groups:
+
+- the colors of the lines of the charts;
+- the colors for success, warning and error. The color of links and buttons belongs here too, and joins when the final colors are chosen. The provisional ones for success and for links are too close in all six sets for color blindness.
+
+Every other color stands on a list with the reason why it is in no group. The groups and the list are plain data in [color-groups.test-helper.ts](../../packages/web/src/theme/told-apart/color-groups.test-helper.ts). A color of the theme that is in neither fails the test, so each new one is decided on.
+
+**The distance** is the plain distance in the color space Oklab, times 100, so that black and white are 100 apart. Oklab is made so that equal distances look about equally large.
+
+**The color vision is simulated.** Published matrices turn a color into the one that a person with the full form of a type of color blindness sees. A set is looked at in these ways, and has to hold in each:
+
+| Set | Ways of looking at it |
+| --- | --- |
+| Default | As it is |
+| Protan, deutan | As it is, and with the model of Machado, Oliveira and Fernandes from 2009 |
+| Tritan | As it is, with the same model, and with that of Brettel, Viénot and Mollon from 1997, because the first is less sure for tritan vision |
+
+A set for color blindness also has to hold as it is, for those who have a milder form. The matrices are applied to linear RGB, and what lies outside the range of a screen is cut to it. The helpers in [told-apart/](../../packages/web/src/theme/told-apart) name the source of each value. They are code of the tests, and nothing of them reaches the page.
+
+**A state is not held apart from plain text.** The word stays readable when "Running" looks like the text around it, and only emphasis is lost. A color of a state that is drawn into a chart one day joins the first group.
+
+The calculation has limits. It cannot say whether real people with each type of color vision see what it says, and it looks at no form between the full one and none. It compares two colors as large areas, and thin lines are harder to tell apart. The default colors are not held to any type of color blindness: with deutan vision, their success and error look the same in the light theme. No color may therefore be the only sign of anything.
 
 ### How the choice is kept
 
