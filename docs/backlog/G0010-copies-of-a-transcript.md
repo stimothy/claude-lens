@@ -1,8 +1,8 @@
 ---
 id: "G0010"
 area: Database
-summary: "A copy of a transcript, as a branched or resumed session makes one, can leave a history that depends on the order in which the files are read, and where the copy branched off is not kept."
-priority: C3
+summary: "A branched session copies rows of its original under its own name. The order in which the files are read then decides which session gets a copied call, so the calls, the cost and the turns of both can be wrong."
+priority: C2
 foundBy: Assayer
 createdAt: 2026-12-24T15:24:23Z
 ---
@@ -11,17 +11,19 @@ createdAt: 2026-12-24T15:24:23Z
 
 ## Impact
 
-Claude Code copies rows into a new transcript when a session is branched or resumed. D0064 keeps a copied fact with its first owner, which is right when the copy still names the original session. Four cases are not right yet, and each can show a session with a wrong title, a wrong owner of a fact, or facts counted in two sessions. No real copied transcript has been read so far, so how often they occur is not known.
+A session that was branched, and its branch, can each show a wrong number of calls, a wrong cost and a wrong context, depending on whether the server was running when the branch was made. The sums over both sessions are right. The cost of a session is a figure that the tool exists for, and nothing on a page tells that it is wrong, so the priority is C2.
 
 ## Details
 
-- A copy whose rows name its own session gets its own turns, its own initial prompt and its own cost totals, so a total of the turns or of the cost totals over all sessions counts the copied ones twice. A copied call is stored once, because a call is known by the ID of its message: it stays with the session it was first saved for, so the order of reading decides and the calls can be split between the two sessions.
-- The positions of rows in two different files are compared for titles, origins and agent types. A copy that still names the original session can hold back a newer title of the original.
-- A row whose owner is in doubt, read before the certain row of the same call, can give the call an earlier time or a value that the certain row lacks. Read after it, it changes nothing.
-- Where in the original a copy branched off is not kept, so a page cannot show the two as one tree.
+A real branched session showed it, as the [study](../study/S0003-copies-and-rewinds-in-the-history.md#current-state) describes with its figures. The rows of a copy name the branch and keep the IDs of the original, and D0064 keeps a copied call with the session it was first saved for. A server that is started after the branch reads the branch first and gives it the calls of the original.
 
-[Session store](../design/0009-session-store.md#copies-of-a-transcript) states these limits.
+- The branch also starts at the start of the original, stores the turns of the original as its own, and counts the agents whose files were copied into its folder.
+- Two kinds of row and five fields that Claude Code writes around a copy and an agent are not known to the reader.
+- Where in the original a copy branched off is not stored. It is the last copied row.
+- A resumed session has not been seen.
+
+[Session store](../design/0009-session-store.md#copies-of-a-transcript) states the limits as they were known before.
 
 ## Proposed fix
 
-First read one real branched session, one resumed session and one rewind, to see what Claude Code really writes. Then decide whether a title, an origin and a type need the file that their position belongs to, and whether a call needs a mark that it was copied. Either needs a third migration. Settle it before the tool first saves real sessions, together with gap G0005.
+The first change of the study gives a copied row to the session it was copied from, and lets it add and never change. That needs no migration. The row of the branch point needs one, which waits for gap [G0003](G0003-no-backup-before-a-migration.md). Question Q0024 asks what happens to history that is stored wrongly already.
