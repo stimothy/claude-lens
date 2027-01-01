@@ -1,6 +1,6 @@
-name: Markdown lint
+name: Format and lint
 
-# No path filters: this is a required check, and a pull request that skipped it
+# No path filters: this has required checks, and a pull request that skipped them
 # could never be merged.
 on:
   pull_request:

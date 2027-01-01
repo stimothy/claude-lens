@@ -1,6 +1,6 @@
 # claude-lens
 
-[![Markdown lint](https://github.com/stimothy/claude-lens/actions/workflows/markdown-lint.yml/badge.svg)](https://github.com/stimothy/claude-lens/actions/workflows/markdown-lint.yml)
+[![Format and lint](https://github.com/stimothy/claude-lens/actions/workflows/format-and-lint.yml/badge.svg)](https://github.com/stimothy/claude-lens/actions/workflows/format-and-lint.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 A monitoring system for Claude sessions.
