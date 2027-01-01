@@ -4,8 +4,6 @@ name: Format and lint
 # could never be merged.
 on:
   pull_request:
-  push:
-    branches: [master]
 
 permissions:
   contents: read
