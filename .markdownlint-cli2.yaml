@@ -1,0 +1,15 @@
+# https://github.com/DavidAnson/markdownlint-cli2#configuration
+globs:
+  - "**/*.{md,markdown}"
+
+# Skip anything excluded by .gitignore.
+gitignore: true
+
+config:
+  # Line length is not enforced: links, tables, and badges often need long lines.
+  MD013: false
+  # Allow repeated headings under different parents, as in changelogs.
+  MD024:
+    siblings_only: true
+  # The pull request template has no top-level heading.
+  MD041: false
