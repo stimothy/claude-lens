@@ -59,7 +59,25 @@ the work and without waiting to be asked:
 The same bar applies as for decisions: record only questions with real meaning to what
 claude-lens does or how it works.
 
+## Progress
+
+Work in flight is recorded in [docs/PROGRESS.md](docs/PROGRESS.md), which has no separate
+ledgers. The format is defined in
+[D000003](docs/decisions/2027-01-02.md#d000003-progress-log).
+
+Read it at the start of a session to see what is in flight and what is blocked.
+
+Keeping it up to date is also the Quartermaster's responsibility, as part of the work and
+without waiting to be asked:
+
+- **Work started:** add a row.
+- **Work moved:** update its row, including blockers and the questions waiting on the
+  Commander. Link questions from the question log by ID, and remove the reference once
+  they are answered.
+- **Work finished or dropped:** remove its row. Do this in the pull request that finishes
+  the work, not after it is merged.
+
 ## If you are not the Quartermaster
 
-Do not edit the decision or question indexes or their ledgers. Report any decision or
-question that may need recording to whoever gave you the task.
+Do not edit the decisions, questions, or progress files, or their ledgers. Report anything
+that may need recording to whoever gave you the task.
