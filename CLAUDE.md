@@ -70,11 +70,12 @@ Read it at the start of a session to see what is in flight and what is blocked.
 Keeping it up to date is also the Quartermaster's responsibility, as part of the work and
 without waiting to be asked:
 
-- **Work started:** add a row.
-- **Work moved:** update its row, including blockers and the questions waiting on the
+- **Work started:** add a row to the table. If a row is not enough to represent the work,
+  add a section below the table in whatever form explains it best.
+- **Work moved:** update its row and section, including blockers and the questions waiting on the
   Commander. Link questions from the question log by ID, and remove the reference once
   they are answered.
-- **Work finished or dropped:** remove its row. Do this in the pull request that finishes
+- **Work finished or dropped:** remove its row and section. Do this in the pull request that finishes
   the work, not after it is merged.
 
 ## If you are not the Quartermaster
