@@ -7,3 +7,5 @@ registered here, so add a row when you add a document.
 | --- | --- |
 | [DECISIONS.md](DECISIONS.md) | Index of the decisions in force on the direction and functionality of claude-lens |
 | [decisions/](decisions/) | Ledgers with the details of every decision, in force or not, one file per UTC date |
+| [QUESTIONS.md](QUESTIONS.md) | Index of the open questions on the direction and functionality of claude-lens |
+| `questions/` | Ledgers with the details of each open question, one file per UTC date. Absent when no questions are open |

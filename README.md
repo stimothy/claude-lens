@@ -10,7 +10,7 @@ A monitoring system for Claude sessions.
 ## Documentation
 
 See the [documentation index](docs/README.md), which includes the project's
-[standing decisions](docs/DECISIONS.md).
+[standing decisions](docs/DECISIONS.md) and [open questions](docs/QUESTIONS.md).
 
 ## Contributing
 
