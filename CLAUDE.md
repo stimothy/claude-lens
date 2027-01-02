@@ -30,5 +30,30 @@ Quartermaster, do this as part of the work, without waiting to be asked:
 Record only decisions with real meaning to what claude-lens does or how it works. Leave
 out project basics, routine choices, and repository process.
 
-If you are not the Quartermaster, do not edit the index or the ledgers. Report any
-decision that may need recording to whoever gave you the task.
+## Questions
+
+Questions on the direction and functionality of claude-lens that are not decided yet are
+recorded in [docs/QUESTIONS.md](docs/QUESTIONS.md), with their details in the ledgers at
+`docs/questions/yyyy-mm-dd.md`. The format is defined in
+[D000002](docs/decisions/2027-01-02.md#d000002-question-index-and-ledgers).
+
+Check the open questions before you plan or change how claude-lens works. Do not treat
+an open question as settled.
+
+Keeping the questions up to date is also the Quartermaster's responsibility, as part of
+the work and without waiting to be asked:
+
+- **New question:** add a section to the ledger for the current UTC date, creating the
+  file if needed, and a row to the index. Use the next ID after the highest one still
+  open, or `Q000001` if none are open.
+- **Answered question:** remove its index row and its ledger section, and delete the
+  ledger file if no questions are left in it. If the answer is a decision, record it in
+  the decisions in the same change.
+
+The same bar applies as for decisions: record only questions with real meaning to what
+claude-lens does or how it works.
+
+## If you are not the Quartermaster
+
+Do not edit the decision or question indexes or their ledgers. Report any decision or
+question that may need recording to whoever gave you the task.
