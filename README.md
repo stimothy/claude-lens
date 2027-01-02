@@ -7,6 +7,11 @@ A monitoring system for Claude sessions.
 > [!NOTE]
 > This project is at the very beginning. There is nothing to install or run yet.
 
+## Documentation
+
+See the [documentation index](docs/README.md), which includes the project's
+[standing decisions](docs/DECISIONS.md).
+
 ## Contributing
 
 Contributions are welcome. Read the [contributing guide](CONTRIBUTING.md) before

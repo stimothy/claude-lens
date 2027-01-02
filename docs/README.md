@@ -1,0 +1,9 @@
+# Documentation
+
+This is the index of the claude-lens documentation. Every document in `docs/` is
+registered here, so add a row when you add a document.
+
+| Document | Purpose |
+| --- | --- |
+| [DECISIONS.md](DECISIONS.md) | Index of the decisions in force on the direction and functionality of claude-lens |
+| [decisions/](decisions/) | Ledgers with the details of every decision, in force or not, one file per UTC date |
