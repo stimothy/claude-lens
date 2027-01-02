@@ -5,4 +5,4 @@ The ledgers hold the details of each decision, and keep those no longer in force
 
 | ID | Decision | Summary | Who Decided | Area | Decided (UTC) | Ledger |
 | --- | --- | --- | --- | --- | --- | --- |
-| D000001 | Decision index and ledgers | `docs/DECISIONS.md` indexes only the decisions in force, by title and summary. Dated ledgers under `docs/decisions/` hold the details of every decision, in force or not. | Commander | Docs/Decisions | 2027-01-02 00:31 | [2027-01-02](decisions/2027-01-02.md#d000001-decision-index-and-ledgers) |
+| D000001 | Decision index and ledgers | `docs/DECISIONS.md` indexes the decisions in force, and dated ledgers under `docs/decisions/` hold the details of every decision, in force or not. The Quartermaster keeps both up to date. | Commander | Docs/Decisions | 2027-01-02 00:31 | [2027-01-02](decisions/2027-01-02.md#d000001-decision-index-and-ledgers) |
